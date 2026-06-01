@@ -1,0 +1,267 @@
+"""Logs panel — multi-pane scrolling log viewer.
+
+Extracted from components/__init__.py in patch 11.
+"""
+
+from PySide6.QtCore import Qt, Slot, Signal, QTimer
+from PySide6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox, QCheckBox,
+    QPlainTextEdit, QSplitter, QToolButton, QMenu, QApplication, QSizePolicy,
+)
+
+from dev_center.ui_qt.shared import global_logs
+
+LOG_BUCKETS = [
+    # (key, label, regex matched against line; first match wins)
+    ("status",  "Status",     r"\[STATUS\]"),
+    ("tools",   "Tools",      r"\[TOOL [A-Z]+\]"),
+    ("agent",   "Agent",      r"\[(AGENT|ARCHITECT)( [A-Z]+)?\]"),
+    ("js",      "JS Console", r"\[(Monaco JS|Chat UI JS)"),
+    ("system",  "System",     r"\[(SYSTEM|SETTINGS|CHAT|CLIPBOARD|CONTEXT)\]"),
+    ("errors",  "Errors",     r"\[(ERROR|WARNING)\]|Traceback|Uncaught exception"),
+    ("other",   "Other",      r".*"),  # catch-all
+]
+
+
+class DynamicLogPane(QWidget):
+    close_requested = Signal(QWidget)
+    def __init__(self, initial_log="System Log"):
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0,0,0,0)
+        layout.setSpacing(0)
+
+        hdr = QHBoxLayout()
+        self.combo = QComboBox()
+        self.combo.addItems(global_logs.buffers.keys())
+        self.combo.setCurrentText(initial_log)
+        self.combo.currentTextChanged.connect(self.switch)
+
+        # Filter button with a checkable-popup menu. Only visible when the
+        # active log source is 'System Log' (other panes are single-stream).
+        self.filter_btn = QToolButton()
+        self.filter_btn.setText("filters ▾")
+        self.filter_btn.setToolTip("Filter visible buckets (System Log only)")
+        self.filter_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.filter_btn.setStyleSheet(
+            "QToolButton { background: transparent; color: #8b949e; "
+            "font-size: 11px; border: none; padding: 2px 6px; } "
+            "QToolButton:hover { color: #79c0ff; } "
+            "QToolButton::menu-indicator { image: none; width: 0; }"
+        )
+        self.filter_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self._filter_menu = QMenu(self.filter_btn)
+        self._filter_menu.setStyleSheet(
+            "QMenu { background: #1e1e1e; color: #d4d4d4; border: 1px solid #2d2d2d; }"
+            "QMenu::item { padding: 4px 18px 4px 8px; }"
+            "QMenu::item:selected { background: #2d2d2d; }"
+        )
+        self._filter_actions = {}
+        for key, label, _ in LOG_BUCKETS:
+            act = self._filter_menu.addAction(label)
+            act.setCheckable(True)
+            act.setChecked(True)  # default: everything visible
+            act.toggled.connect(self._on_filter_toggled)
+            self._filter_actions[key] = act
+        self.filter_btn.setMenu(self._filter_menu)
+        self._enabled_buckets = {k for k in self._filter_actions.keys()}
+
+        self.copy_btn = QPushButton("📋")
+        self.copy_btn.setToolTip("Copy this terminal's contents to clipboard")
+        self.copy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.copy_btn.setStyleSheet(
+            "QPushButton { background: transparent; border: none; "
+            "color: #8b949e; font-size: 13px; padding: 2px 6px; } "
+            "QPushButton:hover { color: #79c0ff; }"
+        )
+        self.copy_btn.clicked.connect(self._copy_to_clipboard)
+
+        self.close_btn = QPushButton("✕")
+        self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.close_btn.setStyleSheet(
+            "QPushButton { background: transparent; border: none; "
+            "color: #8b949e; font-size: 13px; padding: 2px 6px; } "
+            "QPushButton:hover { color: #f85149; }"
+        )
+        self.close_btn.clicked.connect(lambda: self.close_requested.emit(self))
+
+        hdr.addWidget(self.combo)
+        hdr.addWidget(self.filter_btn)
+        hdr.addStretch()
+        hdr.addWidget(self.copy_btn)
+        hdr.addWidget(self.close_btn)
+        layout.addLayout(hdr)
+
+        self.text = QPlainTextEdit()
+        self.text.setReadOnly(True)
+        self.text.setProperty("no_wheel_delay", True)  # [polish-r3-wheel-marks]
+        self.text.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; background: #0d1117;")
+        self.text.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.text.customContextMenuRequested.connect(self._show_text_menu)
+        self._auto_clear_enabled = True
+        layout.addWidget(self.text)
+
+        global_logs.log_updated.connect(self.on_log)
+        self.switch(initial_log)
+
+
+    def _copy_to_clipboard(self):
+        """Copy the full text of the current pane to the system clipboard."""
+        text = self.text.toPlainText()
+        if text:
+            QApplication.clipboard().setText(text)
+            log_name = self.combo.currentText()
+            lines = text.count("\n")
+            global_logs.append("System Log",
+                f"[CLIPBOARD] Copied '{log_name}' ({lines} lines, {len(text):,} chars).")
+
+    def _show_text_menu(self, pos):
+        menu = self.text.createStandardContextMenu(pos)
+        if self.combo.currentText() == "Execution Output":
+            menu.addSeparator()
+            act = menu.addAction("Auto Clear on new execution")
+            act.setCheckable(True)
+            act.setChecked(getattr(self, "_auto_clear_enabled", True))
+            act.toggled.connect(lambda v: setattr(self, "_auto_clear_enabled", v))
+            
+            try:
+                app_cfg = self.window().app_config
+                act2 = menu.addAction("Echo input commands")
+                act2.setCheckable(True)
+                act2.setChecked(app_cfg.settings.get("echo_terminal_commands", True))
+                act2.toggled.connect(lambda v: [app_cfg.settings.update({"echo_terminal_commands": v}), app_cfg.save()])
+            except Exception:
+                pass
+        menu.exec(self.text.mapToGlobal(pos))
+    @Slot(str)
+    @Slot(str)
+    def switch(self, name):
+        # Filter UI is only meaningful for the multi-source System Log.
+        self.filter_btn.setVisible(name == "System Log")
+        raw = global_logs.buffers.get(name, "")
+        self.text.setPlainText(self._filter_text(raw))
+        # Move both the cursor AND the scrollbar to the end. Setting only
+        # the scrollbar leaves the cursor at position 0, which means the
+        # next appendPlainText() refuses to autoscroll. The cursor move is
+        # what arms autoscroll for future lines.
+        cur = self.text.textCursor()
+        cur.movePosition(cur.MoveOperation.End)
+        self.text.setTextCursor(cur)
+        sb = self.text.verticalScrollBar()
+        sb.setValue(sb.maximum())
+
+    @Slot(str, str)
+    @Slot(str, str)
+    def on_log(self, name, txt):
+        if txt == "\fSTART_EXECUTION\f":
+            if self.combo.currentText() == name and getattr(self, "_auto_clear_enabled", True):
+                self.text.clear()
+                from dev_center.ui_qt.shared import global_logs
+                global_logs.buffers[name] = ""
+            return
+        if self.combo.currentText() == name and self._matches_filter(txt):
+            # Snapshot whether the user is already at (or near) the bottom
+            # BEFORE we append. If they scrolled up to read earlier lines,
+            # we don't yank them down — but if they're at the tail (the
+            # normal case), we keep them pinned to the live tail.
+            sb = self.text.verticalScrollBar()
+            at_bottom = (sb.value() >= sb.maximum() - 4)
+            self.text.appendPlainText(txt)
+            if at_bottom:
+                sb.setValue(sb.maximum())
+
+    def _on_filter_toggled(self, _checked):
+        """Recompute enabled_buckets from the menu and re-render."""
+        self._enabled_buckets = {
+            k for k, act in self._filter_actions.items() if act.isChecked()
+        }
+        # Update label so the count is visible
+        active = len(self._enabled_buckets)
+        total  = len(self._filter_actions)
+        if active == total:
+            self.filter_btn.setText("filters ▾")
+        else:
+            self.filter_btn.setText(f"filters ({active}/{total}) ▾")
+        # Re-render current buffer through the new filter set
+        raw = global_logs.buffers.get(self.combo.currentText(), "")
+        self.text.setPlainText(self._filter_text(raw))
+        self.text.verticalScrollBar().setValue(self.text.verticalScrollBar().maximum())
+
+    def _bucket_for(self, line):
+        """Classify a line into exactly one bucket. The catch-all 'other'
+        bucket ensures every line gets a home."""
+        import re
+        for key, _, pat in LOG_BUCKETS:
+            if re.search(pat, line):
+                return key
+        return "other"
+
+    def _matches_filter(self, line):
+        if not getattr(self, "_enabled_buckets", None):
+            return True  # never filter if uninitialized
+        # Only the System Log applies bucket filtering — other panes
+        # are single-stream so 'filtering' makes no sense.
+        if self.combo.currentText() != "System Log":
+            return True
+        return self._bucket_for(line) in self._enabled_buckets
+
+    def _filter_text(self, raw):
+        if self.combo.currentText() != "System Log":
+            return raw
+        if not getattr(self, "_enabled_buckets", None):
+            return raw
+        return "\n".join(line for line in raw.split("\n")
+                          if self._bucket_for(line) in self._enabled_buckets)
+
+
+class LogsPanel(QWidget):
+    def __init__(self, window):
+        super().__init__()
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.window = window
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0,0,0,0)
+
+        btn_add = QPushButton("＋")
+        btn_add.setFixedWidth(24)
+        btn_add.clicked.connect(self.add_pane)
+        layout.addWidget(btn_add)
+
+        self.splitter = QSplitter(Qt.Orientation.Horizontal)
+        layout.addWidget(self.splitter, 1)
+        self.panes = []
+        self.add_pane()
+
+    def add_pane(self):
+        from dev_center.ui_qt.shared import global_logs
+        all_logs = list(global_logs.buffers.keys())
+        current_logs = [p.combo.currentText() for p in self.panes]
+        avail = [l for l in all_logs if l not in current_logs]
+        log_name = avail[0] if avail else (all_logs[0] if all_logs else "System Log")
+        self.add_pane_with_name(log_name)
+
+    def add_pane_with_name(self, name):
+        pane = DynamicLogPane(name)
+        pane.close_requested.connect(self.remove_pane)
+        self.panes.append(pane)
+        self.splitter.addWidget(pane)
+
+    def remove_pane(self, pane):
+        self.panes.remove(pane)
+        pane.setParent(None)
+        pane.deleteLater()
+
+    def get_state(self):
+        return {
+            "panes": [p.combo.currentText() for p in self.panes],
+            "sizes": self.splitter.sizes()
+        }
+
+    def restore_state(self, state):
+        if not state: return
+        for p in list(self.panes):
+            self.remove_pane(p)
+        for log_name in state.get("panes", []):
+            self.add_pane_with_name(log_name)
+        if "sizes" in state:
+            QTimer.singleShot(100, lambda: self.splitter.setSizes(state["sizes"]))

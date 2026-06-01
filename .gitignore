@@ -1,0 +1,96 @@
+# ── Python ──────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Distribution / packaging
+.eggs/
+*.egg-info/
+*.egg
+build/
+dist/
+develop-eggs/
+downloads/
+eggs/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.manifest
+*.spec
+MANIFEST
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+.pytest_cache/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+
+# ── Virtual environments ────────────────────────────────────────────
+venv/
+.venv/
+env/
+ENV/
+.python-version
+
+# ── Patch backups & tooling artifacts ───────────────────────────────
+*.bak_*
+*.py.bak_*
+*.orig
+*.rej
+
+# ── Dev-Center project metadata ─────────────────────────────────────
+# This is the Dev Center editing itself — keep the per-project state
+# out of version control. Strip these lines if you actually want to
+# track them.
+.dev_center/
+
+# ── Editor / IDE ────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ── Local config that shouldn't be shared ───────────────────────────
+*.local.json
+*.local.yaml
+local_*.py
+
+# ── Logs ────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# Dev-Center UI Assets (Downloaded / Auto-generated)
+src/dev_center/ui_qt/assets/monaco/
+src/dev_center/ui_qt/assets/monaco.html
+src/dev_center/ui_qt/assets/diff.html
+src/dev_center/ui_qt/assets/*.min.js
+src/dev_center/ui_qt/assets/*.min.css
+
+# --- dev-center patch backups (added by patches/04) ---
+# Per-file backups produced by patch scripts under patches/.
+# Each patch creates a .bak_NN copy of files it modifies, so a revert
+# is always available. These files are local-only and should not be
+# tracked in version control.
+*.bak_[0-9][0-9]
+
+# --- Patch scripts directory ---
+patches/
