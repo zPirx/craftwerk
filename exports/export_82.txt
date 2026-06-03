@@ -1,0 +1,1322 @@
+EXPORT ID: 82
+
+PROJECT TREE:
+dev-center/
+├── .dev_center/
+│   ├── context/
+│   │   ├── [1] [1] [1] Phase_2_Preset_Badge.json
+│   │   ├── [2] [2] [2] Phase_2_Folder_Match_Count_Delegate.json
+│   │   ├── a_continue_compaction.json
+│   │   ├── Codename_Rename_architect_autopilot.json
+│   │   ├── dev-center_src.json
+│   │   ├── Level2_Selective_Rollup.json
+│   │   ├── Phase_1_Legacy_Sweep.json
+│   │   ├── Phase_1_Persistence_and_Session_Store.json
+│   │   ├── Phase_2_Agent_Rename_Notice.json
+│   │   ├── Phase_2_Explorer_Delete_Bug.json
+│   │   ├── Phase_2_Service_Launcher_and_Identity.json
+│   │   ├── Phase_2_Workflow_and_Tasks.json
+│   │   ├── Phase_3_Synthesis_and_Roadmap.json
+│   │   ├── Phase_4_Undo_and_Diff_Deferral.json
+│   │   ├── Phase_A1_Compaction_Bar.json
+│   │   ├── Phase_A1_Compaction_Bar2.json
+│   │   ├── Phase_A_Compaction_Controls.json
+│   │   ├── Phase_B_Coverage_and_Nav.json
+│   │   ├── Phase_C1_FS_Commit_Diagnosis.json
+│   │   ├── Phase_C_FS_Stream_and_Context_Loading.json
+│   │   ├── scr_all.json
+│   │   ├── Session_Store_Core.json
+│   │   ├── Session_Store_Phase_2.json
+│   │   ├── UI_Qt.json
+│   │   └── Undo_Rollup.json
+│   ├── knowledge/
+│   │   └── FILE_REGISTER.md
+│   ├── logs/
+│   │   ├── chat_20260531_020330.md
+│   │   ├── compaction_20260530_102949.md
+│   │   ├── compaction_20260530_102956.md
+│   │   ├── compaction_20260530_103558.md
+│   │   ├── compaction_20260530_103603.md
+│   │   ├── compaction_20260530_110036.md
+│   │   ├── compaction_20260530_110038.md
+│   │   ├── compaction_20260530_121723.md
+│   │   ├── compaction_20260530_124052.md
+│   │   ├── compaction_20260530_124055.md
+│   │   ├── compaction_20260531_005754.md
+│   │   ├── compaction_20260531_020900.md
+│   │   ├── dev_center.log
+│   │   ├── refold_receipt_20260531_023428.json
+│   │   └── unfold_receipt_20260531_023112.json
+│   ├── scripts/
+│   │   └── .scratch_autorun.py
+│   ├── skills/
+│   │   └── theme-ui-color.md
+│   ├── agent_instructions.md
+│   ├── dev_center_settings.json
+│   ├── excludes.txt
+│   ├── metrics.json
+│   ├── rldeck_settings.json
+│   ├── services.json
+│   └── session_store.db.archived
+├── .ruff_cache/
+│   ├── 0.15.14/
+│   │   ├── 10919850134705529341
+│   │   ├── 1283496249868154814
+│   │   ├── 3885779733507443196
+│   │   ├── 6116232883164443487
+│   │   ├── 6374025767355198120
+│   │   └── 7929150849022924263
+│   ├── .gitignore
+│   └── CACHEDIR.TAG
+├── exports/
+│   ├── export_74.txt
+│   ├── export_77.txt
+│   ├── export_78.txt
+│   ├── export_79.txt
+│   ├── export_80.txt
+│   ├── export_81.txt
+│   └── export_82.txt
+├── patches/
+│   ├── 01_remove_dead_code.py
+│   ├── 02_unify_glob_matcher.py
+│   ├── 03_extract_monaco_templates.py
+│   ├── 04_workflow_housekeeping.py
+│   ├── 05_ruff_inventory.py
+│   ├── 06_ruff_safe_autofix.py
+│   ├── 07_finish_low_hanging.py
+│   ├── 08_preserve_selection_on_export.py
+│   ├── 09_split_components_foundation.py
+│   ├── 100_evict_backend.py
+│   ├── 101_finding_capture.py
+│   ├── 102_evict_context_tool.py
+│   ├── 103_inject_on_read.py
+│   ├── 104_workshop_shell.py
+│   ├── 104b_workshop_anchors.py
+│   ├── 105_loaded_files_helper.py
+│   ├── 106_active_files_panel.py
+│   ├── 107a_context_files_fix.py
+│   ├── 108_evict_counter_and_infobar.py
+│   ├── 109_export_collapsible_panel.py
+│   ├── 109_export_visibility_menu.py
+│   ├── 10_split_components_tree_panels.py
+│   ├── 110_preset_proxy_repaint.py
+│   ├── 111_reapply_checks_proxy_repaint.py
+│   ├── 112_debug_selection_trace.py
+│   ├── 113_watcher_skip_dev_center.py
+│   ├── 114_defer_reapply_checks.py
+│   ├── 116_extract_chat_render.py
+│   ├── 117_wire_chat_render.py
+│   ├── 118_restore_bridge_libs_scroll.py
+│   ├── 119_render_selfcheck_trace.py
+│   ├── 11_split_components_remaining.py
+│   ├── 121_compact_now_enable_gate.py
+│   ├── 122_presets_size_date_sort.py
+│   ├── 123_token_counter_post_manual_fold.py
+│   ├── 124_compact_btn_startup_margin.py
+│   ├── 125_active_files_fullpath_resizable.py
+│   ├── 126_compact_btn_muted_tooltip.py
+│   ├── 127_stage_or_load_file.py
+│   ├── 128_ctxfiles_actions_dblclick_widths.py
+│   ├── 129_ctxfiles_refresh.py
+│   ├── 130_ctxfiles_refresh_button.py
+│   ├── 131_persist_active_tab.py
+│   ├── 132_dev_center_project_flag.py
+│   ├── 133_ruff_ignore_intentional.py
+│   ├── 134_ensure_session_bootstrap.py
+│   ├── 135_rldeck_env_rename.py
+│   ├── 135b_test_env_rename.py
+│   ├── 136_read_chars_consolidation.py
+│   ├── 137_dead_code_sweep.py
+│   ├── 139_rename_autopilot_tool.py
+│   ├── 13a_split_shared_leaves.py
+│   ├── 13b_split_shared_coupled.py
+│   ├── 140_rename_architect_service.py
+│   ├── 141_rename_architect_settings_keys.py
+│   ├── 142_rename_instructions_file.py
+│   ├── 143_rename_instructions_in_docs.py
+│   ├── 145_level2_rollup.py
+│   ├── 146_agent_rollup.py
+│   ├── 147_l2_visual.py
+│   ├── 148_expand_during_stream.py
+│   ├── 149_migrate_legacy_settings.py
+│   ├── 14_extract_global_styles.py
+│   ├── 150_strip_rldeck_env_and_readcap.py
+│   ├── 151_strip_config_legacy.py
+│   ├── 152_strip_config_legacy_comments.py
+│   ├── 153_strip_rldeck_services.py
+│   ├── 154_rebrand_architect_to_agent.py
+│   ├── 155_rebrand_dock_label.py
+│   ├── 156_agent_identity.py
+│   ├── 157_mid_session_rename_notice.py
+│   ├── 158_explorer_delete.py
+│   ├── 159_explorer_duplicate.py
+│   ├── 15_extract_preset_loaders.py
+│   ├── 160_explorer_menu_pointer_scope.py
+│   ├── 161_explorer_menu_pointer_fix.py
+│   ├── 162_terminal_write_guard.py
+│   ├── 163_preset_file_count_badge.py
+│   ├── 164_max_read_chars_token_label.py
+│   ├── 165_explorer_select_results_and_excl_expand_fix.py
+│   ├── 166_none_button_orphan_count_fix.py
+│   ├── 16_extract_layout.py
+│   ├── 18_extract_agent_controller.py
+│   ├── 20_llm_readiness_and_onboard_input.py
+│   ├── 21_picker_ui_and_terminal.py
+│   ├── 22_llm_readiness_ui_sync.py
+│   ├── 23_true_http_probe.py
+│   ├── 24_editor_ui_polish.py
+│   ├── 25_filetree_live_refresh.py
+│   ├── 26_explorer_scripts_doubleclick.py
+│   ├── 27_session_store_schema.py
+│   ├── 28_commit_on_edit.py
+│   ├── 29_chat_persistence.py
+│   ├── 29b_restore_chat_view.py
+│   ├── 30a_message_hover_menu.py
+│   ├── 30b_pre_tokenizer.py
+│   ├── 31_preserve_preset_selection_on_export.py
+│   ├── 32_optional_preserve_selection_after_export.py
+│   ├── 32b_restore_selection_after_export.py
+│   ├── 33_restore_selection_after_export.py
+│   ├── 35_nondestructive_compaction.py
+│   ├── 36a_replay_fidelity.py
+│   ├── 38_terminal_rework.py
+│   ├── 39_terminal_polish.py
+│   ├── 40_cut_point_refinement.py
+│   ├── 41_container_instrumentation.py
+│   ├── 41a_sticky_headers.py
+│   ├── 41b_compaction_bar.py
+│   ├── 42_action_bar_settings_row.py
+│   ├── 46_replay_containers.py
+│   ├── 47_chat_ux_polish.py
+│   ├── 48_bridge_diag_and_reload.py
+│   ├── 49_channel_register_unconditional.py
+│   ├── 50_add_compaction_bridge_class.py
+│   ├── 51_export_from_store.py
+│   ├── 52_visual_expand_container.py
+│   ├── 53_model_a_standing_summaries.py
+│   ├── 54a_backfill_old_db.py
+│   ├── 54a_fix_guarded.py
+│   ├── 54a_fix_range_and_guard.py
+│   ├── 54a_summaries_table_migration.py
+│   ├── 56_token_visibility_and_trigger.py
+│   ├── 57_save_turns_summary_safe.py
+│   ├── 58_context_limits_from_server.py
+│   ├── 59_read_cap_sane_default.py
+│   ├── 60_visibility_and_copy.py
+│   ├── 61_think_expand_debug.py
+│   ├── 62_think_collapsed_at_creation.py
+│   ├── 63_auto_collapse.py
+│   ├── 64_auto_collapse_grey.py
+│   ├── 65_expand_row_redesign.py
+│   ├── 66_batch_toggle.py
+│   ├── 67_retroactive_markdown.py
+│   ├── 68_scope_menu.py
+│   ├── 69_terminal_send_autosend.py
+│   ├── 70_exec_autocopy.py
+│   ├── 71_autocopy_checkbox.py
+│   ├── 72_autocopy_persist_led.py
+│   ├── 73_restart_project_selector.py
+│   ├── 74_logpane_appconfig.py
+│   ├── 75_compaction_controls_core.py
+│   ├── 76_tokens_till_compaction_bar.py
+│   ├── 77_live_summarize_streaming.py
+│   ├── 78_idle_compaction_threaded.py
+│   ├── 79_manual_keep_tail.py
+│   ├── 80_batch_result_ceiling.py
+│   ├── 81_token_counter_consolidation.py
+│   ├── 83_code_bubble_font_size.py
+│   ├── 84_chat_font_var_tables.py
+│   ├── 85_live_chat_fonts_and_table_spin.py
+│   ├── 86_compaction_postfold_diag.py
+│   ├── 87_expand_trace.py
+│   ├── 88_fix_folded_expand_render.py
+│   ├── 89_apolish_sticky_footer_batch.py
+│   ├── 90_sticky_footer_optionA.py
+│   ├── 91_sticky_debug.py
+│   ├── 92_fix_sticky_parent.py
+│   ├── 93_coverage_map_supersede.py
+│   ├── 94_live_summary_and_md_toggle.py
+│   ├── 96_token_counter_diag.py
+│   ├── 97_unify_token_counter.py
+│   ├── 98_fold_redirect_tools_batch.py
+│   ├── 99_segmented_summaries.py
+│   ├── README_patches.md
+│   ├── repair_drop_legacy_compaction_chat_turns.py
+│   ├── repair_unfold_tail_172_210.py
+│   ├── ruff_inventory.md
+│   └── summary 1-26.md
+├── src/
+│   └── dev_center/
+│       ├── core/
+│       │   ├── prompts/
+│       │   │   ├── agent.md
+│       │   │   ├── ask.md
+│       │   │   ├── core.md
+│       │   │   ├── core.md.pre154.bak
+│       │   │   ├── plan.md
+│       │   │   └── review.md
+│       │   ├── skills/
+│       │   │   ├── onboard-knowledge.md
+│       │   │   ├── onboard-map.md
+│       │   │   ├── onboard-preflight.md
+│       │   │   ├── onboard-presets.md
+│       │   │   └── update-knowledge-base.md
+│       │   ├── __init__.py
+│       │   ├── agent_service.py
+│       │   ├── agent_types.py
+│       │   ├── ai_client.py
+│       │   ├── ai_client.py.pre152.bak
+│       │   ├── ai_client.py.pre154.bak
+│       │   ├── ai_client.py.pre156.bak
+│       │   ├── backup.py
+│       │   ├── builtin_hooks.py
+│       │   ├── command_screener.py
+│       │   ├── compaction.py
+│       │   ├── config.py
+│       │   ├── config.py.pre151.bak
+│       │   ├── config.py.pre152.bak
+│       │   ├── config.py.pre156.bak
+│       │   ├── file_tools.py
+│       │   ├── file_tools.py.pre150.bak
+│       │   ├── hook_loader.py
+│       │   ├── hooks.py
+│       │   ├── logger.py
+│       │   ├── logger.py.pre150.bak
+│       │   ├── processes.py.pre153.deleted
+│       │   ├── project_context.py
+│       │   ├── scanner.py
+│       │   ├── scanner.py.pre150.bak
+│       │   ├── session_store.py
+│       │   ├── session_store.py.pre150.bak
+│       │   ├── skills.py
+│       │   ├── skills.py.pre154.bak
+│       │   ├── tokenizer.py
+│       │   ├── tool_registry.py
+│       │   └── tool_registry.py.pre150.bak
+│       ├── ui_qt/
+│       │   ├── assets/
+│       │   │   ├── chat_render.js
+│       │   │   ├── github-dark.min.css
+│       │   │   ├── highlight.min.js
+│       │   │   ├── index.html
+│       │   │   ├── marked.min.js
+│       │   │   ├── monaco_diff.html.tpl
+│       │   │   ├── monaco_editor.html.tpl
+│       │   │   └── qwebchannel.js
+│       │   ├── components/
+│       │   │   ├── __init__.py
+│       │   │   ├── active_files.py
+│       │   │   ├── activity.py
+│       │   │   ├── approval.py
+│       │   │   ├── chat.py
+│       │   │   ├── chat.py.pre154.bak
+│       │   │   ├── context.py
+│       │   │   ├── context.py.pre163.bak
+│       │   │   ├── diff.py
+│       │   │   ├── explorer.py
+│       │   │   ├── explorer.py.pre158.bak
+│       │   │   ├── explorer.py.pre159.bak
+│       │   │   ├── explorer.py.pre160.bak
+│       │   │   ├── explorer.py.pre161.bak
+│       │   │   ├── export.py
+│       │   │   ├── favorites.py
+│       │   │   ├── file_tree.py
+│       │   │   ├── file_tree.py.pre166.bak
+│       │   │   ├── logs.py
+│       │   │   ├── monaco.py
+│       │   │   ├── panel_base.py
+│       │   │   ├── panel_base.py.pre165.bak
+│       │   │   ├── scripts.py
+│       │   │   ├── settings.py
+│       │   │   ├── settings.py.pre150.bak
+│       │   │   ├── settings.py.pre154.bak
+│       │   │   ├── settings.py.pre164.bak
+│       │   │   ├── status.py
+│       │   │   ├── status.py.pre153.bak
+│       │   │   ├── terminal.py
+│       │   │   ├── terminal.py.pre162.bak
+│       │   │   ├── workshop.py
+│       │   │   └── workspace.py
+│       │   ├── shared/
+│       │   │   ├── __init__.py
+│       │   │   ├── context.py
+│       │   │   ├── logs.py
+│       │   │   ├── patterns.py
+│       │   │   ├── processes.py
+│       │   │   ├── projects.py
+│       │   │   ├── projects.py.pre152.bak
+│       │   │   ├── projects.py.pre156.bak
+│       │   │   └── wheel_filter.py
+│       │   ├── __init__.py
+│       │   ├── agent_controller.py
+│       │   ├── agent_controller.py.pre150b.bak
+│       │   ├── agent_controller.py.pre157.bak
+│       │   ├── agent_thread.py
+│       │   ├── llm_process.py
+│       │   ├── main_window.py
+│       │   ├── main_window.py.pre150.bak
+│       │   ├── main_window.py.pre155.bak
+│       │   ├── main_window_layout.py
+│       │   ├── main_window_layout.py.pre154.bak
+│       │   ├── main_window_presets.py
+│       │   ├── main_window_styles.py
+│       │   ├── project_picker.py
+│       │   ├── project_picker.py.pre152.bak
+│       │   └── project_picker.py.pre156.bak
+│       ├── utils/
+│       │   ├── __init__.py
+│       │   ├── helpers.py
+│       │   └── theme.py
+│       ├── __init__.py
+│       ├── main.py
+│       └── main.py.pre152.bak
+├── export_test.py
+├── pyproject.toml
+├── read_first.md
+├── requirements.txt
+├── ruff_inventory.md
+├── run.py
+└── run.sh
+
+FILE: src/dev_center/ui_qt/components/file_tree.py
+================================================================================
+"""File-tree models and custom tree views.
+
+Extracted from components.py in patch 09. Holds:
+  - ShiftClickTreeView / ShiftClickTreeWidget (range-select on shift-click)
+  - FileTreeProxyModel (folders-above-files sorting)
+  - FileTreeModel (the explorer's data model)
+  - Native-icon helpers (cached QFileIconProvider)
+"""
+
+import os
+import re
+from datetime import datetime
+from pathlib import Path
+
+from PySide6.QtCore import (
+    Qt, QFileInfo, QSortFilterProxyModel, QModelIndex, Signal,
+)
+from PySide6.QtGui import QStandardItemModel, QStandardItem, QColor
+from PySide6.QtWidgets import (
+    QTreeView, QTreeWidget, QFileIconProvider,
+)
+
+from dev_center.core.scanner import scan_files
+from dev_center.ui_qt.shared import global_logs
+
+class ShiftClickTreeView(QTreeView):
+    """QTreeView with shift-click range select on checkable rows.
+
+    Behavior (matches every file manager / mail client / IDE):
+      - Plain click on a row → Qt's default behavior (toggles checkbox if
+        the click hit the checkbox, selects the row otherwise).
+      - Shift+click anywhere on a row → range-toggle from the last
+        clicked row (the "anchor") to this row. Every checkable row in
+        between gets set to the SAME state as the target's *current*
+        state would have flipped to under a plain click. This means
+        shift+clicking an unchecked row checks the whole range, and
+        shift+clicking a checked row unchecks the whole range.
+
+    The previous version tried to detect "click was on the checkbox
+    sub-rect" via Qt's QStyle internals. That was brittle and silently
+    failed across themes. This version doesn't care WHERE on the row
+    the click landed — if Shift is held, the whole visible range gets
+    toggled. Users expect this anyway.
+    """
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._anchor_index = None
+
+    def mousePressEvent(self, event):
+        from PySide6.QtCore import Qt as _Qt
+        index = self.indexAt(event.pos())
+        is_shift = bool(event.modifiers() & _Qt.KeyboardModifier.ShiftModifier)
+
+        if index.isValid() and is_shift and self._anchor_index is not None:
+            flags = self.model().flags(index)
+            if flags & _Qt.ItemFlag.ItemIsUserCheckable:
+                # Determine the target state by what a plain click on
+                # `index` would have produced.
+                current = self.model().data(index, _Qt.CheckStateRole)
+                target_state = (_Qt.CheckState.Unchecked
+                                if current == _Qt.CheckState.Checked
+                                else _Qt.CheckState.Checked)
+                self._bulk_set_between(self._anchor_index, index, target_state)
+                # Don't move the anchor on shift-click — keeps the range
+                # extensible. (Matches Windows Explorer behavior.)
+                event.accept()
+                return
+
+        # Plain click — let Qt do its thing, then update the anchor.
+        super().mousePressEvent(event)
+        if index.isValid():
+            self._anchor_index = index
+
+    def _bulk_set_between(self, anchor, target, state):
+        """Set every checkable visible row from anchor → target to `state`."""
+        from PySide6.QtCore import Qt as _Qt
+        ordered = []
+        def walk(parent_index):
+            rows = self.model().rowCount(parent_index)
+            for r in range(rows):
+                idx = self.model().index(r, 0, parent_index)
+                ordered.append(idx)
+                if self.isExpanded(idx):
+                    walk(idx)
+        # Root walk: use an invalid QModelIndex (rootIndex() is for sub-trees)
+        walk(QModelIndex())
+
+        def same(a, b):
+            return (a.row() == b.row() and a.parent() == b.parent())
+        try:
+            ai = next(i for i, x in enumerate(ordered) if same(x, anchor))
+            ti = next(i for i, x in enumerate(ordered) if same(x, target))
+        except StopIteration:
+            # Either anchor or target isn't currently visible (collapsed
+            # parent etc). Fall back to single toggle.
+            self.model().setData(target, state, _Qt.CheckStateRole)
+            return
+        lo, hi = sorted((ai, ti))
+        for idx in ordered[lo:hi+1]:
+            flags = self.model().flags(idx)
+            if flags & _Qt.ItemFlag.ItemIsUserCheckable:
+                self.model().setData(idx, state, _Qt.CheckStateRole)
+
+
+class ShiftClickTreeWidget(QTreeWidget):
+    """QTreeWidget twin of ShiftClickTreeView. Same UX: plain click does
+    Qt's default thing; shift+click anywhere on a checkable row range-
+    toggles every checkable row between the anchor and the target to a
+    single state (the opposite of what the target currently has).
+
+    Why a separate class: QTreeView + model uses QModelIndex; QTreeWidget
+    holds QTreeWidgetItem references and is walked via item APIs. The
+    two can be unified once the Diff Manager refactor lands and we
+    extract a shared base. For now this is the simplest correct fix."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._anchor_item = None
+
+    def mousePressEvent(self, event):
+        from PySide6.QtCore import Qt as _Qt
+        item = self.itemAt(event.pos())
+        is_shift = bool(event.modifiers() & _Qt.KeyboardModifier.ShiftModifier)
+
+        if item is not None and is_shift and self._anchor_item is not None:
+            flags = item.flags()
+            if flags & _Qt.ItemFlag.ItemIsUserCheckable:
+                current = item.checkState(0)
+                target_state = (_Qt.CheckState.Unchecked
+                                if current == _Qt.CheckState.Checked
+                                else _Qt.CheckState.Checked)
+                self._bulk_set_between(self._anchor_item, item, target_state)
+                # Keep the anchor where it is — same as ShiftClickTreeView.
+                event.accept()
+                return
+
+        super().mousePressEvent(event)
+        if item is not None:
+            self._anchor_item = item
+
+    def _bulk_set_between(self, anchor, target, state):
+        from PySide6.QtCore import Qt as _Qt
+        # Build the flat visible-order list of items, honoring expansion.
+        ordered = []
+        def walk(parent):
+            n = parent.childCount() if parent is not self else self.topLevelItemCount()
+            for i in range(n):
+                ch = parent.child(i) if parent is not self else self.topLevelItem(i)
+                ordered.append(ch)
+                if ch.isExpanded():
+                    walk(ch)
+        walk(self)
+
+        try:
+            ai = ordered.index(anchor)
+            ti = ordered.index(target)
+        except ValueError:
+            # Anchor or target collapsed away; fall back to single toggle.
+            if target.flags() & _Qt.ItemFlag.ItemIsUserCheckable:
+                target.setCheckState(0, state)
+            return
+        lo, hi = sorted((ai, ti))
+        for it in ordered[lo:hi+1]:
+            if it.flags() & _Qt.ItemFlag.ItemIsUserCheckable:
+                it.setCheckState(0, state)
+
+
+class FileTreeProxyModel(QSortFilterProxyModel):
+    def lessThan(self, left, right):
+        # Always fetch metadata from Column 0, regardless of which column is being sorted
+        idx_left = left.sibling(left.row(), 0)
+        idx_right = right.sibling(right.row(), 0)
+
+        l_is_dir = self.sourceModel().data(idx_left, Qt.UserRole + 1) == "dir"
+        r_is_dir = self.sourceModel().data(idx_right, Qt.UserRole + 1) == "dir"
+
+        # 1. Always put folders above files
+        if l_is_dir != r_is_dir:
+            return l_is_dir if self.sortOrder() == Qt.SortOrder.AscendingOrder else r_is_dir
+
+        # 2. Sort by name
+        if self.sortColumn() == 0:
+            l_name = self.sourceModel().data(idx_left, Qt.DisplayRole) or ""
+            r_name = self.sourceModel().data(idx_right, Qt.DisplayRole) or ""
+            # Strip out file counts like " (3)" so alphabetizing isn't broken
+            l_str = re.sub(r' \(\d+\)$', '', str(l_name)).lower()
+            r_str = re.sub(r' \(\d+\)$', '', str(r_name)).lower()
+            return l_str < r_str
+
+        return super().lessThan(left, right)
+
+
+_ICON_PROVIDER = None
+
+
+def _icon_for_path(path):
+    """Return the OS-themed icon for a given file or directory path,
+    via QFileIconProvider (the same machinery QFileSystemModel uses
+    natively). Cached at module level."""
+    global _ICON_PROVIDER
+    if _ICON_PROVIDER is None:
+        _ICON_PROVIDER = QFileIconProvider()
+    return _ICON_PROVIDER.icon(QFileInfo(str(path)))
+
+
+def _icon_for_kind(kind):
+    """Return a generic fallback icon when no real path is available.
+    kind is 'file' or 'folder'."""
+    global _ICON_PROVIDER
+    if _ICON_PROVIDER is None:
+        _ICON_PROVIDER = QFileIconProvider()
+    if kind == "folder":
+        return _ICON_PROVIDER.icon(QFileIconProvider.IconType.Folder)
+    return _ICON_PROVIDER.icon(QFileIconProvider.IconType.File)
+
+
+class FileTreeModel(QStandardItemModel):
+    selectionChanged = Signal(int)
+    modelLoaded = Signal()
+    def __init__(self, project_path, parent=None):
+        super().__init__(0, 4, parent)
+        self.project_path = Path(project_path)
+        self.setHorizontalHeaderLabels(["Name", "Size", "Type", "Date Modified"])
+        self._is_updating = False
+        self.show_icons = True   # toggled by Settings → show_explorer_icons
+        self.itemChanged.connect(self.on_item_changed)
+
+    def load(self, apply_excludes=True):
+        try:
+            import traceback as _tb
+            from dev_center.ui_qt.shared import global_logs as _gl
+            _stk = "".join(_tb.format_stack(limit=4)[:-1]).strip().replace(chr(10), " <- ")
+            _gl.trace("System Log",
+                f"[SEL-TRACE] FileTreeModel.load (WIPE) rows={self.rowCount()} "
+                f"caller={_stk[-300:]}")
+        except Exception:
+            pass
+        # FIX: Do not use self.clear() as it destroys columns and resets QTreeView visibility.
+        self.removeRows(0, self.rowCount())
+        if self.columnCount() == 0:
+            self.setHorizontalHeaderLabels(["Name", "Size", "Type", "Date Modified"])
+        try:
+            old_cwd = os.getcwd(); os.chdir(self.project_path)
+            files = scan_files(apply_excludes=apply_excludes)
+            os.chdir(old_cwd)
+        except Exception as e:
+            global_logs.append("System Log", f"[ERROR] Scan failed: {e}")
+            files = []
+        root_node = self.invisibleRootItem()
+        dir_nodes = {"": root_node}
+
+        for f in files:
+            parts = f.parts
+            current_path = ""
+            parent_node = root_node
+            for part in parts[:-1]:
+                new_path = f"{current_path}/{part}" if current_path else part
+                if new_path not in dir_nodes:
+                    d_item = QStandardItem(part)
+                    d_item.setCheckable(True)
+                    d_item.setData(str(new_path), Qt.UserRole)
+                    d_item.setData("dir", Qt.UserRole + 1)
+                    if self.show_icons:
+                        d_item.setIcon(_icon_for_path(self.project_path / new_path))
+                    base_color = "#6e7681" if part.startswith('.') else "#d4d4d4"
+                    d_item.setForeground(QColor(base_color))
+                    fnt = d_item.font(); fnt.setBold(True); d_item.setFont(fnt)
+                    d_date = ""
+                    dir_path = self.project_path / new_path
+                    if dir_path.exists():
+                        d_date = datetime.fromtimestamp(dir_path.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+                    parent_node.appendRow([d_item, QStandardItem(""), QStandardItem("Folder"), QStandardItem(d_date)])
+                    dir_nodes[new_path] = d_item
+                parent_node = dir_nodes[new_path]
+                current_path = new_path
+
+            f_item = QStandardItem(parts[-1])
+            f_item.setCheckable(True)
+            f_item.setData(str(f), Qt.UserRole)
+            f_item.setData("file", Qt.UserRole + 1)
+            if self.show_icons:
+                f_item.setIcon(_icon_for_path(self.project_path / f))
+            base_color = "#6e7681" if parts[-1].startswith('.') else "#d4d4d4"
+            f_item.setForeground(QColor(base_color))
+
+            full_path = self.project_path / f
+            size_str = ""; date_str = ""
+            if full_path.exists():
+                stat = full_path.stat()
+                size = stat.st_size
+                for unit in ['B', 'KB', 'MB', 'GB']:
+                    if size < 1024:
+                        size_str = f"{size:.1f} {unit}"
+                        break
+                    size /= 1024
+                date_str = datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M")
+
+            type_str = f.suffix if f.suffix else "File"
+            parent_node.appendRow([f_item, QStandardItem(size_str), QStandardItem(type_str), QStandardItem(date_str)])
+        self.modelLoaded.emit()
+
+    def on_item_changed(self, item):
+        if self._is_updating: return
+        if item.column() != 0: return
+
+        # Handle Inline Rename
+        old_path_str = item.data(Qt.UserRole)
+        if old_path_str:
+            import re
+            old_base_name = old_path_str.split("/")[-1]
+            new_text = item.text()
+            new_base_name = re.sub(r' \(\d+\)$', '', new_text)
+
+            if new_base_name != old_base_name and new_base_name != "":
+                old_path = self.project_path / old_path_str
+                new_path = old_path.parent / new_base_name
+                if old_path.exists() and not new_path.exists():
+                    try:
+                        old_path.rename(new_path)
+                        from PySide6.QtCore import QTimer
+                        QTimer.singleShot(10, self.load)
+                        return
+                    except Exception as e:
+                        from dev_center.ui_qt.shared import global_logs
+                        global_logs.append("System Log", f"[ERROR] Rename failed: {e}")
+
+                self._is_updating = True
+                item.setText(old_base_name)
+                self._is_updating = False
+                return
+
+        self._is_updating = True
+        state = item.checkState()
+
+        base_name = item.data(Qt.UserRole).split("/")[-1] if item.data(Qt.UserRole) else item.text()
+        base_name = re.sub(r' \(\d+\)$', '', base_name)
+        base_color = "#6e7681" if base_name.startswith('.') else "#d4d4d4"
+
+        if item.data(Qt.UserRole + 1) == "file":
+            color = "#79c0ff" if state == Qt.CheckState.Checked else base_color
+            item.setForeground(QColor(color))
+        else:
+            self._set_children_state(item, state)
+            color = "#79c0ff" if state == Qt.CheckState.Checked else base_color
+            item.setForeground(QColor(color))
+            sel_count = self._count_checked_files(item)
+            item.setText(f"{base_name} ({sel_count})" if sel_count > 0 else base_name)
+
+        self._update_parents_upward(item)
+        self._is_updating = False
+        self.selectionChanged.emit(self.get_selected_count())
+
+    def _set_children_state(self, parent_item, state):
+        for i in range(parent_item.rowCount()):
+            child = parent_item.child(i, 0)
+            if child:
+                child.setCheckState(state)
+                if state == Qt.CheckState.Checked: child.setForeground(QColor("#79c0ff"))
+                elif state == Qt.CheckState.PartiallyChecked: child.setForeground(QColor("#d29922"))
+                else:
+                    base_name = child.data(Qt.UserRole).split("/")[-1] if child.data(Qt.UserRole) else child.text()
+                    base_name = re.sub(r' \(\d+\)$', '', base_name)
+                    base_color = "#6e7681" if base_name.startswith('.') else "#d4d4d4"
+                    child.setForeground(QColor(base_color))
+                if child.data(Qt.UserRole + 1) == "dir":
+                    self._set_children_state(child, state)
+                    _bn = child.data(Qt.UserRole).split("/")[-1] if child.data(Qt.UserRole) else child.text()
+                    _bn = re.sub(r' \(\d+\)$', '', _bn)
+                    _sc = self._count_checked_files(child)
+                    child.setText(f"{_bn} ({_sc})" if _sc > 0 else _bn)
+
+    def _update_parents_upward(self, item):
+        parent = item.parent()
+        if not parent: return
+        total = parent.rowCount(); checked = 0; partial = 0
+        for i in range(total):
+            c_state = parent.child(i, 0).checkState()
+            if c_state == Qt.CheckState.Checked: checked += 1
+            elif c_state == Qt.CheckState.PartiallyChecked: partial += 1
+
+        base_name = parent.data(Qt.UserRole).split("/")[-1] if parent.data(Qt.UserRole) else parent.text()
+        base_name = re.sub(r' \(\d+\)$', '', base_name)
+        base_color = "#6e7681" if base_name.startswith('.') else "#d4d4d4"
+
+        if checked == total and total > 0: state = Qt.CheckState.Checked; color = QColor("#79c0ff")
+        elif checked > 0 or partial > 0: state = Qt.CheckState.PartiallyChecked; color = QColor("#d29922")
+        else: state = Qt.CheckState.Unchecked; color = QColor(base_color)
+
+        parent.setCheckState(state)
+        sel_count = self._count_checked_files(parent)
+        parent.setText(f"{base_name} ({sel_count})" if sel_count > 0 else base_name)
+        parent.setForeground(color)
+        self._update_parents_upward(parent)
+
+    def _count_checked_files(self, parent_item):
+        count = 0
+        for i in range(parent_item.rowCount()):
+            child = parent_item.child(i, 0)
+            if child.data(Qt.UserRole + 1) == "file" and child.checkState() == Qt.CheckState.Checked: count += 1
+            elif child.data(Qt.UserRole + 1) == "dir": count += self._count_checked_files(child)
+        return count
+
+    def get_selected_files(self):
+        selected = []
+        def traverse(parent_item):
+            for i in range(parent_item.rowCount()):
+                child = parent_item.child(i, 0)
+                if child.data(Qt.UserRole + 1) == "file" and child.checkState() == Qt.CheckState.Checked: selected.append(child.data(Qt.UserRole))
+                elif child.data(Qt.UserRole + 1) == "dir": traverse(child)
+        traverse(self.invisibleRootItem())
+        return selected
+
+    def get_selected_count(self): return len(self.get_selected_files())
+
+    def select_all(self, state=Qt.CheckState.Checked):
+        self._is_updating = True
+        self._set_children_state(self.invisibleRootItem(), state)
+        for i in range(self.invisibleRootItem().rowCount()):
+            self._update_parents_upward(self.invisibleRootItem().child(i, 0))
+        self._is_updating = False
+        self.selectionChanged.emit(self.get_selected_count())
+
+    def set_selected_by_paths(self, paths):  # patch33
+        """Check exactly the file items whose stored path (Qt.UserRole) is in
+        `paths`; uncheck the rest. Recomputes folder tri-state + colours,
+        mirroring select_all. This restores the DATA; the export restore path
+        also drives the proxy via setData so the VIEW repaints (see export.py).
+        """
+        wanted = {str(p) for p in (paths or [])}
+        self._is_updating = True
+
+        def walk(parent_item):
+            for i in range(parent_item.rowCount()):
+                child = parent_item.child(i, 0)
+                if child is None:
+                    continue
+                kind = child.data(Qt.UserRole + 1)
+                if kind == "file":
+                    is_on = child.data(Qt.UserRole) in wanted
+                    child.setCheckState(
+                        Qt.CheckState.Checked if is_on else Qt.CheckState.Unchecked)
+                    base_name = (child.data(Qt.UserRole).split("/")[-1]
+                                 if child.data(Qt.UserRole) else child.text())
+                    base_name = re.sub(r' \(\d+\)$', '', base_name)
+                    base_color = "#6e7681" if base_name.startswith('.') else "#d4d4d4"
+                    child.setForeground(
+                        QColor("#79c0ff") if is_on else QColor(base_color))
+                elif kind == "dir":
+                    walk(child)
+
+        walk(self.invisibleRootItem())
+        for i in range(self.invisibleRootItem().rowCount()):
+            self._update_parents_upward(self.invisibleRootItem().child(i, 0))
+        self._is_updating = False
+        self.selectionChanged.emit(self.get_selected_count())
+
+
+FILE: src/dev_center/ui_qt/components/panel_base.py
+================================================================================
+"""Base classes for file/tree panels.
+
+Extracted from components.py in patch 09. Holds:
+  - BaseTreePanel — shared UI shell (search bar, toolbar, footer)
+  - FileTreePanelBase — adds physical file-tree data layer + watcher
+
+Concrete panels (ExplorerPanel, ScriptsPanel, ContextPanel, etc.)
+still live in __init__.py for now; they'll move out in patches 10–11.
+"""
+
+import base64
+from pathlib import Path
+
+from PySide6.QtCore import (
+    Qt, QTimer, QFileSystemWatcher, QByteArray,
+)
+from PySide6.QtGui import QAction, QCursor
+from PySide6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout,
+    QLineEdit, QPushButton, QMenu, QLabel,
+    QAbstractItemView, QSizePolicy,
+)
+
+from dev_center.ui_qt.shared import global_logs
+from .file_tree import (
+    FileTreeModel, FileTreeProxyModel,
+    ShiftClickTreeView,
+)
+
+class BaseTreePanel(QWidget):
+    """Unified UI Shell for Tree Panels (Search, Toolbars, Layout, Header State)"""
+    def __init__(self, app_config, panel_id):
+        super().__init__()
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.app_config = app_config
+        self.panel_id = panel_id
+        self._init_done = False
+
+        self.main_layout = QVBoxLayout(self)
+        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.setSpacing(0)
+
+        self.search_bar = QLineEdit()
+        self.search_bar.setPlaceholderText(f"🔍 Search {panel_id}...")
+        self.search_bar.setStyleSheet("background: #1e1e1e; color: #d4d4d4; border: 1px solid #2d2d2d; border-radius: 3px; padding: 4px; margin: 5px;")
+        self.lbl_search_count = QLabel("")
+        self.lbl_search_count.setStyleSheet("color: #6e7681; font-size: 10px; padding: 0 4px; margin: 5px 0;")
+        self.btn_sel_results = QPushButton("select\nresults")
+        self.btn_sel_results.setToolTip("Check all files matching the active search filter")
+        self.btn_sel_results.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_sel_results.setStyleSheet("QPushButton { background: #1e1e1e; color: #6e7681; font-size: 10px; border: 1px solid #2d2d2d; border-radius: 3px; padding: 2px 6px; margin: 5px 5px 5px 0; } QPushButton:hover { color: #79c0ff; }")
+        self.btn_sel_results.clicked.connect(self._select_visible_results)
+        _search_row = QHBoxLayout(); _search_row.setContentsMargins(0, 0, 0, 0); _search_row.setSpacing(0)
+        _search_row.addWidget(self.search_bar); _search_row.addWidget(self.lbl_search_count); _search_row.addWidget(self.btn_sel_results)
+        _search_w = QWidget(); _search_w.setLayout(_search_row)
+        self.main_layout.addWidget(_search_w)
+
+        row1_widget = QWidget()
+        row1 = QHBoxLayout(row1_widget)
+        row1.setContentsMargins(5, 0, 5, 5)
+        link_style = "QPushButton { background: transparent; color: #6e7681; font-size: 11px; text-align: left; font-weight: normal; border: none; } QPushButton:hover { color: #79c0ff; text-decoration: none; }"
+
+        self.btn_sel_all = QPushButton("all"); self.btn_sel_all.setStyleSheet(link_style)
+        self.btn_clear = QPushButton("none"); self.btn_clear.setStyleSheet(link_style)
+        self.btn_exp_sel = QPushButton("exp. selected"); self.btn_exp_sel.setStyleSheet(link_style)
+        self.btn_expand = QPushButton("expand"); self.btn_expand.setStyleSheet(link_style)
+        self.btn_collapse = QPushButton("collapse"); self.btn_collapse.setStyleSheet(link_style)
+        self.btn_cols = QPushButton("▦ cols"); self.btn_cols.setStyleSheet(link_style)
+        self.btn_cols.setToolTip("Toggle visible columns")
+        self.btn_cols.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        self.btn_excl = QPushButton("excl. [on]")
+        self.btn_excl.setStyleSheet(link_style)
+        self.btn_excl.setToolTip("Toggle excluded files visibility")
+        self.btn_excl.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        for b in [self.btn_sel_all, self.btn_clear, self.btn_exp_sel, self.btn_expand, self.btn_collapse, self.btn_cols, self.btn_excl]:
+            row1.addWidget(b)
+        row1.addStretch()
+        self.main_layout.addWidget(row1_widget)
+
+        self.tree_container = QVBoxLayout()
+        self.tree_container.setContentsMargins(0,0,0,0)
+        self.main_layout.addLayout(self.tree_container, 1)
+
+        self.f_ftr = QWidget()
+        self.f_ftr.setStyleSheet("background: #1a1a1a;")
+        self.f_ftr_layout = QHBoxLayout(self.f_ftr)
+        self.f_ftr_layout.setContentsMargins(6, 4, 6, 6)
+        self.f_ftr_layout.setSpacing(6)
+        self.main_layout.addWidget(self.f_ftr)
+
+        self.search_timer = QTimer(self)
+        self.search_timer.setSingleShot(True)
+        delay = self.app_config.settings.get("search_delay_ms", 300) if self.app_config else 300
+        self.search_bar.textChanged.connect(lambda t: self.search_timer.start(delay))
+        self.search_timer.timeout.connect(self._execute_search)
+
+        self.btn_cols.clicked.connect(self._toggle_header)
+        self.btn_excl.clicked.connect(self._toggle_excludes)
+
+    def set_tree_widget(self, widget):
+        self.tree_view = widget
+        self.tree_container.addWidget(widget)
+
+    def create_action_btn(self, text, color, hover_color):
+        btn = QPushButton(text)
+        btn.setStyleSheet(f"QPushButton {{ background: transparent; color: {color}; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {hover_color}; }}")
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.f_ftr_layout.addWidget(btn)
+        return btn
+
+    def _toggle_header(self):
+        if not hasattr(self, 'tree_view'): return
+        hidden = not self.tree_view.header().isHidden()
+        self.tree_view.setHeaderHidden(hidden)
+        if self.app_config:
+            self.app_config.settings[f"{self.panel_id}_header_hidden"] = hidden
+            self.app_config.save()
+
+    def _persist_header(self, *_):
+        if not getattr(self, "_init_done", False) or not self.app_config: return
+        raw = self.tree_view.header().saveState().data()
+        self.app_config.settings[f"{self.panel_id}_header_state"] = base64.b64encode(raw).decode("utf-8")
+        self.app_config.save()
+
+    def restore_header_state(self):
+        if not self.app_config: return
+        state = self.app_config.settings.get(f"{self.panel_id}_header_state")
+        if state:
+            try:
+                self.tree_view.header().restoreState(QByteArray.fromBase64(state.encode("utf-8")))
+            except Exception: pass
+        hidden = self.app_config.settings.get(f"{self.panel_id}_header_hidden", True)
+        self.tree_view.setHeaderHidden(bool(hidden))
+
+    def _execute_search(self): pass
+    def _toggle_excludes(self): pass
+    def _select_visible_results(self, *_): pass
+
+
+class FileTreePanelBase(BaseTreePanel):
+    """Data Layer for Panels reading physical files (Explorer & Scripts)"""
+    def __init__(self, project_path, app_config, panel_id, apply_excludes):
+        super().__init__(app_config, panel_id)
+        self.project_path = Path(project_path)
+        self.apply_excludes = apply_excludes
+
+        self.file_model = FileTreeModel(self.project_path)
+        self.proxy_model = FileTreeProxyModel()
+        self.proxy_model.setSourceModel(self.file_model)
+        self.proxy_model.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self.proxy_model.setFilterKeyColumn(0)
+        self.proxy_model.setRecursiveFilteringEnabled(True)
+        self.proxy_model.setDynamicSortFilter(True)
+
+        tree = ShiftClickTreeView()
+        tree.setModel(self.proxy_model)
+        tree.setStyleSheet("QTreeView { background-color: #1e1e1e; border: none; color: #d4d4d4; } QTreeView::item { padding: 2px; } QTreeView::item:hover { background-color: #2d2d2d; } QHeaderView::section { background-color: #141414; color: #8b949e; border: none; border-right: 1px solid #2d2d2d; border-bottom: 1px solid #2d2d2d; padding: 4px; }")
+        tree.setEditTriggers(QAbstractItemView.EditTrigger.SelectedClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
+        tree.setSortingEnabled(True)
+        tree.sortByColumn(0, Qt.SortOrder.AscendingOrder)
+        self.set_tree_widget(tree)
+
+        self.btn_sel_all.clicked.connect(lambda: self.file_model.select_all(Qt.CheckState.Checked))
+        self.btn_clear.clicked.connect(lambda: self.file_model.select_all(Qt.CheckState.Unchecked))
+        self.btn_expand.clicked.connect(self.tree_view.expandAll)
+        self.btn_collapse.clicked.connect(self.tree_view.collapseAll)
+        self.btn_exp_sel.clicked.connect(self._expand_selected)
+
+        self.tree_view.header().setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tree_view.header().customContextMenuRequested.connect(self._show_header_menu)
+        self.tree_view.header().sectionResized.connect(self._persist_header)
+
+        self.file_model.modelLoaded.connect(self._on_model_loaded)
+        self._load_tree()
+        self._init_done = True
+        self.restore_header_state()
+        self._install_watcher()
+
+    def _load_tree(self):
+        import os
+        old_cwd = os.getcwd()
+        try:
+            os.chdir(self.project_path)
+            self.file_model.load(apply_excludes=self.apply_excludes)
+            self.proxy_model.sort(0, Qt.SortOrder.AscendingOrder)
+        finally:
+            os.chdir(old_cwd)
+
+    def _on_model_loaded(self):
+        if getattr(self, "_init_done", False):
+            self.restore_header_state()
+            self.tree_view.sortByColumn(0, Qt.SortOrder.AscendingOrder)
+
+    def _install_watcher(self):
+        self._watcher = QFileSystemWatcher(self)
+        self._refresh_watcher_paths()
+        self._watcher.directoryChanged.connect(self._on_fs_change)
+
+    def _refresh_watcher_paths(self):
+        if not hasattr(self, "_watcher"): return
+        old_dirs = self._watcher.directories()
+        if old_dirs: self._watcher.removePaths(old_dirs)
+        skip_parts = {".git", "node_modules", "__pycache__"}
+        paths = [str(self.project_path)]
+        for d in self.project_path.rglob("*"):
+            if d.is_dir() and not (set(d.parts) & skip_parts):
+                paths.append(str(d))
+        if paths: self._watcher.addPaths(paths)
+
+    def _on_fs_change(self, path):
+        from PySide6.QtCore import QTimer
+        if not hasattr(self, "_fs_debounce"):
+            self._fs_debounce = QTimer(self)
+            self._fs_debounce.setSingleShot(True)
+            self._fs_debounce.timeout.connect(self._do_fs_refresh)
+        self._fs_debounce.start(250)
+
+    def _do_fs_refresh(self):
+        from PySide6.QtCore import Qt
+        try:
+            checked_paths = set(self.file_model.get_selected_files())
+        except Exception:
+            checked_paths = set()
+        try:
+            import traceback as _tb
+            from dev_center.ui_qt.shared import global_logs as _gl
+            _stk = "".join(_tb.format_stack(limit=4)[:-1]).strip().replace(chr(10), " <- ")
+            _gl.trace("System Log",
+                f"[SEL-TRACE] _do_fs_refresh snapshot_n={len(checked_paths)} "
+                f"caller={_stk[-300:]}")
+        except Exception:
+            pass
+
+        expanded_paths = set()
+        if hasattr(self, 'tree_view'):
+            def save_exp(idx):
+                if self.tree_view.isExpanded(idx):
+                    expanded_paths.add(self.proxy_model.data(idx, Qt.UserRole))
+                for i in range(self.proxy_model.rowCount(idx)):
+                    save_exp(self.proxy_model.index(i, 0, idx))
+            root_idx = self.proxy_model.index(0, 0)
+            if root_idx.isValid():
+                save_exp(root_idx.parent())
+
+        self._load_tree()
+        self._refresh_watcher_paths()
+
+        try:
+            ctx = self.window().project_context
+            if hasattr(ctx, "_cache_built_at"): ctx._cache_built_at = 0.0
+        except Exception: pass
+
+        # patch114 DEBUG: proxy row count at the SYNC point (right after the
+        # rebuild). If this is 0/stale while the deferred count below is full,
+        # the proxy-not-yet-mapped race is confirmed as the paint killer.
+        try:
+            from dev_center.ui_qt.shared import global_logs as _gl114
+            _sync_rows = self.proxy_model.rowCount(self.proxy_model.index(0, 0).parent())
+            _gl114.trace("System Log",
+                f"[SEL-TRACE] sync-after-load proxy_top_rows={_sync_rows} "
+                f"(deferring re-check to next event-loop turn)")
+        except Exception:
+            pass
+
+        # patch114: defer the re-check + expand-restore by one event-loop turn
+        # so the proxy has re-mapped/re-sorted to the rebuilt source rows before
+        # the proxy setData repaint runs. The synchronous re-check raced the
+        # rebuild (marks flashed then vanished). singleShot(0) is the settle.
+        from PySide6.QtCore import QTimer as _QTimer114
+
+        def _deferred_restore():
+            try:
+                from dev_center.ui_qt.shared import global_logs as _gl114d
+                _def_rows = self.proxy_model.rowCount(self.proxy_model.index(0, 0).parent())
+                _gl114d.trace("System Log",
+                    f"[SEL-TRACE] deferred re-check proxy_top_rows={_def_rows} "
+                    f"checked_n={len(checked_paths)}")
+            except Exception:
+                pass
+            if checked_paths:
+                self._reapply_checks(checked_paths)
+            if hasattr(self, 'tree_view'):
+                def restore_exp(idx):
+                    if self.proxy_model.data(idx, Qt.UserRole) in expanded_paths:
+                        self.tree_view.expand(idx)
+                    for i in range(self.proxy_model.rowCount(idx)):
+                        restore_exp(self.proxy_model.index(i, 0, idx))
+                root_idx = self.proxy_model.index(0, 0)
+                if root_idx.isValid():
+                    restore_exp(root_idx.parent())
+
+        _QTimer114.singleShot(0, _deferred_restore)
+
+    def _reapply_checks(self, checked_paths):
+        try:
+            import traceback as _tb
+            from dev_center.ui_qt.shared import global_logs as _gl
+            _stk = "".join(_tb.format_stack(limit=4)[:-1]).strip().replace(chr(10), " <- ")
+            _gl.trace("System Log",
+                f"[SEL-TRACE] _reapply_checks n={len(checked_paths or [])} "
+                f"caller={_stk[-300:]}")
+        except Exception:
+            pass
+        """Walk the freshly-loaded model and re-check every file whose
+        relative path is in `checked_paths`. Folder tri-states are
+        recomputed automatically via _update_parents_upward inside the
+        model. Files that no longer exist are silently skipped."""
+        from PySide6.QtCore import Qt as _Qt
+        self.file_model._is_updating = True
+        try:
+            def walk(node):
+                for i in range(node.rowCount()):
+                    child = node.child(i, 0)
+                    if child.data(_Qt.UserRole + 1) == "file":
+                        if child.data(_Qt.UserRole) in checked_paths:
+                            child.setCheckState(_Qt.CheckState.Checked)
+                    elif child.data(_Qt.UserRole + 1) == "dir":
+                        walk(child)
+            walk(self.file_model.invisibleRootItem())
+        finally:
+            self.file_model._is_updating = False
+
+        # Recompute folder tri-states and emit a single change signal,
+        # mirroring the bottom of FileTreeModel.select_all().
+        self.file_model._is_updating = True
+        try:
+            root = self.file_model.invisibleRootItem()
+            for i in range(root.rowCount()):
+                top = root.child(i, 0)
+                self.file_model._update_parents_upward(top)
+            # patch115: release the suppression flag BEFORE the proxy
+            # repaint below. proxy.setData(CheckStateRole) routes to the
+            # source setCheckState -> on_item_changed, which PAINTS the
+            # checkbox glyph and early-returns while _is_updating is True.
+            # Suppressed here = data set ('(N)' count correct) but glyph
+            # never repainted (blank checkbox). Reset now so it paints.
+            self.file_model._is_updating = False
+            # patch111: REPAINT pass. The source-side setCheckState above (under
+            # _is_updating) updates data + tri-state but does NOT repaint the
+            # proxy view (guardrail §8). Re-drive the checked leaves through the
+            # PROXY via setData(CheckStateRole) — the user-click path — so the
+            # view paints the marks and folder tri-state shows. Best-effort;
+            # never raises into the reload path.
+            try:
+                from PySide6.QtCore import QModelIndex as _QMI
+                proxy = getattr(self, "proxy_model", None)
+                if proxy is not None and checked_paths:
+                    def _repaint(parent):
+                        for r in range(proxy.rowCount(parent)):
+                            ix = proxy.index(r, 0, parent)
+                            if proxy.data(ix, _Qt.UserRole + 1) == "file":
+                                if proxy.data(ix, _Qt.UserRole) in checked_paths:
+                                    proxy.setData(ix, _Qt.CheckState.Checked,
+                                                  _Qt.CheckStateRole)
+                            _repaint(ix)
+                    _repaint(_QMI())
+            except Exception as _e:
+                try:
+                    from dev_center.ui_qt.shared import global_logs as _gl
+                    _gl.append("System Log",
+                        f"[EXPLORER] _reapply_checks proxy repaint failed: {_e}")
+                except Exception:
+                    pass
+        finally:
+            self.file_model._is_updating = False
+        self.file_model.selectionChanged.emit(
+            self.file_model.get_selected_count())
+
+    def _toggle_excludes(self):
+        from PySide6.QtCore import Qt
+
+        expanded_paths = set()
+        if hasattr(self, 'tree_view'):
+            def save_exp(idx):
+                if self.tree_view.isExpanded(idx):
+                    expanded_paths.add(self.proxy_model.data(idx, Qt.UserRole))
+                for i in range(self.proxy_model.rowCount(idx)):
+                    save_exp(self.proxy_model.index(i, 0, idx))
+            root_idx = self.proxy_model.index(0, 0)
+            if root_idx.isValid():
+                save_exp(root_idx.parent())
+
+        self.apply_excludes = not self.apply_excludes
+        global_logs.append("System Log", f"[EXCLUDES] Visibility toggled. Filter active: {self.apply_excludes}")
+        self.btn_excl.setText("excl. [on]" if self.apply_excludes else "excl. [off]")
+        self.btn_excl.setStyleSheet(
+            "QPushButton { background: transparent; color: #6e7681; font-size: 11px; text-align: left; font-weight: normal; border: none; } QPushButton:hover { color: #79c0ff; text-decoration: none; }"
+            if self.apply_excludes else
+            "QPushButton { background: transparent; color: #d29922; font-size: 11px; text-align: left; font-weight: bold; border: none; } QPushButton:hover { color: #f0a93b; text-decoration: none; }"
+        )
+        self._load_tree()
+
+        from PySide6.QtCore import QTimer as _QTimerExcl
+        def _deferred_restore_excl():
+            if not hasattr(self, 'tree_view'):
+                return
+            def restore_exp(idx):
+                if self.proxy_model.data(idx, Qt.UserRole) in expanded_paths:
+                    self.tree_view.expand(idx)
+                for i in range(self.proxy_model.rowCount(idx)):
+                    restore_exp(self.proxy_model.index(i, 0, idx))
+            root_idx = self.proxy_model.index(0, 0)
+            if root_idx.isValid():
+                restore_exp(root_idx.parent())
+        _QTimerExcl.singleShot(0, _deferred_restore_excl)
+
+    def _select_visible_results(self, *_):
+        from PySide6.QtCore import Qt
+        q = self.search_bar.text().strip().lower()
+        src = self.file_model
+        n = 0
+        def walk(idx):
+            nonlocal n
+            for i in range(self.proxy_model.rowCount(idx)):
+                p = self.proxy_model.index(i, 0, idx)
+                s = self.proxy_model.mapToSource(p)
+                kind = src.data(s, Qt.UserRole + 1)
+                if kind == "file":
+                    name = (src.data(s, Qt.UserRole) or "").split("/")[-1].lower()
+                    if not q or q in name:
+                        it = src.itemFromIndex(s)
+                        if it is not None:
+                            it.setCheckState(Qt.CheckState.Checked)
+                            n += 1
+                walk(p)
+        walk(self.proxy_model.index(0, 0).parent())
+        if n:
+            for i in range(src.invisibleRootItem().rowCount()):
+                src._update_parents_upward(src.invisibleRootItem().child(i, 0))
+            src.selectionChanged.emit(src.get_selected_count())
+
+    def _execute_search(self):
+        q = self.search_bar.text().strip()
+        if q:
+            self.proxy_model.setFilterWildcard(f"*{q}*")
+            self.tree_view.expandAll()
+            self._update_search_count(q)
+        else:
+            self.proxy_model.setFilterWildcard("")
+            self.tree_view.collapseAll()
+            self.lbl_search_count.setText("")
+
+    def _update_search_count(self, q):
+        from PySide6.QtCore import Qt
+        ql = q.lower(); src = self.file_model; n = 0
+        def walk(idx):
+            nonlocal n
+            for i in range(self.proxy_model.rowCount(idx)):
+                p = self.proxy_model.index(i, 0, idx)
+                s = self.proxy_model.mapToSource(p)
+                if src.data(s, Qt.UserRole + 1) == "file":
+                    name = (src.data(s, Qt.UserRole) or "").split("/")[-1].lower()
+                    if not ql or ql in name:
+                        n += 1
+                walk(p)
+        walk(self.proxy_model.index(0, 0).parent())
+        self.lbl_search_count.setText("%d" % n)
+
+    def _expand_selected(self, *_):
+        def traverse(index):
+            state = self.proxy_model.data(index, Qt.CheckStateRole)
+            if state in (Qt.CheckState.Checked, Qt.CheckState.PartiallyChecked, 1, 2):
+                self.tree_view.expand(index)
+            for i in range(self.proxy_model.rowCount(index)):
+                traverse(self.proxy_model.index(i, 0, index))
+        for i in range(self.proxy_model.rowCount()):
+            traverse(self.proxy_model.index(i, 0))
+
+    def _show_header_menu(self, pos):
+        menu = QMenu(self)
+        menu.setStyleSheet("background-color: #1e1e1e; color: #d4d4d4; border: 1px solid #2d2d2d;")
+        for col, name in [(1, "Size"), (2, "Type"), (3, "Date Modified")]:
+            action = QAction(name, self)
+            action.setCheckable(True)
+            action.setChecked(not self.tree_view.isColumnHidden(col))
+            action.toggled.connect(lambda checked, c=col: [self.tree_view.setColumnHidden(c, not checked), self._persist_header()])
+            menu.addAction(action)
+        menu.exec(QCursor.pos())
+
+

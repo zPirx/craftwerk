@@ -1,0 +1,816 @@
+
+import requests
+import json
+import yaml
+import queue
+from pathlib import Path
+from typing import List, Dict, Optional
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+from dev_center.core.agent_types import (
+    AgentMessage, UserMessage, AssistantMessage, ToolResultMessage,
+    CompactionMessage, ToolCall, AgentEvent
+)
+from dev_center.core.tool_registry import registry
+
+def get_available_models():
+    models_dir = Path.home() / ".config" / "dev_center" / "models"
+    if not models_dir.exists(): return []
+    models = []
+    for f in models_dir.glob("*.yaml"):
+        try:
+            with open(f) as yml: data = yaml.safe_load(yml)
+            if data and 'model_name' in data:
+                models.append({
+                    "name": data['model_name'],
+                    "host": data.get("server_parameters", {}).get("host", {}).get("default", "127.0.0.1"),
+                    "port": data.get("server_parameters", {}).get("port", {}).get("default", "8080")
+                })
+        except: pass
+    return models
+
+def _load_context_list(project_root: Path = None):
+    """List context presets from <project>/.dev_center/context/.
+    Legacy dev_center/user/context/ is no longer consulted."""
+    if project_root is None:
+        return []
+    presets_dir = Path(project_root) / ".dev_center" / "context"
+    if not presets_dir.exists():
+        return []
+    result = []
+    for f in sorted(presets_dir.rglob("*.json")):
+        try:
+            d = json.loads(f.read_text())
+            result.append({"name": d.get("name", f.stem),
+                           "path": str(f.relative_to(presets_dir)),
+                           "files": len(d.get("files", [])),
+                           "patterns": len(d.get("patterns", []))})
+        except: pass
+    return result
+
+def _build_system(options=None, project_root: Path = None):
+    from pathlib import Path
+
+    # 1. Load Core System Prompt
+    app_prompts_dir = Path(__file__).parent / "prompts"
+    core_file = app_prompts_dir / "core.md"
+    base = core_file.read_text(encoding="utf-8") if core_file.exists() else "You are the Dev-Center Agent."
+
+    # patch156: inject per-project agent name. Read every turn (this fn already
+    # re-reads core.md per turn) so a rename propagates next turn. Placeholder if
+    # core.md has {agent_name}, else append — no coupling to core.md's contents.
+    if project_root is not None:
+        from dev_center.core.config import resolve_agent_name
+        _agent_name = resolve_agent_name(Path(project_root) / ".dev_center")
+        if "{agent_name}" in base:
+            base = base.replace("{agent_name}", _agent_name)
+        elif _agent_name and _agent_name != "Agent":
+            base += "\n\nYour name is " + _agent_name + "."
+
+    # 2. Append Project-Specific Instructions
+    if project_root is not None:
+        from dev_center.core.config import resolve_instructions_path
+        proj_inst = resolve_instructions_path(Path(project_root) / ".dev_center")
+        if proj_inst.exists():
+            base += "\n\n## Project Specific Instructions\n" + proj_inst.read_text(encoding="utf-8")
+
+    # 3. Load Mode Rule (Cascade: Project Override -> App Default)
+    mode = (options or {}).get("agent_mode", "agent")
+    mode_rule = ""
+
+    if project_root is not None:
+        proj_mode = Path(project_root) / ".dev_center" / "prompts" / f"{mode}.md"
+        if proj_mode.exists():
+            mode_rule = "\n\n" + proj_mode.read_text(encoding="utf-8")
+
+    if not mode_rule:
+        app_mode = app_prompts_dir / f"{mode}.md"
+        if app_mode.exists():
+            mode_rule = "\n\n" + app_mode.read_text(encoding="utf-8")
+        else:
+            mode_rule = f"\n\n## AGENT MODE: {mode.upper()}\n(Warning: {mode}.md not found in {app_prompts_dir})"
+
+    # 4. Load Contexts
+    presets = _load_context_list(project_root)
+    preset_lines = "\n".join(
+        f"  - {p['name']} ({p['path']}, {p['files']} files, {p['patterns']} patterns)"
+        for p in presets) or "  (none)"
+
+    # 5. Sandbox & Thinking Configs
+    docker_on = (options or {}).get("sandbox_use_docker", False)
+    sandbox_status = "\n\n## Execution Sandbox Status\nDocker isolation is " + ("ON (/workspace is mapped to project root)." if docker_on else "OFF (running directly on host OS. Use normal relative paths, do NOT use /workspace).")
+
+    thinking_rule = (
+        "\n\n> Thinking mode OFF: Do NOT output <think> tags or reasoning traces. Direct answers only."
+        if options and not options.get("enable_thinking", True) else ""
+    )
+
+    # ── Skills catalog (description-only; bodies loaded on demand) ────
+    try:
+        from dev_center.core.skills import discover_skills, format_skills_for_prompt  # [skills-loader-v1]
+        skills = discover_skills(project_root)
+        skills_section = format_skills_for_prompt(skills)
+    except Exception as _e:
+        import logging as _logging
+        _logging.warning("Skill loader failed: %s", _e)
+        skills_section = ""
+
+    skills_block = ("\n\n" + skills_section) if skills_section else ""
+
+    return (base + "\n\n## Live preset list\n" + preset_lines + sandbox_status + thinking_rule + mode_rule + skills_block)
+
+def convert_to_llm(messages: list[AgentMessage]) -> list[dict]:
+    """Strips internal app state (and tool 'details') into raw LLM-compatible dictionaries."""
+    result = []
+    for m in messages:
+        if isinstance(m, UserMessage):
+            result.append({"role": "user", "content": m.content})
+        elif isinstance(m, AssistantMessage):
+            msg_dict = {"role": "assistant", "content": m.content or ""}
+            if m.tool_calls:
+                msg_dict["tool_calls"] = [
+                    {
+                        "id": tc.id,
+                        "type": "function",
+                        "function": {
+                            "name": tc.name,
+                            "arguments": json.dumps(tc.args) if tc.args else (tc._raw_args or "{}")
+                        }
+                    }
+                    for tc in m.tool_calls
+                ]
+            result.append(msg_dict)
+        elif isinstance(m, ToolResultMessage):
+            # Crucially: We ONLY pass `m.content` to the LLM, not `m.details`
+            result.append({
+                "role": "tool",
+                "tool_call_id": m.tool_call_id,
+                "content": m.content
+            })
+        elif isinstance(m, CompactionMessage):
+            result.append({
+                "role": "user",
+                "content": f"[System: Summary of earlier conversation]\n\n{m.summary}"
+            })
+
+    if result and result[0].get("role") != "user":
+        result.insert(0, {
+            "role": "user",
+            "content": "[Continuation of prior session — see summary above.]"
+        })
+    return result
+
+def stream_llama(model_config, system_prompt, llm_messages, tools, options):
+    """Yields normalized StreamDelta tuples from the OpenAI-compatible endpoint."""
+    url = f"http://{model_config['host']}:{model_config['port']}/v1/chat/completions"
+
+    payload = {
+        "messages": [{"role": "system", "content": system_prompt}] + llm_messages,
+        "temperature": 0.3,
+        "stream": True,
+        "max_tokens": (options or {}).get("max_tokens", 16384),
+        # Required by OpenAI-compatible servers (incl. llama.cpp) to emit a
+        # final 'usage' chunk during streaming. Without this the token counter
+        # in the chat panel stays at 0.
+        "stream_options": {"include_usage": True},
+    }
+    if tools:
+        payload["tools"] = tools
+
+    think_on = options.get("enable_thinking", True) if options else True
+    payload["chat_template_kwargs"] = {"enable_thinking": think_on}
+    if think_on:
+        payload["thinking_budget_tokens"] = options.get("thinking_budget_tokens", 4096)
+
+    timeout = (options or {}).get("stream_timeout", 300)
+    with requests.post(url, json=payload, stream=True, timeout=timeout) as r:
+        r.raise_for_status()
+        for line in r.iter_lines():
+            if not line: continue
+            decoded = line.decode("utf-8")
+            if not decoded.startswith("data: "): continue
+            data_str = decoded[6:]
+            if data_str == "[DONE]": break
+            try:
+                chunk = json.loads(data_str)
+                delta = chunk["choices"][0].get("delta", {})
+                usage = chunk.get("usage")
+
+                if usage:
+                    yield ("usage", {
+                        "output_tokens": usage.get("completion_tokens", 0),
+                        "total_tokens": usage.get("prompt_tokens", 0) + usage.get("completion_tokens", 0)
+                    })
+
+                if "reasoning_content" in delta and delta["reasoning_content"]:
+                    yield ("thinking", delta["reasoning_content"])
+
+                if "content" in delta and delta["content"]:
+                    yield ("text", delta["content"])
+
+                if "tool_calls" in delta:
+                    # Iterate over ALL tool_calls in the chunk, honoring the index to map streams
+                    for tc_delta in delta["tool_calls"]:
+                        idx = tc_delta.get("index", 0)
+                        if "function" in tc_delta and "name" in tc_delta["function"]:
+                            yield ("tool_start", {"id": tc_delta.get("id", ""), "name": tc_delta["function"]["name"], "index": idx})
+                        if "function" in tc_delta and "arguments" in tc_delta["function"]:
+                            yield ("tool_arg", {"chunk": tc_delta["function"]["arguments"], "index": idx})
+            except Exception: pass
+    yield ("end", None)
+
+
+SUMMARY_OUTPUT_RESERVE = 4096
+SERVER_MARGIN = 2048
+
+
+def compute_suspend_floor(hard, keep_recent_tokens):
+    floor = hard - SERVER_MARGIN - SUMMARY_OUTPUT_RESERVE + keep_recent_tokens
+    return min(floor, hard - SERVER_MARGIN)
+
+
+def compact_messages(messages, model_config, options, session_id, emit=None,
+                     on_messages_replaced=None, keep_recent_tokens=None):
+    from dev_center.core.compaction import (
+        find_cut_point, serialize_conversation, summarize_with_llm,
+        extract_file_ops, estimate_tokens
+    )
+
+    def _emit(ev):
+        if emit:
+            try:
+                emit(ev)
+            except Exception:
+                pass
+
+    if keep_recent_tokens is None:
+        keep_recent_tokens = 20000
+    keep_head = int((options or {}).get("keep_head_turns", 2) or 0)
+    cut_idx = find_cut_point(messages, keep_recent_tokens, keep_head)
+    if cut_idx <= 0:
+        import logging
+        logging.info("[COMPACT] nothing to fold (context below keep-tail of "
+                     "%d tok).", keep_recent_tokens)
+        _emit(AgentEvent(type="compaction_noop", data={
+            "keep_recent_tokens": keep_recent_tokens}))
+        return messages
+    cut_region = messages[:cut_idx]
+    to_keep = messages[cut_idx:]
+    # patch99: SEGMENTED model. Prior summaries are NOT re-summarized and NOT
+    # superseded by a level-1 fold; they stand (in_context=1), non-overlapping.
+    # We deliberately drop the prior bodies from the summarizer input below.
+    to_summarize = [m for m in cut_region if not isinstance(m, CompactionMessage)]
+    if not to_summarize:
+        return messages
+    _kept_raw = [m for m in to_keep if not isinstance(m, CompactionMessage)]
+    if not _kept_raw:
+        import logging
+        logging.warning("[COMPACT] skipped: would leave summaries-only context.")
+        return messages
+    first_kept_id = to_keep[0].id if to_keep else ""
+
+    _emit(AgentEvent(type="compaction_start", data={
+        "cut_index": cut_idx, "folded_count": len(to_summarize)}))
+
+    # patch99: summarize ONLY this fold's new raw turns. Prior summaries are
+    # standing segments and are never re-fed to the summarizer (no telephone
+    # game; each region is summarized exactly once, ever).
+    text = serialize_conversation(to_summarize)
+    _acc = {"n": 0}
+
+    def _on_delta(piece):
+        _acc["n"] += len(piece)
+        _emit(AgentEvent(type="compaction_progress",
+                         data={"chars": _acc["n"], "delta": piece}))
+
+    summary = summarize_with_llm(model_config, text, on_delta=_on_delta)
+
+    # patch99: per-segment file ops — this fold's turns only, no carry-forward
+    # from a prior segment (carry re-introduced accretion in a different column).
+    new_read, new_modified = extract_file_ops(to_summarize)
+
+    c_msg = CompactionMessage(
+        summary=summary, first_kept_entry_id=first_kept_id,
+        read_files=new_read, modified_files=new_modified)
+
+    cf = ct = None
+    try:
+        from dev_center.core import session_store as _store
+        try:
+            _store.save_turns(to_summarize, session_id)
+        except Exception:
+            pass
+        folded_ids = [getattr(m, "id", None) for m in to_summarize
+                      if getattr(m, "id", None)
+                      and not isinstance(m, CompactionMessage)]
+        folded_seqs = []
+        try:
+            conn = _store.connect()
+            try:
+                for _fid in folded_ids:
+                    _r = conn.execute("SELECT seq FROM events WHERE id=?",
+                                      (_fid,)).fetchone()
+                    if _r and _r[0] is not None:
+                        folded_seqs.append(_r[0])
+            finally:
+                conn.close()
+        except Exception:
+            folded_seqs = []
+        if folded_seqs:
+            folded_seqs.sort()
+            cf, ct = folded_seqs[0], folded_seqs[-1]
+        # patch99: range is THIS fold's turns only. No union with prior
+        # summaries; they stand as their own non-overlapping segments.
+        c_msg.covers_from_seq = cf
+        c_msg.covers_to_seq = ct
+        # patch99: level-1 segment, NOT superseding anything. The supersedes=
+        # path (93) is retained in session_store for level-2 selective roll-up;
+        # a level-1 fold no longer triggers it.
+        _store.save_compaction_summary(c_msg, cf, ct, session_id, level=1,
+                                       supersedes=None)
+        _store.mark_out_of_context(folded_ids, session_id)
+    except Exception as _e:
+        import logging
+        logging.warning("[COMPACT] non-destructive persist failed: %s", _e)
+
+    new_messages = [c_msg] + to_keep
+
+    _new_total = None
+    try:
+        _new_total = sum(estimate_tokens(m) for m in new_messages)
+        _emit(AgentEvent(type="message_update",
+                         data={"type": "usage", "tokens": _new_total}))
+    except Exception:
+        pass
+
+    if on_messages_replaced:
+        try:
+            on_messages_replaced(new_messages)
+        except Exception:
+            pass
+
+    _summary_tokens = None
+    try:
+        _summary_tokens = estimate_tokens(c_msg)
+    except Exception:
+        _summary_tokens = None
+    _diag = {}
+    try:
+        from dev_center.core import session_store as _store
+        _t, _ic, _fl = _store.context_diagnostics(session_id)
+        _diag = {"active_total": _t, "in_context": _ic, "folded": _fl}
+    except Exception:
+        pass
+
+    # patch86: post-fold coverage/tail diagnostic. Read-only; surfaces
+    # summary accretion, overlapping coverage, gaps, and the remaining raw
+    # tail every fold so the (known) stacked-summary state is visible.
+    try:
+        import logging as _lg86
+        from dev_center.core import session_store as _store86
+        _cd = _store86.coverage_diagnostics(session_id)
+        if "error" in _cd:
+            _lg86.warning("[COMPACT] post-fold diag failed: %s", _cd["error"])
+        else:
+            _map = " ".join(
+                "%s-%s(L%s)" % (f, t, l) for (f, t, l, _s) in _cd["summaries"])
+            _lg86.info(
+                "[COMPACT] post-fold: this_fold=%s-%s | summaries=%d [%s] | "
+                "tail(raw in_context)=%d folded=%d",
+                cf, ct, _cd["n_summaries"], _map, _cd["tail"], _cd["folded"])
+            if _cd["overlaps"]:
+                _lg86.warning(
+                    "[COMPACT] post-fold OVERLAP: %d overlapping summary "
+                    "range(s) %s -- two bars claim the same turns; expand "
+                    "will be ambiguous.", len(_cd["overlaps"]), _cd["overlaps"])
+            if _cd["gaps"]:
+                _lg86.warning(
+                    "[COMPACT] post-fold GAP: holes between summary ranges "
+                    "%s -- turns neither folded nor summarized.", _cd["gaps"])
+            if _cd["n_summaries"] >= 4:
+                _lg86.warning(
+                    "[COMPACT] post-fold ACCRETION: %d level-1 summaries "
+                    "stacked in context (none superseded into level-2). "
+                    "Context grows each fold.", _cd["n_summaries"])
+            if _cd["tail"] <= 1:
+                _lg86.warning(
+                    "[COMPACT] post-fold THIN TAIL: only %d raw turn(s) left "
+                    "in context -- recency may be lost.", _cd["tail"])
+    except Exception as _e86:
+        try:
+            import logging as _lg86b
+            _lg86b.warning("[COMPACT] post-fold diag exception: %s", _e86)
+        except Exception:
+            pass
+    _emit(AgentEvent(type="compaction_end", data={
+        "summary": summary, "folded_count": cut_idx,
+        "covers_from_seq": cf, "covers_to_seq": ct,
+        "summary_tokens": _summary_tokens, **_diag}))
+
+    return new_messages
+
+
+class AgentLoop:
+    """The central Agent orchestrator (Pi Equivalent)."""
+    def __init__(self, model_config, options, context):
+        self.model_config = model_config
+        self.options = options
+        self.context = context
+        self.messages: list[AgentMessage] = []
+
+        from dev_center.core.hooks import HookRegistry, HookEvent
+        self.hooks = self.context.get("hooks") or HookRegistry()
+        self.hooks.fire(HookEvent.SESSION_START, loop=self, context=context)
+
+        self._subscribers: list[Callable] = []
+        self._stop_requested = False
+        self.total_tokens = 0
+        self.is_running = False
+        self._error_emitted = False
+
+        # Extensions & Hooks
+        self._steering_queue: queue.Queue = queue.Queue()
+        self.before_tool_call: Callable[[str, dict], bool] | None = None
+        self.on_messages_replaced: Callable[[list[AgentMessage]], None] | None = None
+
+    def subscribe(self, callback: Callable[[AgentEvent], None]):
+        self._subscribers.append(callback)
+
+    def emit(self, event: AgentEvent):
+        for sub in self._subscribers:
+            sub(event)
+
+    def request_stop(self):
+        self._stop_requested = True
+
+    def steer(self, text: str):
+        """Inject a steering message to be evaluated mid-run (on next turn)."""
+        self._steering_queue.put(UserMessage(content=text))
+
+    def compact_history(self):
+        from dev_center.core.hooks import HookEvent
+        self.hooks.fire(HookEvent.PRE_COMPACTIFY, loop=self)
+        sid = getattr(self, "chat_session_id", None) or (
+            self.context.get("chat_session_id") if self.context else None) or "qt_session"
+        self.messages = compact_messages(
+            self.messages, self.model_config, self.options, sid,
+            emit=self.emit, on_messages_replaced=self.on_messages_replaced)
+        self.total_tokens = 0
+        self.hooks.fire(HookEvent.POST_COMPACTIFY, loop=self,
+                        summary=getattr(self.messages[0], "summary", "")
+                        if self.messages else "")
+    def _execute_tools_parallel(self, tool_calls: list[ToolCall]) -> list[ToolResultMessage]:
+        """Execute tool calls respecting sequential/parallel mode, Pi-style."""
+        force_sequential = any(
+            getattr(registry.get_tool(tc.name), 'execution_mode', 'parallel') == 'sequential'
+            for tc in tool_calls
+        )
+        is_batch = not force_sequential and len(tool_calls) > 1
+
+        if is_batch:
+            self.emit(AgentEvent(type="batch_start", data={
+                "count": len(tool_calls), "names": [tc.name for tc in tool_calls]
+            }))
+
+        results_ordered = [None] * len(tool_calls)
+
+        def _run_one(tc: ToolCall):
+            if getattr(tc, "args", None) is None:
+                err = getattr(tc, "_json_error", "unknown JSON error")
+                preview = getattr(tc, "_raw_args_preview", "")
+                content = (
+                    f"Error: tool '{tc.name}' received malformed JSON.\n"
+                    f"Parser error: {err}\n"
+                    f"Args preview: {preview}\n"
+                    f"Re-emit the tool call with valid JSON."
+                )
+                from dev_center.core.tool_registry import ToolResult
+                result = ToolResult(content=content, is_error=True)
+                self.emit(AgentEvent(type="tool_execution_end", data={
+                    "name": tc.name, "result": result.content, "is_error": True,
+                    "details": result.content, "tool_call_id": tc.id
+                }))
+                return ToolResultMessage(
+                    tool_call_id=tc.id, content=result.content, is_error=True,
+                    details=result.content
+                )
+
+            self.emit(AgentEvent(type="tool_execution_start", data={
+                "name": tc.name, "args": tc.args, "tool_call_id": tc.id
+            }))
+
+            # 1. Check permission hook
+            if self.before_tool_call and not self.before_tool_call(tc.name, tc.args):
+                from dev_center.core.tool_registry import ToolResult
+                result = ToolResult(content=f"Tool '{tc.name}' was blocked by the user.", is_error=True)
+            else:
+                # 2. Execute
+                result = registry.execute(tc.name, tc.args, self.context)
+
+            self.emit(AgentEvent(type="tool_execution_end", data={
+                "name": tc.name, "result": result.content, "is_error": result.is_error,
+                "details": result.details, "tool_call_id": tc.id
+            }))
+            # patch193: first-class skill spans. use_skill/end_skill are
+            # execution_mode=sequential, so this never runs on a batch thread.
+            # The tool's execute() already mutated context['active_skill']
+            # synchronously above, so read it back here.
+            if not result.is_error and tc.name in ("use_skill", "end_skill"):
+                if tc.name == "use_skill":
+                    _sk = self.context.get("active_skill")
+                    if _sk is not None:
+                        self.emit(AgentEvent(type="skill_start", data={
+                            "name": getattr(_sk, "name", "?"),
+                            "write_authority": getattr(_sk, "write_authority", "read"),
+                        }))
+                else:
+                    self.emit(AgentEvent(type="skill_end", data={}))
+            return ToolResultMessage(
+                tool_call_id=tc.id,
+                content=result.content,
+                is_error=result.is_error,
+                details=result.details
+            )
+
+        if force_sequential:
+            for i, tc in enumerate(tool_calls):
+                results_ordered[i] = _run_one(tc)
+        else:
+            with ThreadPoolExecutor() as pool:
+                futures = {pool.submit(_run_one, tc): i for i, tc in enumerate(tool_calls)}
+                for fut in as_completed(futures):
+                    i = futures[fut]
+                    results_ordered[i] = fut.result()
+
+        if is_batch:
+            self.emit(AgentEvent(type="batch_end", data={"count": len(tool_calls)}))
+
+        self._apply_batch_budget(results_ordered)
+        return results_ordered
+
+
+    def _apply_batch_budget(self, results):
+        """Cap the AGGREGATE token cost of a tool batch entering context.
+        Trims each result proportionally only when the combined size exceeds
+        the budget, so a single small result is never touched. Protects the
+        context window from N-way parallel reads stacking past n_ctx."""
+        try:
+            budget = int((self.options or {}).get("max_batch_result_tokens", 24000) or 24000)
+        except Exception:
+            budget = 24000
+        if budget <= 0 or not results:
+            return
+        sizes = [len(getattr(r, "content", "") or "") for r in results]
+        total_chars = sum(sizes)
+        budget_chars = budget * 4
+        if total_chars <= budget_chars:
+            return
+        import logging
+        logging.warning("[BATCH] aggregate %d tok exceeds budget %d tok; "
+                        "trimming %d result(s).", total_chars // 4,
+                        budget, len(results))
+        for r in results:
+            content = getattr(r, "content", "") or ""
+            if not content:
+                continue
+            share = int(budget_chars * (len(content) / total_chars))
+            if share < 200:
+                share = 200
+            if len(content) > share:
+                kept = content[:share]
+                trimmed_tok = (len(content) - share) // 4
+                r.content = (kept +
+                             f"\n\n[TRUNCATED: batch budget reached \u2014 "
+                             f"~{trimmed_tok} tok omitted from this result. "
+                             f"Read the file directly for the full contents.]")
+
+    def run(self, prompt: str):
+        from dev_center.core.hooks import HookEvent
+        prompt_results = self.hooks.fire(HookEvent.USER_PROMPT_SUBMIT, prompt=prompt, messages=self.messages)
+        if any(r.cancel for r in prompt_results):
+            msg = next((r.message for r in prompt_results if r.cancel and r.message), "Blocked by hook")
+            self.emit(AgentEvent(type="agent_error", data={"error": msg}))
+            return
+
+        self.is_running = True
+        try:
+            self.messages.append(UserMessage(content=prompt))
+            project_root = None
+            if self.context and self.context.get("project") is not None:
+                project_root = getattr(self.context["project"], "project_root", None)
+            system_prompt = _build_system(self.options, project_root)
+
+            self.emit(AgentEvent(type="agent_start"))
+            limit = self.options.get("tool_call_limit", 25)
+
+            for i in range(limit):
+                if self._stop_requested:
+                    self.emit(AgentEvent(type="agent_end", data={"reason": "stopped_by_user"}))
+                    break
+
+                # ── 1. STEERING INJECTION ─────────────────────────────────────
+                while not self._steering_queue.empty():
+                    self.messages.append(self._steering_queue.get_nowait())
+
+                # ── 2. COMPACTION CHECK (Pre-Call) ────────────────────────────
+                # patch97: ONE number. Use compute_context_tokens — the
+                # SAME function the UI label uses — so the compaction trigger
+                # and the displayed counter can never diverge. server_exact
+                # (last usage.prompt_tokens) wins when present; else estimate
+                # = sum(estimate_tokens) + system/skills cost.
+                from dev_center.core.compaction import compute_context_tokens
+                _proot97 = None
+                if self.context and self.context.get("project") is not None:
+                    _proot97 = getattr(self.context["project"], "project_root", None)
+                _se97 = getattr(self, "total_tokens", 0) or None
+                current_tokens = compute_context_tokens(
+                    self.messages, self.options, _proot97, server_exact=_se97)
+
+                reserve = 16000
+                # patch58: HARD limit = server n_ctx (read from the model
+                # YAML). SOFT limit = min(hard-reserve, hard*0.85) — always
+                # honors output headroom AND a percentage margin. Normal
+                # compaction fires at SOFT; the gap soft..hard is overflow
+                # tolerance; the emergency-retry path defends HARD.
+                _hard = self.options.get("context_hard_limit")
+                if not _hard or int(_hard) <= 0:
+                    # fall back to the configured window if n_ctx unknown
+                    _hard = self.options.get("context_window", 80000)
+                _hard = int(_hard)
+                soft = min(_hard - reserve, int(_hard * 0.85))
+                soft = max(soft, 1000)  # never negative/absurd
+                # TEST OVERRIDE: compaction_trigger_tokens wins when set.
+                _ovr = self.options.get("compaction_trigger_tokens", 0) or 0
+                if _ovr and int(_ovr) > 0:
+                    threshold = int(_ovr)
+                    _mode = "OVERRIDE"
+                else:
+                    threshold = soft
+                    _mode = "derived"
+                import logging as _lg
+                _lg.info("[COMPACT] check: tokens=%d trigger=%d (soft=%d hard=%d %s) %s",
+                         current_tokens, threshold, soft, _hard, _mode,
+                         "-> COMPACTING" if current_tokens > threshold
+                         else "(under)")
+                _forced = self.options.get("force_compact_now", False) or getattr(self, "_force_compact_now", False)
+                _suspended = self.options.get("compaction_suspended", False)
+                _skip = self.options.get("skip_next_compaction", False) or getattr(self, "_skip_next_compaction", False)
+                _floor = compute_suspend_floor(_hard, 20000)
+                _over = current_tokens > threshold
+                _suppressed = False
+                if _forced:
+                    self._force_compact_now = False
+                    self.compact_history()
+                elif _suspended:
+                    if current_tokens >= _floor:
+                        _lg.info("[COMPACT] suspend floor reached (%d >= %d) -> forcing", current_tokens, _floor)
+                        self.compact_history()
+                    else:
+                        _suppressed = _over
+                elif _skip:
+                    self._skip_next_compaction = False
+                    self.options["skip_next_compaction"] = False
+                    _suppressed = _over
+                elif _over:
+                    self.compact_history()
+                # patch97: emit the authoritative context size so the UI
+                # label tracks the trigger on EVERY checkpoint (incl. after a
+                # file read) — not only on usage/turn_end. This is the single
+                # number; the label is now a mirror of the decision input.
+                self.emit(AgentEvent(type="context_tokens", data={
+                    "current_tokens": current_tokens, "threshold": threshold,
+                    "hard": _hard, "soft": soft, "floor": _floor,
+                    "suspended": bool(_suspended), "skip_next": bool(_skip),
+                    "over_soft": bool(_over), "suppressed": bool(_suppressed)}))
+                self.emit(AgentEvent(type="compaction_status", data={
+                    "current_tokens": current_tokens, "threshold": threshold,
+                    "hard": _hard, "soft": soft, "floor": _floor,
+                    "suspended": bool(_suspended), "skip_next": bool(_skip),
+                    "over_soft": bool(_over), "suppressed": bool(_suppressed)}))
+
+                self.emit(AgentEvent(type="turn_start"))
+                llm_messages = convert_to_llm(self.messages)
+                tool_schemas = registry.get_schemas()
+
+                # ── 3. LLM STREAM WITH OVERFLOW RETRY ─────────────────────────
+                stream_retries = 0
+                success = False
+
+                while stream_retries < 2 and not success:
+                    ast_msg = AssistantMessage()
+                    active_tools: dict[int, ToolCall] = {}
+                    self.emit(AgentEvent(type="message_start", data=ast_msg))
+
+                    try:
+                        for etype, edata in stream_llama(self.model_config, system_prompt, llm_messages, tool_schemas, self.options):
+                            if self._stop_requested: break
+
+                            if etype == "text":
+                                ast_msg.content += edata
+                                self.emit(AgentEvent(type="message_update", data={"type": "text", "delta": edata}))
+                            elif etype == "thinking":
+                                ast_msg.thinking = (ast_msg.thinking or "") + edata
+                                self.emit(AgentEvent(type="message_update", data={"type": "thinking", "delta": edata}))
+                            elif etype == "tool_start":
+                                tc = ToolCall(id=edata["id"], name=edata["name"], index=edata["index"])
+                                ast_msg.tool_calls.append(tc)
+                                active_tools[edata["index"]] = tc
+                                self.emit(AgentEvent(type="tool_start", data={"id": tc.id, "name": tc.name}))
+                            elif etype == "tool_arg":
+                                tc = active_tools.get(edata["index"])
+                                if tc:
+                                    tc._raw_args += edata["chunk"]
+                                    self.emit(AgentEvent(type="tool_arg", data={"id": tc.id, "raw_args": tc._raw_args, "chunk": edata["chunk"]}))
+                            elif etype == "usage":
+                                self.total_tokens = edata.get("total_tokens", 0)
+                                self.emit(AgentEvent(type="message_update", data={"type": "usage", "tokens": edata.get("total_tokens", edata.get("output_tokens", 0))}))
+
+                        success = True # Stream completed normally
+
+                    except requests.HTTPError as e:
+                        if hasattr(e, "response") and e.response.status_code in (400, 413) and "context" in e.response.text.lower():
+                            self.emit(AgentEvent(type="message_end", data=ast_msg))
+                            self.emit(AgentEvent(type="agent_error", data={"error": "Context Overflow caught! Emergency Compaction..."}))
+                            self._error_emitted = False
+                            self.compact_history()
+                            llm_messages = convert_to_llm(self.messages)
+                            stream_retries += 1
+                        else:
+                            raise
+
+                if not success:
+                    raise Exception("Failed to stream LLM response after retries.")
+
+                self.messages.append(ast_msg)
+                self.emit(AgentEvent(type="message_end", data=ast_msg))
+
+                if self._stop_requested: break
+
+                # ── 4. EXECUTE TOOLS (Parallel) ───────────────────────────────
+                if not ast_msg.tool_calls:
+                    self.emit(AgentEvent(type="turn_end", data={"has_tools": False}))
+                    break  # Natural exit
+
+                self.emit(AgentEvent(type="turn_end", data={"has_tools": True}))
+
+                # Parse JSON args
+                for tc in ast_msg.tool_calls:
+                    try: tc.args = json.loads(tc._raw_args) if tc._raw_args else {}
+                    except json.JSONDecodeError as e:
+                        tc.args = None
+                        tc._json_error = str(e)
+                        tc._raw_args_preview = tc._raw_args[:200] if tc._raw_args else ""
+
+                # Execute
+                tool_results = self._execute_tools_parallel(ast_msg.tool_calls)
+                self.messages.extend(tool_results)
+
+                # patch102: if a tool (evict_context) reclaimed context, rebuild
+                # the in-memory message list from the store's assembler so the
+                # evicted bytes stop counting toward the prompt on the NEXT
+                # iteration. The tool flagged context['_evict_refresh']; it never
+                # touched self.messages directly. Reuses on_messages_replaced.
+                if self.context and self.context.get("_evict_refresh"):
+                    self.context["_evict_refresh"] = False
+                    try:
+                        from dev_center.core import session_store as _store102
+                        _sid = getattr(self, "chat_session_id", None) or (
+                            self.context.get("chat_session_id")
+                            if self.context else None) or "qt_session"
+                        _rebuilt = _store102.load_active_context(_sid)
+                        if _rebuilt:
+                            self.messages = _rebuilt
+                            self.total_tokens = 0
+                            if self.on_messages_replaced:
+                                try:
+                                    self.on_messages_replaced(self.messages)
+                                except Exception:
+                                    pass
+                    except Exception as _e102:
+                        import logging as _lg102
+                        _lg102.warning("[EVICT] context refresh failed: %s", _e102)
+
+                # Check if ALL tools requested termination
+                should_terminate = all(getattr(r, "terminate", False) for r in tool_results) and bool(tool_results)
+                if should_terminate: break
+
+                # ── 5. LIMIT CATCH ────────────────────────────────────────────
+                if i == limit - 1:
+                    sys_msg = UserMessage(content="SYSTEM NOTIFICATION: Maximum consecutive tool calls reached. Summarize progress and await user input.")
+                    self.messages.append(sys_msg)
+
+        except Exception as e:
+            import logging
+            logging.exception("AgentLoop error")
+            from dev_center.core.hooks import HookEvent
+            self.hooks.fire(HookEvent.ERROR_OCCURRED, error=e)
+            self._error_emitted = True
+            self.emit(AgentEvent(type="agent_error", data={"error": str(e)}))
+
+        finally:
+            from dev_center.core.hooks import HookEvent
+            self.hooks.fire(HookEvent.SESSION_END, loop=self)
+            self.is_running = False
+            if not self._stop_requested and not getattr(self, "_error_emitted", False):
+                self.emit(AgentEvent(type="agent_end", data={"reason": "completed"}))

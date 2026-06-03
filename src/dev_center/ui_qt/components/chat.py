@@ -1,0 +1,756 @@
+"""Chat panel — web-based agent chat UI.
+
+Extracted from components/__init__.py in patch 11. Uses a
+QWebEngineView to render ui_qt/assets/index.html.
+"""
+
+from datetime import datetime
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QObject, QUrl, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QCheckBox,
+    QLabel, QPlainTextEdit, QComboBox, QApplication, QSizePolicy,
+)
+from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtWebEngineCore import QWebEnginePage
+
+from dev_center.ui_qt.shared import global_logs
+
+class ChatPage(QWebEnginePage):
+    # patch30a: a callback (set by the controller) invoked with
+    # (verb, turn_id) when the chat UI navigates to devcenter://verb/id.
+    turn_action_cb = None
+
+    def acceptNavigationRequest(self, url, nav_type, is_main_frame):
+        try:
+            if url.scheme() == "devcenter":
+                verb = url.host() or ""
+                # path is /<id>; strip the leading slash
+                turn_id = (url.path() or "").lstrip("/")
+                from urllib.parse import unquote
+                turn_id = unquote(turn_id)
+                if callable(ChatPage.turn_action_cb) and verb and turn_id:
+                    try:
+                        ChatPage.turn_action_cb(verb, turn_id)
+                    except Exception as _e:
+                        from dev_center.ui_qt.shared import global_logs
+                        global_logs.append("System Log",
+                            f"[CHAT] turn action failed: {_e}")
+                return False  # cancel the navigation
+        except Exception:
+            pass
+        return super().acceptNavigationRequest(url, nav_type, is_main_frame)
+
+    def javaScriptConsoleMessage(self, level, message, lineNumber, sourceID):
+        level_name = "INFO"
+        if level == QWebEnginePage.JavaScriptConsoleMessageLevel.WarningMessageLevel:
+            level_name = "WARN"
+        elif level == QWebEnginePage.JavaScriptConsoleMessageLevel.ErrorMessageLevel:
+            level_name = "ERROR"
+        global_logs.append("System Log", f"[Chat UI JS {level_name}] {message} (Line {lineNumber})")
+
+
+class ChatPanel(QWidget):
+    """Agent chat panel with action bar, Send/Stop controls, and a token/tok-s
+    status strip. Signals:
+        copy_requested      — user clicked 'copy'
+        save_requested      — user clicked 'save'
+        stop_requested      — user clicked the orange Stop button
+        thinking_toggled(bool)
+        auto_expand_toggled(bool)
+    """
+    copy_requested      = Signal()
+    save_requested      = Signal()
+    stop_requested      = Signal()
+    thinking_toggled    = Signal(bool)
+    auto_expand_toggled = Signal(bool)
+    clear_requested     = Signal()
+
+    def __init__(self, app_config, send_cb, project_root=None):
+        super().__init__()
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.app_config = app_config
+        self.send_cb = send_cb
+        self.project_root = project_root
+        self._stream_start_t = None
+        self._stream_chars   = 0
+        self._total_tokens   = 0
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        self.web_view = QWebEngineView()
+        self.web_view.setPage(ChatPage(self.web_view))
+        # patch41b: import QtWebChannel eagerly so a missing module fails
+        # loudly at panel construction, not silently at first compaction.
+        try:
+            from PySide6.QtWebChannel import QWebChannel  # noqa: F401
+        except Exception as _e:
+            global_logs.append("System Log",
+                f"[CHAT] QtWebChannel unavailable: {_e}")
+        self.web_view.setStyleSheet("background: #0d1117;")
+        self.web_view.page().setBackgroundColor(QColor("#0d1117"))
+        # Inject a dark placeholder so the WebEngine never paints white
+        # before the real index.html finishes parsing.
+        self.web_view.setHtml(
+            '<html><body style="background:#0d1117;margin:0"></body></html>'
+        )
+        html_path = Path(__file__).parent.parent / "assets" / "index.html"
+        if html_path.exists():
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(0, lambda: self.web_view.setUrl(
+                QUrl.fromLocalFile(str(html_path.resolve()))))
+        self.web_view.loadFinished.connect(self._sync_initial_js_state)
+        layout.addWidget(self.web_view, 1)
+
+        action_bar = QWidget()
+        action_bar.setObjectName("chatActionBar")
+        action_bar.setStyleSheet("QWidget#chatActionBar { background: #141414; border-top: 1px solid #2d2d2d; }")
+        ab_layout = QVBoxLayout(action_bar)
+        ab_layout.setContentsMargins(8, 6, 8, 6)
+        ab_layout.setSpacing(6)
+
+        link_btn = "QPushButton { background: transparent; color: #79c0ff; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #a5d6ff; }"
+
+        row1 = QHBoxLayout()
+        row1.setContentsMargins(0, 0, 0, 0)
+        row1.setSpacing(6)
+
+        self.btn_copy = QPushButton("copy")
+        self.btn_copy.setToolTip("Copy what's rendered in the chat (collapsed tools stay collapsed)")
+        self.btn_copy.setStyleSheet(link_btn)
+        self.btn_copy.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_copy.clicked.connect(self.copy_requested.emit)
+        self.btn_copy.clicked.connect(self._do_copy)
+
+        self.btn_copy_all = QPushButton("copy all")
+        self.btn_copy_all.setToolTip("Copy everything including expanded tool args/output and thinking")
+        self.btn_copy_all.setStyleSheet(link_btn)
+        self.btn_copy_all.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_copy_all.clicked.connect(self._do_copy_all)
+
+        self.btn_save = QPushButton("save")
+        self.btn_save.setStyleSheet(link_btn)
+        self.btn_save.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_save.clicked.connect(self.save_requested.emit)
+        self.btn_save.clicked.connect(self._do_save)
+
+        self.btn_clear = QPushButton("clear")
+        self.btn_clear.setStyleSheet(link_btn)
+        self.btn_clear.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_clear.clicked.connect(self.clear_requested.emit)
+
+        # patch42: 'expand all' button retired; the master 'expand' checkbox
+        # in row2 now drives toggleAllBlocks (see _on_expand_master_toggled).
+
+        row1.addWidget(self.btn_copy)
+        row1.addWidget(self.btn_copy_all)
+        row1.addWidget(self.btn_save)
+        row1.addWidget(self.btn_clear)
+        self.btn_exp_all = QPushButton("exp.")
+        self.btn_exp_all.setToolTip("Expand all containers now.")
+        self.btn_exp_all.setStyleSheet('QPushButton { background: transparent; color: #8b949e; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #d4d4d4; }')
+        self.btn_exp_all.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_exp_all.clicked.connect(lambda: self._fire_toggle(None, True))
+        self.btn_coll_all = QPushButton("coll.")
+        self.btn_coll_all.setToolTip("Collapse all containers now.")
+        self.btn_coll_all.setStyleSheet('QPushButton { background: transparent; color: #8b949e; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #d4d4d4; }')
+        self.btn_coll_all.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_coll_all.clicked.connect(lambda: self._fire_toggle(None, False))
+        row1.addWidget(self.btn_exp_all)
+        row1.addWidget(self.btn_coll_all)
+        row1.addStretch()
+        ab_layout.addLayout(row1)
+
+        cb_style = "QCheckBox { color: #8b949e; font-size: 11px; spacing: 4px; border: none; outline: none; } QCheckBox:hover { color: #d4d4d4; }"
+        row1b = QHBoxLayout()
+        row1b.setContentsMargins(0, 0, 0, 0)
+        row1b.setSpacing(6)
+        self.btn_compact_now = QPushButton("compact now")
+        self.btn_compact_now.setToolTip("Fold the conversation now.")
+        self.btn_compact_now.setStyleSheet(
+            link_btn + " QPushButton:disabled { color: #484f58; }")
+        self.btn_compact_now.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_compact_now.clicked.connect(self._on_compact_now)
+        self.cb_skip_next = QCheckBox("skip next")
+        self.cb_skip_next.setToolTip("Skip the next automatic compaction once.")
+        self.cb_skip_next.setStyleSheet(cb_style)
+        self.cb_skip_next.toggled.connect(self._on_skip_next_toggled)
+        self.cb_suspend = QCheckBox("suspend")
+        self.cb_suspend.setToolTip("Suspend automatic compaction until turned off (a computed floor still protects the context).")
+        self.cb_suspend.setStyleSheet(cb_style)
+        self.cb_suspend.toggled.connect(self._on_suspend_toggled)
+        self.btn_jump_compaction = QPushButton("\u2913")
+        self.btn_jump_compaction.setToolTip("Jump to the most recent compaction.")
+        self.btn_jump_compaction.setStyleSheet(link_btn)
+        self.btn_jump_compaction.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_jump_compaction.clicked.connect(self._on_jump_compaction)
+        row1b.addWidget(self.btn_compact_now)
+        row1b.addWidget(self.cb_skip_next)
+        row1b.addWidget(self.cb_suspend)
+        row1b.addStretch()
+        row1b.addWidget(self.btn_jump_compaction)
+        ab_layout.addLayout(row1b)
+
+        row2 = QHBoxLayout()
+        row2.setContentsMargins(0, 0, 0, 0)
+        row2.setSpacing(6)
+
+        cb_style = "QCheckBox { color: #8b949e; font-size: 11px; spacing: 4px; border: none; outline: none; } QCheckBox:hover { color: #d4d4d4; }"
+
+        # patch42: arrow that opens the hidden settings block (row3a/row3b).
+        from PySide6.QtWidgets import QToolButton
+        self.btn_settings_row = QToolButton()
+        self.btn_settings_row.setCheckable(True)
+        self.btn_settings_row.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_settings_row.setStyleSheet(
+            "QToolButton { color: #8b949e; font-size: 12px; border: none; padding: 0 2px; }"
+            "QToolButton:hover { color: #79c0ff; }")
+        self.btn_settings_row.setToolTip("More chat settings")
+        _row_open = bool(self.app_config.settings.get("chat_settings_row_open", False))
+        self.btn_settings_row.setChecked(_row_open)
+        self.btn_settings_row.setText("\u25be" if _row_open else "\u25b8")  # ▾ / ▸
+        self.btn_settings_row.toggled.connect(self._on_settings_row_toggled)
+
+        self.cb_thinking = QCheckBox("thinking")
+        self.cb_thinking.setStyleSheet(cb_style)
+        self.cb_thinking.setChecked(self.app_config.settings.get("enable_thinking", True))
+        self.cb_thinking.toggled.connect(self._on_thinking_toggled)
+
+        _exp_t = bool(self.app_config.settings.get("exp_tools", True))
+        _exp_s = bool(self.app_config.settings.get("exp_summaries", True))
+        _exp_k = bool(self.app_config.settings.get("exp_thinking", True))
+
+        self.cmb_mode = QComboBox()
+        self.cmb_mode.addItems(["agent", "ask", "plan", "review"])
+        current_mode = self.app_config.settings.get("agent_mode", "agent")
+        if current_mode in ("agent", "ask", "plan", "review"): self.cmb_mode.setCurrentText(current_mode)
+        self.cmb_mode.setStyleSheet("QComboBox { background: transparent; color: #8b949e; font-size: 11px; border: none; padding: 1px 4px; } QComboBox:hover { color: #79c0ff; } QComboBox::drop-down { border: none; width: 14px; }")
+        self.cmb_mode.currentTextChanged.connect(self._on_mode_changed)
+
+        row2.addWidget(self.btn_settings_row)
+        row2.addWidget(self.cb_thinking)
+        row2.addStretch()
+        lbl_mode = QLabel("agent mode:")
+        lbl_mode.setStyleSheet("color: #6e7681; font-size: 11px;")
+        row2.addWidget(lbl_mode)
+        row2.addWidget(self.cmb_mode)
+        ab_layout.addLayout(row2)
+
+        # patch42: hidden settings block — TWO lines, opened by the arrow.
+        from PySide6.QtWidgets import QVBoxLayout as _QVB
+        self.settings_row = QWidget()
+        _sv = _QVB(self.settings_row)
+        _sv.setContentsMargins(0, 0, 0, 0)
+        _sv.setSpacing(2)
+
+        row3a = QHBoxLayout()
+        row3a.setContentsMargins(0, 0, 0, 0)
+        row3a.setSpacing(6)
+        row3b = QHBoxLayout()
+        row3b.setContentsMargins(0, 0, 0, 0)
+        row3b.setSpacing(6)
+        row3c = QHBoxLayout()
+        row3c.setContentsMargins(0, 0, 0, 0)
+        row3c.setSpacing(6)
+
+        lbl_expand = QLabel("expand:")
+        lbl_expand.setToolTip("Which container kinds spawn EXPANDED while streaming. Does not change containers already shown.")
+        lbl_expand.setStyleSheet("color: #6e7681; font-size: 11px;")
+
+        self.cb_exp_tools = QCheckBox("tools")
+        self.cb_exp_tools.setStyleSheet(cb_style)
+        self.cb_exp_tools.setChecked(_exp_t)
+        self.cb_exp_tools.toggled.connect(lambda v: self._on_exp_type_toggled("tool", "exp_tools", v))
+
+        self.cb_exp_sum = QCheckBox("summaries")
+        self.cb_exp_sum.setStyleSheet(cb_style)
+        self.cb_exp_sum.setChecked(_exp_s)
+        self.cb_exp_sum.toggled.connect(lambda v: self._on_exp_type_toggled("compaction", "exp_summaries", v))
+
+        self.cb_exp_think = QCheckBox("thinking")
+        self.cb_exp_think.setStyleSheet(cb_style)
+        self.cb_exp_think.setChecked(_exp_k)
+        self.cb_exp_think.toggled.connect(lambda v: self._on_exp_type_toggled("think", "exp_thinking", v))
+
+        self.cb_output = QCheckBox("render markdown")
+        self.cb_output.setToolTip("Render Markdown and HTML in the output. When off, raw text is shown.")
+        self.cb_output.setStyleSheet(cb_style)
+        self.cb_output.setChecked(self.app_config.settings.get("chat_output_preview", True))
+        self.cb_output.toggled.connect(self._on_output_toggled)
+
+        self.cb_autoexp = QCheckBox("autoscroll")
+        self.cb_autoexp.setToolTip("Automatically follow the chat to the bottom as new text is generated.")
+        self.cb_autoexp.setStyleSheet(cb_style)
+        self.cb_autoexp.setChecked(self.app_config.settings.get("chat_auto_expand", True))
+        self.cb_autoexp.toggled.connect(self._on_autoexp_toggled)
+
+        self.cb_auto_collapse = QCheckBox("auto-collapse containers")
+        self.cb_auto_collapse.setToolTip(
+            "Auto-collapse thinking, tool, and summary containers after "
+            "each turn finishes. Independent of the expand settings.")
+        self.cb_auto_collapse.setStyleSheet(cb_style)
+        self.cb_auto_collapse.setChecked(
+            self.app_config.settings.get("auto_collapse", False))
+        self.cb_auto_collapse.toggled.connect(self._on_auto_collapse_toggled)
+
+        row3a.addWidget(lbl_expand)
+        row3a.addWidget(self.cb_exp_tools)
+        row3a.addWidget(self.cb_exp_sum)
+        row3a.addWidget(self.cb_exp_think)
+        row3a.addStretch()
+        row3b.addWidget(self.cb_output)
+        row3b.addWidget(self.cb_autoexp)
+        row3b.addStretch()
+        row3c.addWidget(self.cb_auto_collapse)
+        row3c.addStretch()
+        _sv.addLayout(row3a)
+        _sv.addLayout(row3b)
+        _sv.addLayout(row3c)
+        self.settings_row.setVisible(_row_open)
+        ab_layout.addWidget(self.settings_row)
+
+        action_bar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        action_bar.customContextMenuRequested.connect(self._show_scope_menu)
+        layout.addWidget(action_bar)
+
+        in_wrap = QWidget()
+        in_layout = QVBoxLayout(in_wrap)
+        in_layout.setContentsMargins(5, 5, 5, 5)
+        in_layout.setSpacing(4)
+
+        self.input_box = QPlainTextEdit()
+        lines = self.app_config.settings.get("chat_input_lines", 3)
+        input_font_size = self.app_config.settings.get("input_font_size", 12)
+        self.input_box.setFixedHeight(max(30, (lines * (input_font_size + 6)) + 12))
+        self.input_box.setStyleSheet(f"background-color: #1e1e1e; border: 1px solid #2d2d2d; border-radius: 4px; font-size: {input_font_size}px;")
+
+        outer = self
+        class EnterFilter(QObject):
+            def eventFilter(self, obj, event):
+                if event.type() == event.Type.KeyPress and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                    if event.modifiers() & Qt.KeyboardModifier.ShiftModifier: return False
+                    outer.send_cb()
+                    return True
+                return False
+        self.input_filter = EnterFilter()
+        self.input_box.installEventFilter(self.input_filter)
+
+        btn_row = QHBoxLayout()
+        btn_row.setContentsMargins(5, 4, 0, 0)
+
+        self.lbl_tokens = QLabel("~ 0 tok")
+        self.lbl_tokens.setStyleSheet("color: #6e7681; font-size: 10px;")
+        self.lbl_tps = QLabel("0.0 tok/s")  # [polish-r3-tps]
+        self.lbl_tps.setStyleSheet("color: #6e7681; font-size: 10px;")
+
+        from PySide6.QtWidgets import QProgressBar
+        self.compaction_bar = QProgressBar()
+        self.compaction_bar.setMinimum(0)
+        self.compaction_bar.setMaximum(1000)
+        self.compaction_bar.setValue(0)
+        self.compaction_bar.setTextVisible(False)
+        self.compaction_bar.setFixedHeight(4)
+        self.compaction_bar.setMinimumWidth(60)
+        self.compaction_bar.setMaximumWidth(100)
+        self.compaction_bar.setToolTip("Context fill toward the next compaction.")
+        self.compaction_bar.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self._style_compaction_bar("#3fb950")
+
+        btn_row.addWidget(self.lbl_tokens)
+        btn_row.addWidget(self.lbl_tps)
+        btn_row.addWidget(self.compaction_bar, 1)
+        btn_row.addStretch()
+
+        self.stop_btn = QPushButton("⏹ stop")
+        self.stop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.stop_btn.setStyleSheet("QPushButton { background: transparent; color: #d29922; font-weight: bold; border: none; font-size: 11px; padding: 2px 6px; } QPushButton:hover { color: #f0a93b; } QPushButton:disabled { color: #444; }")
+        self.stop_btn.setEnabled(False)
+        self.stop_btn.clicked.connect(self.stop_requested.emit)
+
+        self.send_btn = QPushButton("send ➤")
+        self.send_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.send_btn.setStyleSheet("QPushButton { background: transparent; color: #79c0ff; font-weight: bold; border: none; font-size: 11px; padding: 2px 6px; } QPushButton:hover { color: #a5d6ff; } QPushButton:disabled { color: #444; }")
+        self.send_btn.clicked.connect(self.send_cb)
+
+        btn_row.addWidget(self.stop_btn)
+        btn_row.addWidget(self.send_btn)
+        in_layout.addWidget(self.input_box)
+        in_layout.addLayout(btn_row)
+        layout.addWidget(in_wrap)
+
+    # ── Public API ───────────────────────────────────────────────────
+    def set_running(self, running: bool):
+        """Toggle Send/Stop button enabled state and start/stop the tok/s timer."""
+        self.send_btn.setEnabled(not running)
+        self.stop_btn.setEnabled(running)
+        if running:
+            import time
+            from collections import deque
+            self._stream_start_t = time.monotonic()
+            self._stream_chars   = 0
+            self._chunk_window = deque()  # [polish-r3-tps]
+            self.lbl_tps.setText("0.0 tok/s")
+        else:
+            self._stream_start_t = None
+
+    def on_stream_chunk(self, text: str):
+        # [polish-r3-tps] rolling 2s window for live tok/s
+        if not text:
+            return
+        import time
+        from collections import deque
+        if not hasattr(self, "_chunk_window"):
+            self._chunk_window = deque()
+        now = time.monotonic()
+        self._chunk_window.append((now, len(text)))
+        cutoff = now - 2.0
+        while self._chunk_window and self._chunk_window[0][0] < cutoff:
+            self._chunk_window.popleft()
+
+        self._stream_chars += len(text)
+        self._total_tokens += len(text) / 4.0
+        self.lbl_tokens.setText(f"~ {int(self._total_tokens):,} tok")
+
+        if not self._chunk_window:
+            self.lbl_tps.setText("0.0 tok/s")
+            return
+        window_chars = sum(n for _, n in self._chunk_window)
+        window_secs = max(now - self._chunk_window[0][0], 0.001)
+        if window_secs < 0.3:
+            return  # too few samples to be meaningful
+        tps = (window_chars / 4.0) / window_secs
+        self.lbl_tps.setText(f"{tps:.1f} tok/s")
+
+    def _style_compaction_bar(self, color):
+        self.compaction_bar.setStyleSheet(
+            "QProgressBar { background: #161b22; border: 1px solid #30363d; "
+            "border-radius: 2px; } "
+            "QProgressBar::chunk { background: " + color + "; border-radius: 2px; }")
+
+    def set_compaction_status(self, info):
+        try:
+            info = info or {}
+            cur = float(info.get("current_tokens") or 0)
+            thr = float(info.get("threshold") or 0)
+            hard = float(info.get("hard") or 0)
+            suspended = bool(info.get("suspended"))
+            over = bool(info.get("over_soft"))
+            # patch121: enable 'compact now' only when context exceeds
+            # the manual keep-tail (a click below it would compaction_noop).
+            try:
+                _keep = float(info.get("manual_keep_tail") or 0)
+                if hasattr(self, "btn_compact_now") and _keep > 0:
+                    # patch124: +2000 headroom — below this the fold
+                    # finds no cut (boundary snapping), so a click would
+                    # no-op. Gate reflects 'a fold will do work'.
+                    self.btn_compact_now.setEnabled(cur > _keep + 2000)
+                    # patch126: tooltip present ONLY while muted.
+                    if cur > _keep + 2000:
+                        self.btn_compact_now.setToolTip(
+                            "Fold the conversation now.")
+                    else:
+                        self.btn_compact_now.setToolTip(
+                            "Nothing to compact yet — the recent "
+                            "turns are within the keep-tail. The button "
+                            "enables once there is older context to fold.")
+            except Exception:
+                pass
+            denom = thr if thr > 0 else (hard if hard > 0 else 1)
+            frac = max(0.0, min(cur / denom, 1.0)) if denom else 0.0
+            self.compaction_bar.setValue(int(frac * 1000))
+            if suspended:
+                color = "#a371f7"
+            elif over:
+                color = "#f85149"
+            elif frac >= 0.85:
+                color = "#d29922"
+            else:
+                color = "#3fb950"
+            self._style_compaction_bar(color)
+            pct = int(frac * 100)
+            if hard:
+                self.compaction_bar.setToolTip(
+                    f"Context {int(cur):,} tok \u2192 fold at {int(thr):,} "
+                    f"(hard {int(hard):,}). {pct}% to compaction"
+                    + (" \u00b7 suspended" if suspended else ""))
+        except Exception:
+            pass
+
+    def set_total_tokens(self, n: int):
+        self._total_tokens = int(n)
+        self.lbl_tokens.setText(f"~ {self._total_tokens:,} tok")
+
+    # ── Internals ────────────────────────────────────────────────────
+
+    def _sync_initial_js_state(self, ok=True):
+        """Once index.html finishes loading, push the current checkbox
+        state into the JS so render-mode flags match the UI."""
+        if not ok:
+            return
+        s = self.app_config.settings
+        auto_expand    = bool(s.get("chat_auto_expand", True))
+        output_preview = bool(s.get("chat_output_preview", True))
+        page = self.web_view.page()
+        for js in (
+            f"if (window.setAutoExpand)    window.setAutoExpand({str(auto_expand).lower()});",
+            f"if (window.setOutputPreview) window.setOutputPreview({str(output_preview).lower()});",
+            # patch60: push the expand defaults at STARTUP so tools spawn
+            # with the correct collapsed state from the first message — no
+            # more check-uncheck dance. (Previously only sent on toggle.)
+            ("if (window.setInstrConfig) window.setInstrConfig({"
+             f"exp_tools:{str(bool(s.get('exp_tools', True))).lower()},"
+             f"exp_summaries:{str(bool(s.get('exp_summaries', True))).lower()},"
+             f"exp_thinking:{str(bool(s.get('exp_thinking', True))).lower()},"
+             f"auto_collapse:{str(bool(s.get('auto_collapse', False))).lower()}"
+             "});"),
+            # patch41: push the timer/token instrumentation flags
+            ("if (window.setInstrConfig) window.setInstrConfig({"
+             f"timer_thinking:{str(bool(s.get('show_timer_thinking', True))).lower()},"
+             f"timer_tools:{str(bool(s.get('show_timer_tools', True))).lower()},"
+             f"timer_compaction:{str(bool(s.get('show_timer_compaction', True))).lower()},"
+             f"tokens_thinking:{str(bool(s.get('show_tokens_thinking', True))).lower()},"
+             f"tokens_compaction:{str(bool(s.get('show_tokens_compaction', True))).lower()}"
+             "});"),
+        ):
+            try: page.runJavaScript(js)
+            except Exception: pass
+
+        # Also propagate the configured chat font size now that the page exists
+        try:
+            s_ch = s.get("chat_font_size", 13)
+            page.runJavaScript(f"document.body.style.fontSize = '{s_ch}px';")
+            # patch84: also expose it as a CSS var so elements with an
+            # explicit font-size (tables) can opt back into the setting
+            # instead of being stranded at a hardcoded size.
+            page.runJavaScript(
+                "document.documentElement.style.setProperty("
+                f"'--chat-font-size', '{s_ch}px');")
+        except Exception:
+            pass
+
+        # patch83: dedicated code-bubble font size via a CSS custom property.
+        # One :root var updates every <pre><code> live and survives the
+        # innerHTML rewrites in renderContent (var lives on :root, not on
+        # the wiped content nodes).
+        try:
+            s_code = int(s.get("code_font_size", 11))
+            page.runJavaScript(
+                "document.documentElement.style.setProperty("
+                f"'--code-font-size', '{s_code}px');")
+        except Exception:
+            pass
+
+        # patch85: markdown tables get their own font var, independent of
+        # chat prose. Pushed live by SettingsPanel.save_fonts too.
+        try:
+            s_table = int(s.get("table_font_size", 12))
+            page.runJavaScript(
+                "document.documentElement.style.setProperty("
+                f"'--table-font-size', '{s_table}px');")
+        except Exception:
+            pass
+    def _on_compact_now(self):
+        try:
+            self.web_view.page().runJavaScript(
+                "if(window._bridgeCall) window._bridgeCall('compact_now', []);")
+        except Exception:
+            pass
+
+    def _on_skip_next_toggled(self, v):
+        try:
+            self.web_view.page().runJavaScript(
+                f"if(window._bridgeCall) window._bridgeCall('set_skip_next_compaction', [{str(bool(v)).lower()}]);")
+        except Exception:
+            pass
+
+    def _on_suspend_toggled(self, v):
+        try:
+            self.web_view.page().runJavaScript(
+                f"if(window._bridgeCall) window._bridgeCall('set_compaction_suspended', [{str(bool(v)).lower()}]);")
+        except Exception:
+            pass
+
+    def _on_jump_compaction(self):
+        try:
+            self.web_view.page().runJavaScript(
+                "if(window.jumpToLastCompaction) window.jumpToLastCompaction();")
+        except Exception:
+            pass
+
+    def _on_thinking_toggled(self, v):
+        """Toggle the model-level thinking feature. The next agent run
+        picks this up from app_config.settings['enable_thinking'] via
+        main_window.send_message → opts dict → AgentLoop options.
+        Thinking containers themselves are always rendered when produced
+        — this only controls whether they get produced at all."""
+        self.app_config.settings["enable_thinking"] = v
+        self.app_config.save()
+        self.thinking_toggled.emit(v)
+
+
+    def _on_output_toggled(self, v):
+        self.app_config.settings["chat_output_preview"] = v
+        self.app_config.save()
+        try:
+            self.web_view.page().runJavaScript(
+                f"if (window.rerenderMarkdown) window.rerenderMarkdown({str(v).lower()});"
+            )
+        except Exception:
+            pass
+    def _on_autoexp_toggled(self, v):
+        self.app_config.settings["chat_auto_expand"] = v
+        self.app_config.save()
+        self.auto_expand_toggled.emit(v)
+        try:
+            self.web_view.page().runJavaScript(
+                f"if (window.setAutoExpand) window.setAutoExpand({str(v).lower()});"
+            )
+        except Exception:
+            pass
+
+    def _on_auto_collapse_toggled(self, v):
+        # patch63: persist + push the auto-collapse flag live.
+        self.app_config.settings["auto_collapse"] = bool(v)
+        self.app_config.save()
+        try:
+            self.web_view.page().runJavaScript(
+                f"if (window.setInstrConfig) window.setInstrConfig("
+                f"{{auto_collapse:{str(bool(v)).lower()}}});")
+        except Exception:
+            pass
+
+    def _do_copy(self):
+        """Copy the visible-state transcript (collapsed tools stay collapsed)."""
+        def _cb(text):
+            if text:
+                _txt = str(text)
+                QApplication.clipboard().setText(_txt)
+                global_logs.append("System Log",
+                    f"[COPY visible] {_txt.count(chr(10))+1} lines, "
+                    f"{len(_txt):,} chars (collapsed containers omitted).")
+        try:
+            self.web_view.page().runJavaScript(
+                "window.getTranscript ? window.getTranscript() : ''", 0, _cb
+            )
+        except Exception:
+            pass
+
+    def _do_copy_all(self):
+        """Copy the full transcript with all tool args/output expanded."""
+        def _cb(text):
+            if text:
+                _txt = str(text)
+                QApplication.clipboard().setText(_txt)
+                global_logs.append("System Log",
+                    f"[COPY all] {_txt.count(chr(10))+1} lines, "
+                    f"{len(_txt):,} chars (everything expanded).")
+        try:
+            self.web_view.page().runJavaScript(
+                "window.getFullTranscript ? window.getFullTranscript() : ''", 0, _cb
+            )
+        except Exception:
+            pass
+
+    def _on_settings_row_toggled(self, v):
+        """Arrow opens/closes the hidden settings block."""
+        self.btn_settings_row.setText("\u25be" if v else "\u25b8")  # ▾ / ▸
+        if hasattr(self, "settings_row"):
+            self.settings_row.setVisible(bool(v))
+        self.app_config.settings["chat_settings_row_open"] = bool(v)
+        self.app_config.save()
+
+    def _push_expand_config(self):
+        """Push per-type expand defaults so NEW containers open correctly."""
+        s = self.app_config.settings
+        cfg = ("{" +
+               f"exp_tools:{str(bool(s.get('exp_tools', True))).lower()}," +
+               f"exp_summaries:{str(bool(s.get('exp_summaries', True))).lower()}," +
+               f"exp_thinking:{str(bool(s.get('exp_thinking', True))).lower()}" +
+               "}")
+        try:
+            self.web_view.page().runJavaScript(
+                f"if (window.setInstrConfig) window.setInstrConfig({cfg});")
+        except Exception:
+            pass
+
+    _SCOPE_KINDS = [('think', 'thinking'), ('tool', 'tools'),
+                    ('compaction', 'summaries'), ('batch', 'batches')]
+    def _toggle_scope(self):
+        s = self.app_config.settings.get("chat_toggle_scope")
+        if not isinstance(s, list) or not s:
+            return [k for k, _ in self._SCOPE_KINDS]
+        return s
+    def _show_scope_menu(self, pos):
+        from PySide6.QtWidgets import QMenu
+        scope = set(self._toggle_scope())
+        m = QMenu(self)
+        m.addAction('expand / collapse affects:').setEnabled(False)
+        for kind, label in self._SCOPE_KINDS:
+            a = m.addAction(label)
+            a.setCheckable(True)
+            a.setChecked(kind in scope)
+            a.toggled.connect(lambda v, k=kind: self._set_scope_kind(k, v))
+        m.exec(self.sender().mapToGlobal(pos))
+    def _set_scope_kind(self, kind, on):
+        scope = set(self._toggle_scope())
+        scope.add(kind) if on else scope.discard(kind)
+        self.app_config.settings["chat_toggle_scope"] = list(scope)
+        self.app_config.save()
+    def _fire_toggle(self, types, expand):
+        if types is None:
+            types = self._toggle_scope()
+        mode = "'expand'" if expand else "'collapse'"
+        arr = "[" + ",".join(f"'{t}'" for t in types) + "]"
+        try:
+            self.web_view.page().runJavaScript(
+                f"if (window.toggleAllBlocks) window.toggleAllBlocks({mode}, {arr});")
+        except Exception:
+            pass
+
+
+    def _on_exp_type_toggled(self, kind, key, v):
+        """Per-type toggle: persist + push creation-default. No retroactive
+        change to containers already rendered."""
+        v = bool(v)
+        self.app_config.settings[key] = v
+        self.app_config.save()
+        self._push_expand_config()
+
+    def _do_save(self):
+        """Save the chat transcript to ~/.config/dev_center/logs/chat_<ts>.md"""
+        def _cb(text):
+            if not text:
+                return
+            # Project-scoped logs are the right home for chat transcripts —
+            # they reference project files and travel with the project.
+            if getattr(self, "project_root", None):
+                log_dir = Path(self.project_root) / ".dev_center" / "logs"
+            else:
+                # Fallback for code paths that haven't been migrated yet
+                log_dir = Path.home() / ".config" / "dev_center" / "logs"
+            log_dir.mkdir(parents=True, exist_ok=True)
+            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+            out = log_dir / f"chat_{ts}.md"
+            try:
+                out.write_text(str(text), encoding="utf-8")
+                global_logs.append("System Log", f"[CHAT] Saved transcript to {out}")
+            except Exception as e:
+                global_logs.append("System Log", f"[CHAT] Save failed: {e}")
+        try:
+            self.web_view.page().runJavaScript(
+                "window.getTranscript ? window.getTranscript() : ''", 0, _cb
+            )
+        except Exception:
+            pass
+
+    def _on_mode_changed(self, mode):
+        self.app_config.settings["agent_mode"] = mode
+        self.app_config.save()
+        # Visual cue in the chat header would be nicer, but the dropdown
+        # itself shows the active mode at a glance. Logging it makes it
+        # discoverable when reading back through the system log.
+        global_logs.append("System Log", f"[CHAT] Agent mode set to: {mode}")

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" href="github-dark.min.css">
+    <script src="highlight.min.js"></script>
+    <script src="marked.min.js"></script>
+    <script src="qwebchannel.js"></script>
+    <style>
+:root { --code-font-size: 11px; --chat-font-size: 13px; --table-font-size: 12px; }
+        body { font-family: sans-serif; background: #0d1117; color: #c9d1d9; margin: 0; padding: 10px; font-size: 13px; line-height: 1.5; }
+        pre { position: relative; padding-top: 0 !important; background: #161b22; border: 1px solid #30363d; border-radius: 6px; margin: 10px 0; overflow: visible; }
+        pre code { padding: 12px; white-space: pre-wrap !important; word-wrap: break-word !important; display: block; font-family: monospace; font-size: var(--code-font-size, 11.5px); }
+        .code-header {
+            position: sticky; top: 0; left: 0; right: 0; z-index: 2;
+            background: #2d2d2d; padding: 4px 8px;
+            display: flex; justify-content: flex-end; gap: 8px; border-top-left-radius: 4px; border-top-right-radius: 4px; user-select: none;
+        }
+        .code-header button { background: transparent; color: #8b949e; border: none; font-size: 11px; cursor: pointer; font-family: inherit; }
+        .code-header button:hover { color: #d4d4d4; }
+
+        .msg { margin-bottom: 15px; }
+        .msg-user { color: #58a6ff; font-weight: bold; }
+        .msg-assistant { color: #c9d1d9; }
+        /* patch30a:hovermenu */
+        .msg { position: relative; }
+        .msg-tools { position: absolute; top: 2px; right: 4px; opacity: 0;
+            transition: opacity .12s; user-select: none; }
+        .msg:hover .msg-tools { opacity: 1; }
+        .msg-tools .dots { cursor: pointer; color: #8b949e; font-weight: bold;
+            padding: 0 6px; border-radius: 3px; }
+        .msg-tools .dots:hover { color: #d4d4d4; background: #21262d; }
+        .msg-menu { display: none; position: absolute; top: 18px; right: 0;
+            background: #161b22; border: 1px solid #30363d; border-radius: 6px;
+            box-shadow: 0 4px 14px rgba(0,0,0,.5); z-index: 50; min-width: 150px;
+            overflow: hidden; }
+        .msg-menu.open { display: block; }
+        .msg-menu .item { padding: 7px 12px; font-size: 12px; color: #c9d1d9;
+            cursor: pointer; white-space: nowrap; }
+        .msg-menu .item:hover { background: #21262d; }
+        .msg-menu .item.danger { color: #f85149; }
+        .msg-menu .item.danger:hover { background: rgba(248,81,73,.12); }
+
+        .think { color: #8b949e; font-style: italic; border-left: 2px solid #30363d; padding: 4px 8px; margin: 8px 0; font-size: 0.95em; background: #0a0d12; border-radius: 0 4px 4px 0; }
+        .think-header { font-weight: bold; color: #6e7681; font-style: normal; cursor: pointer; user-select: none; font-size: 11px; margin-bottom: 2px; position: sticky; top: 0; z-index: 2; background: #0a0d12; padding: 2px 12px 2px 0; }
+        .think-body { white-space: pre-wrap; }
+        .think.collapsed .think-body { display: none; }
+        .think.empty { display: none; }
+
+        .tool { background: #161b22; padding: 4px 8px; border-radius: 4px; margin: 4px 0; font-family: monospace; font-size: 11px; color: #c9d1d9; border-left: 2px solid #30363d; }
+        /* patch89(d): batch header sticks to the top of its container while
+           tool rows scroll; z-index:1 stays BELOW .tool-header (z-index:2) so
+           an expanded inner tool's own sticky header wins. */
+        .batch-header {
+            position: sticky; top: 0; z-index: 1;
+            background: #1c1709; }
+        /* patch89(d): batch header sticks to the top of its container while
+           its tool rows scroll. z-index:1 stays BELOW .tool-header (z-index:2)
+           so an expanded inner tool's own sticky header wins over the batch
+           header. The batch container is built inline in startBatch(); this
+           rule themes + pins it without touching the JS string. */
+        .batch-header {
+            position: sticky; top: 0; z-index: 1;
+            background: #1c1709; }
+        /* patch41b: compaction bar — mirrors .tool/.think containers */
+        .compaction { background: rgba(88,166,255,0.05); border-left: 3px solid #1f6feb; border-radius: 4px; margin: 10px 0; font-size: 11px; color: #c9d1d9; }
+        .compaction-header { cursor: pointer; user-select: none; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 2; background: #0d1117; padding: 5px 14px 5px 10px; color: #58a6ff; font-weight: bold; gap: 8px; }
+        .compaction-header:hover { color: #79c0ff; }
+        .compaction-body { padding: 6px 10px 0 10px; border-top: 1px dashed #30363d; position: relative; max-height: 70vh; overflow-y: auto; }
+        .compaction.collapsed .compaction-body { display: none; }
+        .compaction .summary { white-space: pre-wrap; margin: 4px 0; }
+        /* compact markdown blocks inside the bar: kill the default
+           <p>/<h*> margins that opened a big gap under the title */
+        .compaction .summary > :first-child { margin-top: 0; }
+        .compaction .summary > :last-child { margin-bottom: 0; }
+        .compaction .summary p { margin: 3px 0; }
+        .compaction .summary h1, .compaction .summary h2,
+        .compaction .summary h3 { margin: 6px 0 3px 0; font-size: 1.05em; line-height: 1.2; }
+        .compaction .summary ul, .compaction .summary ol { margin: 3px 0; padding-left: 18px; }
+        .compaction .summary li { margin: 1px 0; }
+        .compaction .folded { margin-top: 8px; border-top: 1px dotted #30363d; padding-top: 6px; opacity: 0.7; }
+        .compaction .folded .label { color: #6e7681; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+        /* patch89(c): keep the show/export/restore controls reachable while
+           a long fold scrolls. The control buttons are the direct children
+           of .folded that precede .folded-area; pin them to the bottom of
+           the compaction body as a sticky footer. */
+        .compaction .cbtn { background: transparent; color: #79c0ff; border: 1px solid #30363d; border-radius: 4px; font-size: 10px; cursor: pointer; padding: 2px 8px; margin-right: 6px; }
+        .compaction .cbtn:hover { color: #a5d6ff; border-color: #1f6feb; }
+        /* patch52: disabled restore stub */
+        .compaction .cbtn.disabled { color: #484f58; border-color: #21262d; cursor: not-allowed; }
+        .compaction .cbtn.disabled:hover { color: #484f58; border-color: #21262d; }
+        /* patch52: fold area + its sticky sub-header */
+        .compaction .folded-area { margin-top: 6px; border-top: 1px dotted #30363d; }
+        /* patch89(c): control buttons wrapped in .fold-controls pin to the
+           bottom of the bar as a sticky footer, staying in a single row while
+           the .folded-area above them scrolls. */
+        .compaction .fold-controls { background: #0d1117 !important; margin-left: -10px; margin-right: -10px; padding-left: 10px; padding-right: 10px;
+            position: sticky; bottom: 0; z-index: 3;
+            display: flex; flex-wrap: wrap; gap: 4px;
+            padding: 6px 0 2px 0; margin-top: 4px;
+            background: #0d1117; border-top: 1px dotted #30363d; }
+        .compaction .fold-controls .cbtn { margin-right: 0; }
+        .compaction .fold-subhead { position: sticky; top: 0; z-index: 1; background: #0d1117; color: #6e7681; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; padding: 4px 0; border-bottom: 1px dotted #30363d; }
+        .compaction .fold-subhead .ctx-note { color: #8b6914; text-transform: none; letter-spacing: 0; margin-left: 6px; }
+        /* [patch195] skill governance envelope — border-left encodes write_authority */
+        .skill { background: rgba(125,133,144,0.04); border-left: 3px solid #1f6feb; border-radius: 4px; margin: 10px 0; font-size: 11px; color: #c9d1d9; }
+        .skill.skill-auth-write-box { border-left-color: #d29922; }
+        .skill-header { cursor: pointer; user-select: none; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 2; background: #0d1117; padding: 5px 14px 5px 10px; font-weight: bold; gap: 8px; }
+        .skill-header:hover .skill-name { color: #79c0ff; }
+        .skill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; color: #58a6ff; }
+        .skill-auth { flex: 0 0 auto; font-weight: normal; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; padding: 1px 6px; border-radius: 3px; }
+        .skill-auth-read { color: #6e7681; border: 1px solid #30363d; }
+        .skill-auth-write { color: #d29922; border: 1px solid #8b6914; }
+        .skill-status { flex: 0 0 auto; color: #6e7681; font-size: 10px; }
+        .skill-body { margin: 0 8px 0 10px; padding: 6px 0 0 10px; border-top: 1px dashed #30363d; border-left: 1px dotted #30363d; position: relative; }
+        .skill.collapsed .skill-body { display: none; }
+        .skill-done { opacity: 0.75; }
+        .skill-done .skill-status { color: #3fb950; }
+        .tool-header { cursor: pointer; user-select: none; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 2; background: #161b22; padding: 2px 12px 2px 0; gap: 8px; }
+        /* patch47: keep status text clear of the scrollbar and never let it shrink under a wide name */
+        .tool-header .tool-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+        .tool-header .tool-status { flex: 0 0 auto; }
+        /* patch47: a wide line scrolls inside the <pre>, not by widening the whole container under the header */
+        .tool-body pre, .think-body pre, .compaction pre { max-width: 100%; overflow-x: auto; }
+        .tool-header:hover { color: #79c0ff; }
+        .tool-status { color: #8b949e; font-size: 10px; }
+        .tool-status.ok  { color: #3fb950; }
+        .tool-status.err { color: #f85149; }
+        .tool-body { margin-top: 4px; padding-top: 4px; border-top: 1px dashed #30363d; }
+        .tool.collapsed .tool-body { display: none; }
+        .tool-body .label { color: #6e7681; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; margin: 2px 0; }
+        .tool-body pre { margin: 2px 0; padding-top: 6px !important; }
+        .tool-body pre code { padding: 6px 8px; font-size: var(--code-font-size, 10.5px); }
+        .tool-err-border { border-left-color: #f85149; }
+        .tool-ok-border  { border-left-color: #3fb950; }
+
+        table { border-collapse: collapse; margin: 12px 0; font-size: var(--table-font-size, 12px); width: auto; max-width: 100%; }
+        th, td { border: 1px solid #30363d; padding: 6px 12px; text-align: left; vertical-align: top; }
+        th { background: #161b22; color: #c9d1d9; font-weight: bold; }
+        tr:nth-child(even) td { background: #0d1117; }
+        tr:nth-child(odd) td  { background: #161b22; }
+
+        ::-webkit-scrollbar { width: 10px; height: 10px; }
+        ::-webkit-scrollbar-track  { background: #0d1117; }
+        ::-webkit-scrollbar-thumb  { background: #2d2d2d; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover   { background: #3d3d3d; }
+        ::-webkit-scrollbar-thumb:active  { background: #4d4d4d; }
+        ::-webkit-scrollbar-corner { background: #0d1117; }
+
+        .lib-warning { background: #3a2a00; color: #f0a93b; padding: 8px; border-radius: 4px; margin-bottom: 12px; font-size: 11px; border: 1px solid #d29922; }
+        p { margin-top: 0; }
+    </style>
+</head>
+<body>
+    <div id="chat"></div>
+    <script src="chat_render.js"></script>
+</body>
+</html>

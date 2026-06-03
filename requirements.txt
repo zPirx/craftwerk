@@ -1,0 +1,14 @@
+# requirements.txt
+# Core UI Framework (includes WebEngine for Monaco Editor)
+PySide6>=6.6.0
+
+# HTTP requests for the LLM API
+requests>=2.31.0
+
+# Data parsing and validation
+PyYAML>=6.0.1
+pydantic>=2.7.0
+
+# Process management (used to kill detached llama-server instances)
+psutil>=5.9.0
+tokenizers>=0.20,<0.24

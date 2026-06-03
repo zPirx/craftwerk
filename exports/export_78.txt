@@ -1,0 +1,1836 @@
+EXPORT ID: 78
+
+PROJECT TREE:
+dev-center/
+├── .dev_center/
+│   ├── context/
+│   │   ├── a_continue_compaction.json
+│   │   ├── Codename_Rename_architect_autopilot.json
+│   │   ├── dev-center_src.json
+│   │   ├── Level2_Selective_Rollup.json
+│   │   ├── Phase_1_Legacy_Sweep.json
+│   │   ├── Phase_1_Persistence_and_Session_Store.json
+│   │   ├── Phase_2_Workflow_and_Tasks.json
+│   │   ├── Phase_3_Synthesis_and_Roadmap.json
+│   │   ├── Phase_4_Undo_and_Diff_Deferral.json
+│   │   ├── Phase_A1_Compaction_Bar.json
+│   │   ├── Phase_A1_Compaction_Bar2.json
+│   │   ├── Phase_A_Compaction_Controls.json
+│   │   ├── Phase_B_Coverage_and_Nav.json
+│   │   ├── Phase_C1_FS_Commit_Diagnosis.json
+│   │   ├── Phase_C_FS_Stream_and_Context_Loading.json
+│   │   ├── scr_all.json
+│   │   ├── Session_Store_Core.json
+│   │   ├── Session_Store_Phase_2.json
+│   │   ├── UI_Qt.json
+│   │   └── Undo_Rollup.json
+│   ├── knowledge/
+│   │   └── FILE_REGISTER.md
+│   ├── logs/
+│   │   ├── chat_20260531_020330.md
+│   │   ├── compaction_20260530_102949.md
+│   │   ├── compaction_20260530_102956.md
+│   │   ├── compaction_20260530_103558.md
+│   │   ├── compaction_20260530_103603.md
+│   │   ├── compaction_20260530_110036.md
+│   │   ├── compaction_20260530_110038.md
+│   │   ├── compaction_20260530_121723.md
+│   │   ├── compaction_20260530_124052.md
+│   │   ├── compaction_20260530_124055.md
+│   │   ├── compaction_20260531_005754.md
+│   │   ├── compaction_20260531_020900.md
+│   │   ├── dev_center.log
+│   │   ├── refold_receipt_20260531_023428.json
+│   │   └── unfold_receipt_20260531_023112.json
+│   ├── scripts/
+│   │   └── .scratch_autorun.py
+│   ├── skills/
+│   │   └── theme-ui-color.md
+│   ├── agent_instructions.md
+│   ├── dev_center_settings.json
+│   ├── excludes.txt
+│   ├── metrics.json
+│   ├── rldeck_settings.json
+│   ├── services.json
+│   └── session_store.db.archived
+├── .ruff_cache/
+│   ├── 0.15.14/
+│   │   ├── 10919850134705529341
+│   │   ├── 1283496249868154814
+│   │   ├── 3885779733507443196
+│   │   ├── 6116232883164443487
+│   │   ├── 6374025767355198120
+│   │   └── 7929150849022924263
+│   ├── .gitignore
+│   └── CACHEDIR.TAG
+├── exports/
+│   ├── export_74.txt
+│   ├── export_77.txt
+│   └── export_78.txt
+├── patches/
+│   ├── 01_remove_dead_code.py
+│   ├── 02_unify_glob_matcher.py
+│   ├── 03_extract_monaco_templates.py
+│   ├── 04_workflow_housekeeping.py
+│   ├── 05_ruff_inventory.py
+│   ├── 06_ruff_safe_autofix.py
+│   ├── 07_finish_low_hanging.py
+│   ├── 08_preserve_selection_on_export.py
+│   ├── 09_split_components_foundation.py
+│   ├── 100_evict_backend.py
+│   ├── 101_finding_capture.py
+│   ├── 102_evict_context_tool.py
+│   ├── 103_inject_on_read.py
+│   ├── 104_workshop_shell.py
+│   ├── 104b_workshop_anchors.py
+│   ├── 105_loaded_files_helper.py
+│   ├── 106_active_files_panel.py
+│   ├── 107a_context_files_fix.py
+│   ├── 108_evict_counter_and_infobar.py
+│   ├── 109_export_collapsible_panel.py
+│   ├── 109_export_visibility_menu.py
+│   ├── 10_split_components_tree_panels.py
+│   ├── 110_preset_proxy_repaint.py
+│   ├── 111_reapply_checks_proxy_repaint.py
+│   ├── 112_debug_selection_trace.py
+│   ├── 113_watcher_skip_dev_center.py
+│   ├── 114_defer_reapply_checks.py
+│   ├── 116_extract_chat_render.py
+│   ├── 117_wire_chat_render.py
+│   ├── 118_restore_bridge_libs_scroll.py
+│   ├── 119_render_selfcheck_trace.py
+│   ├── 11_split_components_remaining.py
+│   ├── 121_compact_now_enable_gate.py
+│   ├── 122_presets_size_date_sort.py
+│   ├── 123_token_counter_post_manual_fold.py
+│   ├── 124_compact_btn_startup_margin.py
+│   ├── 125_active_files_fullpath_resizable.py
+│   ├── 126_compact_btn_muted_tooltip.py
+│   ├── 127_stage_or_load_file.py
+│   ├── 128_ctxfiles_actions_dblclick_widths.py
+│   ├── 129_ctxfiles_refresh.py
+│   ├── 130_ctxfiles_refresh_button.py
+│   ├── 131_persist_active_tab.py
+│   ├── 132_dev_center_project_flag.py
+│   ├── 133_ruff_ignore_intentional.py
+│   ├── 134_ensure_session_bootstrap.py
+│   ├── 135_rldeck_env_rename.py
+│   ├── 135b_test_env_rename.py
+│   ├── 136_read_chars_consolidation.py
+│   ├── 137_dead_code_sweep.py
+│   ├── 139_rename_autopilot_tool.py
+│   ├── 13a_split_shared_leaves.py
+│   ├── 13b_split_shared_coupled.py
+│   ├── 140_rename_architect_service.py
+│   ├── 141_rename_architect_settings_keys.py
+│   ├── 142_rename_instructions_file.py
+│   ├── 143_rename_instructions_in_docs.py
+│   ├── 145_level2_rollup.py
+│   ├── 146_agent_rollup.py
+│   ├── 147_l2_visual.py
+│   ├── 148_expand_during_stream.py
+│   ├── 14_extract_global_styles.py
+│   ├── 15_extract_preset_loaders.py
+│   ├── 16_extract_layout.py
+│   ├── 18_extract_agent_controller.py
+│   ├── 20_llm_readiness_and_onboard_input.py
+│   ├── 21_picker_ui_and_terminal.py
+│   ├── 22_llm_readiness_ui_sync.py
+│   ├── 23_true_http_probe.py
+│   ├── 24_editor_ui_polish.py
+│   ├── 25_filetree_live_refresh.py
+│   ├── 26_explorer_scripts_doubleclick.py
+│   ├── 27_session_store_schema.py
+│   ├── 28_commit_on_edit.py
+│   ├── 29_chat_persistence.py
+│   ├── 29b_restore_chat_view.py
+│   ├── 30a_message_hover_menu.py
+│   ├── 30b_pre_tokenizer.py
+│   ├── 31_preserve_preset_selection_on_export.py
+│   ├── 32_optional_preserve_selection_after_export.py
+│   ├── 32b_restore_selection_after_export.py
+│   ├── 33_restore_selection_after_export.py
+│   ├── 35_nondestructive_compaction.py
+│   ├── 36a_replay_fidelity.py
+│   ├── 38_terminal_rework.py
+│   ├── 39_terminal_polish.py
+│   ├── 40_cut_point_refinement.py
+│   ├── 41_container_instrumentation.py
+│   ├── 41a_sticky_headers.py
+│   ├── 41b_compaction_bar.py
+│   ├── 42_action_bar_settings_row.py
+│   ├── 46_replay_containers.py
+│   ├── 47_chat_ux_polish.py
+│   ├── 48_bridge_diag_and_reload.py
+│   ├── 49_channel_register_unconditional.py
+│   ├── 50_add_compaction_bridge_class.py
+│   ├── 51_export_from_store.py
+│   ├── 52_visual_expand_container.py
+│   ├── 53_model_a_standing_summaries.py
+│   ├── 54a_backfill_old_db.py
+│   ├── 54a_fix_guarded.py
+│   ├── 54a_fix_range_and_guard.py
+│   ├── 54a_summaries_table_migration.py
+│   ├── 56_token_visibility_and_trigger.py
+│   ├── 57_save_turns_summary_safe.py
+│   ├── 58_context_limits_from_server.py
+│   ├── 59_read_cap_sane_default.py
+│   ├── 60_visibility_and_copy.py
+│   ├── 61_think_expand_debug.py
+│   ├── 62_think_collapsed_at_creation.py
+│   ├── 63_auto_collapse.py
+│   ├── 64_auto_collapse_grey.py
+│   ├── 65_expand_row_redesign.py
+│   ├── 66_batch_toggle.py
+│   ├── 67_retroactive_markdown.py
+│   ├── 68_scope_menu.py
+│   ├── 69_terminal_send_autosend.py
+│   ├── 70_exec_autocopy.py
+│   ├── 71_autocopy_checkbox.py
+│   ├── 72_autocopy_persist_led.py
+│   ├── 73_restart_project_selector.py
+│   ├── 74_logpane_appconfig.py
+│   ├── 75_compaction_controls_core.py
+│   ├── 76_tokens_till_compaction_bar.py
+│   ├── 77_live_summarize_streaming.py
+│   ├── 78_idle_compaction_threaded.py
+│   ├── 79_manual_keep_tail.py
+│   ├── 80_batch_result_ceiling.py
+│   ├── 81_token_counter_consolidation.py
+│   ├── 83_code_bubble_font_size.py
+│   ├── 84_chat_font_var_tables.py
+│   ├── 85_live_chat_fonts_and_table_spin.py
+│   ├── 86_compaction_postfold_diag.py
+│   ├── 87_expand_trace.py
+│   ├── 88_fix_folded_expand_render.py
+│   ├── 89_apolish_sticky_footer_batch.py
+│   ├── 90_sticky_footer_optionA.py
+│   ├── 91_sticky_debug.py
+│   ├── 92_fix_sticky_parent.py
+│   ├── 93_coverage_map_supersede.py
+│   ├── 94_live_summary_and_md_toggle.py
+│   ├── 96_token_counter_diag.py
+│   ├── 97_unify_token_counter.py
+│   ├── 98_fold_redirect_tools_batch.py
+│   ├── 99_segmented_summaries.py
+│   ├── README_patches.md
+│   ├── repair_drop_legacy_compaction_chat_turns.py
+│   ├── repair_unfold_tail_172_210.py
+│   ├── ruff_inventory.md
+│   └── summary 1-26.md
+├── src/
+│   └── dev_center/
+│       ├── core/
+│       │   ├── prompts/
+│       │   │   ├── agent.md
+│       │   │   ├── ask.md
+│       │   │   ├── core.md
+│       │   │   ├── plan.md
+│       │   │   └── review.md
+│       │   ├── skills/
+│       │   │   ├── onboard-knowledge.md
+│       │   │   ├── onboard-map.md
+│       │   │   ├── onboard-preflight.md
+│       │   │   ├── onboard-presets.md
+│       │   │   └── update-knowledge-base.md
+│       │   ├── __init__.py
+│       │   ├── agent_service.py
+│       │   ├── agent_types.py
+│       │   ├── ai_client.py
+│       │   ├── backup.py
+│       │   ├── builtin_hooks.py
+│       │   ├── command_screener.py
+│       │   ├── compaction.py
+│       │   ├── config.py
+│       │   ├── file_tools.py
+│       │   ├── hook_loader.py
+│       │   ├── hooks.py
+│       │   ├── logger.py
+│       │   ├── processes.py
+│       │   ├── project_context.py
+│       │   ├── scanner.py
+│       │   ├── session_store.py
+│       │   ├── skills.py
+│       │   ├── tokenizer.py
+│       │   └── tool_registry.py
+│       ├── ui_qt/
+│       │   ├── assets/
+│       │   │   ├── chat_render.js
+│       │   │   ├── github-dark.min.css
+│       │   │   ├── highlight.min.js
+│       │   │   ├── index.html
+│       │   │   ├── marked.min.js
+│       │   │   ├── monaco_diff.html.tpl
+│       │   │   ├── monaco_editor.html.tpl
+│       │   │   └── qwebchannel.js
+│       │   ├── components/
+│       │   │   ├── __init__.py
+│       │   │   ├── active_files.py
+│       │   │   ├── activity.py
+│       │   │   ├── approval.py
+│       │   │   ├── chat.py
+│       │   │   ├── context.py
+│       │   │   ├── diff.py
+│       │   │   ├── explorer.py
+│       │   │   ├── export.py
+│       │   │   ├── favorites.py
+│       │   │   ├── file_tree.py
+│       │   │   ├── logs.py
+│       │   │   ├── monaco.py
+│       │   │   ├── panel_base.py
+│       │   │   ├── scripts.py
+│       │   │   ├── settings.py
+│       │   │   ├── status.py
+│       │   │   ├── terminal.py
+│       │   │   ├── workshop.py
+│       │   │   └── workspace.py
+│       │   ├── shared/
+│       │   │   ├── __init__.py
+│       │   │   ├── context.py
+│       │   │   ├── logs.py
+│       │   │   ├── patterns.py
+│       │   │   ├── processes.py
+│       │   │   ├── projects.py
+│       │   │   └── wheel_filter.py
+│       │   ├── __init__.py
+│       │   ├── agent_controller.py
+│       │   ├── agent_thread.py
+│       │   ├── llm_process.py
+│       │   ├── main_window.py
+│       │   ├── main_window_layout.py
+│       │   ├── main_window_presets.py
+│       │   ├── main_window_styles.py
+│       │   └── project_picker.py
+│       ├── utils/
+│       │   ├── __init__.py
+│       │   ├── helpers.py
+│       │   └── theme.py
+│       ├── __init__.py
+│       └── main.py
+├── export_test.py
+├── pyproject.toml
+├── read_first.md
+├── requirements.txt
+├── ruff_inventory.md
+├── run.py
+└── run.sh
+
+FILE: src/dev_center/core/config.py
+================================================================================
+"""
+dev_center/core/config.py
+=========================
+M-001: Split AppConfig into GlobalConfig + ProjectConfig.
+
+GlobalConfig  — lives in ~/.config/rldeck/
+               User preferences that survive across projects:
+               window geometry, fonts, model selection, LLM settings.
+
+ProjectConfig — lives in <project_root>/.dev_center/
+               Per-project data: contexts, scripts, hooks, excludes,
+               architect instructions, edit history, chat sessions.
+
+AppConfig     — thin compatibility shim that owns both and exposes the
+               same dict-style API that all existing call sites use.
+               Existing code that does `app.config.settings[key]` or
+               `app.config.scripts_dir` continues to work unchanged
+               during the migration; call sites are updated incrementally.
+
+Migration
+---------
+On first run, if ~/.config/rldeck/settings.json does not exist but the
+old dev_center/user/rldeck_settings.json does, GlobalConfig copies the
+global keys across automatically.
+
+If <project>/.dev_center/ does not exist but dev_center/user/ exists,
+ProjectConfig leaves the old paths in place and logs a warning so the
+M-003 migration helper can be run explicitly.
+"""
+
+from __future__ import annotations
+import json
+import logging
+import os
+from pathlib import Path
+from typing import Any
+
+
+# ── Global defaults ────────────────────────────────────────────────────────────
+# Keys that live in GlobalConfig (user preferences, not project-specific).
+GLOBAL_KEYS = {
+    "window_width", "window_height", "window_x", "window_y",
+    "font_tree_dirs", "font_tree_files", "font_ui", "font_chat",
+    "font_think", "font_input", "font_term", "font_titles",
+    "font_dropdown", "font_tabs", "font_ed", "font_cmd", "font_out",
+    "font_sys", "font_llama_log", "font_preview",
+    "font_debug_trace", "debug_panel_open", "ui_options_open", "editor_minimap",
+    "llm_model", "stream_timeout", "think_budget_slider",
+    "enable_thinking", "copy_think", "copy_tools",
+    "use_conda", "conda_env", "saved_envs", "env_type",
+    "sandbox_use_docker", "sandbox_docker_image",
+    "acked_warnings",
+    "gpu_power_limit_w", "gpu_fix_fans", "gpu_apply_on_startup",
+    "gpu_fan_speed_pct",
+    "search_delay_ms",
+    "auto_expand_presets",
+    "agent_auto_open",
+    "agent_auto_expand",
+    "agent_tool_call_limit",
+    "architect_max_read_chars",
+    "agent_backup",
+    "auto_expand_think", "auto_expand_tools",
+    "confirmation_timeout",
+    "cb_open_after_export",
+    "cb_gpu_limit",
+    "autoscroll_backend", "autoscroll_frontend",
+    "autoscroll_script", "autoscroll_llama", "autoscroll_system",
+    "append_cmd",
+    "browser_width", "browser_height", "browser_x", "browser_y",
+    # sash positions are global (window layout preference)
+    "sash_v_pane", "sash_h_pane", "sash_left_v_pane",
+    "sash_term_v_pane", "sash_term_h_pane",
+    "sash_work_v1", "sash_work_v2",
+    "sash_settings_main", "sash_settings_main2", "sash_settings_top_h",
+}
+
+GLOBAL_DEFAULTS: dict[str, Any] = {
+    "window_width": 1400, "window_height": 950,
+    "font_tree_dirs": 9, "font_tree_files": 9, "font_ui": 9,
+    "font_chat": 9, "font_think": 8, "font_input": 6,
+    "font_term": 9, "font_titles": 8, "font_dropdown": 9,
+    "font_tabs": 9, "font_ed": 9, "font_cmd": 9, "font_out": 9,
+    "font_sys": 9, "font_llama_log": 9, "font_preview": 8,
+    "font_debug_trace": False, "debug_panel_open": False,
+    "ui_options_open": True,
+    "editor_minimap": True,
+    "llm_model": "",
+    "stream_timeout": 300,
+    "think_budget_slider": 47,
+    "enable_thinking": True,
+    "copy_think": False, "copy_tools": False,
+    "use_conda": False, "conda_env": "",  # patch135: was "rldeck-gpu" (stale default)
+    "saved_envs": [], "env_type": "none",
+    "sandbox_use_docker": False,
+    "sandbox_docker_image": "dev-center-sandbox",
+    "acked_warnings": [],
+    "gpu_power_limit_w": 350,
+    "gpu_fix_fans": True,
+    "gpu_apply_on_startup": False,
+    "gpu_fan_speed_pct": 33,
+    "search_delay_ms": 300,
+    "auto_expand_presets": True,
+    "agent_auto_open": True,
+    "agent_auto_expand": False,
+    "agent_tool_call_limit": 25,
+    "max_read_chars": 80000,  # patch136: canonical (was architect_max_read_chars)
+    "agent_backup": True,
+    "auto_expand_think": False, "auto_expand_tools": False,
+    "confirmation_timeout": 300,
+    "cb_open_after_export": True,
+    "cb_gpu_limit": False,
+    "autoscroll_backend": True, "autoscroll_frontend": True,
+    "autoscroll_script": True, "autoscroll_llama": True,
+    "autoscroll_system": True,
+    "append_cmd": True,
+}
+
+PROJECT_DEFAULTS: dict[str, Any] = {
+    "tree_state": {},
+    "selected_files": [],
+    "selected_context": [],
+    "ask_delete_script": True,
+    "delete_prompt": True,
+    "auto_reload_backend": True,
+}
+
+
+# ── RoutedDict ─────────────────────────────────────────────────────────────────
+
+class RoutedDict(dict):
+    """A dict whose __setitem__ and update() route each key to the correct
+    sub-config (global vs project) via a callback. This ensures that every
+    write path — config["k"]=v, config.settings["k"]=v, and
+    config.settings.update({...}) — all go through the same routing logic."""
+
+    def __init__(self, data: dict, on_set):
+        super().__init__(data)
+        self._on_set = on_set
+
+    def __setitem__(self, key, value):
+        super().__setitem__(key, value)
+        self._on_set(key, value)
+
+    def update(self, other=(), **kwargs):  # type: ignore[override]
+        items = other.items() if hasattr(other, "items") else other
+        for k, v in items:
+            self[k] = v
+        for k, v in kwargs.items():
+            self[k] = v
+
+
+# ── patch142: project instructions filename + fallback resolver ───────────────
+INSTRUCTIONS_FILENAME = "agent_instructions.md"
+_LEGACY_INSTRUCTIONS_FILENAME = "architect_instructions.md"
+
+def resolve_instructions_path(dc_dir):
+    """Return the project-instructions path under dc_dir. Prefers the
+    canonical agent_instructions.md; falls back to the legacy
+    architect_instructions.md when only the old file exists (so already-
+    onboarded projects keep working). New writes use the canonical name."""
+    from pathlib import Path as _P
+    dc = _P(dc_dir)
+    new = dc / INSTRUCTIONS_FILENAME
+    old = dc / _LEGACY_INSTRUCTIONS_FILENAME
+    if new.exists():
+        return new
+    if old.exists():
+        return old
+    return new
+
+
+# ── GlobalConfig ───────────────────────────────────────────────────────────────
+
+class GlobalConfig:
+    """User preferences stored in ~/.config/rldeck/settings.json."""
+
+    CONFIG_DIR = Path.home() / ".config" / "dev_center"
+    # patch138: legacy dir Dev-Center wrote to by accident (never updated on
+    # the rldeck->dev-center move). NOT the rldeck project's config.
+    _LEGACY_DIR = Path.home() / ".config" / "rldeck"
+
+    def __init__(self):
+        self.config_dir = self.CONFIG_DIR
+        self.config_dir.mkdir(parents=True, exist_ok=True)
+
+        self.config_file  = self.config_dir / "settings.json"
+        # patch138: one-time migrate from ~/.config/rldeck/ if not present yet.
+        _legacy_settings = self._LEGACY_DIR / "settings.json"
+        if not self.config_file.exists() and _legacy_settings.exists():
+            try:
+                import shutil as _sh138
+                _sh138.copy2(_legacy_settings, self.config_file)
+                logging.info("[patch138] migrated global settings %s -> %s",
+                             _legacy_settings, self.config_file)
+            except Exception as _e138:
+                logging.warning("[patch138] global migrate failed: %s", _e138)
+        self.models_dir   = self.config_dir / "models"
+        self.logs_dir     = self.config_dir / "logs"
+
+        self.models_dir.mkdir(parents=True, exist_ok=True)
+        self.logs_dir.mkdir(parents=True, exist_ok=True)
+
+        self.settings = self._load()
+
+    def _load(self) -> dict:
+        settings = dict(GLOBAL_DEFAULTS)
+
+        # Auto-migrate from old location on first run
+        old_file = Path("dev_center/user/rldeck_settings.json")
+        if not self.config_file.exists() and old_file.exists():
+            try:
+                old = json.loads(old_file.read_text(encoding="utf-8"))
+                # Copy only the global keys
+                for k in GLOBAL_KEYS:
+                    if k in old:
+                        settings[k] = old[k]
+                self._write(settings)
+                logging.info(
+                    "[M-001] Migrated global settings from %s to %s",
+                    old_file, self.config_file,
+                )
+            except Exception as e:
+                logging.warning("[M-001] Could not migrate global settings: %s", e)
+            return settings
+
+        if self.config_file.exists():
+            try:
+                saved = json.loads(self.config_file.read_text(encoding="utf-8"))
+                settings.update(saved)
+                # patch136: fold a stored legacy read-cap into the canonical key.
+                if "max_read_chars" not in saved:
+                    _legacy = saved.get("architect_max_read_chars",
+                                        saved.get("autopilot_max_read_chars"))
+                    if _legacy is not None:
+                        settings["max_read_chars"] = _legacy
+                # patch141: fold legacy architect_* keys into agent_*.
+                for _ak in ("auto_open", "auto_expand",
+                            "tool_call_limit", "backup"):
+                    _old = "architect_" + _ak
+                    _new = "agent_" + _ak
+                    if _new not in saved and _old in saved:
+                        settings[_new] = saved[_old]
+            except Exception as e:
+                logging.warning("GlobalConfig: could not read %s: %s", self.config_file, e)
+
+        return settings
+
+    def _write(self, data: dict):
+        self.config_file.write_text(
+            json.dumps(data, indent=2), encoding="utf-8"
+        )
+
+    def save(self):
+        self._write(self.settings)
+
+    # dict-style access
+    def get(self, key, default=None): return self.settings.get(key, default)
+    def __getitem__(self, key):       return self.settings[key]
+    def __setitem__(self, key, val):  self.settings[key] = val
+    def __contains__(self, key):      return key in self.settings
+
+
+# ── ProjectConfig ──────────────────────────────────────────────────────────────
+
+class ProjectConfig:
+    """Per-project data stored in <project_root>/.dev_center/."""
+
+    DC_DIR = ".dev_center"  # folder name inside every project root
+
+    def __init__(self, project_root: Path):
+        self.project_root = project_root.resolve()
+        self.dc_dir       = self.project_root / self.DC_DIR
+
+        # If .dev_center/ doesn't exist yet, fall back to the old layout
+        # so the app keeps working before M-003 migration is run.
+        self._legacy = not self.dc_dir.exists()
+        if self._legacy:
+            logging.info(
+                "[M-001] Project '%s' has no .dev_center/ — using legacy "
+                "dev_center/user/ layout. Run the M-003 migration helper to upgrade.",
+                self.project_root.name,
+            )
+            self._base = self.project_root / "dev_center" / "user"
+        else:
+            self._base = self.dc_dir
+
+        self._base.mkdir(parents=True, exist_ok=True)
+
+        # Public paths — all code should use these, not hardcoded strings
+        self.config_file              = self._base / "dev_center_settings.json"
+        # patch135: one-time migrate from the legacy project-local name.
+        _legacy_cfg = self._base / "rldeck_settings.json"
+        if not self.config_file.exists() and _legacy_cfg.exists():
+            try:
+                import shutil as _sh
+                _sh.copy2(_legacy_cfg, self.config_file)
+            except Exception:
+                pass
+        self.context_dir              = self._base / "context"
+        self.presets_dir              = self.context_dir   # deprecated alias
+        self.scripts_dir              = self._base / "scripts"
+        self.knowledge_dir            = self._base / "knowledge"
+        self.hooks_dir                = self._base / "hooks"
+        self.edit_history_db          = self._base / "edit_history.db"
+        self.chat_sessions_dir        = self._base / "chat_sessions"
+        self.excludes_file            = self._base / "excludes.txt"
+        self.architect_instructions   = resolve_instructions_path(self._base)
+
+        for d in [self.context_dir, self.scripts_dir, self.knowledge_dir]:
+            d.mkdir(parents=True, exist_ok=True)
+
+        self.settings = self._load()
+
+        # Exporter ID lives in project root
+        self._id_file  = self.project_root / ".exporter_id"
+        self.export_id = self._load_id()
+
+    def _load(self) -> dict:
+        settings = dict(PROJECT_DEFAULTS)
+        if self.config_file.exists():
+            try:
+                saved = json.loads(self.config_file.read_text(encoding="utf-8"))
+                # Handle old key rename
+                if "selected_presets" in saved and "selected_context" not in saved:
+                    saved["selected_context"] = saved.pop("selected_presets")
+                # Only load project keys — ignore any global keys that may
+                # have been saved together in the old combined file
+                for k, v in saved.items():
+                    if k not in GLOBAL_KEYS:
+                        settings[k] = v
+            except Exception as e:
+                logging.warning("ProjectConfig: could not read %s: %s",
+                                self.config_file, e)
+        return settings
+
+    def save(self):
+        self.config_file.parent.mkdir(parents=True, exist_ok=True)
+        self.config_file.write_text(
+            json.dumps(self.settings, indent=2), encoding="utf-8"
+        )
+
+    def _load_id(self) -> int:
+        try:
+            return int(self._id_file.read_text().strip())
+        except Exception:
+            return 1
+
+    def increment_export_id(self):
+        self.export_id += 1
+        try:
+            self._id_file.write_text(str(self.export_id))
+        except Exception:
+            pass
+
+    # dict-style access
+    def get(self, key, default=None): return self.settings.get(key, default)
+    def __getitem__(self, key):       return self.settings[key]
+    def __setitem__(self, key, val):  self.settings[key] = val
+    def __contains__(self, key):      return key in self.settings
+
+
+# ── AppConfig — compatibility shim ────────────────────────────────────────────
+
+class AppConfig:
+    """
+    Owns both GlobalConfig and ProjectConfig and merges their settings
+    into a single dict-style interface so all existing call sites keep
+    working unchanged during the M-001 migration.
+
+    Priority: project settings > global settings > defaults.
+
+    As call sites are migrated to use app.config.global_cfg or
+    app.config.project_cfg directly, this shim can be slimmed down.
+    """
+
+    def __init__(self, project_root: Path | None = None):
+        if project_root is None:
+            project_root = Path(
+                os.environ.get("DEV_CENTER_PROJECT_ROOT",
+                    os.environ.get("RLDECK_PROJECT_ROOT", "."))  # patch135: legacy fallback
+            ).resolve()
+
+        self.global_cfg  = GlobalConfig()
+        self.project_cfg = ProjectConfig(project_root)
+
+        # Expose the most-used paths directly for back-compat
+        self.config_file   = self.global_cfg.config_file
+        self.context_dir   = self.project_cfg.context_dir
+        self.presets_dir   = self.project_cfg.context_dir   # deprecated alias
+        self.scripts_dir   = self.project_cfg.scripts_dir
+        self.export_id     = self.project_cfg.export_id
+
+        # Merged settings view: project values override global ones.
+        # RoutedDict ensures every write (including .update()) routes the key
+        # to the correct sub-config so nothing is silently lost on save().
+        self.settings = RoutedDict(
+            {**self.global_cfg.settings, **self.project_cfg.settings},
+            on_set=self._route_key,
+        )
+
+    def _route_key(self, key: str, value):
+        """Write a key to the correct sub-config immediately."""
+        if key in GLOBAL_KEYS:
+            self.global_cfg.settings[key] = value
+        else:
+            self.project_cfg.settings[key] = value
+
+    # ── save ──────────────────────────────────────────────────────────────────
+
+    def save(self):
+        """Write each key to the correct config (global vs project).
+        Reads from self.settings (the RoutedDict) as the single source of
+        truth — avoids stale sub-config values overwriting live changes.
+        """
+        global_data = {}
+        project_data = {}
+        for k, v in self.settings.items():
+            if k in GLOBAL_KEYS:
+                global_data[k] = v
+            else:
+                project_data[k] = v
+        self.global_cfg.settings.update(global_data)
+        self.project_cfg.settings.update(project_data)
+        self.global_cfg.save()
+        self.project_cfg.save()
+        self.export_id = self.project_cfg.export_id
+
+    # ── export_id passthrough ─────────────────────────────────────────────────
+
+    def _load_id(self):
+        return self.project_cfg._load_id()
+
+    def increment_export_id(self):
+        self.project_cfg.increment_export_id()
+        self.export_id = self.project_cfg.export_id
+
+    # ── dict-style access (back-compat) ───────────────────────────────────────
+
+    def get(self, key, default=None):
+        return self.settings.get(key, default)
+
+    def __getitem__(self, key):
+        return self.settings[key]
+
+    def __setitem__(self, key, value):
+        self.settings[key] = value  # RoutedDict calls _route_key automatically
+
+    def __contains__(self, key):
+        return key in self.settings
+
+
+FILE: src/dev_center/ui_qt/components/settings.py
+================================================================================
+"""Settings panel — global preferences UI.
+
+Extracted from components/__init__.py in patch 11.
+"""
+
+import base64
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
+    QLabel, QPushButton, QCheckBox, QComboBox, QSpinBox,
+    QFontComboBox, QPlainTextEdit, QScrollArea, QSlider,
+    QSizePolicy, QApplication, QInputDialog,
+)
+
+from dev_center.ui_qt.shared import global_logs
+from .monaco import MONACO_EDITOR_TEMPLATE, WheelDelayFilter
+
+class SettingsPanel(QWidget):
+    # Result of an async GPU apply. (ok: bool, msg: str)
+    # Used to marshal subprocess outcomes back to the UI thread.
+    _gpu_apply_result = Signal(bool, str)
+
+    def __init__(self, app_config, apply_style_cb):
+        super().__init__()
+        self.app_config = app_config
+        self.apply_style_cb = apply_style_cb
+
+        
+        main_layout = QVBoxLayout(self)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+
+        self.scroll_area = QScrollArea()
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setStyleSheet("QScrollArea { border: none; background: #1e1e1e; }")
+
+        self.container = QWidget()
+        self.container.setObjectName("settingsContainer")
+        self.container.setStyleSheet("#settingsContainer { background: #1e1e1e; }")
+        self.layout = QVBoxLayout(self.container)
+        self.layout.setSpacing(15)
+        self.layout.setContentsMargins(20, 20, 20, 20)
+
+        self.scroll_area.setWidget(self.container)
+        main_layout.addWidget(self.scroll_area)
+
+        self.build_user_interface_section()
+        self.build_llm_server_section()
+        self.build_agent_section()
+        self.build_gpu_section()
+        self.build_shutdown_section()
+        self.build_debug_section()
+
+        self.layout.addStretch()
+        from PySide6.QtWidgets import QComboBox, QSpinBox
+        for widget in self.findChildren(QComboBox) + self.findChildren(QSpinBox):
+            widget.installEventFilter(self.wheel_filter)
+
+
+    def create_section(self, title):
+        box = QWidget()
+        box_layout = QVBoxLayout(box)
+        box_layout.setContentsMargins(0,0,0,0)
+
+        toggle_btn = QPushButton(f"▼ {title}")
+        toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        toggle_btn.setStyleSheet("text-align: left; font-weight: normal; color: #79c0ff; border: none; font-size: 12px; padding: 5px 0;")
+        toggle_btn.setCheckable(True)
+        toggle_btn.setChecked(True)
+
+        content_widget = QWidget()
+        content_layout = QVBoxLayout(content_widget)
+        content_layout.setContentsMargins(15, 5, 5, 15)
+
+        box_layout.addWidget(toggle_btn)
+        box_layout.addWidget(content_widget)
+
+        toggle_btn.toggled.connect(lambda checked, w=content_widget, btn=toggle_btn, t=title: [w.setVisible(checked), btn.setText(f"▼ {t}" if checked else f"▶ {t}")])
+        self.layout.addWidget(box)
+
+        line = QWidget(); line.setFixedHeight(1); line.setStyleSheet("background-color: #2d2d2d;")
+        self.layout.addWidget(line)
+
+        return content_layout
+
+    def build_user_interface_section(self):
+        sec = self.create_section("User Interface")
+        self.wheel_filter = WheelDelayFilter(self.app_config)
+
+        grid = QGridLayout()
+        grid.setSpacing(10)
+
+        self.cb_auto = QCheckBox("Auto expand folders")
+        self.cb_auto.setChecked(self.app_config.settings.get("auto_expand_presets", True))
+        self.cb_auto.toggled.connect(lambda v: [self.app_config.settings.update({"auto_expand_presets": v}), self.app_config.save()])
+
+        self.cb_export_ext = QCheckBox("Open exports in external editor")
+        self.cb_export_ext.setChecked(self.app_config.settings.get("export_open_external", False))
+        self.cb_export_ext.toggled.connect(lambda v: [self.app_config.settings.update({"export_open_external": v}), self.app_config.save()])
+
+        self.cb_monaco = QCheckBox("Use Monaco Editor")
+        self.cb_monaco.setChecked(self.app_config.settings.get("use_monaco_editor", False))
+        self.cb_monaco.toggled.connect(self._toggle_monaco)
+
+        self.cb_explorer_icons = QCheckBox("Show Explorer icons")
+        self.cb_explorer_icons.setChecked(self.app_config.settings.get("show_explorer_icons", True))
+        self.cb_explorer_icons.toggled.connect(self._on_explorer_icons_toggled)
+
+        self.cb_dim_term = QCheckBox("Dim terminal font")
+        self.cb_dim_term.setChecked(self.app_config.settings.get("dim_terminal_font", False))
+        self.cb_dim_term.toggled.connect(self._on_dim_terminal_toggled)
+
+        self.cb_context_icons = QCheckBox("Show Context icons")
+        self.cb_context_icons.setChecked(self.app_config.settings.get("show_context_icons", True))
+        self.cb_context_icons.toggled.connect(self._on_context_icons_toggled)
+
+        self.cb_minimap = QCheckBox("Show Minimap")
+        self.cb_minimap.setChecked(self.app_config.settings.get("editor_minimap", True))
+        self.cb_minimap.toggled.connect(self._on_minimap_toggled)
+
+        grid.addWidget(self.cb_auto, 0, 0)
+        grid.addWidget(self.cb_monaco, 0, 1)
+        grid.addWidget(self.cb_explorer_icons, 1, 0)
+        grid.addWidget(self.cb_dim_term, 1, 1)
+        grid.addWidget(self.cb_context_icons, 2, 0)
+        grid.addWidget(self.cb_minimap, 2, 1)
+        grid.addWidget(self.cb_export_ext, 4, 0, 1, 2)
+
+        # patch33: restore-selection-after-export toggle
+        self.cb_revert_sel = QCheckBox("Restore file selection after export")
+        self.cb_revert_sel.setToolTip(
+            "After exporting, re-check the files that were selected before the "
+            "export. Turn off to let the selection clear on export.")
+        self.cb_revert_sel.setChecked(
+            self.app_config.settings.get("revert_selection_after_export", True))
+        self.cb_revert_sel.toggled.connect(
+            lambda v: [self.app_config.settings.update(
+                {"revert_selection_after_export": v}), self.app_config.save()])
+        grid.addWidget(self.cb_revert_sel, 5, 0, 1, 2)
+
+        lbl_search = QLabel("Search Delay (ms):")
+        spin_search = QSpinBox()
+        spin_search.setRange(0, 2000)
+        spin_search.setSingleStep(50)
+        spin_search.setValue(self.app_config.settings.get("search_delay_ms", 300))
+        spin_search.valueChanged.connect(lambda v: [self.app_config.settings.update({"search_delay_ms": v}), self.app_config.save()])
+
+        lbl_scroll = QLabel("Scroll Hover Delay (ms):")
+        spin_scroll = QSpinBox()
+        spin_scroll.setRange(0, 1000)
+        spin_scroll.setSingleStep(50)
+        spin_scroll.setValue(self.app_config.settings.get("scroll_delay_ms", 150))
+        spin_scroll.valueChanged.connect(lambda v: [self.app_config.settings.update({"scroll_delay_ms": v}), self.app_config.save()])
+
+        d_lay1 = QHBoxLayout(); d_lay1.addWidget(lbl_search); d_lay1.addWidget(spin_search)
+        d_lay2 = QHBoxLayout(); d_lay2.addWidget(lbl_scroll); d_lay2.addWidget(spin_scroll)
+        grid.addLayout(d_lay1, 3, 0)
+        grid.addLayout(d_lay2, 3, 1)
+
+        sec.addLayout(grid)
+
+        btn_update_monaco = QPushButton("⬇ Download Offline Monaco (~12MB)")
+        btn_update_monaco.setStyleSheet("background: #2d2d2d; padding: 5px; border-radius: 4px; font-weight: normal; color: #d4d4d4;")
+        btn_update_monaco.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_update_monaco.clicked.connect(self.download_monaco)
+        sec.addWidget(btn_update_monaco)
+
+        self.monaco_status = QLabel("")
+        self.monaco_status.setStyleSheet("color: #8b949e; font-size: 11px;")
+        sec.addWidget(self.monaco_status)
+
+        # [polish-r2] collapsible help + reset buttons under Download Monaco
+        _help_toggle = QPushButton("▶ When do I need to re-download Monaco?")
+        _help_toggle.setCheckable(True)
+        _help_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        _help_toggle.setStyleSheet(
+            "QPushButton { text-align: left; color: #8b949e; font-size: 10px; "
+            "background: transparent; border: none; padding: 4px 0; } "
+            "QPushButton:hover { color: #d4d4d4; }"
+        )
+        _help_body = QLabel(
+            "The offline Monaco bundle is cached on disk and won't pick up new "
+            "defaults until refreshed. Re-download when:\n\n"
+            "  - Dev-Center updates to a new Monaco version\n"
+            "  - A new editor option is added to the bundled template "
+            "(word-wrap, minimap polish, scroll behavior, font defaults)\n"
+            "  - The editor renders incorrectly on first open of a session\n"
+            "  - You see stale theming, missing language support, or layout glitches\n\n"
+            "The diff viewer regenerates its HTML on every open and does NOT "
+            "require a re-download. Only the main editor panel uses the cached file.\n\n"
+            "If a re-download alone doesn't fix the issue, click 'Reset Monaco "
+            "Cache' below to also clear the generated HTML files, or 'Wipe Offline "
+            "Bundle' to remove the downloaded Monaco source and force a full re-fetch."
+        )
+        _help_body.setWordWrap(True)
+        _help_body.setStyleSheet(
+            "color: #6e7681; font-size: 10px; padding: 4px 12px 8px 12px; "
+            "background: #161b22; border-left: 2px solid #2d2d2d;"
+        )
+        _help_body.setVisible(False)
+        def _on_help_toggled(checked, btn=_help_toggle, body=_help_body):
+            body.setVisible(checked)
+            btn.setText(("▼ " if checked else "▶ ") +
+                        "When do I need to re-download Monaco?")
+        _help_toggle.toggled.connect(_on_help_toggled)
+        sec.addWidget(_help_toggle)
+        sec.addWidget(_help_body)
+
+        # Reset buttons row
+        _reset_row = QHBoxLayout()
+        _reset_row.setContentsMargins(0, 4, 0, 0)
+        _reset_row.setSpacing(8)
+
+        btn_reset_cache = QPushButton("Reset Monaco Cache")
+        btn_reset_cache.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_reset_cache.setToolTip(
+            "Delete the generated monaco.html and diff.html files. "
+            "Forces both to regenerate from the current templates on next open. "
+            "Fast - the offline bundle itself is kept."
+        )
+        btn_reset_cache.setStyleSheet(
+            "QPushButton { background: #2d2d2d; color: #d4d4d4; padding: 4px 10px; "
+            "border-radius: 3px; font-size: 10px; } "
+            "QPushButton:hover { background: #3d3d3d; }"
+        )
+        btn_reset_cache.clicked.connect(self._reset_monaco_cache)
+
+        btn_wipe_bundle = QPushButton("Wipe Offline Bundle")
+        btn_wipe_bundle.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_wipe_bundle.setToolTip(
+            "Delete the entire offline Monaco directory. "
+            "Requires a full re-download (~12MB) afterward. "
+            "Use only when the cache reset doesn't fix the issue."
+        )
+        btn_wipe_bundle.setStyleSheet(
+            "QPushButton { background: #2d2d2d; color: #f0a93b; padding: 4px 10px; "
+            "border-radius: 3px; font-size: 10px; } "
+            "QPushButton:hover { background: #3d3d3d; }"
+        )
+        btn_wipe_bundle.clicked.connect(self._wipe_monaco_bundle)
+
+        _reset_row.addWidget(btn_reset_cache)
+        _reset_row.addWidget(btn_wipe_bundle)
+        _reset_row.addStretch()
+
+        _row_widget = QWidget()
+        _row_widget.setLayout(_reset_row)
+        sec.addWidget(_row_widget)
+        # [/polish-r2]
+
+
+        font_btn = QPushButton("▼ Fonts")
+        font_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        font_btn.setStyleSheet("text-align: left; font-weight: normal; color: #8b949e; border: none; font-size: 13px; padding-top: 10px;")
+        font_btn.setCheckable(True)
+        font_btn.setChecked(True)
+        sec.addWidget(font_btn)
+
+        font_container = QWidget()
+        font_layout = QVBoxLayout(font_container)
+        font_layout.setContentsMargins(10, 0, 0, 0)
+
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Family:"))
+        self.font_combo = QFontComboBox()
+        self.font_combo.setMinimumWidth(150)
+        self.font_combo.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.font_combo.setCurrentFont(QFont(self.app_config.settings.get("app_font_family", "DejaVu Sans")))
+        self.font_combo.currentFontChanged.connect(self.save_fonts)
+        row.addWidget(self.font_combo)
+        row.addStretch()
+        font_layout.addLayout(row)
+
+        grid2 = QGridLayout()
+        pairs = [
+            ("UI Size:", "ui_font_size", 11), ("Tabs:", "tabs_font_size", 11),
+            ("Titles:", "titles_font_size", 10), ("Dropdowns:", "dropdown_font_size", 11),
+            ("File Tree:", "tree_font_size", 11), ("Editor:", "editor_font_size", 13),
+            ("Arch. Chat:", "chat_font_size", 13), ("Chat Input:", "input_font_size", 12),
+            ("Terminals:", "term_font_size", 13), ("Buttons:", "button_font_size", 11),
+            ("Checkboxes:", "checkbox_font_size", 11), ("Settings:", "settings_font_size", 11),
+            ("Code Bubbles:", "code_font_size", 11),
+            ("Md. Tables:", "table_font_size", 12),
+        ]
+        self.spins = {}
+        for i, (label, key, default) in enumerate(pairs):
+            grid2.addWidget(QLabel(label), i // 2, (i % 2) * 2)
+            spin = QSpinBox()
+            spin.setRange(8, 32); spin.setValue(self.app_config.settings.get(key, default))
+            spin.setFixedWidth(50); spin.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            spin.lineEdit().setReadOnly(True); spin.lineEdit().selectionChanged.connect(lambda w=spin: w.lineEdit().deselect())
+            spin.valueChanged.connect(self.save_fonts)
+            grid2.addWidget(spin, i // 2, (i % 2) * 2 + 1)
+            self.spins[key] = spin
+        font_layout.addLayout(grid2)
+
+        sec.addWidget(font_container)
+        font_btn.toggled.connect(lambda checked, w=font_container, btn=font_btn: [w.setVisible(checked), btn.setText("▼ Fonts" if checked else "▶ Fonts")])
+
+    def _toggle_monaco(self, v):
+        self.app_config.settings["use_monaco_editor"] = v
+        self.app_config.save()
+        ws = self.window().workspace
+        if v:
+            txt = ws.editor_native.toPlainText()
+            ws.stack.setCurrentWidget(ws.editor_monaco)
+
+            b64_text = base64.b64encode(txt.encode("utf-8")).decode("ascii")
+            js = f"""
+            (function() {{
+                var attempts = 0;
+                function trySet() {{
+                    if (typeof window.setCode === 'function') {{
+                        try {{
+                            var bin = window.atob("{b64_text}");
+                            var bytes = new Uint8Array(bin.length);
+                            for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                            window.setCode(new TextDecoder().decode(bytes));
+                        }} catch(e) {{ console.error("Decode fail: " + e); }}
+                    }} else if (attempts < 50) {{
+                        attempts++; setTimeout(trySet, 100);
+                    }} else {{ console.error("setCode missing."); }}
+                }}
+                trySet();
+            }})();
+            """
+            if ws.editor_monaco.url().isEmpty():
+                ws._pending_js = js
+                ws.check_monaco_url()
+            else:
+                ws.editor_monaco.page().runJavaScript(js)
+            ws.editor_monaco.setFocus()
+        else:
+            def _set_native(text):
+                ws.editor_native.setPlainText(text)
+                ws.stack.setCurrentWidget(ws.editor_native)
+                ws.editor_native.setFocus()
+            ws.editor_monaco.page().runJavaScript("window.getCode ? window.getCode() : ''", 0, _set_native)
+
+    def download_monaco(self):
+        self.monaco_status.setText("Downloading ~12MB... Please wait.")
+        QApplication.processEvents()
+        import threading
+        def task():
+            try:
+                import urllib.request
+                import tarfile
+                asset_dir = Path.home() / ".config" / "dev_center" / "cache"
+                asset_dir.mkdir(parents=True, exist_ok=True)
+                monaco_dir = asset_dir / "monaco"
+                monaco_dir.mkdir(parents=True, exist_ok=True)
+                tar_path = monaco_dir / "monaco.tgz"
+
+                urllib.request.urlretrieve("https://registry.npmjs.org/monaco-editor/-/monaco-editor-0.44.0.tgz", tar_path)
+                with tarfile.open(tar_path, "r:gz") as tar: tar.extractall(monaco_dir)
+                tar_path.unlink()
+
+                base_url = (monaco_dir / "package" / "min").resolve().as_uri()
+                html_path = asset_dir / "monaco.html"
+
+                # [monaco-polish-v1] template inputs
+                wrap_initial = "'on'" if self.app_config.settings.get("editor_word_wrap", True) else "'off'"
+                minimap_initial = str(self.app_config.settings.get("editor_minimap", True)).lower()
+                font_size = self.app_config.settings.get("editor_font_size", 14)
+
+                html = MONACO_EDITOR_TEMPLATE.format(
+                    base_url=base_url,
+                    wrap_initial=wrap_initial,
+                    minimap_initial=minimap_initial,
+                    font_size=font_size,
+                )
+
+                html_path.write_text(html, encoding="utf-8")
+                self.monaco_status.setText("Offline Monaco installed. Toggle the Monaco checkbox to reload.")
+            except Exception as e:
+                self.monaco_status.setText(f"Download failed: {e}")
+        threading.Thread(target=task, daemon=True).start()
+
+
+    # [polish-r2] cache management for Monaco files
+    def _reset_monaco_cache(self):
+        from pathlib import Path
+        asset_dir = Path.home() / ".config" / "dev_center" / "cache"
+        targets = [asset_dir / "monaco.html", asset_dir / "diff.html"]
+        deleted = []
+        for t in targets:
+            try:
+                if t.exists():
+                    t.unlink()
+                    deleted.append(t.name)
+            except Exception as e:
+                self.monaco_status.setText("Reset failed for " + t.name + ": " + str(e))
+                return
+        if deleted:
+            self.monaco_status.setText("Cleared: " + ", ".join(deleted) +
+                                       ". Next open will regenerate them.")
+            global_logs.append("System Log", "[MONACO] Cache reset: " + ", ".join(deleted))  # [polish-r3-settings]
+        else:
+            self.monaco_status.setText("No generated HTML files to clear.")
+
+    def _wipe_monaco_bundle(self):
+        from pathlib import Path
+        import shutil
+        asset_dir = Path.home() / ".config" / "dev_center" / "cache"
+        monaco_dir = asset_dir / "monaco"
+        try:
+            if monaco_dir.exists():
+                shutil.rmtree(monaco_dir)
+                self.monaco_status.setText(
+                    "Wiped offline bundle. Click 'Download Offline Monaco' to re-fetch."
+                )
+                global_logs.append("System Log", "[MONACO] Offline bundle wiped: " + str(monaco_dir))  # [polish-r3-settings]
+            else:
+                self.monaco_status.setText("No offline bundle to wipe.")
+        except Exception as e:
+            self.monaco_status.setText("Wipe failed: " + str(e))
+    # [/polish-r2]
+
+    def save_fonts(self):
+        self.app_config.settings["app_font_family"] = self.font_combo.currentFont().family()
+        for k, spin in self.spins.items(): self.app_config.settings[k] = spin.value()
+        self.app_config.save()
+        self.apply_style_cb()
+        self._push_chat_font_vars()
+
+    def _push_chat_font_vars(self):
+        """patch85: push the chat-page CSS font vars live so tables / code
+        bubbles update without a chat reload, matching the other fonts.
+        Guarded: self.window() is the top-level widget and may not expose
+        chat_panel — on any miss this silently no-ops and the on-load push
+        (chat.py _sync_initial_js_state) stays the fallback."""
+        try:
+            s = self.app_config.settings
+            chat_px  = int(s.get("chat_font_size", 13))
+            code_px  = int(s.get("code_font_size", 11))
+            table_px = int(s.get("table_font_size", 12))
+            win = self.window()
+            panel = getattr(win, "chat_panel", None) if win else None
+            wv = getattr(panel, "web_view", None) if panel else None
+            if wv is None:
+                return
+            js = ("document.documentElement.style.setProperty('--chat-font-size','%dpx');"
+                  "document.documentElement.style.setProperty('--code-font-size','%dpx');"
+                  "document.documentElement.style.setProperty('--table-font-size','%dpx');"
+                  % (chat_px, code_px, table_px))
+            wv.page().runJavaScript(js)
+        except Exception:
+            pass
+
+    def build_llm_server_section(self):
+        sec = self.create_section("LLM Server")
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Active Model:"))
+        self.model_combo = QComboBox()
+        import yaml
+        models_dir = Path.home() / ".config" / "dev_center" / "models"
+        models_dir.mkdir(parents=True, exist_ok=True)
+        model_names = []
+        for f in models_dir.glob("*.yaml"):
+            try:
+                data = yaml.safe_load(f.read_text())
+                if data and "model_name" in data: model_names.append(data["model_name"])
+            except: pass
+        self.model_combo.addItems(model_names)
+        saved_model = self.app_config.settings.get("llm_model", "")
+        if saved_model in model_names: self.model_combo.setCurrentText(saved_model)
+        self.model_combo.currentTextChanged.connect(self.on_model_changed)
+        row.addWidget(self.model_combo)
+
+        btn_open = QPushButton("open in editor")
+        btn_open.setStyleSheet("background: transparent; color: #79c0ff; font-weight: bold; border: none; font-size: 11px;")
+        btn_open.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_open.clicked.connect(self._open_model_yaml)
+
+        btn_save_as = QPushButton("save as")
+        btn_save_as.setStyleSheet("background: transparent; color: #79c0ff; font-weight: bold; border: none; font-size: 11px;")
+        btn_save_as.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_save_as.clicked.connect(self._save_as_model_yaml)
+
+        row.addWidget(btn_open)
+        row.addWidget(btn_save_as)
+        row.addStretch()
+        sec.addLayout(row)
+
+        btn_row = QHBoxLayout()
+        # Text-only buttons that keep the play/stop symbols. The universal
+        # hover rule (from hotfix3) handles visual feedback.
+        # Per-state styling: idle / hover / pressed / disabled all visible.
+        start_qss = (
+            "QPushButton { background: transparent; border: none; "
+            "                font-weight: bold; padding: 4px 8px; "
+            "                font-size: 12px; color: #3fb950; } "
+            "QPushButton:hover   { color: #7ee787; } "
+            "QPushButton:pressed { color: #56d364; } "
+            "QPushButton:disabled { color: #2d4a32; }"
+        )
+        stop_qss = (
+            "QPushButton { background: transparent; border: none; "
+            "                font-weight: bold; padding: 4px 8px; "
+            "                font-size: 12px; color: #f85149; } "
+            "QPushButton:hover   { color: #ffa198; } "
+            "QPushButton:pressed { color: #ff7b72; } "
+            "QPushButton:disabled { color: #4a2d2d; }"
+        )
+        btn_start = QPushButton("▶ start server")
+        btn_start.setStyleSheet(start_qss)
+        btn_start.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_stop = QPushButton("⏹ stop server")
+        btn_stop.setStyleSheet(stop_qss)
+        btn_stop.setCursor(Qt.CursorShape.PointingHandCursor)
+        from dev_center.ui_qt.shared import llm_manager
+        btn_start.clicked.connect(lambda: llm_manager.start_server(self.model_combo.currentText()))
+        btn_stop.clicked.connect(llm_manager.stop_server)
+        btn_row.addWidget(btn_start)
+        btn_row.addWidget(btn_stop)
+        btn_row.addStretch()
+        sec.addLayout(btn_row)
+
+        sec.addWidget(QLabel("Command Preview:"))
+        self.cmd_preview = QPlainTextEdit()
+        self.cmd_preview.setReadOnly(True)
+        self.cmd_preview.setMinimumHeight(60)
+        self.cmd_preview.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; background-color: #0d1117; color: #a5d6ff; border: 1px solid #2d2d2d;")
+        sec.addWidget(self.cmd_preview)
+        self.on_model_changed(self.model_combo.currentText())
+
+    def _get_active_yaml_path(self):
+        from pathlib import Path
+        models_dir = Path.home() / ".config" / "dev_center" / "models"
+        model_name = self.model_combo.currentText()
+        if not model_name: return None
+        for f in models_dir.glob("*.yaml"):
+            try:
+                import yaml
+                data = yaml.safe_load(f.read_text())
+                if data and data.get("model_name") == model_name: return f
+            except: pass
+        return None
+
+    def _open_model_yaml(self):
+        p = self._get_active_yaml_path()
+        if p and hasattr(self.window(), 'workspace'):
+            self.window().workspace.load_script(p)
+            self.window().central_tabs.setCurrentWidget(self.window().workspace)
+
+    def _save_as_model_yaml(self):
+        p = self._get_active_yaml_path()
+        if not p: return
+        new_name, ok = QInputDialog.getText(self, "Save As", "New Model Name:")
+        if ok and new_name:
+            import yaml
+            data = yaml.safe_load(p.read_text())
+            data['model_name'] = new_name
+            new_file = p.with_name(new_name.replace(" ", "_").lower() + ".yaml")
+            new_file.write_text(yaml.dump(data), encoding="utf-8")
+            self.model_combo.addItem(new_name)
+            self.model_combo.setCurrentText(new_name)
+            self.app_config.settings["llm_model"] = new_name
+            self.app_config.save()
+
+    def on_model_changed(self, model_name):
+        self.app_config.settings["llm_model"] = model_name
+        self.app_config.save()
+        import yaml
+        models_dir = Path.home() / ".config" / "dev_center" / "models"
+        cmd_text = "Model YAML not found."
+        for f in models_dir.glob("*.yaml"):
+            try:
+                data = yaml.safe_load(f.read_text())
+                if data and data.get("model_name") == model_name:
+                    cmd = data.get("server_command_template", "No template found.")
+                    for k, v in data.items():
+                        if isinstance(v, (str, int, float)): cmd = cmd.replace(f"{{{k}}}", str(v))
+                    for k, v in data.get("server_parameters", {}).items():
+                        if isinstance(v, dict) and "default" in v: cmd = cmd.replace(f"{{{k}}}", str(v["default"]))
+                    cmd_text = cmd.replace(" --", "\n  --").replace(" -", "\n  -")
+                    break
+            except: pass
+        self.cmd_preview.setPlainText(cmd_text)
+
+    def build_agent_section(self):
+        sec = self.create_section("Architect")
+        b_row = QHBoxLayout()
+        b_row.addWidget(QLabel("Think Budget (Tokens):"))
+        self.bgt_lbl = QLabel()
+        self.bgt_lbl.setStyleSheet("color: #79c0ff; font-weight: bold;")
+        self.bgt_slider = QSlider(Qt.Orientation.Horizontal)
+        self.bgt_slider.setRange(0, 16384)
+        self.bgt_slider.setSingleStep(1024)
+        self.bgt_slider.setValue(self.app_config.settings.get("think_budget_slider", 4096))
+        def update_bgt(v):
+            self.bgt_lbl.setText(f"{v:,}")
+            self.app_config.settings["think_budget_slider"] = v
+            self.app_config.save()
+        self.bgt_slider.valueChanged.connect(update_bgt)
+        update_bgt(self.bgt_slider.value())
+        b_row.addWidget(self.bgt_lbl)
+        sec.addLayout(b_row)
+        sec.addWidget(self.bgt_slider)
+
+        grid = QGridLayout()
+        lbl_read = QLabel("Max Read Chars:")
+        spin_read = QSpinBox()
+        spin_read.setRange(5000, 500000); spin_read.setSingleStep(5000); spin_read.setFixedWidth(80)
+        spin_read.setValue(self.app_config.settings.get("max_read_chars",
+            self.app_config.settings.get("architect_max_read_chars", 80000)))  # patch136
+        spin_read.valueChanged.connect(lambda v: [self.app_config.settings.update({"max_read_chars": v}), self.app_config.save()])
+        grid.addWidget(lbl_read, 0, 0); grid.addWidget(spin_read, 0, 1)
+
+        lbl_tools = QLabel("Max Tools/Loop:")
+        spin_tools = QSpinBox()
+        spin_tools.setRange(1, 100); spin_tools.setFixedWidth(80)
+        spin_tools.setValue(self.app_config.settings.get("agent_tool_call_limit", 25))
+        spin_tools.valueChanged.connect(lambda v: [self.app_config.settings.update({"agent_tool_call_limit": v}), self.app_config.save()])
+        grid.addWidget(lbl_tools, 0, 2); grid.addWidget(spin_tools, 0, 3)
+
+        lbl_conf = QLabel("Confirm Timeout (s):")
+        spin_conf = QSpinBox()
+        spin_conf.setRange(30, 1200); spin_conf.setSingleStep(30); spin_conf.setFixedWidth(80)
+        spin_conf.setValue(self.app_config.settings.get("confirmation_timeout", 300))
+        spin_conf.valueChanged.connect(lambda v: [self.app_config.settings.update({"confirmation_timeout": v}), self.app_config.save()])
+        grid.addWidget(lbl_conf, 1, 0); grid.addWidget(spin_conf, 1, 1)
+        sec.addLayout(grid)
+
+        cb_backup = QCheckBox("Backup before edit (SQLite)")
+        cb_backup.setChecked(self.app_config.settings.get("agent_backup", True))
+        cb_backup.toggled.connect(lambda v: [self.app_config.settings.update({"agent_backup": v}), self.app_config.save()])
+        sec.addWidget(cb_backup)
+
+        cb_docker = QCheckBox("Sandbox uses Docker")
+        cb_docker.setChecked(self.app_config.settings.get("sandbox_use_docker", False))
+        cb_docker.toggled.connect(lambda v: [self.app_config.settings.update({"sandbox_use_docker": v}), self.app_config.save()])
+        sec.addWidget(cb_docker)
+
+        # Live Docker daemon status — polled when the section first opens
+        # and after the user clicks 'Start daemon'.
+        docker_row = QWidget()
+        docker_row.setStyleSheet("background: #161b22; border: 1px solid #2d2d2d; border-radius: 3px;")
+        dr_layout = QHBoxLayout(docker_row)
+        dr_layout.setContentsMargins(4, 4, 4, 4)
+        dr_layout.setSpacing(8)
+        self._docker_status_lbl = QLabel("● Checking Docker…")
+        self._docker_status_lbl.setStyleSheet("color: #8b949e; font-size: 11px; padding: 4px 6px;")
+        dr_layout.addWidget(self._docker_status_lbl, 1)
+
+        def _btn(text, c1, c2):
+            b = QPushButton(text)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setStyleSheet(f"QPushButton {{ background: transparent; color: {c1}; font-size: 11px; border: none; padding: 4px 8px; }} QPushButton:hover {{ color: {c2}; }}")
+            return b
+
+        self._docker_start_btn = _btn("▶ Start Daemon", "#3fb950", "#7ee787")
+        self._docker_stop_btn = _btn("⏹ Stop Daemon", "#f85149", "#ffa198")
+        self._docker_build_btn = _btn("🔨 Build Image", "#d29922", "#f0a93b")
+        self._docker_remove_btn = _btn("🗑 Remove Image", "#f85149", "#ffa198")
+
+        self._docker_build_btn.setToolTip("Builds the 'dev-center-sandbox' docker image required for execution.\nRebuild this if project requirements change or you need fresh dependencies.")
+        self._docker_remove_btn.setToolTip("Removes the 'dev-center-sandbox' docker image.")
+
+        self._docker_start_btn.clicked.connect(self._start_docker_daemon)
+        self._docker_stop_btn.clicked.connect(self._stop_docker_daemon)
+        self._docker_build_btn.clicked.connect(self._build_docker_image)
+        self._docker_remove_btn.clicked.connect(self._remove_docker_image)
+
+        for btn in [self._docker_start_btn, self._docker_stop_btn, self._docker_build_btn, self._docker_remove_btn]:
+            dr_layout.addWidget(btn)
+            btn.setVisible(False)
+
+        sec.addWidget(docker_row)
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(300, self._refresh_docker_status)
+
+    def build_shutdown_section(self):
+        sec = self.create_section("App Shutdown Behavior")
+
+        lbl = QLabel("When closing Dev-Center (via Quit or the X button):")
+        lbl.setStyleSheet("color: #8b949e; margin-bottom: 5px;")
+        sec.addWidget(lbl)
+
+        self.cb_kill_llm = QCheckBox("Shut down LLM Server on exit")
+        # patch29b: default OFF so the server survives app restarts; the
+        # box still lets you opt back into killing it on exit.
+        self.cb_kill_llm.setChecked(self.app_config.settings.get("shutdown_kill_llm", False))
+        self.cb_kill_llm.toggled.connect(lambda v: [self.app_config.settings.update({"shutdown_kill_llm": v}), self.app_config.save()])
+        sec.addWidget(self.cb_kill_llm)
+
+        self.cb_kill_svc = QCheckBox("Shut down Project Services (backend/frontend)")
+        self.cb_kill_svc.setChecked(self.app_config.settings.get("shutdown_kill_services", True))
+        self.cb_kill_svc.toggled.connect(lambda v: [self.app_config.settings.update({"shutdown_kill_services": v}), self.app_config.save()])
+        sec.addWidget(self.cb_kill_svc)
+
+        self.cb_kill_scripts = QCheckBox("Stop running Scripts")
+        self.cb_kill_scripts.setChecked(self.app_config.settings.get("shutdown_kill_scripts", True))
+        self.cb_kill_scripts.toggled.connect(lambda v: [self.app_config.settings.update({"shutdown_kill_scripts": v}), self.app_config.save()])
+        sec.addWidget(self.cb_kill_scripts)
+
+        note = QLabel("Note: If you choose not to shut them down, they will continue running in the background\n(though logs will no longer be captured). You may see a harmless 'QProcess Destroyed' warning.")
+        note.setStyleSheet("color: #6e7681; font-size: 10px; margin-top: 5px;")
+        sec.addWidget(note)
+
+    def build_debug_section(self):
+        # [polish-r3-settings] cleaned debug section
+        sec = self.create_section("Debug Tools")
+
+        cb_dbg_monaco = QCheckBox("Verbose Monaco diagnostic logging")
+        cb_dbg_monaco.setToolTip(
+            "When checked, the diff and editor panels log their template path, "
+            "Monaco load state, and option-application results to the System Log. "
+            "Use this to diagnose minimap/rendering issues."
+        )
+        cb_dbg_monaco.setChecked(self.app_config.settings.get("debug_monaco", False))
+        cb_dbg_monaco.toggled.connect(lambda v: [self.app_config.settings.update({"debug_monaco": v}), self.app_config.save()])
+        sec.addWidget(cb_dbg_monaco)
+
+        row = QHBoxLayout()
+        btn_reset = QPushButton("↺ Reset Warning Flags")
+        btn_reset.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_reset.setStyleSheet(
+            "QPushButton { background: #2d2d2d; color: #d4d4d4; padding: 5px 10px; "
+            "border-radius: 4px; font-size: 11px; } "
+            "QPushButton:hover  { background: #3d3d3d; color: #ffffff; } "
+            "QPushButton:pressed{ background: #1d1d1d; padding-top: 6px; padding-bottom: 4px; }"
+        )
+        def do_reset():
+            self.app_config.settings["acked_warnings"] = []
+            self.app_config.save()
+            global_logs.append("System Log", "[SYSTEM] Warning flags reset by user.")
+        btn_reset.clicked.connect(do_reset)
+        row.addWidget(btn_reset)
+        row.addStretch()
+        sec.addLayout(row)
+
+    def _check_docker_state(self):
+        """Return one of: 'missing', 'down', 'running'."""
+        import shutil
+        import subprocess
+        if not shutil.which("docker"):
+            return "missing"
+        try:
+            r = subprocess.run(["docker", "info"], capture_output=True, timeout=3)
+            return "running" if r.returncode == 0 else "down"
+        except Exception:
+            return "down"
+
+    def _refresh_docker_status(self):
+        if not hasattr(self, "_docker_status_lbl"):
+            return
+        state = self._check_docker_state()
+        if state == "running":
+            self._docker_status_lbl.setText("● Docker daemon is running")
+            self._docker_status_lbl.setStyleSheet("color: #3fb950; font-size: 11px; padding: 4px 6px;")
+            self._docker_start_btn.setVisible(False)
+            self._docker_stop_btn.setVisible(True)
+            self._docker_build_btn.setVisible(True)
+            self._docker_remove_btn.setVisible(True)
+        elif state == "down":
+            self._docker_status_lbl.setText("● Docker is installed but the daemon is not running")
+            self._docker_status_lbl.setStyleSheet("color: #d29922; font-size: 11px; padding: 4px 6px;")
+            self._docker_start_btn.setVisible(True)
+            self._docker_stop_btn.setVisible(False)
+            self._docker_build_btn.setVisible(False)
+            self._docker_remove_btn.setVisible(False)
+        else:
+            self._docker_status_lbl.setText("● Docker is not installed — agent will run on the host")
+            self._docker_status_lbl.setStyleSheet("color: #f85149; font-size: 11px; padding: 4px 6px;")
+            self._docker_start_btn.setVisible(False)
+            self._docker_stop_btn.setVisible(False)
+            self._docker_build_btn.setVisible(False)
+            self._docker_remove_btn.setVisible(False)
+
+    def _start_docker_daemon(self):
+        """Launch the daemon via pkexec (polkit graphical auth — no terminal
+        password prompt). Falls back to plain systemctl if pkexec is missing,
+        which will likely fail without sudo but at least gives a clear error."""
+        import shutil
+        import subprocess
+        cmd = (["pkexec", "sh", "-c", "systemctl start docker.socket 2>/dev/null; systemctl start docker.service"]
+               if shutil.which("pkexec") else ["sh", "-c", "systemctl start docker.socket 2>/dev/null; systemctl start docker.service"])
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+            if r.returncode == 0:
+                self._docker_status_lbl.setText("● Daemon start requested — refreshing…")
+                from PySide6.QtCore import QTimer
+                QTimer.singleShot(1500, self._refresh_docker_status)
+            else:
+                err = (r.stderr or r.stdout or "(no output)").strip()[:200]
+                self._docker_status_lbl.setText(f"● Failed to start daemon: {err}")
+                self._docker_status_lbl.setStyleSheet(
+                    "color: #f85149; font-size: 11px; padding: 4px 6px;")
+        except Exception as e:
+            self._docker_status_lbl.setText(f"● Could not invoke pkexec: {e}")
+
+    def _stop_docker_daemon(self):
+        import shutil
+        import subprocess
+        cmd = (["pkexec", "sh", "-c", "systemctl stop docker.socket 2>/dev/null; systemctl stop docker.service"]
+               if shutil.which("pkexec") else ["sh", "-c", "systemctl stop docker.socket 2>/dev/null; systemctl stop docker.service"])
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+            if r.returncode == 0:
+                self._docker_status_lbl.setText("● Daemon stop requested — refreshing…")
+                from PySide6.QtCore import QTimer
+                QTimer.singleShot(1500, self._refresh_docker_status)
+            else:
+                err = (r.stderr or r.stdout or "(no output)").strip()[:200]
+                self._docker_status_lbl.setText(f"● Failed to stop daemon: {err}")
+                self._docker_status_lbl.setStyleSheet(
+                    "color: #f85149; font-size: 11px; padding: 4px 6px;")
+        except Exception as e:
+            self._docker_status_lbl.setText(f"● Could not invoke pkexec: {e}")
+
+    def _build_docker_image(self):
+        import subprocess
+        import threading
+        self._docker_build_btn.setText("Building...")
+        self._docker_build_btn.setEnabled(False)
+        def task():
+            from pathlib import Path
+            df_content = "FROM python:3.11-slim\nWORKDIR /workspace\nCMD [\"/bin/bash\"]"
+            Path("/tmp/devcenter_Dockerfile").write_text(df_content)
+            r = subprocess.run(["docker", "build", "-t", "dev-center-sandbox", "-f", "/tmp/devcenter_Dockerfile", "/tmp"], capture_output=True)
+            def _update():
+                self._docker_build_btn.setText("✓ Built" if r.returncode == 0 else "✗ Failed")
+                self._docker_build_btn.setEnabled(True)
+                from PySide6.QtCore import QTimer
+                QTimer.singleShot(2000, lambda: self._docker_build_btn.setText("🔨 Build Image"))
+            QTimer.singleShot(0, self, _update)
+        threading.Thread(target=task, daemon=True).start()
+
+    def _remove_docker_image(self):
+        import subprocess
+        import threading
+        self._docker_remove_btn.setText("Removing...")
+        self._docker_remove_btn.setEnabled(False)
+        def task():
+            r = subprocess.run(["docker", "rmi", "-f", "dev-center-sandbox"], capture_output=True)
+            def _update():
+                self._docker_remove_btn.setText("✓ Removed" if r.returncode == 0 else "✗ Failed")
+                self._docker_remove_btn.setEnabled(True)
+                from PySide6.QtCore import QTimer
+                QTimer.singleShot(2000, lambda: self._docker_remove_btn.setText("🗑 Remove Image"))
+            QTimer.singleShot(0, self, _update)
+        threading.Thread(target=task, daemon=True).start()
+
+    def _on_explorer_icons_toggled(self, v):
+        self.app_config.settings["show_explorer_icons"] = v
+        self.app_config.save()
+        # Force a reload of the explorer's tree model so icons appear/disappear.
+        try:
+            win = self.window()
+            if hasattr(win, "explorer_panel"):
+                win.explorer_panel.file_model.show_icons = v
+                win.explorer_panel.file_model.load()
+        except Exception as e:
+            global_logs.append("System Log", f"[SETTINGS] icon toggle failed: {e}")
+
+    def _on_minimap_toggled(self, v):
+        self.app_config.settings["editor_minimap"] = v
+        self.app_config.save()
+        try:
+            win = self.window()
+            if hasattr(win, "workspace") and hasattr(win.workspace, "editor_monaco"):
+                win.workspace.editor_monaco.page().runJavaScript(f"if(window.editor) window.editor.updateOptions({{minimap: {{enabled: {str(v).lower()}}}}});")
+            if hasattr(win, "diff_panel") and hasattr(win.diff_panel, "editor"):
+                win.diff_panel.editor.page().runJavaScript(f"if(window.editor) window.editor.updateOptions({{minimap: {{enabled: {str(v).lower()}}}}});")
+        except Exception:
+            pass
+
+    def _on_context_icons_toggled(self, v):
+        self.app_config.settings["show_context_icons"] = v
+        self.app_config.save()
+        try:
+            win = self.window()
+            if hasattr(win, "context_panel") and hasattr(win.context_panel, "refresh"):
+                win.context_panel.refresh()
+        except Exception as e:
+            global_logs.append("System Log", f"[SETTINGS] icon toggle failed: {e}")
+
+    def _on_dim_terminal_toggled(self, v):
+        self.app_config.settings["dim_terminal_font"] = v
+        self.app_config.save()
+        try:
+            win = self.window()
+            if hasattr(win, "apply_global_styles"):
+                win.apply_global_styles()
+        except Exception as e:
+            global_logs.append("System Log", f"[SETTINGS] dim term failed: {e}")
+
+    def build_gpu_section(self):
+        sec = self.create_section("GPU")
+
+        # Power-limit spinbox
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Power limit (W):"))
+        self.gpu_pl_spin = QSpinBox()
+        self.gpu_pl_spin.setRange(50, 600)
+        self.gpu_pl_spin.setSingleStep(10)
+        self.gpu_pl_spin.setFixedWidth(80)
+        self.gpu_pl_spin.setValue(int(self.app_config.settings.get("gpu_power_limit_w", 350)))
+        self.gpu_pl_spin.valueChanged.connect(
+            lambda v: [self.app_config.settings.update({"gpu_power_limit_w": int(v)}),
+                       self.app_config.save()]
+        )
+        row.addWidget(self.gpu_pl_spin)
+        row.addStretch()
+        sec.addLayout(row)
+
+        # Fix fans on/off + target speed spinbox on one row
+        self.gpu_cb_fans = QCheckBox("Fix fan speed (target %):")
+        self.gpu_cb_fans.setChecked(bool(self.app_config.settings.get("gpu_fix_fans", True)))
+        self.gpu_cb_fans.toggled.connect(
+            lambda v: [self.app_config.settings.update({"gpu_fix_fans": bool(v)}),
+                       self.app_config.save()]
+        )
+        fan_row = QHBoxLayout()
+        fan_row.addWidget(self.gpu_cb_fans)
+        self.gpu_fan_spin = QSpinBox()
+        self.gpu_fan_spin.setRange(0, 100)
+        self.gpu_fan_spin.setSingleStep(1)
+        self.gpu_fan_spin.setFixedWidth(60)
+        self.gpu_fan_spin.setSuffix(" %")
+        self.gpu_fan_spin.setValue(int(self.app_config.settings.get("gpu_fan_speed_pct", 33)))
+        self.gpu_fan_spin.valueChanged.connect(
+            lambda v: [self.app_config.settings.update({"gpu_fan_speed_pct": int(v)}),
+                       self.app_config.save()]
+        )
+        fan_row.addWidget(self.gpu_fan_spin)
+        fan_row.addStretch()
+        sec.addLayout(fan_row)
+
+        # Apply-on-startup checkbox
+        self.gpu_cb_startup = QCheckBox("Apply on startup")
+        self.gpu_cb_startup.setToolTip(
+            "Equivalent to passing -gpulimit on the command line. "
+            "Applies BOTH the power limit and the fan speed. "
+            "If the current power limit already matches, no password is asked.")
+        self.gpu_cb_startup.setChecked(bool(self.app_config.settings.get("gpu_apply_on_startup", False)))
+        self.gpu_cb_startup.toggled.connect(
+            lambda v: [self.app_config.settings.update({"gpu_apply_on_startup": bool(v)}),
+                       self.app_config.save()]
+        )
+        sec.addWidget(self.gpu_cb_startup)
+
+        # Current state readout + Apply button
+        state_row = QHBoxLayout()
+        self.gpu_state_lbl = QLabel("● Querying…")
+        self.gpu_state_lbl.setStyleSheet("color: #8b949e; font-size: 11px; padding: 4px 0;")
+        state_row.addWidget(self.gpu_state_lbl, 1)
+
+        self.gpu_apply_btn = QPushButton("Apply now")
+        self.gpu_apply_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.gpu_apply_btn.setStyleSheet(
+            "QPushButton { background: transparent; border: none; "
+            "font-size: 11px; padding: 2px 8px; color: #79c0ff; } "
+            "QPushButton:hover { color: #a5d6ff; } "
+            "QPushButton:pressed { color: #56aef7; } "
+            "QPushButton:disabled { color: #4a4a4a; }"
+        )
+        self.gpu_apply_btn.clicked.connect(self._on_gpu_apply_clicked)
+        state_row.addWidget(self.gpu_apply_btn)
+        sec.addLayout(state_row)
+
+        # Connect the apply-result Signal exactly once. No pre-disconnect:
+        # the panel is built once per session, and disconnecting a never-
+        # connected signal throws a runtime warning in PySide6.
+        self._gpu_apply_result.connect(self._on_gpu_apply_result)
+
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(400, self._refresh_gpu_state)
+        # Re-query fan speed every 5s so the readout doesn't lie if the
+        # driver/BIOS pulls the fans away from our target.
+        self._gpu_state_timer = QTimer(self)
+        self._gpu_state_timer.timeout.connect(self._refresh_gpu_state)
+        self._gpu_state_timer.start(5000)
+
+    def _refresh_gpu_state(self):
+        try:
+            from dev_center.main import _read_current_gpu_state
+            state = _read_current_gpu_state()
+            # _read_current_gpu_state may return either a 2-tuple (legacy)
+            # or a dict (new). Handle both for in-place upgrade safety.
+            if isinstance(state, dict):
+                cur_power = state.get("power_w")
+                cur_fan   = state.get("fan_pct")
+            else:
+                cur_power = state[0] if state else None
+                cur_fan = None
+
+            if cur_power is None:
+                self.gpu_state_lbl.setText("● nvidia-smi not available")
+                self.gpu_state_lbl.setStyleSheet("color: #f85149; font-size: 11px; padding: 4px 0;")
+                self.gpu_apply_btn.setEnabled(False)
+                return
+
+            want_power = int(self.app_config.settings.get("gpu_power_limit_w", 350))
+            want_fan   = int(self.app_config.settings.get("gpu_fan_speed_pct", 33))
+            fans_on    = bool(self.app_config.settings.get("gpu_fix_fans", True))
+
+            parts = []
+            # Power
+            if cur_power == want_power:
+                parts.append(f"power {cur_power}W ✓")
+                color_ok = True
+            else:
+                parts.append(f"power {cur_power}W (target {want_power}W)")
+                color_ok = False
+            # Fan
+            if cur_fan is not None:
+                if fans_on and cur_fan == want_fan:
+                    parts.append(f"fan {cur_fan}% ✓")
+                elif fans_on:
+                    parts.append(f"fan {cur_fan}% (target {want_fan}%)")
+                    color_ok = False
+                else:
+                    parts.append(f"fan {cur_fan}%")
+            self.gpu_state_lbl.setText("● " + " · ".join(parts))
+            self.gpu_state_lbl.setStyleSheet(
+                f"color: {'#3fb950' if color_ok else '#d29922'}; "
+                "font-size: 11px; padding: 4px 0;")
+            self.gpu_apply_btn.setEnabled(True)
+        except Exception as e:
+            self.gpu_state_lbl.setText(f"● state query failed: {e}")
+            self.gpu_state_lbl.setStyleSheet("color: #f85149; font-size: 11px; padding: 4px 0;")
+
+    def _on_gpu_apply_clicked(self):
+        """Run the GPU apply in a background thread and emit a Signal when
+        done. The signal handler runs on the main thread (Qt marshals
+        cross-thread automatically), which is what we need to safely touch
+        the QLabel + QPushButton.
+
+        The previous version used QTimer.singleShot from inside the worker
+        thread, which silently fails because Python threads have no Qt
+        event loop. That's why the button got "stuck on Applying…"."""
+        from dev_center.main import _apply_gpu_limit
+        power = int(self.gpu_pl_spin.value())
+        fans  = bool(self.gpu_cb_fans.isChecked())
+        fan_pct = int(self.gpu_fan_spin.value())
+
+        self.gpu_apply_btn.setEnabled(False)
+        self.gpu_state_lbl.setText("● Applying…")
+        self.gpu_state_lbl.setStyleSheet("color: #d29922; font-size: 11px; padding: 4px 0;")
+
+        import threading
+        def task():
+            ok, msg = _apply_gpu_limit(power_watts=power, fix_fans=fans,
+                                        fan_speed_pct=fan_pct, force=True)
+            # Emit the Signal — marshals to the main thread automatically.
+            self._gpu_apply_result.emit(bool(ok), str(msg))
+        threading.Thread(target=task, daemon=True).start()
+    def _on_gpu_apply_result(self, ok: bool, msg: str):
+        """Signal handler — runs on the main thread. Safe to touch widgets."""
+        from PySide6.QtCore import QTimer
+        if ok:
+            self.gpu_state_lbl.setText(f"● {msg}")
+            self.gpu_state_lbl.setStyleSheet("color: #3fb950; font-size: 11px; padding: 4px 0;")
+        else:
+            self.gpu_state_lbl.setText(f"● {msg}")
+            self.gpu_state_lbl.setStyleSheet("color: #f85149; font-size: 11px; padding: 4px 0;")
+        self.gpu_apply_btn.setEnabled(True)
+        QTimer.singleShot(1200, self._refresh_gpu_state)
+
+

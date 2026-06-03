@@ -17,7 +17,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QAction, QCursor
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout,
-    QLineEdit, QPushButton, QMenu,
+    QLineEdit, QPushButton, QMenu, QLabel,
     QAbstractItemView, QSizePolicy,
 )
 
@@ -43,7 +43,17 @@ class BaseTreePanel(QWidget):
         self.search_bar = QLineEdit()
         self.search_bar.setPlaceholderText(f"🔍 Search {panel_id}...")
         self.search_bar.setStyleSheet("background: #1e1e1e; color: #d4d4d4; border: 1px solid #2d2d2d; border-radius: 3px; padding: 4px; margin: 5px;")
-        self.main_layout.addWidget(self.search_bar)
+        self.lbl_search_count = QLabel("")
+        self.lbl_search_count.setStyleSheet("color: #6e7681; font-size: 10px; padding: 0 4px; margin: 5px 0;")
+        self.btn_sel_results = QPushButton("select\nresults")
+        self.btn_sel_results.setToolTip("Check all files matching the active search filter")
+        self.btn_sel_results.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_sel_results.setStyleSheet("QPushButton { background: #1e1e1e; color: #6e7681; font-size: 10px; border: 1px solid #2d2d2d; border-radius: 3px; padding: 2px 6px; margin: 5px 5px 5px 0; } QPushButton:hover { color: #79c0ff; }")
+        self.btn_sel_results.clicked.connect(self._select_visible_results)
+        _search_row = QHBoxLayout(); _search_row.setContentsMargins(0, 0, 0, 0); _search_row.setSpacing(0)
+        _search_row.addWidget(self.search_bar); _search_row.addWidget(self.lbl_search_count); _search_row.addWidget(self.btn_sel_results)
+        _search_w = QWidget(); _search_w.setLayout(_search_row)
+        self.main_layout.addWidget(_search_w)
 
         row1_widget = QWidget()
         row1 = QHBoxLayout(row1_widget)
@@ -126,6 +136,7 @@ class BaseTreePanel(QWidget):
 
     def _execute_search(self): pass
     def _toggle_excludes(self): pass
+    def _select_visible_results(self, *_): pass
 
 
 class FileTreePanelBase(BaseTreePanel):
@@ -212,6 +223,15 @@ class FileTreePanelBase(BaseTreePanel):
             checked_paths = set(self.file_model.get_selected_files())
         except Exception:
             checked_paths = set()
+        try:
+            import traceback as _tb
+            from dev_center.ui_qt.shared import global_logs as _gl
+            _stk = "".join(_tb.format_stack(limit=4)[:-1]).strip().replace(chr(10), " <- ")
+            _gl.trace("System Log",
+                f"[SEL-TRACE] _do_fs_refresh snapshot_n={len(checked_paths)} "
+                f"caller={_stk[-300:]}")
+        except Exception:
+            pass
 
         expanded_paths = set()
         if hasattr(self, 'tree_view'):
@@ -232,20 +252,57 @@ class FileTreePanelBase(BaseTreePanel):
             if hasattr(ctx, "_cache_built_at"): ctx._cache_built_at = 0.0
         except Exception: pass
 
-        if checked_paths:
-            self._reapply_checks(checked_paths)
+        # patch114 DEBUG: proxy row count at the SYNC point (right after the
+        # rebuild). If this is 0/stale while the deferred count below is full,
+        # the proxy-not-yet-mapped race is confirmed as the paint killer.
+        try:
+            from dev_center.ui_qt.shared import global_logs as _gl114
+            _sync_rows = self.proxy_model.rowCount(self.proxy_model.index(0, 0).parent())
+            _gl114.trace("System Log",
+                f"[SEL-TRACE] sync-after-load proxy_top_rows={_sync_rows} "
+                f"(deferring re-check to next event-loop turn)")
+        except Exception:
+            pass
 
-        if hasattr(self, 'tree_view'):
-            def restore_exp(idx):
-                if self.proxy_model.data(idx, Qt.UserRole) in expanded_paths:
-                    self.tree_view.expand(idx)
-                for i in range(self.proxy_model.rowCount(idx)):
-                    restore_exp(self.proxy_model.index(i, 0, idx))
-            root_idx = self.proxy_model.index(0, 0)
-            if root_idx.isValid():
-                restore_exp(root_idx.parent())
+        # patch114: defer the re-check + expand-restore by one event-loop turn
+        # so the proxy has re-mapped/re-sorted to the rebuilt source rows before
+        # the proxy setData repaint runs. The synchronous re-check raced the
+        # rebuild (marks flashed then vanished). singleShot(0) is the settle.
+        from PySide6.QtCore import QTimer as _QTimer114
+
+        def _deferred_restore():
+            try:
+                from dev_center.ui_qt.shared import global_logs as _gl114d
+                _def_rows = self.proxy_model.rowCount(self.proxy_model.index(0, 0).parent())
+                _gl114d.trace("System Log",
+                    f"[SEL-TRACE] deferred re-check proxy_top_rows={_def_rows} "
+                    f"checked_n={len(checked_paths)}")
+            except Exception:
+                pass
+            if checked_paths:
+                self._reapply_checks(checked_paths)
+            if hasattr(self, 'tree_view'):
+                def restore_exp(idx):
+                    if self.proxy_model.data(idx, Qt.UserRole) in expanded_paths:
+                        self.tree_view.expand(idx)
+                    for i in range(self.proxy_model.rowCount(idx)):
+                        restore_exp(self.proxy_model.index(i, 0, idx))
+                root_idx = self.proxy_model.index(0, 0)
+                if root_idx.isValid():
+                    restore_exp(root_idx.parent())
+
+        _QTimer114.singleShot(0, _deferred_restore)
 
     def _reapply_checks(self, checked_paths):
+        try:
+            import traceback as _tb
+            from dev_center.ui_qt.shared import global_logs as _gl
+            _stk = "".join(_tb.format_stack(limit=4)[:-1]).strip().replace(chr(10), " <- ")
+            _gl.trace("System Log",
+                f"[SEL-TRACE] _reapply_checks n={len(checked_paths or [])} "
+                f"caller={_stk[-300:]}")
+        except Exception:
+            pass
         """Walk the freshly-loaded model and re-check every file whose
         relative path is in `checked_paths`. Folder tri-states are
         recomputed automatically via _update_parents_upward inside the
@@ -273,6 +330,39 @@ class FileTreePanelBase(BaseTreePanel):
             for i in range(root.rowCount()):
                 top = root.child(i, 0)
                 self.file_model._update_parents_upward(top)
+            # patch115: release the suppression flag BEFORE the proxy
+            # repaint below. proxy.setData(CheckStateRole) routes to the
+            # source setCheckState -> on_item_changed, which PAINTS the
+            # checkbox glyph and early-returns while _is_updating is True.
+            # Suppressed here = data set ('(N)' count correct) but glyph
+            # never repainted (blank checkbox). Reset now so it paints.
+            self.file_model._is_updating = False
+            # patch111: REPAINT pass. The source-side setCheckState above (under
+            # _is_updating) updates data + tri-state but does NOT repaint the
+            # proxy view (guardrail §8). Re-drive the checked leaves through the
+            # PROXY via setData(CheckStateRole) — the user-click path — so the
+            # view paints the marks and folder tri-state shows. Best-effort;
+            # never raises into the reload path.
+            try:
+                from PySide6.QtCore import QModelIndex as _QMI
+                proxy = getattr(self, "proxy_model", None)
+                if proxy is not None and checked_paths:
+                    def _repaint(parent):
+                        for r in range(proxy.rowCount(parent)):
+                            ix = proxy.index(r, 0, parent)
+                            if proxy.data(ix, _Qt.UserRole + 1) == "file":
+                                if proxy.data(ix, _Qt.UserRole) in checked_paths:
+                                    proxy.setData(ix, _Qt.CheckState.Checked,
+                                                  _Qt.CheckStateRole)
+                            _repaint(ix)
+                    _repaint(_QMI())
+            except Exception as _e:
+                try:
+                    from dev_center.ui_qt.shared import global_logs as _gl
+                    _gl.append("System Log",
+                        f"[EXPLORER] _reapply_checks proxy repaint failed: {_e}")
+                except Exception:
+                    pass
         finally:
             self.file_model._is_updating = False
         self.file_model.selectionChanged.emit(
@@ -302,7 +392,10 @@ class FileTreePanelBase(BaseTreePanel):
         )
         self._load_tree()
 
-        if hasattr(self, 'tree_view'):
+        from PySide6.QtCore import QTimer as _QTimerExcl
+        def _deferred_restore_excl():
+            if not hasattr(self, 'tree_view'):
+                return
             def restore_exp(idx):
                 if self.proxy_model.data(idx, Qt.UserRole) in expanded_paths:
                     self.tree_view.expand(idx)
@@ -311,16 +404,59 @@ class FileTreePanelBase(BaseTreePanel):
             root_idx = self.proxy_model.index(0, 0)
             if root_idx.isValid():
                 restore_exp(root_idx.parent())
-                self.tree_view.expand(root_idx)
+        _QTimerExcl.singleShot(0, _deferred_restore_excl)
+
+    def _select_visible_results(self, *_):
+        from PySide6.QtCore import Qt
+        q = self.search_bar.text().strip().lower()
+        src = self.file_model
+        n = 0
+        def walk(idx):
+            nonlocal n
+            for i in range(self.proxy_model.rowCount(idx)):
+                p = self.proxy_model.index(i, 0, idx)
+                s = self.proxy_model.mapToSource(p)
+                kind = src.data(s, Qt.UserRole + 1)
+                if kind == "file":
+                    name = (src.data(s, Qt.UserRole) or "").split("/")[-1].lower()
+                    if not q or q in name:
+                        it = src.itemFromIndex(s)
+                        if it is not None:
+                            it.setCheckState(Qt.CheckState.Checked)
+                            n += 1
+                walk(p)
+        walk(self.proxy_model.index(0, 0).parent())
+        if n:
+            for i in range(src.invisibleRootItem().rowCount()):
+                src._update_parents_upward(src.invisibleRootItem().child(i, 0))
+            src.selectionChanged.emit(src.get_selected_count())
 
     def _execute_search(self):
         q = self.search_bar.text().strip()
         if q:
             self.proxy_model.setFilterWildcard(f"*{q}*")
             self.tree_view.expandAll()
+            self._update_search_count(q)
         else:
             self.proxy_model.setFilterWildcard("")
             self.tree_view.collapseAll()
+            self.lbl_search_count.setText("")
+
+    def _update_search_count(self, q):
+        from PySide6.QtCore import Qt
+        ql = q.lower(); src = self.file_model; n = 0
+        def walk(idx):
+            nonlocal n
+            for i in range(self.proxy_model.rowCount(idx)):
+                p = self.proxy_model.index(i, 0, idx)
+                s = self.proxy_model.mapToSource(p)
+                if src.data(s, Qt.UserRole + 1) == "file":
+                    name = (src.data(s, Qt.UserRole) or "").split("/")[-1].lower()
+                    if not ql or ql in name:
+                        n += 1
+                walk(p)
+        walk(self.proxy_model.index(0, 0).parent())
+        self.lbl_search_count.setText("%d" % n)
 
     def _expand_selected(self, *_):
         def traverse(index):

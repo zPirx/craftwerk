@@ -5,7 +5,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QProcess, QObject, QEvent, Slot
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
-    QPlainTextEdit, QComboBox, QLabel, QSizePolicy, QMenu
+    QPlainTextEdit, QComboBox, QLabel, QSizePolicy, QMenu, QCheckBox
 )
 
 from dev_center.ui_qt.shared import global_logs
@@ -19,6 +19,19 @@ class TerminalInputFilter(QObject):
             obj.parentWidget().run_command()
             return True
         return False
+
+class PasteRunEdit(QPlainTextEdit):
+    def __init__(self, panel):
+        super().__init__()
+        self._panel = panel
+    def insertFromMimeData(self, source):
+        super().insertFromMimeData(source)
+        try:
+            if self._panel.cb_autosend.isChecked():
+                self._panel.run_command()
+        except Exception:
+            pass
+
 
 class TerminalPanel(QWidget):
     def __init__(self, project_path, app_config):
@@ -78,7 +91,13 @@ class TerminalPanel(QWidget):
         in_lay = QVBoxLayout(in_wrap)
         in_lay.setContentsMargins(5, 5, 5, 5)
         
-        self.input_view = QPlainTextEdit()
+        self.cb_autosend = QCheckBox("auto-send")
+        self.cb_autosend.setToolTip("Auto-run pasted text immediately.")
+        self.cb_autosend.setStyleSheet("QCheckBox { color: #8b949e; font-size: 11px; spacing: 4px; } QCheckBox:hover { color: #d4d4d4; }")
+        self.cb_autosend.setChecked(bool(self.app_config.settings.get("terminal_autosend", False)))
+        self.cb_autosend.toggled.connect(self._on_autosend_toggled)
+
+        self.input_view = PasteRunEdit(self)
         self.input_view.setMinimumHeight(60)
         self.input_view.setStyleSheet("background: #0d1117; color: #d4d4d4; border: 1px solid #2d2d2d; border-radius: 3px; font-family: 'DejaVu Sans Mono', monospace; font-size: 13px;")
         self.input_view.setPlaceholderText("Enter command (Shift+Enter for newline, Enter to run)...")
@@ -89,6 +108,16 @@ class TerminalPanel(QWidget):
         in_wrap.run_command = self.run_command
         
         in_lay.addWidget(self.input_view)
+        send_row = QHBoxLayout()
+        send_row.setContentsMargins(0, 2, 0, 0)
+        send_row.addWidget(self.cb_autosend)
+        send_row.addStretch()
+        self.btn_send = QPushButton("send")
+        self.btn_send.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_send.setStyleSheet("QPushButton { background: transparent; color: #3fb950; font-weight: bold; border: none; font-size: 11px; padding: 2px 6px; } QPushButton:hover { color: #56d364; }")
+        self.btn_send.clicked.connect(self.run_command)
+        send_row.addWidget(self.btn_send)
+        in_lay.addLayout(send_row)
         layout.addWidget(in_wrap)
 
         self.process = None
@@ -164,16 +193,26 @@ class TerminalPanel(QWidget):
         if clean_data:
             global_logs.append("Execution Output", clean_data)
 
+    def _on_autosend_toggled(self, v):
+        self.app_config.settings["terminal_autosend"] = bool(v)
+        self.app_config.save()
+
     def run_command(self):
         cmd = self.input_view.toPlainText().strip()
         if not cmd:
             return
-        self.input_view.clear()
-        
+        # patch162: never write into a dead/restarting shell — that race
+        # surfaced pasted text in the input box (autosend off) intermittently.
+        from PySide6.QtCore import QProcess as _QProc
+        if self.process is None or \
+                self.process.state() != _QProc.ProcessState.Running:
+            global_logs.append("System Log",
+                "[TERMINAL] shell not ready — command not sent.")
+            return
         global_logs.append("Execution Output", "\fSTART_EXECUTION\f")
-        
-        # Local echo so you know what you ran
         if self.app_config.settings.get("echo_terminal_commands", True):
             global_logs.append("Execution Output", f"\n$ {cmd}\n")
-            
-        self.process.write((cmd + "\n").encode("utf-8"))
+        # clear only after a successful write so a failed send leaves the
+        # text in place rather than silently vanishing.
+        if self.process.write((cmd + "\n").encode("utf-8")) != -1:
+            self.input_view.clear()

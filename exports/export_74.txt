@@ -1,0 +1,410 @@
+EXPORT ID: 74
+
+PROJECT TREE:
+dev-center/
+├── .dev_center/
+│   ├── context/
+│   │   ├── a_continue_compaction.json
+│   │   ├── Codename_Rename_architect_autopilot.json
+│   │   ├── dev-center_src.json
+│   │   ├── Level2_Selective_Rollup.json
+│   │   ├── Phase_1_Persistence_and_Session_Store.json
+│   │   ├── Phase_2_Workflow_and_Tasks.json
+│   │   ├── Phase_3_Synthesis_and_Roadmap.json
+│   │   ├── Phase_4_Undo_and_Diff_Deferral.json
+│   │   ├── Phase_A1_Compaction_Bar.json
+│   │   ├── Phase_A1_Compaction_Bar2.json
+│   │   ├── Phase_A_Compaction_Controls.json
+│   │   ├── Phase_B_Coverage_and_Nav.json
+│   │   ├── Phase_C1_FS_Commit_Diagnosis.json
+│   │   ├── Phase_C_FS_Stream_and_Context_Loading.json
+│   │   ├── scr_all.json
+│   │   ├── Session_Store_Core.json
+│   │   ├── Session_Store_Phase_2.json
+│   │   ├── UI_Qt.json
+│   │   └── Undo_Rollup.json
+│   ├── knowledge/
+│   │   └── FILE_REGISTER.md
+│   ├── logs/
+│   │   ├── chat_20260531_020330.md
+│   │   ├── compaction_20260530_102949.md
+│   │   ├── compaction_20260530_102956.md
+│   │   ├── compaction_20260530_103558.md
+│   │   ├── compaction_20260530_103603.md
+│   │   ├── compaction_20260530_110036.md
+│   │   ├── compaction_20260530_110038.md
+│   │   ├── compaction_20260530_121723.md
+│   │   ├── compaction_20260530_124052.md
+│   │   ├── compaction_20260530_124055.md
+│   │   ├── compaction_20260531_005754.md
+│   │   ├── compaction_20260531_020900.md
+│   │   ├── dev_center.log
+│   │   ├── refold_receipt_20260531_023428.json
+│   │   └── unfold_receipt_20260531_023112.json
+│   ├── scripts/
+│   │   └── .scratch_autorun.py
+│   ├── skills/
+│   │   └── theme-ui-color.md
+│   ├── agent_instructions.md
+│   ├── dev_center_settings.json
+│   ├── excludes.txt
+│   ├── metrics.json
+│   ├── rldeck_settings.json
+│   ├── services.json
+│   └── session_store.db.archived
+├── .ruff_cache/
+│   ├── 0.15.14/
+│   │   ├── 10919850134705529341
+│   │   ├── 1283496249868154814
+│   │   ├── 3885779733507443196
+│   │   ├── 6116232883164443487
+│   │   ├── 6374025767355198120
+│   │   └── 7929150849022924263
+│   ├── .gitignore
+│   └── CACHEDIR.TAG
+├── dev-center_roadmaps/
+│   ├── addendum to diff and knowledge.md
+│   ├── addendum_summary_compaction_forward_roadmap.md
+│   ├── BLUEPRINT_ADDENDUM.md
+│   ├── BLUEPRINT_ADDENDUM_II.md
+│   ├── dev-center roadmap-diffmanager.md
+│   ├── guide to diff manager.md
+│   ├── HANDOFF_41b.md
+│   ├── knowledge base workflow.md
+│   ├── rldeck next steps.txt
+│   ├── RLDECK_ROADMAP_v2.1_ADDENDUM.md
+│   ├── RLDECK_ROADMAP_v2_claude.md
+│   ├── RLDECK_ROADMAP_v3.md
+│   ├── roadmap and summary porting.md
+│   ├── roadmap and summary porting_v2.md
+│   ├── roadmap_after_81.md
+│   ├── roadmap_claude_2.txt
+│   ├── roadmap_claude_dev_center_rldeck.txt
+│   ├── roadmap_gemini_dev_center_rldeck.txt
+│   ├── roadmap_pyside6_migration.md
+│   ├── roadmap_skills_and_onboard.md
+│   ├── roadmap_to_beta_2_snapshots.md
+│   ├── roadmap_to_beta_claude.md
+│   ├── ROADMAP_V3.md
+│   ├── roadmap_V3_1.md
+│   ├── roadmap_V3_2_revised.md
+│   ├── roadmap_V3_3_delta.md
+│   ├── roadmap_V3_4_session_handoff.md
+│   ├── roadmap_V4.md
+│   ├── roadmap_V5.md
+│   ├── roadmap_V5_claude_thoughts.md
+│   ├── session_handoff_2_to_V4.md
+│   ├── session_handoff_to_V4.md
+│   ├── SESSION_STORE_BLUEPRINT.md
+│   ├── SESSION_STORE_BLUEPRINT_2.md
+│   ├── SESSION_SUMMARY.md
+│   ├── session_summary2.md
+│   ├── SESSION_SUMMARY_fonts_debug.md
+│   ├── short_note.md
+│   ├── summary_compaction_fixed_roadmap.md
+│   ├── summary_compaction_still_buggy.md
+│   ├── summary_project_picker.md
+│   ├── summary_unified tree_real time os watcher.md
+│   ├── v4_roadmap.md
+│   ├── way to claude_rl-deck_roadmap_3.txt
+│   └── way to claude_rl-deck_roadmap_4.txt
+├── exports/
+│   ├── export_51.txt
+│   ├── export_52.txt
+│   ├── export_53.txt
+│   ├── export_54.txt
+│   ├── export_55.txt
+│   ├── export_56.txt
+│   ├── export_57.txt
+│   ├── export_58.txt
+│   ├── export_59.txt
+│   ├── export_60.txt
+│   ├── export_61.txt
+│   ├── export_62.txt
+│   ├── export_63.txt
+│   ├── export_64.txt
+│   ├── export_65.txt
+│   ├── export_66.txt
+│   ├── export_67.txt
+│   ├── export_68.txt
+│   ├── export_69.txt
+│   ├── export_70.txt
+│   ├── export_71.txt
+│   ├── export_72.txt
+│   ├── export_73.txt
+│   └── export_74.txt
+├── patches/
+│   ├── 01_remove_dead_code.py
+│   ├── 02_unify_glob_matcher.py
+│   ├── 03_extract_monaco_templates.py
+│   ├── 04_workflow_housekeeping.py
+│   ├── 05_ruff_inventory.py
+│   ├── 06_ruff_safe_autofix.py
+│   ├── 07_finish_low_hanging.py
+│   ├── 08_preserve_selection_on_export.py
+│   ├── 09_split_components_foundation.py
+│   ├── 100_evict_backend.py
+│   ├── 101_finding_capture.py
+│   ├── 102_evict_context_tool.py
+│   ├── 103_inject_on_read.py
+│   ├── 104_workshop_shell.py
+│   ├── 104b_workshop_anchors.py
+│   ├── 105_loaded_files_helper.py
+│   ├── 106_active_files_panel.py
+│   ├── 107a_context_files_fix.py
+│   ├── 108_evict_counter_and_infobar.py
+│   ├── 109_export_collapsible_panel.py
+│   ├── 109_export_visibility_menu.py
+│   ├── 10_split_components_tree_panels.py
+│   ├── 110_preset_proxy_repaint.py
+│   ├── 111_reapply_checks_proxy_repaint.py
+│   ├── 112_debug_selection_trace.py
+│   ├── 113_watcher_skip_dev_center.py
+│   ├── 114_defer_reapply_checks.py
+│   ├── 116_extract_chat_render.py
+│   ├── 117_wire_chat_render.py
+│   ├── 118_restore_bridge_libs_scroll.py
+│   ├── 119_render_selfcheck_trace.py
+│   ├── 11_split_components_remaining.py
+│   ├── 121_compact_now_enable_gate.py
+│   ├── 122_presets_size_date_sort.py
+│   ├── 123_token_counter_post_manual_fold.py
+│   ├── 124_compact_btn_startup_margin.py
+│   ├── 125_active_files_fullpath_resizable.py
+│   ├── 126_compact_btn_muted_tooltip.py
+│   ├── 127_stage_or_load_file.py
+│   ├── 128_ctxfiles_actions_dblclick_widths.py
+│   ├── 129_ctxfiles_refresh.py
+│   ├── 130_ctxfiles_refresh_button.py
+│   ├── 131_persist_active_tab.py
+│   ├── 132_dev_center_project_flag.py
+│   ├── 133_ruff_ignore_intentional.py
+│   ├── 134_ensure_session_bootstrap.py
+│   ├── 135_rldeck_env_rename.py
+│   ├── 135b_test_env_rename.py
+│   ├── 136_read_chars_consolidation.py
+│   ├── 137_dead_code_sweep.py
+│   ├── 139_rename_autopilot_tool.py
+│   ├── 13a_split_shared_leaves.py
+│   ├── 13b_split_shared_coupled.py
+│   ├── 140_rename_architect_service.py
+│   ├── 141_rename_architect_settings_keys.py
+│   ├── 142_rename_instructions_file.py
+│   ├── 143_rename_instructions_in_docs.py
+│   ├── 145_level2_rollup.py
+│   ├── 146_agent_rollup.py
+│   ├── 147_l2_visual.py
+│   ├── 148_expand_during_stream.py
+│   ├── 14_extract_global_styles.py
+│   ├── 15_extract_preset_loaders.py
+│   ├── 16_extract_layout.py
+│   ├── 18_extract_agent_controller.py
+│   ├── 20_llm_readiness_and_onboard_input.py
+│   ├── 21_picker_ui_and_terminal.py
+│   ├── 22_llm_readiness_ui_sync.py
+│   ├── 23_true_http_probe.py
+│   ├── 24_editor_ui_polish.py
+│   ├── 25_filetree_live_refresh.py
+│   ├── 26_explorer_scripts_doubleclick.py
+│   ├── 27_session_store_schema.py
+│   ├── 28_commit_on_edit.py
+│   ├── 29_chat_persistence.py
+│   ├── 29b_restore_chat_view.py
+│   ├── 30a_message_hover_menu.py
+│   ├── 30b_pre_tokenizer.py
+│   ├── 31_preserve_preset_selection_on_export.py
+│   ├── 32_optional_preserve_selection_after_export.py
+│   ├── 32b_restore_selection_after_export.py
+│   ├── 33_restore_selection_after_export.py
+│   ├── 35_nondestructive_compaction.py
+│   ├── 36a_replay_fidelity.py
+│   ├── 38_terminal_rework.py
+│   ├── 39_terminal_polish.py
+│   ├── 40_cut_point_refinement.py
+│   ├── 41_container_instrumentation.py
+│   ├── 41a_sticky_headers.py
+│   ├── 41b_compaction_bar.py
+│   ├── 42_action_bar_settings_row.py
+│   ├── 46_replay_containers.py
+│   ├── 47_chat_ux_polish.py
+│   ├── 48_bridge_diag_and_reload.py
+│   ├── 49_channel_register_unconditional.py
+│   ├── 50_add_compaction_bridge_class.py
+│   ├── 51_export_from_store.py
+│   ├── 52_visual_expand_container.py
+│   ├── 53_model_a_standing_summaries.py
+│   ├── 54a_backfill_old_db.py
+│   ├── 54a_fix_guarded.py
+│   ├── 54a_fix_range_and_guard.py
+│   ├── 54a_summaries_table_migration.py
+│   ├── 56_token_visibility_and_trigger.py
+│   ├── 57_save_turns_summary_safe.py
+│   ├── 58_context_limits_from_server.py
+│   ├── 59_read_cap_sane_default.py
+│   ├── 60_visibility_and_copy.py
+│   ├── 61_think_expand_debug.py
+│   ├── 62_think_collapsed_at_creation.py
+│   ├── 63_auto_collapse.py
+│   ├── 64_auto_collapse_grey.py
+│   ├── 65_expand_row_redesign.py
+│   ├── 66_batch_toggle.py
+│   ├── 67_retroactive_markdown.py
+│   ├── 68_scope_menu.py
+│   ├── 69_terminal_send_autosend.py
+│   ├── 70_exec_autocopy.py
+│   ├── 71_autocopy_checkbox.py
+│   ├── 72_autocopy_persist_led.py
+│   ├── 73_restart_project_selector.py
+│   ├── 74_logpane_appconfig.py
+│   ├── 75_compaction_controls_core.py
+│   ├── 76_tokens_till_compaction_bar.py
+│   ├── 77_live_summarize_streaming.py
+│   ├── 78_idle_compaction_threaded.py
+│   ├── 79_manual_keep_tail.py
+│   ├── 80_batch_result_ceiling.py
+│   ├── 81_token_counter_consolidation.py
+│   ├── 83_code_bubble_font_size.py
+│   ├── 84_chat_font_var_tables.py
+│   ├── 85_live_chat_fonts_and_table_spin.py
+│   ├── 86_compaction_postfold_diag.py
+│   ├── 87_expand_trace.py
+│   ├── 88_fix_folded_expand_render.py
+│   ├── 89_apolish_sticky_footer_batch.py
+│   ├── 90_sticky_footer_optionA.py
+│   ├── 91_sticky_debug.py
+│   ├── 92_fix_sticky_parent.py
+│   ├── 93_coverage_map_supersede.py
+│   ├── 94_live_summary_and_md_toggle.py
+│   ├── 96_token_counter_diag.py
+│   ├── 97_unify_token_counter.py
+│   ├── 98_fold_redirect_tools_batch.py
+│   ├── 99_segmented_summaries.py
+│   ├── README_patches.md
+│   ├── repair_drop_legacy_compaction_chat_turns.py
+│   ├── repair_unfold_tail_172_210.py
+│   ├── ruff_inventory.md
+│   └── summary 1-26.md
+├── src/
+│   └── dev_center/
+│       ├── core/
+│       │   ├── prompts/
+│       │   │   ├── agent.md
+│       │   │   ├── ask.md
+│       │   │   ├── core.md
+│       │   │   ├── plan.md
+│       │   │   └── review.md
+│       │   ├── skills/
+│       │   │   ├── onboard-knowledge.md
+│       │   │   ├── onboard-map.md
+│       │   │   ├── onboard-preflight.md
+│       │   │   ├── onboard-presets.md
+│       │   │   └── update-knowledge-base.md
+│       │   ├── __init__.py
+│       │   ├── agent_service.py
+│       │   ├── agent_service.py.pre146.bak
+│       │   ├── agent_types.py
+│       │   ├── ai_client.py
+│       │   ├── backup.py
+│       │   ├── builtin_hooks.py
+│       │   ├── command_screener.py
+│       │   ├── compaction.py
+│       │   ├── config.py
+│       │   ├── file_tools.py
+│       │   ├── hook_loader.py
+│       │   ├── hooks.py
+│       │   ├── logger.py
+│       │   ├── processes.py
+│       │   ├── project_context.py
+│       │   ├── scanner.py
+│       │   ├── session_store.py
+│       │   ├── session_store.py.pre145.bak
+│       │   ├── session_store.py.pre146.bak
+│       │   ├── skills.py
+│       │   ├── tokenizer.py
+│       │   ├── tool_registry.py
+│       │   └── tool_registry.py.pre146.bak
+│       ├── ui_qt/
+│       │   ├── assets/
+│       │   │   ├── chat_render.js
+│       │   │   ├── chat_render.js.pre145.bak
+│       │   │   ├── chat_render.js.pre147.bak
+│       │   │   ├── chat_render.js.pre148.bak
+│       │   │   ├── github-dark.min.css
+│       │   │   ├── highlight.min.js
+│       │   │   ├── index.html
+│       │   │   ├── marked.min.js
+│       │   │   ├── monaco_diff.html.tpl
+│       │   │   ├── monaco_editor.html.tpl
+│       │   │   └── qwebchannel.js
+│       │   ├── components/
+│       │   │   ├── __init__.py
+│       │   │   ├── active_files.py
+│       │   │   ├── activity.py
+│       │   │   ├── approval.py
+│       │   │   ├── chat.py
+│       │   │   ├── context.py
+│       │   │   ├── diff.py
+│       │   │   ├── explorer.py
+│       │   │   ├── export.py
+│       │   │   ├── favorites.py
+│       │   │   ├── file_tree.py
+│       │   │   ├── logs.py
+│       │   │   ├── monaco.py
+│       │   │   ├── panel_base.py
+│       │   │   ├── scripts.py
+│       │   │   ├── settings.py
+│       │   │   ├── status.py
+│       │   │   ├── terminal.py
+│       │   │   ├── workshop.py
+│       │   │   └── workspace.py
+│       │   ├── shared/
+│       │   │   ├── __init__.py
+│       │   │   ├── context.py
+│       │   │   ├── logs.py
+│       │   │   ├── patterns.py
+│       │   │   ├── processes.py
+│       │   │   ├── projects.py
+│       │   │   └── wheel_filter.py
+│       │   ├── __init__.py
+│       │   ├── agent_controller.py
+│       │   ├── agent_controller.py.pre145.bak
+│       │   ├── agent_controller.py.pre146.bak
+│       │   ├── agent_thread.py
+│       │   ├── llm_process.py
+│       │   ├── main_window.py
+│       │   ├── main_window_layout.py
+│       │   ├── main_window_presets.py
+│       │   ├── main_window_styles.py
+│       │   └── project_picker.py
+│       ├── utils/
+│       │   ├── __init__.py
+│       │   ├── helpers.py
+│       │   └── theme.py
+│       ├── __init__.py
+│       └── main.py
+├── export_test.py
+├── pyproject.toml
+├── read_first.md
+├── requirements.txt
+├── ruff_inventory.md
+├── run.py
+└── run.sh
+
+FILE: requirements.txt
+================================================================================
+# requirements.txt
+# Core UI Framework (includes WebEngine for Monaco Editor)
+PySide6>=6.6.0
+
+# HTTP requests for the LLM API
+requests>=2.31.0
+
+# Data parsing and validation
+PyYAML>=6.0.1
+pydantic>=2.7.0
+
+# Process management (used to kill detached llama-server instances)
+psutil>=5.9.0
+tokenizers>=0.20,<0.24
+
+

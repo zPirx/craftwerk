@@ -1,0 +1,75 @@
+from typing import Optional
+from collections.abc import Callable
+from pathlib import Path
+from dev_center.core.ai_client import AgentLoop
+from dev_center.core.hooks import HookRegistry
+from dev_center.core.hook_loader import load_project_hooks
+
+class AgentService:
+    def __init__(self, project, model_config: dict, options: dict,
+                 hook_registry: HookRegistry | None = None,
+                 confirm_ui_callback: Callable[[str], bool] | None = None,
+                 review_ui_callback: Callable | None = None):
+        self.project = project
+        self.model_config = model_config
+        self.options = options
+        self.hooks = hook_registry or HookRegistry()
+        self.confirm_ui_callback = confirm_ui_callback
+        self.review_ui_callback = review_ui_callback
+
+        # Install built-in hooks first (bash screener + confirmation gate).
+        # User hooks loaded next can override priorities if they want.
+        if confirm_ui_callback is not None or review_ui_callback is not None:
+            try:
+                from dev_center.core.builtin_hooks import install_builtin_hooks
+                install_builtin_hooks(self.hooks, confirm_ui_callback, review_ui_callback)
+            except Exception as e:
+                import logging
+                logging.warning("Could not install built-in hooks: %s", e)
+
+        # Load custom user hooks dynamically from the project's own root.
+        root = getattr(self.project, "project_root", None) or Path(".").resolve()
+        load_project_hooks(root, self.hooks)
+
+        self.loop: AgentLoop | None = None
+        self.subscribers: list[Callable] = []
+
+    def subscribe(self, callback: Callable):
+        self.subscribers.append(callback)
+        if self.loop:
+            self.loop.subscribe(callback)
+
+    def run(self, prompt: str, session_id: str, messages: list, on_messages_replaced: Callable) -> None:
+        ctx = {
+            "project": self.project,
+            "tree_view": self.project,  # backwards compatibility
+            "config": getattr(self.project, "config", {}),
+            "session_id": session_id,
+            "model_config": self.model_config,
+            "options": self.options,
+            "hooks": self.hooks,
+        }
+        self.loop = AgentLoop(self.model_config, self.options, ctx)
+        self.loop.messages = list(messages)
+        self.loop.on_messages_replaced = on_messages_replaced
+
+        for sub in self.subscribers:
+            self.loop.subscribe(sub)
+
+        self.loop.run(prompt)
+
+    def request_stop(self):
+        if self.loop:
+            self.loop.request_stop()
+
+    def steer(self, text: str):
+        if self.loop and getattr(self.loop, "is_running", False):
+            self.loop.steer(text)
+
+    @property
+    def is_running(self):
+        return self.loop.is_running if self.loop else False
+
+    @property
+    def messages(self):
+        return self.loop.messages if self.loop else []

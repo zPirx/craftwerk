@@ -1,0 +1,465 @@
+EXPORT ID: 81
+
+PROJECT TREE:
+dev-center/
+├── .dev_center/
+│   ├── context/
+│   │   ├── a_continue_compaction.json
+│   │   ├── Codename_Rename_architect_autopilot.json
+│   │   ├── dev-center_src.json
+│   │   ├── Level2_Selective_Rollup.json
+│   │   ├── Phase_1_Legacy_Sweep.json
+│   │   ├── Phase_1_Persistence_and_Session_Store.json
+│   │   ├── Phase_2_Agent_Rename_Notice.json
+│   │   ├── Phase_2_Explorer_Delete_Bug.json
+│   │   ├── Phase_2_Preset_Badge.json
+│   │   ├── Phase_2_Service_Launcher_and_Identity.json
+│   │   ├── Phase_2_Workflow_and_Tasks.json
+│   │   ├── Phase_3_Synthesis_and_Roadmap.json
+│   │   ├── Phase_4_Undo_and_Diff_Deferral.json
+│   │   ├── Phase_A1_Compaction_Bar.json
+│   │   ├── Phase_A1_Compaction_Bar2.json
+│   │   ├── Phase_A_Compaction_Controls.json
+│   │   ├── Phase_B_Coverage_and_Nav.json
+│   │   ├── Phase_C1_FS_Commit_Diagnosis.json
+│   │   ├── Phase_C_FS_Stream_and_Context_Loading.json
+│   │   ├── scr_all.json
+│   │   ├── Session_Store_Core.json
+│   │   ├── Session_Store_Phase_2.json
+│   │   ├── UI_Qt.json
+│   │   └── Undo_Rollup.json
+│   ├── knowledge/
+│   │   └── FILE_REGISTER.md
+│   ├── logs/
+│   │   ├── chat_20260531_020330.md
+│   │   ├── compaction_20260530_102949.md
+│   │   ├── compaction_20260530_102956.md
+│   │   ├── compaction_20260530_103558.md
+│   │   ├── compaction_20260530_103603.md
+│   │   ├── compaction_20260530_110036.md
+│   │   ├── compaction_20260530_110038.md
+│   │   ├── compaction_20260530_121723.md
+│   │   ├── compaction_20260530_124052.md
+│   │   ├── compaction_20260530_124055.md
+│   │   ├── compaction_20260531_005754.md
+│   │   ├── compaction_20260531_020900.md
+│   │   ├── dev_center.log
+│   │   ├── refold_receipt_20260531_023428.json
+│   │   └── unfold_receipt_20260531_023112.json
+│   ├── scripts/
+│   │   └── .scratch_autorun.py
+│   ├── skills/
+│   │   └── theme-ui-color.md
+│   ├── agent_instructions.md
+│   ├── dev_center_settings.json
+│   ├── excludes.txt
+│   ├── metrics.json
+│   ├── rldeck_settings.json
+│   ├── services.json
+│   └── session_store.db.archived
+├── .ruff_cache/
+│   ├── 0.15.14/
+│   │   ├── 10919850134705529341
+│   │   ├── 1283496249868154814
+│   │   ├── 3885779733507443196
+│   │   ├── 6116232883164443487
+│   │   ├── 6374025767355198120
+│   │   └── 7929150849022924263
+│   ├── .gitignore
+│   └── CACHEDIR.TAG
+├── exports/
+│   ├── export_74.txt
+│   ├── export_77.txt
+│   ├── export_78.txt
+│   ├── export_79.txt
+│   ├── export_80.txt
+│   └── export_81.txt
+├── patches/
+│   ├── 01_remove_dead_code.py
+│   ├── 02_unify_glob_matcher.py
+│   ├── 03_extract_monaco_templates.py
+│   ├── 04_workflow_housekeeping.py
+│   ├── 05_ruff_inventory.py
+│   ├── 06_ruff_safe_autofix.py
+│   ├── 07_finish_low_hanging.py
+│   ├── 08_preserve_selection_on_export.py
+│   ├── 09_split_components_foundation.py
+│   ├── 100_evict_backend.py
+│   ├── 101_finding_capture.py
+│   ├── 102_evict_context_tool.py
+│   ├── 103_inject_on_read.py
+│   ├── 104_workshop_shell.py
+│   ├── 104b_workshop_anchors.py
+│   ├── 105_loaded_files_helper.py
+│   ├── 106_active_files_panel.py
+│   ├── 107a_context_files_fix.py
+│   ├── 108_evict_counter_and_infobar.py
+│   ├── 109_export_collapsible_panel.py
+│   ├── 109_export_visibility_menu.py
+│   ├── 10_split_components_tree_panels.py
+│   ├── 110_preset_proxy_repaint.py
+│   ├── 111_reapply_checks_proxy_repaint.py
+│   ├── 112_debug_selection_trace.py
+│   ├── 113_watcher_skip_dev_center.py
+│   ├── 114_defer_reapply_checks.py
+│   ├── 116_extract_chat_render.py
+│   ├── 117_wire_chat_render.py
+│   ├── 118_restore_bridge_libs_scroll.py
+│   ├── 119_render_selfcheck_trace.py
+│   ├── 11_split_components_remaining.py
+│   ├── 121_compact_now_enable_gate.py
+│   ├── 122_presets_size_date_sort.py
+│   ├── 123_token_counter_post_manual_fold.py
+│   ├── 124_compact_btn_startup_margin.py
+│   ├── 125_active_files_fullpath_resizable.py
+│   ├── 126_compact_btn_muted_tooltip.py
+│   ├── 127_stage_or_load_file.py
+│   ├── 128_ctxfiles_actions_dblclick_widths.py
+│   ├── 129_ctxfiles_refresh.py
+│   ├── 130_ctxfiles_refresh_button.py
+│   ├── 131_persist_active_tab.py
+│   ├── 132_dev_center_project_flag.py
+│   ├── 133_ruff_ignore_intentional.py
+│   ├── 134_ensure_session_bootstrap.py
+│   ├── 135_rldeck_env_rename.py
+│   ├── 135b_test_env_rename.py
+│   ├── 136_read_chars_consolidation.py
+│   ├── 137_dead_code_sweep.py
+│   ├── 139_rename_autopilot_tool.py
+│   ├── 13a_split_shared_leaves.py
+│   ├── 13b_split_shared_coupled.py
+│   ├── 140_rename_architect_service.py
+│   ├── 141_rename_architect_settings_keys.py
+│   ├── 142_rename_instructions_file.py
+│   ├── 143_rename_instructions_in_docs.py
+│   ├── 145_level2_rollup.py
+│   ├── 146_agent_rollup.py
+│   ├── 147_l2_visual.py
+│   ├── 148_expand_during_stream.py
+│   ├── 149_migrate_legacy_settings.py
+│   ├── 14_extract_global_styles.py
+│   ├── 150_strip_rldeck_env_and_readcap.py
+│   ├── 151_strip_config_legacy.py
+│   ├── 152_strip_config_legacy_comments.py
+│   ├── 153_strip_rldeck_services.py
+│   ├── 154_rebrand_architect_to_agent.py
+│   ├── 155_rebrand_dock_label.py
+│   ├── 156_agent_identity.py
+│   ├── 157_mid_session_rename_notice.py
+│   ├── 158_explorer_delete.py
+│   ├── 159_explorer_duplicate.py
+│   ├── 15_extract_preset_loaders.py
+│   ├── 160_explorer_menu_pointer_scope.py
+│   ├── 161_explorer_menu_pointer_fix.py
+│   ├── 162_terminal_write_guard.py
+│   ├── 16_extract_layout.py
+│   ├── 18_extract_agent_controller.py
+│   ├── 20_llm_readiness_and_onboard_input.py
+│   ├── 21_picker_ui_and_terminal.py
+│   ├── 22_llm_readiness_ui_sync.py
+│   ├── 23_true_http_probe.py
+│   ├── 24_editor_ui_polish.py
+│   ├── 25_filetree_live_refresh.py
+│   ├── 26_explorer_scripts_doubleclick.py
+│   ├── 27_session_store_schema.py
+│   ├── 28_commit_on_edit.py
+│   ├── 29_chat_persistence.py
+│   ├── 29b_restore_chat_view.py
+│   ├── 30a_message_hover_menu.py
+│   ├── 30b_pre_tokenizer.py
+│   ├── 31_preserve_preset_selection_on_export.py
+│   ├── 32_optional_preserve_selection_after_export.py
+│   ├── 32b_restore_selection_after_export.py
+│   ├── 33_restore_selection_after_export.py
+│   ├── 35_nondestructive_compaction.py
+│   ├── 36a_replay_fidelity.py
+│   ├── 38_terminal_rework.py
+│   ├── 39_terminal_polish.py
+│   ├── 40_cut_point_refinement.py
+│   ├── 41_container_instrumentation.py
+│   ├── 41a_sticky_headers.py
+│   ├── 41b_compaction_bar.py
+│   ├── 42_action_bar_settings_row.py
+│   ├── 46_replay_containers.py
+│   ├── 47_chat_ux_polish.py
+│   ├── 48_bridge_diag_and_reload.py
+│   ├── 49_channel_register_unconditional.py
+│   ├── 50_add_compaction_bridge_class.py
+│   ├── 51_export_from_store.py
+│   ├── 52_visual_expand_container.py
+│   ├── 53_model_a_standing_summaries.py
+│   ├── 54a_backfill_old_db.py
+│   ├── 54a_fix_guarded.py
+│   ├── 54a_fix_range_and_guard.py
+│   ├── 54a_summaries_table_migration.py
+│   ├── 56_token_visibility_and_trigger.py
+│   ├── 57_save_turns_summary_safe.py
+│   ├── 58_context_limits_from_server.py
+│   ├── 59_read_cap_sane_default.py
+│   ├── 60_visibility_and_copy.py
+│   ├── 61_think_expand_debug.py
+│   ├── 62_think_collapsed_at_creation.py
+│   ├── 63_auto_collapse.py
+│   ├── 64_auto_collapse_grey.py
+│   ├── 65_expand_row_redesign.py
+│   ├── 66_batch_toggle.py
+│   ├── 67_retroactive_markdown.py
+│   ├── 68_scope_menu.py
+│   ├── 69_terminal_send_autosend.py
+│   ├── 70_exec_autocopy.py
+│   ├── 71_autocopy_checkbox.py
+│   ├── 72_autocopy_persist_led.py
+│   ├── 73_restart_project_selector.py
+│   ├── 74_logpane_appconfig.py
+│   ├── 75_compaction_controls_core.py
+│   ├── 76_tokens_till_compaction_bar.py
+│   ├── 77_live_summarize_streaming.py
+│   ├── 78_idle_compaction_threaded.py
+│   ├── 79_manual_keep_tail.py
+│   ├── 80_batch_result_ceiling.py
+│   ├── 81_token_counter_consolidation.py
+│   ├── 83_code_bubble_font_size.py
+│   ├── 84_chat_font_var_tables.py
+│   ├── 85_live_chat_fonts_and_table_spin.py
+│   ├── 86_compaction_postfold_diag.py
+│   ├── 87_expand_trace.py
+│   ├── 88_fix_folded_expand_render.py
+│   ├── 89_apolish_sticky_footer_batch.py
+│   ├── 90_sticky_footer_optionA.py
+│   ├── 91_sticky_debug.py
+│   ├── 92_fix_sticky_parent.py
+│   ├── 93_coverage_map_supersede.py
+│   ├── 94_live_summary_and_md_toggle.py
+│   ├── 96_token_counter_diag.py
+│   ├── 97_unify_token_counter.py
+│   ├── 98_fold_redirect_tools_batch.py
+│   ├── 99_segmented_summaries.py
+│   ├── README_patches.md
+│   ├── repair_drop_legacy_compaction_chat_turns.py
+│   ├── repair_unfold_tail_172_210.py
+│   ├── ruff_inventory.md
+│   └── summary 1-26.md
+├── src/
+│   └── dev_center/
+│       ├── core/
+│       │   ├── prompts/
+│       │   │   ├── agent.md
+│       │   │   ├── ask.md
+│       │   │   ├── core.md
+│       │   │   ├── core.md.pre154.bak
+│       │   │   ├── plan.md
+│       │   │   └── review.md
+│       │   ├── skills/
+│       │   │   ├── onboard-knowledge.md
+│       │   │   ├── onboard-map.md
+│       │   │   ├── onboard-preflight.md
+│       │   │   ├── onboard-presets.md
+│       │   │   └── update-knowledge-base.md
+│       │   ├── __init__.py
+│       │   ├── agent_service.py
+│       │   ├── agent_types.py
+│       │   ├── ai_client.py
+│       │   ├── ai_client.py.pre152.bak
+│       │   ├── ai_client.py.pre154.bak
+│       │   ├── ai_client.py.pre156.bak
+│       │   ├── backup.py
+│       │   ├── builtin_hooks.py
+│       │   ├── command_screener.py
+│       │   ├── compaction.py
+│       │   ├── config.py
+│       │   ├── config.py.pre151.bak
+│       │   ├── config.py.pre152.bak
+│       │   ├── config.py.pre156.bak
+│       │   ├── file_tools.py
+│       │   ├── file_tools.py.pre150.bak
+│       │   ├── hook_loader.py
+│       │   ├── hooks.py
+│       │   ├── logger.py
+│       │   ├── logger.py.pre150.bak
+│       │   ├── processes.py.pre153.deleted
+│       │   ├── project_context.py
+│       │   ├── scanner.py
+│       │   ├── scanner.py.pre150.bak
+│       │   ├── session_store.py
+│       │   ├── session_store.py.pre150.bak
+│       │   ├── skills.py
+│       │   ├── skills.py.pre154.bak
+│       │   ├── tokenizer.py
+│       │   ├── tool_registry.py
+│       │   └── tool_registry.py.pre150.bak
+│       ├── ui_qt/
+│       │   ├── assets/
+│       │   │   ├── chat_render.js
+│       │   │   ├── github-dark.min.css
+│       │   │   ├── highlight.min.js
+│       │   │   ├── index.html
+│       │   │   ├── marked.min.js
+│       │   │   ├── monaco_diff.html.tpl
+│       │   │   ├── monaco_editor.html.tpl
+│       │   │   └── qwebchannel.js
+│       │   ├── components/
+│       │   │   ├── __init__.py
+│       │   │   ├── active_files.py
+│       │   │   ├── activity.py
+│       │   │   ├── approval.py
+│       │   │   ├── chat.py
+│       │   │   ├── chat.py.pre154.bak
+│       │   │   ├── context.py
+│       │   │   ├── diff.py
+│       │   │   ├── explorer.py
+│       │   │   ├── explorer.py.pre158.bak
+│       │   │   ├── explorer.py.pre159.bak
+│       │   │   ├── explorer.py.pre160.bak
+│       │   │   ├── explorer.py.pre161.bak
+│       │   │   ├── export.py
+│       │   │   ├── favorites.py
+│       │   │   ├── file_tree.py
+│       │   │   ├── logs.py
+│       │   │   ├── monaco.py
+│       │   │   ├── panel_base.py
+│       │   │   ├── scripts.py
+│       │   │   ├── settings.py
+│       │   │   ├── settings.py.pre150.bak
+│       │   │   ├── settings.py.pre154.bak
+│       │   │   ├── status.py
+│       │   │   ├── status.py.pre153.bak
+│       │   │   ├── terminal.py
+│       │   │   ├── terminal.py.pre162.bak
+│       │   │   ├── workshop.py
+│       │   │   └── workspace.py
+│       │   ├── shared/
+│       │   │   ├── __init__.py
+│       │   │   ├── context.py
+│       │   │   ├── logs.py
+│       │   │   ├── patterns.py
+│       │   │   ├── processes.py
+│       │   │   ├── projects.py
+│       │   │   ├── projects.py.pre152.bak
+│       │   │   ├── projects.py.pre156.bak
+│       │   │   └── wheel_filter.py
+│       │   ├── __init__.py
+│       │   ├── agent_controller.py
+│       │   ├── agent_controller.py.pre150b.bak
+│       │   ├── agent_controller.py.pre157.bak
+│       │   ├── agent_thread.py
+│       │   ├── llm_process.py
+│       │   ├── main_window.py
+│       │   ├── main_window.py.pre150.bak
+│       │   ├── main_window.py.pre155.bak
+│       │   ├── main_window_layout.py
+│       │   ├── main_window_layout.py.pre154.bak
+│       │   ├── main_window_presets.py
+│       │   ├── main_window_styles.py
+│       │   ├── project_picker.py
+│       │   ├── project_picker.py.pre152.bak
+│       │   └── project_picker.py.pre156.bak
+│       ├── utils/
+│       │   ├── __init__.py
+│       │   ├── helpers.py
+│       │   └── theme.py
+│       ├── __init__.py
+│       ├── main.py
+│       └── main.py.pre152.bak
+├── export_test.py
+├── pyproject.toml
+├── read_first.md
+├── requirements.txt
+├── ruff_inventory.md
+├── run.py
+└── run.sh
+
+FILE: src/dev_center/ui_qt/main_window_presets.py
+================================================================================
+"""Favorites preset loading for the main window.
+
+Extracted from main_window.py in patch 15. Free functions taking the
+window instance; they drive window.project_context and
+window.context_panel exactly as the original methods did. All imports
+are deferred inside the functions (as in the originals).
+
+The DevCenterWindow keeps thin @Slot-decorated delegate methods that
+call these — Qt requires the decorator on the connected method.
+"""
+
+def load_preset_from_favorites(window, json_path: str):
+    """Replace the explorer selection with the files from a single
+    preset JSON. Same behavior as ContextPanel uncheck-all → check-this."""
+    import json as _json
+    from pathlib import Path as _P
+    try:
+        data = _json.loads(_P(json_path).read_text(encoding="utf-8"))
+        files = list(data.get("files", []) or [])
+        patterns = list(data.get("patterns", []) or [])
+        # Use the project context's selection machinery, which already
+        # knows how to apply files + patterns to the explorer.
+        ctx = window.project_context
+        # Replace the selection: clear, then add resolved paths
+        ctx.clear_selection()
+        if patterns:
+            # Use the pattern path for patterns
+            for pat in patterns:
+                ctx.select_files_by_pattern(pat, "add")
+        if files:
+            # Apply explicit files via the internal helper
+            ctx._apply_selection(files, "add")
+        from dev_center.ui_qt.shared import global_logs
+        global_logs.append("System Log",
+            f"[FAVORITES] loaded preset {_P(json_path).name} "
+            f"({len(files)} files + {len(patterns)} patterns)")
+        # hotfix52: reflect solo preset in context panel so the
+        # checkbox matches what was just loaded into the explorer.
+        try:
+            if hasattr(window, "context_panel") and hasattr(
+                    window.context_panel, "check_presets_by_paths"):
+                window.context_panel.check_presets_by_paths([json_path])
+        except Exception as e:
+            global_logs.append("System Log",
+                f"[FAVORITES] context panel sync failed: {e}")
+    except Exception as e:
+        from dev_center.ui_qt.shared import global_logs
+        global_logs.append("System Log",
+            f"[FAVORITES] load preset failed: {e}")
+
+def load_preset_folder_from_favorites(window, folder_path: str):
+    """Replace the explorer selection with the UNION of every preset
+    JSON inside the folder."""
+    import json as _json
+    from pathlib import Path as _P
+    folder = _P(folder_path)
+    if not folder.is_dir():
+        from dev_center.ui_qt.shared import global_logs
+        global_logs.append("System Log",
+            f"[FAVORITES] folder gone: {folder_path}")
+        return
+    all_files = []
+    all_patterns = []
+    for jp in sorted(folder.glob("*.json")):
+        try:
+            data = _json.loads(jp.read_text(encoding="utf-8"))
+            all_files.extend(data.get("files", []) or [])
+            all_patterns.extend(data.get("patterns", []) or [])
+        except Exception:
+            continue
+    ctx = window.project_context
+    ctx.clear_selection()
+    if all_patterns:
+        for pat in all_patterns:
+            ctx.select_files_by_pattern(pat, "add")
+    if all_files:
+        ctx._apply_selection(all_files, "add")
+    from dev_center.ui_qt.shared import global_logs
+    # hotfix52: reflect folder preset in context panel
+    try:
+        preset_paths = [str(p) for p in sorted(folder.glob("*.json"))]
+        if hasattr(window, "context_panel") and hasattr(
+                window.context_panel, "check_presets_by_paths"):
+            window.context_panel.check_presets_by_paths(preset_paths)
+    except Exception as e:
+        global_logs.append("System Log",
+            f"[FAVORITES] context panel folder sync failed: {e}")
+    global_logs.append("System Log",
+        f"[FAVORITES] loaded folder-favorite {folder.name} "
+        f"({len(all_files)} files + {len(all_patterns)} patterns from "
+        f"{len(list(folder.glob('*.json')))} preset(s))")
+
+

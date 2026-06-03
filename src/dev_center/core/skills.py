@@ -1,0 +1,191 @@
+"""
+Skill system for the Dev-Center Agent.
+
+A skill is a markdown file with YAML-ish frontmatter:
+
+    ---
+    name: my-skill
+    description: When to use this skill, in one or two sentences.
+    requires_confirmation: false
+    write_authority: read | write | shell
+    ---
+    # My Skill
+    Body text the agent reads on demand.
+
+Skills live in two folders:
+  - dev_center/core/skills/      — defaults shipped with the Dev Center
+  - <project>/.dev_center/skills/ — project-local skills
+
+Project-local skills override defaults of the same name. Each skill's
+description is injected into the system prompt; the body is loaded on
+demand by the agent via read_file.
+"""
+
+from __future__ import annotations
+import logging
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import List, Optional
+
+
+@dataclass
+class Skill:
+    name: str
+    description: str
+    path: Path                          # absolute path on disk
+    relative_path: str                  # path used by the agent (relative to project or app root)
+    source: str                         # "default" or "project"
+    requires_confirmation: bool = False
+    write_authority: str = "read"       # "read" | "write" | "shell"
+    raw_frontmatter: dict = field(default_factory=dict)
+    has_references: bool = False    # sibling references/ dir present
+
+
+def _parse_frontmatter(text: str) -> tuple[dict, str]:
+    """Parse the YAML-ish frontmatter at the top of a skill file.
+
+    Accepts a simple key: value format — no nesting, no lists. This keeps
+    skills authorable by hand without a YAML dependency. Returns
+    ({} , full_text) if no frontmatter is present.
+    """
+    if not text.startswith("---"):
+        return {}, text
+    # Find the closing --- on its own line
+    lines = text.splitlines(keepends=True)
+    end_idx = None
+    for i in range(1, len(lines)):
+        if lines[i].strip() == "---":
+            end_idx = i
+            break
+    if end_idx is None:
+        return {}, text
+
+    meta = {}
+    for raw in lines[1:end_idx]:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if ":" not in line:
+            continue
+        key, _, val = line.partition(":")
+        key = key.strip()
+        val = val.strip()
+        # Strip surrounding quotes if present
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+            val = val[1:-1]
+        # Coerce common booleans
+        if val.lower() in ("true", "yes"):
+            meta[key] = True
+        elif val.lower() in ("false", "no"):
+            meta[key] = False
+        else:
+            meta[key] = val
+
+    body = "".join(lines[end_idx + 1:])
+    return meta, body
+
+
+def _load_skill_file(skill_file: Path, source: str, base_for_relpath: Path) -> Skill | None:
+    """Read one skill file and return a Skill object, or None if invalid."""
+    try:
+        text = skill_file.read_text(encoding="utf-8")
+    except Exception as e:
+        logging.warning("Skill load failed (%s): %s", skill_file, e)
+        return None
+
+    meta, _body = _parse_frontmatter(text)
+    name = meta.get("name") or skill_file.parent.name
+    description = meta.get("description", "").strip()
+    if not description:
+        logging.warning("Skill %s has no description — skipped.", skill_file)
+        return None
+
+    write_auth = str(meta.get("write_authority", "read")).lower()
+    if write_auth not in ("read", "write", "shell"):
+        logging.warning("Skill %s: invalid write_authority %r, defaulting to 'read'",
+                        skill_file, write_auth)
+        write_auth = "read"
+
+    # [onboard-skills-abs-v1]
+    # Default skills live inside the app, not the project. Emit the
+    # absolute path so the agent's read_file call resolves cleanly
+    # against the read-only exemption in file_tools._jail. Project
+    # skills keep their project-relative path.
+    if source == "default":
+        relative_path = str(skill_file.resolve())
+    else:
+        try:
+            rel = skill_file.relative_to(base_for_relpath)
+            relative_path = str(rel).replace("\\", "/")
+        except ValueError:
+            relative_path = str(skill_file.resolve())
+
+    return Skill(
+        name=name,
+        description=description,
+        path=skill_file,
+        relative_path=relative_path,
+        source=source,
+        requires_confirmation=bool(meta.get("requires_confirmation", False)),
+        write_authority=write_auth,
+        raw_frontmatter=meta,
+        has_references=(skill_file.parent / "references").is_dir(),
+    )
+
+
+def discover_skills(project_root: Path | None, app_root: Path | None = None) -> list[Skill]:
+    """Return the merged skill catalog for the current session.
+
+    Project-local skills (`<project>/.dev_center/skills/*.md`) override
+    defaults (`<app>/dev_center/core/skills/*.md`) of the same name.
+
+    `app_root` defaults to the dev_center package directory; passing it
+    explicitly is useful in tests.
+    """
+    catalog: dict[str, Skill] = {}
+
+    # 1. Defaults
+    if app_root is None:
+        # dev_center/core/skills.py → parent = core/ → parent.parent = dev_center/
+        app_root = Path(__file__).resolve().parent.parent
+    default_dir = app_root / "core" / "skills"
+    if default_dir.is_dir():
+        for f in sorted(default_dir.glob("*/SKILL.md")):
+            skill = _load_skill_file(f, source="default", base_for_relpath=app_root)
+            if skill:
+                catalog[skill.name] = skill
+
+    # 2. Project-local (overrides defaults by name)
+    if project_root is not None:
+        project_dir = Path(project_root) / ".dev_center" / "skills"
+        if project_dir.is_dir():
+            for f in sorted(project_dir.glob("*/SKILL.md")):
+                skill = _load_skill_file(f, source="project",
+                                          base_for_relpath=project_root)
+                if skill:
+                    catalog[skill.name] = skill
+
+    return sorted(catalog.values(), key=lambda s: s.name)
+
+
+def format_skills_for_prompt(skills: list[Skill]) -> str:
+    """Render the catalog as a system-prompt section. Description-only —
+    bodies are loaded on demand by the agent via read_file."""
+    if not skills:
+        return ""
+    lines = ["## Available skills",
+             "",
+             "Skills are reusable procedural recipes. Read a skill's body via "
+             "`read_file` before acting on it. Project-local skills override "
+             "defaults of the same name.",
+             ""]
+    for s in skills:
+        flags = []
+        if s.write_authority != "read":
+            flags.append(f"write_authority={s.write_authority}")
+        if s.requires_confirmation:
+            flags.append("requires_confirmation")
+        suffix = f"  [{', '.join(flags)}]" if flags else ""
+        lines.append(f"- **{s.name}** ({s.source}, `{s.relative_path}`){suffix}")
+        lines.append(f"  {s.description}")
+    return "\n".join(lines)

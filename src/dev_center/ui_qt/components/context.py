@@ -6,6 +6,34 @@ Extracted from components/__init__.py in patch 10. Contains:
 """
 
 from pathlib import Path
+import re
+from datetime import datetime
+
+
+# patch122: column 1 = Size, column 2 = Date Modified. Display strings;
+# raw bytes/epoch are stashed at UserRole+1 for numeric column sorting.
+_SORT_ROLE = 256 + 1  # Qt.ItemDataRole.UserRole + 1 (evaluated at import; Qt not yet imported here)
+
+
+def _human_size(n):
+    try:
+        n = float(n)
+    except Exception:
+        return ''
+    for unit in ('B', 'KB', 'MB', 'GB'):
+        if n < 1024.0 or unit == 'GB':
+            if unit == 'B':
+                return '%d B' % int(n)
+            return '%.1f %s' % (n, unit)
+        n /= 1024.0
+    return ''
+
+
+def _fmt_mtime(epoch):
+    try:
+        return datetime.fromtimestamp(epoch).strftime('%Y-%m-%d %H:%M')
+    except Exception:
+        return ''
 
 from PySide6.QtCore import Qt, QTimer, QFileSystemWatcher, Signal
 from PySide6.QtGui import QAction, QGuiApplication, QDesktopServices, QCursor
@@ -27,6 +55,15 @@ class ContextTreeItem(QTreeWidgetItem):
         if sk != ok:
             desc = self.treeWidget().header().sortIndicatorOrder() == Qt.SortOrder.DescendingOrder if self.treeWidget() else False
             return (not (sk == "folder")) if desc else (sk == "folder")
+        # patch122: numeric columns (Size/Date) carry a raw key at
+        # _SORT_ROLE; compare those numerically when BOTH rows have one.
+        sk_num = self.data(col, _SORT_ROLE)
+        ok_num = other.data(col, _SORT_ROLE)
+        if sk_num is not None and ok_num is not None:
+            try:
+                return float(sk_num) < float(ok_num)
+            except Exception:
+                pass
         return (self.text(col) or "").lower() < (other.text(col) or "").lower()
 
 
@@ -193,11 +230,28 @@ class ContextPanel(BaseTreePanel):
                 parent.setIcon(0, dir_icon)
                 parent.setData(0, Qt.ItemDataRole.UserRole, {"kind": "folder", "name": folder_key})
             for json_path in presets:
-                item = ContextTreeItem(parent, [json_path.stem])
+                _badge = ""
+                try:
+                    import json as _json
+                    _d = _json.loads(json_path.read_text(encoding="utf-8"))
+                    _nf = len(_d.get("files", []) or [])
+                    _np = len(_d.get("patterns", []) or [])
+                    _badge = ("[%d+%d] " % (_nf, _np)) if _np else ("[%d] " % _nf)
+                except Exception:
+                    _badge = ""
+                item = ContextTreeItem(parent, [_badge + json_path.stem])
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEditable)
                 item.setCheckState(0, Qt.CheckState.Unchecked)
                 item.setIcon(0, _icon_for_path(json_path))
                 item.setData(0, Qt.ItemDataRole.UserRole, {"kind": "preset", "path": str(json_path)})
+                try:
+                    _st = json_path.stat()
+                    item.setText(1, _human_size(_st.st_size))
+                    item.setText(2, _fmt_mtime(_st.st_mtime))
+                    item.setData(1, _SORT_ROLE, int(_st.st_size))
+                    item.setData(2, _SORT_ROLE, float(_st.st_mtime))
+                except Exception:
+                    pass
 
         if saved_state: self.restore_state(saved_state)
         else: self.tree_view.expandAll(); self._suspend_signals = False; self._emit_selection()
@@ -274,8 +328,16 @@ class ContextPanel(BaseTreePanel):
         if col == 0:
             meta = item.data(0, Qt.ItemDataRole.UserRole)
             if not meta: return
-            old_name = meta.get("name") if meta.get("kind") == "folder" else Path(meta["path"]).stem
-            new_name = item.text(0).strip()
+            # patch167: strip the file-count badge prefix (`[N] `/`[N+M] `,
+            # patch163) before the rename compare. itemChanged fires on a
+            # checkbox toggle too; without this a toggle looks like a rename
+            # and bakes the badge into the filename (-> `[1] [1] ...` stack).
+            # Strip BOTH sides so files already corrupted by this bug stop
+            # re-triggering. Mirrors file_tree.py `(N)` strip.
+            _BADGE_RE = re.compile(r"^\[\d+(?:\+\d+)?\] ")
+            _raw_old = meta.get("name") if meta.get("kind") == "folder" else Path(meta["path"]).stem
+            old_name = _BADGE_RE.sub("", _raw_old)
+            new_name = _BADGE_RE.sub("", item.text(0).strip())
 
             if new_name and new_name != old_name:
                 if meta.get("kind") == "folder":
@@ -363,6 +425,15 @@ class ContextPanel(BaseTreePanel):
 
     def check_presets_by_paths(self, paths):
         wanted = {str(p) for p in (paths or [])}
+        try:
+            import traceback as _tb
+            from dev_center.ui_qt.shared import global_logs as _gl
+            _stk = "".join(_tb.format_stack(limit=4)[:-1]).strip().replace(chr(10), " <- ")
+            _gl.trace("System Log",
+                f"[SEL-TRACE] check_presets_by_paths n={len(wanted)} "
+                f"caller={_stk[-300:]}")
+        except Exception:
+            pass
         self._suspend_signals = True
         def walk(node):
             for i in range(node.childCount()):

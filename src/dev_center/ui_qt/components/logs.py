@@ -25,8 +25,9 @@ LOG_BUCKETS = [
 
 class DynamicLogPane(QWidget):
     close_requested = Signal(QWidget)
-    def __init__(self, initial_log="System Log"):
+    def __init__(self, initial_log="System Log", app_config=None):
         super().__init__()
+        self._app_config = app_config
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0,0,0,0)
         layout.setSpacing(0)
@@ -66,15 +67,32 @@ class DynamicLogPane(QWidget):
         self.filter_btn.setMenu(self._filter_menu)
         self._enabled_buckets = {k for k in self._filter_actions.keys()}
 
-        self.copy_btn = QPushButton("📋")
+        self.copy_btn = QPushButton("copy")
         self.copy_btn.setToolTip("Copy this terminal's contents to clipboard")
         self.copy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.copy_btn.setStyleSheet(
             "QPushButton { background: transparent; border: none; "
-            "color: #8b949e; font-size: 13px; padding: 2px 6px; } "
-            "QPushButton:hover { color: #79c0ff; }"
+            "color: #79c0ff; font-weight: bold; font-size: 11px; padding: 2px 6px; } "
+            "QPushButton:hover { color: #a5d6ff; }"
         )
         self.copy_btn.clicked.connect(self._copy_to_clipboard)
+        self.autocopy_cb = QCheckBox("auto copy")
+        self.autocopy_cb.setToolTip("Auto-copy each execution's output to the clipboard.")
+        self.autocopy_cb.setStyleSheet("QCheckBox { color: #8b949e; font-size: 11px; spacing: 4px; } QCheckBox:hover { color: #79c0ff; }")
+        self._auto_copy_enabled = bool(self._app_config.settings.get("exec_auto_copy", False)) if self._app_config else False
+        self.autocopy_cb.setChecked(self._auto_copy_enabled)
+        self.autocopy_cb.setVisible(False)
+        self.autocopy_cb.toggled.connect(self._set_auto_copy)
+        from PySide6.QtWidgets import QLabel as _QLabel
+        self.copy_led = _QLabel("●")
+        self.copy_led.setToolTip("Flashes when output is copied.")
+        self.copy_led.setStyleSheet("color: #30363d; font-size: 9px; padding: 0 2px;")
+        self.copy_led.setVisible(False)
+        from PySide6.QtCore import QTimer as _QTimer
+        self._led_timer = _QTimer(self)
+        self._led_timer.setSingleShot(True)
+        self._led_timer.timeout.connect(
+            lambda: self.copy_led.setStyleSheet("color: #30363d; font-size: 9px; padding: 0 2px;"))
 
         self.close_btn = QPushButton("✕")
         self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -88,6 +106,8 @@ class DynamicLogPane(QWidget):
         hdr.addWidget(self.combo)
         hdr.addWidget(self.filter_btn)
         hdr.addStretch()
+        hdr.addWidget(self.autocopy_cb)
+        hdr.addWidget(self.copy_led)
         hdr.addWidget(self.copy_btn)
         hdr.addWidget(self.close_btn)
         layout.addLayout(hdr)
@@ -99,6 +119,10 @@ class DynamicLogPane(QWidget):
         self.text.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.text.customContextMenuRequested.connect(self._show_text_menu)
         self._auto_clear_enabled = True
+        from PySide6.QtCore import QTimer
+        self._autocopy_timer = QTimer(self)
+        self._autocopy_timer.setSingleShot(True)
+        self._autocopy_timer.timeout.connect(self._auto_copy_fire)
         layout.addWidget(self.text)
 
         global_logs.log_updated.connect(self.on_log)
@@ -110,10 +134,45 @@ class DynamicLogPane(QWidget):
         text = self.text.toPlainText()
         if text:
             QApplication.clipboard().setText(text)
+            self._flash_led()
             log_name = self.combo.currentText()
             lines = text.count("\n")
             global_logs.append("System Log",
                 f"[CLIPBOARD] Copied '{log_name}' ({lines} lines, {len(text):,} chars).")
+
+    def _set_auto_copy(self, v):
+        v = bool(v)
+        self._auto_copy_enabled = v
+        try:
+            if self.autocopy_cb.isChecked() != v:
+                self.autocopy_cb.blockSignals(True)
+                self.autocopy_cb.setChecked(v)
+                self.autocopy_cb.blockSignals(False)
+        except Exception:
+            pass
+        try:
+            if self._app_config:
+                self._app_config.settings["exec_auto_copy"] = v
+                self._app_config.save()
+        except Exception:
+            pass
+
+    def _flash_led(self):
+        try:
+            self.copy_led.setStyleSheet("color: #3fb950; font-size: 9px; padding: 0 2px;")
+            self._led_timer.start(200)
+        except Exception:
+            pass
+
+    def _auto_copy_fire(self):
+        if not getattr(self, "_auto_copy_enabled", False):
+            return
+        text = self.text.toPlainText()
+        if text:
+            QApplication.clipboard().setText(text)
+            self._flash_led()
+            global_logs.append("System Log",
+                f"[CLIPBOARD] Auto-copied execution output ({len(text):,} chars).")
 
     def _show_text_menu(self, pos):
         menu = self.text.createStandardContextMenu(pos)
@@ -123,9 +182,14 @@ class DynamicLogPane(QWidget):
             act.setCheckable(True)
             act.setChecked(getattr(self, "_auto_clear_enabled", True))
             act.toggled.connect(lambda v: setattr(self, "_auto_clear_enabled", v))
+
+            actc = menu.addAction("Auto copy to clipboard")
+            actc.setCheckable(True)
+            actc.setChecked(getattr(self, "_auto_copy_enabled", False))
+            actc.toggled.connect(self._set_auto_copy)
             
             try:
-                app_cfg = self.window().app_config
+                app_cfg = self._app_config
                 act2 = menu.addAction("Echo input commands")
                 act2.setCheckable(True)
                 act2.setChecked(app_cfg.settings.get("echo_terminal_commands", True))
@@ -138,6 +202,19 @@ class DynamicLogPane(QWidget):
     def switch(self, name):
         # Filter UI is only meaningful for the multi-source System Log.
         self.filter_btn.setVisible(name == "System Log")
+        _is_exec = (name == "Execution Output")
+        self.autocopy_cb.setVisible(_is_exec)
+        self.copy_led.setVisible(_is_exec)
+        if _is_exec:
+            try:
+                _pref = bool(self._app_config.settings.get("exec_auto_copy", False)) if self._app_config else self._auto_copy_enabled
+                if _pref != self._auto_copy_enabled:
+                    self._auto_copy_enabled = _pref
+                    self.autocopy_cb.blockSignals(True)
+                    self.autocopy_cb.setChecked(_pref)
+                    self.autocopy_cb.blockSignals(False)
+            except Exception:
+                pass
         raw = global_logs.buffers.get(name, "")
         self.text.setPlainText(self._filter_text(raw))
         # Move both the cursor AND the scrollbar to the end. Setting only
@@ -167,6 +244,8 @@ class DynamicLogPane(QWidget):
             sb = self.text.verticalScrollBar()
             at_bottom = (sb.value() >= sb.maximum() - 4)
             self.text.appendPlainText(txt)
+            if name == "Execution Output" and getattr(self, "_auto_copy_enabled", False):
+                self._autocopy_timer.start(500)
             if at_bottom:
                 sb.setValue(sb.maximum())
 
@@ -241,7 +320,7 @@ class LogsPanel(QWidget):
         self.add_pane_with_name(log_name)
 
     def add_pane_with_name(self, name):
-        pane = DynamicLogPane(name)
+        pane = DynamicLogPane(name, app_config=getattr(self.window, "app_config", None))
         pane.close_requested.connect(self.remove_pane)
         self.panes.append(pane)
         self.splitter.addWidget(pane)

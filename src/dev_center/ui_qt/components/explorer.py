@@ -24,6 +24,8 @@ class ExplorerPanel(FileTreePanelBase):
         self.f_ftr_layout.addStretch()
 
         self.btn_new_ctx.clicked.connect(self._save_selection_as_context)
+        self.lbl_del_count.clicked.connect(self._delete_selected)  # patch158
+        self.btn_dup.clicked.connect(self._duplicate_selected)  # patch159
         self.file_model.selectionChanged.connect(lambda c: [self.btn_copy.setText(f"copy ({c})"), self.btn_dup.setText(f"duplicate ({c})"), self.lbl_del_count.setText(f"delete ({c})"), self.btn_new_ctx.setText(f"new context ({c})")])
 
         self.tree_view.doubleClicked.connect(self._on_double_click)
@@ -46,7 +48,7 @@ class ExplorerPanel(FileTreePanelBase):
 
     def show_item_menu(self, pos):
         index = self.tree_view.indexAt(pos)
-        path_str = self.proxy_model.data(index, Qt.UserRole) if index.isValid() else ""
+        path_str = (self.proxy_model.data(index, Qt.UserRole) if index.isValid() else "") or ""
         menu = QMenu(self)
         menu.setStyleSheet("background-color: #1e1e1e; color: #d4d4d4; border: 1px solid #2d2d2d;")
 
@@ -85,6 +87,17 @@ class ExplorerPanel(FileTreePanelBase):
             menu.addAction(act_fav)
             menu.addAction(act_new_ctx)
             menu.addAction(act_add_excl)
+
+            act_del = QAction("Delete", self)  # patch158/160 pointer-scoped
+            act_del.triggered.connect(
+                lambda _=False, p=path_str: self._delete_selected(only=p))
+            menu.addSeparator()
+            menu.addAction(act_del)
+
+            act_dup = QAction("Duplicate", self)  # patch159/160 pointer-scoped
+            act_dup.triggered.connect(
+                lambda _=False, p=path_str: self._duplicate_selected(only=p))
+            menu.addAction(act_dup)
 
         menu.addSeparator()
         act_refresh = QAction("↻ Refresh", self)
@@ -126,3 +139,83 @@ class ExplorerPanel(FileTreePanelBase):
             target.write_text(json.dumps({"name": name.strip(), "files": sel, "patterns": []}, indent=2), encoding="utf-8")
             from dev_center.ui_qt.shared import global_logs
             global_logs.append("System Log", f"[CONTEXT] Saved {target.name}")
+
+    def _delete_selected(self, only: str = ""):
+        """patch158: delete checked files, else the clicked `fallback`
+        path. Confirm, physically remove, refresh. shutil.rmtree for
+        dirs / unlink for files; per-item try/except so one failure
+        does not abort the batch."""
+        import shutil
+        from dev_center.ui_qt.shared import global_logs
+        # only= wins (pointer-scoped menu); else the checkbox selection.
+        if only:
+            sel = [only]
+        else:
+            sel = [str(p) for p in self.file_model.get_selected_files()]
+        if not sel:
+            return QMessageBox.information(
+                self, "Nothing to delete", "Check some files first.")
+        n = len(sel)
+        ans = QMessageBox.question(
+            self, "Delete",
+            f"Permanently delete {n} item(s)?\nThis cannot be undone.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if ans != QMessageBox.Yes:
+            return
+        deleted = 0
+        for rel in sel:
+            try:
+                target = self.project_path / rel
+                if target.is_dir():
+                    shutil.rmtree(target)
+                else:
+                    target.unlink()
+                deleted += 1
+            except Exception as _e:
+                global_logs.append("System Log",
+                    f"[DELETE] failed for {rel}: {_e}")
+        global_logs.append("System Log",
+            f"[DELETE] removed {deleted}/{n} item(s).")
+        self._do_fs_refresh()
+
+    def _duplicate_selected(self, only: str = ""):
+        """patch159: copy each selected item beside itself with a
+        collision-safe " copy" name. shutil.copy2 (files) / copytree
+        (dirs). Per-item try/except; refresh after."""
+        import shutil
+        from dev_center.ui_qt.shared import global_logs
+        # only= wins (pointer-scoped menu); else the checkbox selection.
+        if only:
+            sel = [only]
+        else:
+            sel = [str(p) for p in self.file_model.get_selected_files()]
+        if not sel:
+            return QMessageBox.information(
+                self, "Nothing to duplicate", "Check some files first.")
+        done = 0
+        for rel in sel:
+            try:
+                src = self.project_path / rel
+                dst = self._dup_target(src)
+                if src.is_dir():
+                    shutil.copytree(src, dst)
+                else:
+                    shutil.copy2(src, dst)
+                done += 1
+            except Exception as _e:
+                global_logs.append("System Log",
+                    f"[DUPLICATE] failed for {rel}: {_e}")
+        global_logs.append("System Log",
+            f"[DUPLICATE] copied {done}/{len(sel)} item(s).")
+        self._do_fs_refresh()
+
+    def _dup_target(self, src: Path) -> Path:
+        """First free `<stem> copy[ N]<suffix>` beside src (dir: no suffix)."""
+        suffix = "" if src.is_dir() else src.suffix
+        stem = src.name if src.is_dir() else src.stem
+        cand = src.with_name(f"{stem} copy{suffix}")
+        i = 2
+        while cand.exists():
+            cand = src.with_name(f"{stem} copy {i}{suffix}")
+            i += 1
+        return cand

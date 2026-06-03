@@ -94,3 +94,5 @@ src/dev_center/ui_qt/assets/*.min.css
 
 # --- Patch scripts directory ---
 patches/
+*.pre*.bak
+*.deleted

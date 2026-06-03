@@ -55,7 +55,7 @@ def restore_layout(window):
             window.context_panel.restore_state(window.context_panel._startup_state)
         except: pass
 
-def make_architect_titlebar(window):
+def make_agent_titlebar(window):
     """Custom title bar for the Architect chat dock. Includes the dock
     title and inline start/stop/restart server controls so the user
     doesn't have to dive into Settings. The duplicate LED that lived
@@ -70,7 +70,7 @@ def make_architect_titlebar(window):
     lay.setContentsMargins(4, 2, 4, 2)
     lay.setSpacing(4)
 
-    title = QLabel("✨ architect")
+    title = QLabel("✨ agent")
     title.setStyleSheet("color: #8b949e; font-weight: bold; font-size: 11px;")
     lay.addWidget(title)
 

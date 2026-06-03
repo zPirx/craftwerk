@@ -1,0 +1,155 @@
+"""Subprocess lifecycle managers (scripts + LLM server).
+
+Extracted from shared.py in patch 13b. Both managers use global_logs
+via a deferred import inside their methods (avoids an import cycle with
+the package __init__ that owns the singleton).
+"""
+
+import subprocess
+from pathlib import Path
+
+import yaml
+
+from PySide6.QtCore import QObject, Signal, QProcess
+
+
+class _LazyLogs:
+    """Deferred proxy for the global_logs singleton.
+
+    processes.py is imported during package __init__ before global_logs
+    exists, so we can't bind it at module load. This proxy resolves it
+    on first use (by which point __init__ has finished)."""
+    _real = None
+    def append(self, *a, **k):
+        if _LazyLogs._real is None:
+            from dev_center.ui_qt.shared import global_logs as _g
+            _LazyLogs._real = _g
+        return _LazyLogs._real.append(*a, **k)
+
+
+global_logs = _LazyLogs()
+
+class ScriptProcessManager(QObject):
+    def __init__(self):
+        super().__init__()
+        self.process = None
+        self._cleanup_path = None
+
+    def run_script(self, script_path, cwd_path, cleanup=False):
+        if self.process and self.process.state() == QProcess.ProcessState.Running:
+            global_logs.append("System Log", "[WARNING] A script is already running. Stop it first.")
+            return
+        self._cleanup_path = script_path if cleanup else None
+        self.process = QProcess()
+        self.process.setWorkingDirectory(str(cwd_path))
+        self.process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self.process.readyReadStandardOutput.connect(self.handle_stdout)
+        self.process.finished.connect(self.handle_finished)
+        global_logs.append("Execution Output", "\fSTART_EXECUTION\f")
+        global_logs.append("Execution Output", "\n--- 🚀 Running: " + script_path.name + " ---\n")
+        self.process.start("python", ["-u", str(script_path)])
+
+    def stop_script(self):
+        if self.process and self.process.state() == QProcess.ProcessState.Running:
+            self.process.terminate()
+            self.process.waitForFinished(2000)
+            self.process.kill()
+            global_logs.append("Execution Output", "\n[❌ Process forcefully stopped]\n")
+            if self._cleanup_path and self._cleanup_path.exists():
+                try: self._cleanup_path.unlink()
+                except: pass
+                self._cleanup_path = None
+
+    def handle_stdout(self):
+        data = self.process.readAllStandardOutput().data().decode("utf-8", errors="replace")
+        if data.endswith("\n"): data = data[:-1]
+        global_logs.append("Execution Output", data)
+
+    def handle_finished(self, exit_code, exit_status):
+        global_logs.append("Execution Output", "\n[🏁 Process finished with code " + str(exit_code) + "]\n")
+        if self._cleanup_path and self._cleanup_path.exists():
+            try: self._cleanup_path.unlink()
+            except: pass
+            self._cleanup_path = None
+
+
+class LLMProcessManager(QObject):
+    log_emitted = Signal(str)
+    status_changed = Signal(bool)
+
+    def __init__(self):
+        super().__init__()
+        self.process = None
+
+    def start_server(self, model_name):
+        if self.process and self.process.state() == QProcess.ProcessState.Running:
+            self.log_emitted.emit("[SYSTEM] Server is already running.\n")
+            return
+
+        import socket
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if s.connect_ex(('127.0.0.1', 8080)) == 0:
+                self.log_emitted.emit("\n[SYSTEM] ⚠️ WARNING: Port 8080 is already in use!\n[SYSTEM] The LLM Server is likely running in the background from a previous session.\n[SYSTEM] Logs cannot be captured for detached processes.\n[SYSTEM] 👉 Click '↻ Restart' to kill the old process and re-attach.\n")
+                return
+
+        models_dir = Path.home() / ".config" / "dev_center" / "models"
+        yaml_path = None
+        for p in models_dir.glob("*.yaml"):
+            try:
+                data = yaml.safe_load(p.read_text())
+                if data and data.get("model_name") == model_name:
+                    yaml_path = p
+                    break
+            except: pass
+
+        if not yaml_path:
+            self.log_emitted.emit(f"[ERROR] Could not find YAML for model: {model_name}\n")
+            return
+
+        with open(yaml_path) as f:
+            data = yaml.safe_load(f)
+
+        cmd = data.get("server_command_template", "")
+        params = data.get("server_parameters", {})
+
+        for k, v in data.items():
+            if isinstance(v, (str, int, float)): cmd = cmd.replace(f"{{{k}}}", str(v))
+        for k, v in params.items():
+            if isinstance(v, dict) and "default" in v: cmd = cmd.replace(f"{{{k}}}", str(v["default"]))
+
+        work_dir = params.get("work_dir", {}).get("default", ".")
+
+        self.process = QProcess()
+        self.process.setWorkingDirectory(str(work_dir))
+        self.process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self.process.readyReadStandardOutput.connect(self.handle_stdout)
+        self.process.stateChanged.connect(self.handle_state)
+
+        self.log_emitted.emit(f"[SYSTEM] Starting LLM Server in {work_dir}...\n❯ {cmd}\n")
+        self.process.start("/bin/bash", ["-c", cmd])
+
+    def stop_server(self):
+        if self.process:
+            self.process.terminate()
+            self.process.waitForFinished(3000)
+            self.process.kill()
+            self.process = None
+
+        try:
+            # Aggressively hunt down detached llama-server processes
+            subprocess.run("pkill -9 -f 'llama-server'", shell=True, stderr=subprocess.DEVNULL)
+            # Forcefully free up port 8080
+            subprocess.run("fuser -k -9 8080/tcp", shell=True, stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+        except Exception:
+            pass
+
+        self.log_emitted.emit("[SYSTEM] Server forcefully stopped.\n")
+        self.status_changed.emit(False)
+
+    def handle_stdout(self):
+        data = self.process.readAllStandardOutput().data().decode("utf-8", errors="replace")
+        for line in data.splitlines():
+            if line.strip(): self.log_emitted.emit(line + "\n")
+
+    def handle_state(self, state):
+        self.status_changed.emit(state == QProcess.ProcessState.Running)

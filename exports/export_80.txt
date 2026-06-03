@@ -1,0 +1,2338 @@
+EXPORT ID: 80
+
+PROJECT TREE:
+dev-center/
+├── .dev_center/
+│   ├── context/
+│   │   ├── a_continue_compaction.json
+│   │   ├── Codename_Rename_architect_autopilot.json
+│   │   ├── dev-center_src.json
+│   │   ├── Level2_Selective_Rollup.json
+│   │   ├── Phase_1_Legacy_Sweep.json
+│   │   ├── Phase_1_Persistence_and_Session_Store.json
+│   │   ├── Phase_2_Agent_Rename_Notice.json
+│   │   ├── Phase_2_Service_Launcher_and_Identity.json
+│   │   ├── Phase_2_Workflow_and_Tasks.json
+│   │   ├── Phase_3_Synthesis_and_Roadmap.json
+│   │   ├── Phase_4_Undo_and_Diff_Deferral.json
+│   │   ├── Phase_A1_Compaction_Bar.json
+│   │   ├── Phase_A1_Compaction_Bar2.json
+│   │   ├── Phase_A_Compaction_Controls.json
+│   │   ├── Phase_B_Coverage_and_Nav.json
+│   │   ├── Phase_C1_FS_Commit_Diagnosis.json
+│   │   ├── Phase_C_FS_Stream_and_Context_Loading.json
+│   │   ├── scr_all.json
+│   │   ├── Session_Store_Core.json
+│   │   ├── Session_Store_Phase_2.json
+│   │   ├── UI_Qt.json
+│   │   └── Undo_Rollup.json
+│   ├── knowledge/
+│   │   └── FILE_REGISTER.md
+│   ├── logs/
+│   │   ├── chat_20260531_020330.md
+│   │   ├── compaction_20260530_102949.md
+│   │   ├── compaction_20260530_102956.md
+│   │   ├── compaction_20260530_103558.md
+│   │   ├── compaction_20260530_103603.md
+│   │   ├── compaction_20260530_110036.md
+│   │   ├── compaction_20260530_110038.md
+│   │   ├── compaction_20260530_121723.md
+│   │   ├── compaction_20260530_124052.md
+│   │   ├── compaction_20260530_124055.md
+│   │   ├── compaction_20260531_005754.md
+│   │   ├── compaction_20260531_020900.md
+│   │   ├── dev_center.log
+│   │   ├── refold_receipt_20260531_023428.json
+│   │   └── unfold_receipt_20260531_023112.json
+│   ├── scripts/
+│   │   └── .scratch_autorun.py
+│   ├── skills/
+│   │   └── theme-ui-color.md
+│   ├── agent_instructions.md
+│   ├── dev_center_settings.json
+│   ├── excludes.txt
+│   ├── metrics.json
+│   ├── rldeck_settings.json
+│   ├── services.json
+│   └── session_store.db.archived
+├── .ruff_cache/
+│   ├── 0.15.14/
+│   │   ├── 10919850134705529341
+│   │   ├── 1283496249868154814
+│   │   ├── 3885779733507443196
+│   │   ├── 6116232883164443487
+│   │   ├── 6374025767355198120
+│   │   └── 7929150849022924263
+│   ├── .gitignore
+│   └── CACHEDIR.TAG
+├── exports/
+│   ├── export_74.txt
+│   ├── export_77.txt
+│   ├── export_78.txt
+│   ├── export_79.txt
+│   └── export_80.txt
+├── patches/
+│   ├── 01_remove_dead_code.py
+│   ├── 02_unify_glob_matcher.py
+│   ├── 03_extract_monaco_templates.py
+│   ├── 04_workflow_housekeeping.py
+│   ├── 05_ruff_inventory.py
+│   ├── 06_ruff_safe_autofix.py
+│   ├── 07_finish_low_hanging.py
+│   ├── 08_preserve_selection_on_export.py
+│   ├── 09_split_components_foundation.py
+│   ├── 100_evict_backend.py
+│   ├── 101_finding_capture.py
+│   ├── 102_evict_context_tool.py
+│   ├── 103_inject_on_read.py
+│   ├── 104_workshop_shell.py
+│   ├── 104b_workshop_anchors.py
+│   ├── 105_loaded_files_helper.py
+│   ├── 106_active_files_panel.py
+│   ├── 107a_context_files_fix.py
+│   ├── 108_evict_counter_and_infobar.py
+│   ├── 109_export_collapsible_panel.py
+│   ├── 109_export_visibility_menu.py
+│   ├── 10_split_components_tree_panels.py
+│   ├── 110_preset_proxy_repaint.py
+│   ├── 111_reapply_checks_proxy_repaint.py
+│   ├── 112_debug_selection_trace.py
+│   ├── 113_watcher_skip_dev_center.py
+│   ├── 114_defer_reapply_checks.py
+│   ├── 116_extract_chat_render.py
+│   ├── 117_wire_chat_render.py
+│   ├── 118_restore_bridge_libs_scroll.py
+│   ├── 119_render_selfcheck_trace.py
+│   ├── 11_split_components_remaining.py
+│   ├── 121_compact_now_enable_gate.py
+│   ├── 122_presets_size_date_sort.py
+│   ├── 123_token_counter_post_manual_fold.py
+│   ├── 124_compact_btn_startup_margin.py
+│   ├── 125_active_files_fullpath_resizable.py
+│   ├── 126_compact_btn_muted_tooltip.py
+│   ├── 127_stage_or_load_file.py
+│   ├── 128_ctxfiles_actions_dblclick_widths.py
+│   ├── 129_ctxfiles_refresh.py
+│   ├── 130_ctxfiles_refresh_button.py
+│   ├── 131_persist_active_tab.py
+│   ├── 132_dev_center_project_flag.py
+│   ├── 133_ruff_ignore_intentional.py
+│   ├── 134_ensure_session_bootstrap.py
+│   ├── 135_rldeck_env_rename.py
+│   ├── 135b_test_env_rename.py
+│   ├── 136_read_chars_consolidation.py
+│   ├── 137_dead_code_sweep.py
+│   ├── 139_rename_autopilot_tool.py
+│   ├── 13a_split_shared_leaves.py
+│   ├── 13b_split_shared_coupled.py
+│   ├── 140_rename_architect_service.py
+│   ├── 141_rename_architect_settings_keys.py
+│   ├── 142_rename_instructions_file.py
+│   ├── 143_rename_instructions_in_docs.py
+│   ├── 145_level2_rollup.py
+│   ├── 146_agent_rollup.py
+│   ├── 147_l2_visual.py
+│   ├── 148_expand_during_stream.py
+│   ├── 149_migrate_legacy_settings.py
+│   ├── 14_extract_global_styles.py
+│   ├── 150_strip_rldeck_env_and_readcap.py
+│   ├── 151_strip_config_legacy.py
+│   ├── 152_strip_config_legacy_comments.py
+│   ├── 153_strip_rldeck_services.py
+│   ├── 154_rebrand_architect_to_agent.py
+│   ├── 155_rebrand_dock_label.py
+│   ├── 156_agent_identity.py
+│   ├── 15_extract_preset_loaders.py
+│   ├── 16_extract_layout.py
+│   ├── 18_extract_agent_controller.py
+│   ├── 20_llm_readiness_and_onboard_input.py
+│   ├── 21_picker_ui_and_terminal.py
+│   ├── 22_llm_readiness_ui_sync.py
+│   ├── 23_true_http_probe.py
+│   ├── 24_editor_ui_polish.py
+│   ├── 25_filetree_live_refresh.py
+│   ├── 26_explorer_scripts_doubleclick.py
+│   ├── 27_session_store_schema.py
+│   ├── 28_commit_on_edit.py
+│   ├── 29_chat_persistence.py
+│   ├── 29b_restore_chat_view.py
+│   ├── 30a_message_hover_menu.py
+│   ├── 30b_pre_tokenizer.py
+│   ├── 31_preserve_preset_selection_on_export.py
+│   ├── 32_optional_preserve_selection_after_export.py
+│   ├── 32b_restore_selection_after_export.py
+│   ├── 33_restore_selection_after_export.py
+│   ├── 35_nondestructive_compaction.py
+│   ├── 36a_replay_fidelity.py
+│   ├── 38_terminal_rework.py
+│   ├── 39_terminal_polish.py
+│   ├── 40_cut_point_refinement.py
+│   ├── 41_container_instrumentation.py
+│   ├── 41a_sticky_headers.py
+│   ├── 41b_compaction_bar.py
+│   ├── 42_action_bar_settings_row.py
+│   ├── 46_replay_containers.py
+│   ├── 47_chat_ux_polish.py
+│   ├── 48_bridge_diag_and_reload.py
+│   ├── 49_channel_register_unconditional.py
+│   ├── 50_add_compaction_bridge_class.py
+│   ├── 51_export_from_store.py
+│   ├── 52_visual_expand_container.py
+│   ├── 53_model_a_standing_summaries.py
+│   ├── 54a_backfill_old_db.py
+│   ├── 54a_fix_guarded.py
+│   ├── 54a_fix_range_and_guard.py
+│   ├── 54a_summaries_table_migration.py
+│   ├── 56_token_visibility_and_trigger.py
+│   ├── 57_save_turns_summary_safe.py
+│   ├── 58_context_limits_from_server.py
+│   ├── 59_read_cap_sane_default.py
+│   ├── 60_visibility_and_copy.py
+│   ├── 61_think_expand_debug.py
+│   ├── 62_think_collapsed_at_creation.py
+│   ├── 63_auto_collapse.py
+│   ├── 64_auto_collapse_grey.py
+│   ├── 65_expand_row_redesign.py
+│   ├── 66_batch_toggle.py
+│   ├── 67_retroactive_markdown.py
+│   ├── 68_scope_menu.py
+│   ├── 69_terminal_send_autosend.py
+│   ├── 70_exec_autocopy.py
+│   ├── 71_autocopy_checkbox.py
+│   ├── 72_autocopy_persist_led.py
+│   ├── 73_restart_project_selector.py
+│   ├── 74_logpane_appconfig.py
+│   ├── 75_compaction_controls_core.py
+│   ├── 76_tokens_till_compaction_bar.py
+│   ├── 77_live_summarize_streaming.py
+│   ├── 78_idle_compaction_threaded.py
+│   ├── 79_manual_keep_tail.py
+│   ├── 80_batch_result_ceiling.py
+│   ├── 81_token_counter_consolidation.py
+│   ├── 83_code_bubble_font_size.py
+│   ├── 84_chat_font_var_tables.py
+│   ├── 85_live_chat_fonts_and_table_spin.py
+│   ├── 86_compaction_postfold_diag.py
+│   ├── 87_expand_trace.py
+│   ├── 88_fix_folded_expand_render.py
+│   ├── 89_apolish_sticky_footer_batch.py
+│   ├── 90_sticky_footer_optionA.py
+│   ├── 91_sticky_debug.py
+│   ├── 92_fix_sticky_parent.py
+│   ├── 93_coverage_map_supersede.py
+│   ├── 94_live_summary_and_md_toggle.py
+│   ├── 96_token_counter_diag.py
+│   ├── 97_unify_token_counter.py
+│   ├── 98_fold_redirect_tools_batch.py
+│   ├── 99_segmented_summaries.py
+│   ├── README_patches.md
+│   ├── repair_drop_legacy_compaction_chat_turns.py
+│   ├── repair_unfold_tail_172_210.py
+│   ├── ruff_inventory.md
+│   └── summary 1-26.md
+├── src/
+│   └── dev_center/
+│       ├── core/
+│       │   ├── prompts/
+│       │   │   ├── agent.md
+│       │   │   ├── ask.md
+│       │   │   ├── core.md
+│       │   │   ├── core.md.pre154.bak
+│       │   │   ├── plan.md
+│       │   │   └── review.md
+│       │   ├── skills/
+│       │   │   ├── onboard-knowledge.md
+│       │   │   ├── onboard-map.md
+│       │   │   ├── onboard-preflight.md
+│       │   │   ├── onboard-presets.md
+│       │   │   └── update-knowledge-base.md
+│       │   ├── __init__.py
+│       │   ├── agent_service.py
+│       │   ├── agent_types.py
+│       │   ├── ai_client.py
+│       │   ├── ai_client.py.pre152.bak
+│       │   ├── ai_client.py.pre154.bak
+│       │   ├── ai_client.py.pre156.bak
+│       │   ├── backup.py
+│       │   ├── builtin_hooks.py
+│       │   ├── command_screener.py
+│       │   ├── compaction.py
+│       │   ├── config.py
+│       │   ├── config.py.pre151.bak
+│       │   ├── config.py.pre152.bak
+│       │   ├── config.py.pre156.bak
+│       │   ├── file_tools.py
+│       │   ├── file_tools.py.pre150.bak
+│       │   ├── hook_loader.py
+│       │   ├── hooks.py
+│       │   ├── logger.py
+│       │   ├── logger.py.pre150.bak
+│       │   ├── processes.py.pre153.deleted
+│       │   ├── project_context.py
+│       │   ├── scanner.py
+│       │   ├── scanner.py.pre150.bak
+│       │   ├── session_store.py
+│       │   ├── session_store.py.pre150.bak
+│       │   ├── skills.py
+│       │   ├── skills.py.pre154.bak
+│       │   ├── tokenizer.py
+│       │   ├── tool_registry.py
+│       │   └── tool_registry.py.pre150.bak
+│       ├── ui_qt/
+│       │   ├── assets/
+│       │   │   ├── chat_render.js
+│       │   │   ├── github-dark.min.css
+│       │   │   ├── highlight.min.js
+│       │   │   ├── index.html
+│       │   │   ├── marked.min.js
+│       │   │   ├── monaco_diff.html.tpl
+│       │   │   ├── monaco_editor.html.tpl
+│       │   │   └── qwebchannel.js
+│       │   ├── components/
+│       │   │   ├── __init__.py
+│       │   │   ├── active_files.py
+│       │   │   ├── activity.py
+│       │   │   ├── approval.py
+│       │   │   ├── chat.py
+│       │   │   ├── chat.py.pre154.bak
+│       │   │   ├── context.py
+│       │   │   ├── diff.py
+│       │   │   ├── explorer.py
+│       │   │   ├── export.py
+│       │   │   ├── favorites.py
+│       │   │   ├── file_tree.py
+│       │   │   ├── logs.py
+│       │   │   ├── monaco.py
+│       │   │   ├── panel_base.py
+│       │   │   ├── scripts.py
+│       │   │   ├── settings.py
+│       │   │   ├── settings.py.pre150.bak
+│       │   │   ├── settings.py.pre154.bak
+│       │   │   ├── status.py
+│       │   │   ├── status.py.pre153.bak
+│       │   │   ├── terminal.py
+│       │   │   ├── workshop.py
+│       │   │   └── workspace.py
+│       │   ├── shared/
+│       │   │   ├── __init__.py
+│       │   │   ├── context.py
+│       │   │   ├── logs.py
+│       │   │   ├── patterns.py
+│       │   │   ├── processes.py
+│       │   │   ├── projects.py
+│       │   │   ├── projects.py.pre152.bak
+│       │   │   ├── projects.py.pre156.bak
+│       │   │   └── wheel_filter.py
+│       │   ├── __init__.py
+│       │   ├── agent_controller.py
+│       │   ├── agent_controller.py.pre150b.bak
+│       │   ├── agent_thread.py
+│       │   ├── llm_process.py
+│       │   ├── main_window.py
+│       │   ├── main_window.py.pre150.bak
+│       │   ├── main_window.py.pre155.bak
+│       │   ├── main_window_layout.py
+│       │   ├── main_window_layout.py.pre154.bak
+│       │   ├── main_window_presets.py
+│       │   ├── main_window_styles.py
+│       │   ├── project_picker.py
+│       │   ├── project_picker.py.pre152.bak
+│       │   └── project_picker.py.pre156.bak
+│       ├── utils/
+│       │   ├── __init__.py
+│       │   ├── helpers.py
+│       │   └── theme.py
+│       ├── __init__.py
+│       ├── main.py
+│       └── main.py.pre152.bak
+├── export_test.py
+├── pyproject.toml
+├── read_first.md
+├── requirements.txt
+├── ruff_inventory.md
+├── run.py
+└── run.sh
+
+FILE: src/dev_center/core/config.py
+================================================================================
+"""
+dev_center/core/config.py
+=========================
+M-001: Split AppConfig into GlobalConfig + ProjectConfig.
+
+GlobalConfig  — lives in ~/.config/dev_center/
+               User preferences that survive across projects:
+               window geometry, fonts, model selection, LLM settings.
+
+ProjectConfig — lives in <project_root>/.dev_center/
+               Per-project data: contexts, scripts, hooks, excludes,
+               architect instructions, edit history, chat sessions.
+
+AppConfig     — thin compatibility shim that owns both and exposes the
+               same dict-style API that all existing call sites use.
+               Existing code that does `app.config.settings[key]` or
+               `app.config.scripts_dir` continues to work unchanged
+               during the migration; call sites are updated incrementally.
+
+Migration
+---------
+Settings live in ~/.config/dev_center/settings.json.
+
+If <project>/.dev_center/ does not exist but dev_center/user/ exists,
+ProjectConfig leaves the old paths in place and logs a warning so the
+M-003 migration helper can be run explicitly.
+"""
+
+from __future__ import annotations
+import json
+import logging
+import os
+from pathlib import Path
+from typing import Any
+
+
+# ── Global defaults ────────────────────────────────────────────────────────────
+# Keys that live in GlobalConfig (user preferences, not project-specific).
+GLOBAL_KEYS = {
+    "window_width", "window_height", "window_x", "window_y",
+    "font_tree_dirs", "font_tree_files", "font_ui", "font_chat",
+    "font_think", "font_input", "font_term", "font_titles",
+    "font_dropdown", "font_tabs", "font_ed", "font_cmd", "font_out",
+    "font_sys", "font_llama_log", "font_preview",
+    "font_debug_trace", "debug_panel_open", "ui_options_open", "editor_minimap",
+    "llm_model", "stream_timeout", "think_budget_slider",
+    "enable_thinking", "copy_think", "copy_tools",
+    "use_conda", "conda_env", "saved_envs", "env_type",
+    "sandbox_use_docker", "sandbox_docker_image",
+    "acked_warnings",
+    "gpu_power_limit_w", "gpu_fix_fans", "gpu_apply_on_startup",
+    "gpu_fan_speed_pct",
+    "search_delay_ms",
+    "auto_expand_presets",
+    "agent_auto_open",
+    "agent_auto_expand",
+    "agent_tool_call_limit",
+    "agent_backup",
+    "auto_expand_think", "auto_expand_tools",
+    "confirmation_timeout",
+    "cb_open_after_export",
+    "cb_gpu_limit",
+    "autoscroll_backend", "autoscroll_frontend",
+    "autoscroll_script", "autoscroll_llama", "autoscroll_system",
+    "append_cmd",
+    "browser_width", "browser_height", "browser_x", "browser_y",
+    # sash positions are global (window layout preference)
+    "sash_v_pane", "sash_h_pane", "sash_left_v_pane",
+    "sash_term_v_pane", "sash_term_h_pane",
+    "sash_work_v1", "sash_work_v2",
+    "sash_settings_main", "sash_settings_main2", "sash_settings_top_h",
+}
+
+GLOBAL_DEFAULTS: dict[str, Any] = {
+    "window_width": 1400, "window_height": 950,
+    "font_tree_dirs": 9, "font_tree_files": 9, "font_ui": 9,
+    "font_chat": 9, "font_think": 8, "font_input": 6,
+    "font_term": 9, "font_titles": 8, "font_dropdown": 9,
+    "font_tabs": 9, "font_ed": 9, "font_cmd": 9, "font_out": 9,
+    "font_sys": 9, "font_llama_log": 9, "font_preview": 8,
+    "font_debug_trace": False, "debug_panel_open": False,
+    "ui_options_open": True,
+    "editor_minimap": True,
+    "llm_model": "",
+    "stream_timeout": 300,
+    "think_budget_slider": 47,
+    "enable_thinking": True,
+    "copy_think": False, "copy_tools": False,
+    "use_conda": False, "conda_env": "",
+    "saved_envs": [], "env_type": "none",
+    "sandbox_use_docker": False,
+    "sandbox_docker_image": "dev-center-sandbox",
+    "acked_warnings": [],
+    "gpu_power_limit_w": 350,
+    "gpu_fix_fans": True,
+    "gpu_apply_on_startup": False,
+    "gpu_fan_speed_pct": 33,
+    "search_delay_ms": 300,
+    "auto_expand_presets": True,
+    "agent_auto_open": True,
+    "agent_auto_expand": False,
+    "agent_tool_call_limit": 25,
+    "max_read_chars": 80000,  # patch136: canonical (was architect_max_read_chars)
+    "agent_backup": True,
+    "auto_expand_think": False, "auto_expand_tools": False,
+    "confirmation_timeout": 300,
+    "cb_open_after_export": True,
+    "cb_gpu_limit": False,
+    "autoscroll_backend": True, "autoscroll_frontend": True,
+    "autoscroll_script": True, "autoscroll_llama": True,
+    "autoscroll_system": True,
+    "append_cmd": True,
+}
+
+PROJECT_DEFAULTS: dict[str, Any] = {
+    "tree_state": {},
+    "selected_files": [],
+    "selected_context": [],
+    "ask_delete_script": True,
+    "delete_prompt": True,
+    "auto_reload_backend": True,
+}
+
+
+# ── RoutedDict ─────────────────────────────────────────────────────────────────
+
+class RoutedDict(dict):
+    """A dict whose __setitem__ and update() route each key to the correct
+    sub-config (global vs project) via a callback. This ensures that every
+    write path — config["k"]=v, config.settings["k"]=v, and
+    config.settings.update({...}) — all go through the same routing logic."""
+
+    def __init__(self, data: dict, on_set):
+        super().__init__(data)
+        self._on_set = on_set
+
+    def __setitem__(self, key, value):
+        super().__setitem__(key, value)
+        self._on_set(key, value)
+
+    def update(self, other=(), **kwargs):  # type: ignore[override]
+        items = other.items() if hasattr(other, "items") else other
+        for k, v in items:
+            self[k] = v
+        for k, v in kwargs.items():
+            self[k] = v
+
+
+# ── patch142: project instructions filename + fallback resolver ───────────────
+INSTRUCTIONS_FILENAME = "agent_instructions.md"
+
+def resolve_instructions_path(dc_dir):
+    """Return the project-instructions path (agent_instructions.md)."""
+    from pathlib import Path as _P
+    return _P(dc_dir) / INSTRUCTIONS_FILENAME
+
+# ── patch156: per-project agent identity ─────────────────────────────────────
+AGENT_NAME_FILENAME = "agent.json"
+DEFAULT_AGENT_NAME = "Agent"
+
+def resolve_agent_name(dc_dir):
+    """Read the agent's display/persona name from .dev_center/agent.json.
+    One source of truth (cf. resolve_instructions_path). Falls back to
+    DEFAULT_AGENT_NAME on any miss so prompt assembly never breaks."""
+    import json
+    from pathlib import Path as _P
+    f = _P(dc_dir) / AGENT_NAME_FILENAME
+    try:
+        name = json.loads(f.read_text(encoding="utf-8")).get("agent_name", "")
+        return name.strip() or DEFAULT_AGENT_NAME
+    except Exception:
+        return DEFAULT_AGENT_NAME
+
+
+# ── GlobalConfig ───────────────────────────────────────────────────────────────
+
+class GlobalConfig:
+    """User preferences stored in ~/.config/dev_center/settings.json."""
+
+    CONFIG_DIR = Path.home() / ".config" / "dev_center"
+
+    def __init__(self):
+        self.config_dir = self.CONFIG_DIR
+        self.config_dir.mkdir(parents=True, exist_ok=True)
+
+        self.config_file  = self.config_dir / "settings.json"
+        self.models_dir   = self.config_dir / "models"
+        self.logs_dir     = self.config_dir / "logs"
+
+        self.models_dir.mkdir(parents=True, exist_ok=True)
+        self.logs_dir.mkdir(parents=True, exist_ok=True)
+
+        self.settings = self._load()
+
+    def _load(self) -> dict:
+        settings = dict(GLOBAL_DEFAULTS)
+
+        if self.config_file.exists():
+            try:
+                saved = json.loads(self.config_file.read_text(encoding="utf-8"))
+                settings.update(saved)
+            except Exception as e:
+                logging.warning("GlobalConfig: could not read %s: %s", self.config_file, e)
+
+        return settings
+
+    def _write(self, data: dict):
+        self.config_file.write_text(
+            json.dumps(data, indent=2), encoding="utf-8"
+        )
+
+    def save(self):
+        self._write(self.settings)
+
+    # dict-style access
+    def get(self, key, default=None): return self.settings.get(key, default)
+    def __getitem__(self, key):       return self.settings[key]
+    def __setitem__(self, key, val):  self.settings[key] = val
+    def __contains__(self, key):      return key in self.settings
+
+
+# ── ProjectConfig ──────────────────────────────────────────────────────────────
+
+class ProjectConfig:
+    """Per-project data stored in <project_root>/.dev_center/."""
+
+    DC_DIR = ".dev_center"  # folder name inside every project root
+
+    def __init__(self, project_root: Path):
+        self.project_root = project_root.resolve()
+        self.dc_dir       = self.project_root / self.DC_DIR
+
+        # If .dev_center/ doesn't exist yet, fall back to the old layout
+        # so the app keeps working before M-003 migration is run.
+        self._legacy = not self.dc_dir.exists()
+        if self._legacy:
+            logging.info(
+                "[M-001] Project '%s' has no .dev_center/ — using legacy "
+                "dev_center/user/ layout. Run the M-003 migration helper to upgrade.",
+                self.project_root.name,
+            )
+            self._base = self.project_root / "dev_center" / "user"
+        else:
+            self._base = self.dc_dir
+
+        self._base.mkdir(parents=True, exist_ok=True)
+
+        # Public paths — all code should use these, not hardcoded strings
+        self.config_file              = self._base / "dev_center_settings.json"
+        self.context_dir              = self._base / "context"
+        self.presets_dir              = self.context_dir   # deprecated alias
+        self.scripts_dir              = self._base / "scripts"
+        self.knowledge_dir            = self._base / "knowledge"
+        self.hooks_dir                = self._base / "hooks"
+        self.edit_history_db          = self._base / "edit_history.db"
+        self.chat_sessions_dir        = self._base / "chat_sessions"
+        self.excludes_file            = self._base / "excludes.txt"
+        self.architect_instructions   = resolve_instructions_path(self._base)
+
+        for d in [self.context_dir, self.scripts_dir, self.knowledge_dir]:
+            d.mkdir(parents=True, exist_ok=True)
+
+        self.settings = self._load()
+
+        # Exporter ID lives in project root
+        self._id_file  = self.project_root / ".exporter_id"
+        self.export_id = self._load_id()
+
+    def _load(self) -> dict:
+        settings = dict(PROJECT_DEFAULTS)
+        if self.config_file.exists():
+            try:
+                saved = json.loads(self.config_file.read_text(encoding="utf-8"))
+                # Handle old key rename
+                if "selected_presets" in saved and "selected_context" not in saved:
+                    saved["selected_context"] = saved.pop("selected_presets")
+                # Only load project keys — ignore any global keys that may
+                # have been saved together in the old combined file
+                for k, v in saved.items():
+                    if k not in GLOBAL_KEYS:
+                        settings[k] = v
+            except Exception as e:
+                logging.warning("ProjectConfig: could not read %s: %s",
+                                self.config_file, e)
+        return settings
+
+    def save(self):
+        self.config_file.parent.mkdir(parents=True, exist_ok=True)
+        self.config_file.write_text(
+            json.dumps(self.settings, indent=2), encoding="utf-8"
+        )
+
+    def _load_id(self) -> int:
+        try:
+            return int(self._id_file.read_text().strip())
+        except Exception:
+            return 1
+
+    def increment_export_id(self):
+        self.export_id += 1
+        try:
+            self._id_file.write_text(str(self.export_id))
+        except Exception:
+            pass
+
+    # dict-style access
+    def get(self, key, default=None): return self.settings.get(key, default)
+    def __getitem__(self, key):       return self.settings[key]
+    def __setitem__(self, key, val):  self.settings[key] = val
+    def __contains__(self, key):      return key in self.settings
+
+
+# ── AppConfig — compatibility shim ────────────────────────────────────────────
+
+class AppConfig:
+    """
+    Owns both GlobalConfig and ProjectConfig and merges their settings
+    into a single dict-style interface so all existing call sites keep
+    working unchanged during the M-001 migration.
+
+    Priority: project settings > global settings > defaults.
+
+    As call sites are migrated to use app.config.global_cfg or
+    app.config.project_cfg directly, this shim can be slimmed down.
+    """
+
+    def __init__(self, project_root: Path | None = None):
+        if project_root is None:
+            project_root = Path(
+                os.environ.get("DEV_CENTER_PROJECT_ROOT", ".")
+            ).resolve()
+
+        self.global_cfg  = GlobalConfig()
+        self.project_cfg = ProjectConfig(project_root)
+
+        # Expose the most-used paths directly for back-compat
+        self.config_file   = self.global_cfg.config_file
+        self.context_dir   = self.project_cfg.context_dir
+        self.presets_dir   = self.project_cfg.context_dir   # deprecated alias
+        self.scripts_dir   = self.project_cfg.scripts_dir
+        self.export_id     = self.project_cfg.export_id
+
+        # Merged settings view: project values override global ones.
+        # RoutedDict ensures every write (including .update()) routes the key
+        # to the correct sub-config so nothing is silently lost on save().
+        self.settings = RoutedDict(
+            {**self.global_cfg.settings, **self.project_cfg.settings},
+            on_set=self._route_key,
+        )
+
+    def _route_key(self, key: str, value):
+        """Write a key to the correct sub-config immediately."""
+        if key in GLOBAL_KEYS:
+            self.global_cfg.settings[key] = value
+        else:
+            self.project_cfg.settings[key] = value
+
+    # ── save ──────────────────────────────────────────────────────────────────
+
+    def save(self):
+        """Write each key to the correct config (global vs project).
+        Reads from self.settings (the RoutedDict) as the single source of
+        truth — avoids stale sub-config values overwriting live changes.
+        """
+        global_data = {}
+        project_data = {}
+        for k, v in self.settings.items():
+            if k in GLOBAL_KEYS:
+                global_data[k] = v
+            else:
+                project_data[k] = v
+        self.global_cfg.settings.update(global_data)
+        self.project_cfg.settings.update(project_data)
+        self.global_cfg.save()
+        self.project_cfg.save()
+        self.export_id = self.project_cfg.export_id
+
+    # ── export_id passthrough ─────────────────────────────────────────────────
+
+    def _load_id(self):
+        return self.project_cfg._load_id()
+
+    def increment_export_id(self):
+        self.project_cfg.increment_export_id()
+        self.export_id = self.project_cfg.export_id
+
+    # ── dict-style access (back-compat) ───────────────────────────────────────
+
+    def get(self, key, default=None):
+        return self.settings.get(key, default)
+
+    def __getitem__(self, key):
+        return self.settings[key]
+
+    def __setitem__(self, key, value):
+        self.settings[key] = value  # RoutedDict calls _route_key automatically
+
+    def __contains__(self, key):
+        return key in self.settings
+
+
+FILE: src/dev_center/ui_qt/agent_controller.py
+================================================================================
+"""Agent session controller — owns the agent runtime.
+
+Extracted from main_window.py in patch 18. This is the single object
+that knows how a user message becomes an agent run, how the agent asks
+for confirmation, and how a proposed edit reaches the diff viewer.
+
+It owns:
+  - chat_history          (the conversation state)
+  - service / agent_thread (the live agent run)
+  - review_bridge          (cross-thread marshalling for diff review)
+
+It reaches the UI panels through `self.window` (chat_panel, diff_panel,
+approval_panel, central_tabs) and shared config/context via the window.
+DevCenterWindow keeps thin delegate methods so existing call sites and
+signal connections are unchanged.
+
+The cross-thread review flow (worker thread emits review_bridge signal →
+main thread slot populates diff panel) is guarded by
+tests/test_agent_review.py.
+"""
+
+import json
+
+from PySide6.QtCore import QObject, Signal, Slot, QTimer
+from PySide6.QtWidgets import QMessageBox
+
+from pathlib import Path
+
+import time
+
+import yaml
+
+from dev_center.core.agent_service import AgentService
+from dev_center.ui_qt.agent_thread import AgentWorkerThread
+from dev_center.ui_qt.shared import global_logs
+
+
+class ReviewBridge(QObject):
+    """Thread-safe bridge: the agent worker emits review_requested from
+    its thread; Qt marshals it to the main-thread slot."""
+    review_requested = Signal(str, str, str, str, object)
+
+
+class AgentSessionController(QObject):
+    def __init__(self, window):
+        super().__init__()
+        self.window = window
+        # patch29: the logical chat session id (matches agent_thread's
+        # hardcoded "qt_session"); turns persist under it and reload here.
+        self.chat_session_id = "qt_session"
+        # patch134: bootstrap the session row + git shadow branch so
+        # commit-on-edit has a parent + branch to commit onto. Idempotent.
+        try:
+            from dev_center.core import session_store as _store134
+            _store134.ensure_session(self.chat_session_id)
+        except Exception:
+            import logging
+            logging.exception("[patch134] ensure_session failed")
+        self._compaction_suspended = False
+        self._skip_next_compaction = False
+        self._server_exact_tokens = None
+        self.chat_history = self._load_persisted_chat()
+        self.service = None
+        self.agent_thread = None
+        # The bridge lives here now (was on the window). Created on the
+        # main thread (controller is built during window __init__), so its
+        # slot has main-thread affinity — the queued cross-thread delivery
+        # that test_agent_review.py verifies.
+        self.review_bridge = ReviewBridge()
+        self.review_bridge.review_requested.connect(self._handle_review_main_thread)
+        # patch29b: once the chat panel's web view is ready, paint the
+        # turns we loaded from the store so a restored chat is VISIBLE
+        # (patch 29 restored the data; this restores the view).
+        self._replay_done = False
+        try:
+            from PySide6.QtCore import QTimer as _QTimer
+            _QTimer.singleShot(0, self._arm_chat_replay)
+            # patch49: arm channel registration independently of replay so
+            # the compaction-bar bridge attaches on EVERY load (incl. reload
+            # and empty-history pages), not just when there are turns.
+            _QTimer.singleShot(0, self._arm_channel)
+        except Exception:
+            pass
+
+    @Slot()
+    def _on_stop_clicked(self):
+        """User clicked the orange Stop button in the chat panel."""
+        try:
+            if getattr(self, "agent_thread", None) is not None:
+                self.agent_thread.request_stop()
+                global_logs.append("System Log", "[AGENT] Stop requested by user.")
+        except Exception as e:
+            global_logs.append("System Log", f"[AGENT] Stop failed: {e}")
+
+    def _resolve_model_config(self):
+        """Read the active model YAML from the global model directory and
+        extract host+port. Falls back to localhost:8080 if anything is missing."""
+        model_name = self.window.app_config.settings.get("llm_model", "")
+        models_dir = Path.home() / ".config" / "dev_center" / "models"
+        if model_name and models_dir.exists():
+            for f in models_dir.glob("*.yaml"):
+                try:
+                    data = yaml.safe_load(f.read_text()) or {}
+                except Exception:
+                    continue
+                if data.get("model_name") != model_name:
+                    continue
+                sp = data.get("server_parameters", {}) or {}
+                host = (sp.get("host", {}) or {}).get("default", "127.0.0.1")
+                port = (sp.get("port", {}) or {}).get("default", "8080")
+                # patch58: read the server's hard context limit (n_ctx)
+                # so the compaction trigger is calibrated to reality, not
+                # a hardcoded 80000. Same nested-default shape as host/port.
+                _nctx = (sp.get("n_ctx", {}) or {}).get("default")
+                _hard = None
+                try:
+                    _hard = int(_nctx) if _nctx is not None else None
+                except Exception:
+                    _hard = None
+                return {"host": str(host), "port": str(port),
+                        "context_hard_limit": _hard}
+        return {"host": "127.0.0.1", "port": "8080"}
+
+    def _on_agent_confirm(self, message: str) -> bool:
+        """Called from the agent worker thread when a tool requires user
+        confirmation. Must be marshalled to the Qt main thread and must
+        block the worker until the user decides (or until the timeout)."""
+
+        result = {"value": False, "done": False}
+
+        def _ask_on_main():
+            panel = getattr(self, "approval_panel", None)
+            if panel is not None and hasattr(panel, "enqueue_confirmation"):
+                def _resolve(v):
+                    result["value"] = bool(v)
+                    result["done"] = True
+                panel.enqueue_confirmation(message, _resolve)
+            else:
+                ans = QMessageBox.question(
+                    self, "Agent confirmation", message,
+                    QMessageBox.Yes | QMessageBox.No
+                )
+                result["value"] = (ans == QMessageBox.Yes)
+                result["done"] = True
+
+        QTimer.singleShot(0, _ask_on_main)
+
+        timeout = float(self.window.app_config.settings.get("confirmation_timeout", 300))
+        deadline = time.monotonic() + timeout
+        while not result["done"]:
+            if time.monotonic() > deadline:
+                global_logs.append("System Log",
+                    "[AGENT] Confirmation timed out — denying.")
+                return False
+            time.sleep(0.05)
+        return result["value"]
+
+    def _on_agent_review(self, path, orig, prop, tool_name, resolve_cb):
+        from dev_center.ui_qt.shared import global_logs
+        global_logs.append("System Log", f"[DEBUG] Agent requested review for {path}. Emitting signal to main thread...")
+        # Emit from the background thread
+        self.review_bridge.review_requested.emit(str(path), str(orig), str(prop), str(tool_name), resolve_cb)
+
+    @Slot(str, str, str, str, object)
+    def _handle_review_main_thread(self, path, orig, prop, tool_name, resolve_cb):
+        from dev_center.ui_qt.shared import global_logs
+        global_logs.append("System Log", f"[DEBUG] Main thread received review request for {path}. Popping UI.")
+        self.window.diff_panel.enqueue_diff(path, orig, prop, tool_name, resolve_cb)
+        self.window.central_tabs.setCurrentWidget(self.window.diff_panel)
+
+    @Slot()
+    def send_message(self):
+        text = self.window.chat_panel.input_box.toPlainText().strip()
+        if not text: return
+        self.window.chat_panel.input_box.clear()
+        self.window.chat_panel.set_running(True)
+
+        # patch30a: stamp the user turn id so the hover menu can target it.
+        _uid = None
+        try:
+            for _m in reversed(getattr(self, "chat_history", []) or []):
+                if getattr(_m, "role", "") == "user":
+                    _uid = getattr(_m, "id", None); break
+        except Exception:
+            _uid = None
+        self.window.chat_panel.web_view.page().runJavaScript(
+            f"appendUser({json.dumps(text)}, {json.dumps(_uid)});")
+
+        # Resolve the active model from Settings (host/port live in the YAML)
+        model_config = self._resolve_model_config()
+
+        # Pull all agent limits from settings — no more hardcoded values.
+        s = self.window.app_config.settings
+        opts = {
+            "agent_mode":              s.get("agent_mode", "agent"),
+            "enable_thinking":         s.get("enable_thinking", True),
+            "thinking_budget_tokens":  s.get("think_budget_slider", 4096),
+            "tool_call_limit":         s.get("agent_tool_call_limit", 25),
+            # patch59: ONE honest cap. New key `max_read_chars` (default
+            # 20000 chars ~= 5k tokens) wins; legacy keys fall back to it
+            # so nothing breaks. All three carry the resolved value because
+            # the read tool currently reads `autopilot_max_read_chars`.
+            # patch136: ONE canonical read-cap opt; legacy keys fall back.
+            "max_read_chars":           s.get("max_read_chars", 80000),
+            "confirmation_timeout":    s.get("confirmation_timeout", 300),
+            "sandbox_use_docker":      s.get("sandbox_use_docker", False),
+            "sandbox_docker_image":    s.get("sandbox_docker_image", "dev-center-sandbox"),
+            "stream_timeout":          s.get("stream_timeout", 300),
+            "context_window":          s.get("context_window", 80000),
+            # patch58: hard limit read from the active model's n_ctx by
+            # _resolve_model_config; None falls back in AgentLoop.
+            "context_hard_limit":      model_config.get("context_hard_limit"),
+            # patch56: explicit compaction trigger (tokens). 0/unset =
+            # fall back to context_window-reserve. Set low to test.
+            "compaction_trigger_tokens": s.get("compaction_trigger_tokens", 0),
+            "compaction_suspended": bool(getattr(self, "_compaction_suspended", False)),
+            "skip_next_compaction": bool(getattr(self, "_skip_next_compaction", False)),
+        }
+
+        self.service = AgentService(
+            self.window.project_context, model_config, opts,
+            confirm_ui_callback=self._on_agent_confirm,
+            review_ui_callback=self._on_agent_review,
+        )
+        self.agent_thread = AgentWorkerThread(self.service, text, getattr(self, 'chat_history', []))
+        self.agent_thread.event_emitted.connect(self.handle_agent_event)
+        def _on_finish():
+            self.window.chat_panel.set_running(False)
+            if self.agent_thread and self.agent_thread.service:
+                self.chat_history = self.agent_thread.service.messages
+                self._persist_chat()  # patch29: append new turns to spine
+                # patch106: stash the run's transient CAR ratings so the
+                # active-files panel can show them between runs (the run's
+                # context dict is otherwise gone after the thread ends).
+                try:
+                    _ctx = getattr(self.agent_thread.service, "context", None)
+                    if isinstance(_ctx, dict):
+                        _car = _ctx.get("car_ratings")
+                        if isinstance(_car, dict):
+                            if not hasattr(self, "_car_ratings"):
+                                self._car_ratings = {}
+                            self._car_ratings.update(_car)
+                except Exception:
+                    pass
+                self.refresh_active_files()
+        self.agent_thread.finished_stream.connect(_on_finish)
+        self.agent_thread.start()
+
+    # ── patch106: active-files panel support ───────────────────────────
+    def active_files_rows(self):
+        """Rows for the ActiveFilesPanel: store facts (loaded files) overlaid
+        with the transient CAR ratings stashed after each run."""
+        from dev_center.core import session_store as _store
+        rows = []
+        try:
+            rows = _store.loaded_files_in_context(self.chat_session_id)
+        except Exception:
+            rows = []
+        car = getattr(self, "_car_ratings", {}) or {}
+        for rec in rows:
+            rec["car"] = car.get(rec.get("path"))
+        return rows
+
+    def refresh_active_files(self):
+        panel = getattr(self, "active_files_panel", None)
+        if panel is not None:
+            try:
+                panel.refresh()
+            except Exception:
+                pass
+
+    def refresh_file_manual(self, path):
+        """patch129: re-read fresh bytes for `path`, fold the PRIOR
+        in-context read result(s) to in_context=0, and append a fresh load
+        pair so the agent reads one current copy. Manual; the auto layer
+        calls this from a post-compaction policy."""
+        from dev_center.core import session_store as _store
+        from dev_center.ui_qt.shared import global_logs
+        try:
+            # fold the current in-context result(s) for this path first so
+            # the stale copy stops counting / being read.
+            old = _store.tool_result_ids_for_path(
+                path, self.chat_session_id)
+            if old:
+                _store.mark_out_of_context(old, self.chat_session_id)
+            # now stage fresh bytes as a live load (reuses stage path).
+            self.stage_file_from_path(path, load=True)
+            global_logs.append("System Log",
+                f"[REFRESH] re-read {path} (folded {len(old)} stale "
+                f"result(s)).")
+        except Exception as _e:
+            global_logs.append("System Log",
+                f"[REFRESH] failed for {path}: {_e}")
+
+    def stage_file_from_path(self, path, load=True):
+        """patch128: put an explorer/preset file into context as a synth
+        read. load=True -> agent sees bytes; load=False -> staged (folded)
+        + availability note. Reads real bytes (max_read_chars), then calls
+        session_store.stage_or_load_file."""
+        from dev_center.core import session_store as _store
+        from dev_center.core.file_tools import read_file
+        from dev_center.ui_qt.shared import global_logs
+        try:
+            proot = self._project_root()
+            s = self.window.app_config.settings
+            max_chars = int(s.get("max_read_chars", 80000)
+                            or 80000)  # patch136
+            content, err = read_file(str(path), max_chars=max_chars,
+                                     project_root=proot)
+            if err:
+                global_logs.append("System Log",
+                    f"[STAGE] read failed for {path}: {err}")
+                return
+            _store.stage_or_load_file(
+                str(path), content or "", self.chat_session_id,
+                load=bool(load), notify=True)
+            try:
+                self.chat_history = _store.load_active_context(
+                    self.chat_session_id)
+            except Exception:
+                pass
+            verb = "loaded" if load else "staged"
+            global_logs.append("System Log",
+                f"[STAGE] {verb} {path} into context files.")
+            self.refresh_active_files()
+            try:
+                self._refresh_token_counter(use_server_exact=False)
+            except Exception:
+                pass
+        except Exception as _e:
+            global_logs.append("System Log",
+                f"[STAGE] failed for {path}: {_e}")
+
+    def unload_file_manual(self, path):
+        """patch128: gentle user unload — fold the file's tool_result(s) to
+        in_context=0 (no stub/finding). Distinct from evict (agent->2)."""
+        from dev_center.core import session_store as _store
+        from dev_center.ui_qt.shared import global_logs
+        try:
+            tids = _store.tool_result_ids_for_path(
+                path, self.chat_session_id)
+            if not tids:
+                global_logs.append("System Log",
+                    f"[UNLOAD] nothing loaded for {path}.")
+                return
+            n = _store.mark_out_of_context(tids, self.chat_session_id)
+            try:
+                self.chat_history = _store.load_active_context(
+                    self.chat_session_id)
+            except Exception:
+                pass
+            global_logs.append("System Log",
+                f"[UNLOAD] folded {n} result(s) for {path}.")
+            self.refresh_active_files()
+            try:
+                self._refresh_token_counter(use_server_exact=False)
+            except Exception:
+                pass
+        except Exception as _e:
+            global_logs.append("System Log",
+                f"[UNLOAD] failed for {path}: {_e}")
+
+    def reload_file_manual(self, path):
+        """patch128: restore a file's results from folded(0) OR evicted(2)
+        back to in_context=1. Generalizes restore_file_manual (which only
+        handled =2 and so could not reload a STAGED file at 0)."""
+        from dev_center.core import session_store as _store
+        from dev_center.ui_qt.shared import global_logs
+        import json as _j
+        try:
+            c = _store.connect()
+            try:
+                rrows = c.execute(
+                    "SELECT t.event_id, t.tool_calls_json FROM chat_turns t "
+                    "JOIN events e ON e.id=t.event_id "
+                    "WHERE e.session_id=? AND t.role='tool_result' "
+                    "AND COALESCE(t.in_context,1) IN (0,2)",
+                    (self.chat_session_id,)).fetchall()
+                arows = c.execute(
+                    "SELECT t.tool_calls_json FROM chat_turns t "
+                    "JOIN events e ON e.id=t.event_id "
+                    "WHERE e.session_id=? AND t.role='assistant' "
+                    "AND t.tool_calls_json IS NOT NULL",
+                    (self.chat_session_id,)).fetchall()
+            finally:
+                c.close()
+            id_to_path = {}
+            for (tcj,) in arows:
+                try:
+                    for tc in _j.loads(tcj or "[]"):
+                        a = tc.get("args", {}) or {}
+                        p = a.get("path") or a.get("directory")
+                        if p and tc.get("id"):
+                            id_to_path[tc["id"]] = p
+                except Exception:
+                    continue
+            targets = []
+            for (eid, payload) in rrows:
+                try:
+                    tcid = _j.loads(payload or "{}").get("tool_call_id")
+                except Exception:
+                    tcid = None
+                if id_to_path.get(tcid) == path:
+                    targets.append(eid)
+            if not targets:
+                global_logs.append("System Log",
+                    f"[RELOAD] nothing out-of-context for {path}.")
+                return
+            _store.restore_evicted(targets, self.chat_session_id)
+            try:
+                self.chat_history = _store.load_active_context(
+                    self.chat_session_id)
+            except Exception:
+                pass
+            global_logs.append("System Log",
+                f"[RELOAD] restored {len(targets)} result(s) for {path}.")
+            self.refresh_active_files()
+            try:
+                self._refresh_token_counter(use_server_exact=False)
+            except Exception:
+                pass
+        except Exception as _e:
+            global_logs.append("System Log",
+                f"[RELOAD] failed for {path}: {_e}")
+
+    def open_file_in_editor(self, path):
+        """patch128: open a context-files row in the workspace editor."""
+        from pathlib import Path as _P
+        from dev_center.ui_qt.shared import global_logs
+        try:
+            p = _P(path)
+            if not p.is_absolute():
+                proot = self._project_root()
+                if proot:
+                    p = _P(proot) / p
+            ws = getattr(self.window, "workspace", None)
+            if ws and hasattr(ws, "load_script"):
+                ws.load_script(p)
+                try:
+                    self.window.central_tabs.setCurrentWidget(ws)
+                except Exception:
+                    pass
+            else:
+                global_logs.append("System Log",
+                    "[EDITOR] workspace editor unavailable.")
+        except Exception as _e:
+            global_logs.append("System Log",
+                f"[EDITOR] open failed for {path}: {_e}")
+
+    def evict_file_manual(self, path):
+        """Manual evict from the panel — reclaim tokens, NO finding written
+        (the user is not recording a fact). Plain stub; recoverable."""
+        from dev_center.core import session_store as _store
+        from dev_center.ui_qt.shared import global_logs
+        try:
+            tids = _store.tool_result_ids_for_path(path, self.chat_session_id)
+            if not tids:
+                global_logs.append("System Log",
+                    f"[EVICT] manual: nothing loaded for {path}.")
+                return
+            stub = _store.render_eviction_stub(path)
+            n = _store.evict_turns(tids, self.chat_session_id, stub=stub)
+            # mirror into the live history so the next turn assembly agrees
+            try:
+                self.chat_history = _store.load_active_context(
+                    self.chat_session_id)
+            except Exception:
+                pass
+            global_logs.append("System Log",
+                f"[EVICT] manual: evicted {n} result(s) for {path}.")
+            # patch108: context shrank — refresh the chat token counter now
+            # (estimate; reconciles to server-exact on the next turn).
+            try:
+                self._refresh_token_counter(use_server_exact=False)
+            except Exception:
+                pass
+        except Exception as _e:
+            global_logs.append("System Log",
+                f"[EVICT] manual evict failed for {path}: {_e}")
+
+    def restore_file_manual(self, path):
+        from dev_center.core import session_store as _store
+        from dev_center.ui_qt.shared import global_logs
+        try:
+            # restore covers all evicted results for this path's calls
+            import json as _j
+            c = _store.connect()
+            try:
+                rrows = c.execute(
+                    "SELECT t.event_id, t.tool_calls_json FROM chat_turns t "
+                    "JOIN events e ON e.id=t.event_id "
+                    "WHERE e.session_id=? AND t.role='tool_result' "
+                    "AND COALESCE(t.in_context,1)=2",
+                    (self.chat_session_id,)).fetchall()
+            finally:
+                c.close()
+            # map back to path via tool_result_ids_for_path is for in_context=1
+            # only, so resolve evicted ones by matching the call args here.
+            id_to_path = {}
+            c = _store.connect()
+            try:
+                arows = c.execute(
+                    "SELECT t.tool_calls_json FROM chat_turns t "
+                    "JOIN events e ON e.id=t.event_id "
+                    "WHERE e.session_id=? AND t.role='assistant' "
+                    "AND t.tool_calls_json IS NOT NULL",
+                    (self.chat_session_id,)).fetchall()
+            finally:
+                c.close()
+            for (tcj,) in arows:
+                try:
+                    for tc in _j.loads(tcj or "[]"):
+                        a = tc.get("args", {}) or {}
+                        p = a.get("path") or a.get("directory")
+                        if p and tc.get("id"):
+                            id_to_path[tc["id"]] = p
+                except Exception:
+                    continue
+            targets = []
+            for (eid, payload) in rrows:
+                try:
+                    tcid = _j.loads(payload or "{}").get("tool_call_id")
+                except Exception:
+                    tcid = None
+                if id_to_path.get(tcid) == path:
+                    targets.append(eid)
+            if not targets:
+                return
+            _store.restore_evicted(targets, self.chat_session_id)
+            try:
+                self.chat_history = _store.load_active_context(
+                    self.chat_session_id)
+            except Exception:
+                pass
+            global_logs.append("System Log",
+                f"[EVICT] manual: restored {len(targets)} result(s) for {path}.")
+            # patch108: context grew back — refresh the chat token counter.
+            try:
+                self._refresh_token_counter(use_server_exact=False)
+            except Exception:
+                pass
+        except Exception as _e:
+            global_logs.append("System Log",
+                f"[EVICT] manual restore failed for {path}: {_e}")
+
+    @Slot()
+    def clear_chat(self):
+        # patch29: hide (don't delete) the persisted turns, then drop the
+        # live list. The raw turns remain on the spine for history/restore.
+        try:
+            from dev_center.core import session_store as _store
+            for m in self.chat_history or []:
+                mid = getattr(m, "id", None)
+                if mid:
+                    _store.set_turn_status(mid, "hidden")
+        except Exception as _e:
+            from dev_center.ui_qt.shared import global_logs
+            global_logs.append("System Log", f"[CHAT] clear persist failed: {_e}")
+        self.chat_history = []
+        self.window.chat_panel.web_view.reload()
+        from dev_center.ui_qt.shared import global_logs
+        global_logs.append("System Log", "[CHAT] Chat history cleared.")
+
+    # patch29: persistence helpers ----------------------------------------
+    def _persist_chat(self):
+        try:
+            from dev_center.core import session_store as _store
+            _store.save_turns(self.chat_history or [], self.chat_session_id)
+        except Exception as _e:
+            from dev_center.ui_qt.shared import global_logs
+            global_logs.append("System Log", f"[CHAT] persist failed: {_e}")
+
+    def _load_persisted_chat(self):
+        try:
+            from dev_center.core import session_store as _store
+            return _store.load_turns(self.chat_session_id)
+        except Exception as _e:
+            try:
+                from dev_center.ui_qt.shared import global_logs
+                global_logs.append("System Log", f"[CHAT] load failed: {_e}")
+            except Exception:
+                pass
+            return []
+
+    # --- patch49: per-load channel registration -----------------------
+    def _arm_channel(self):
+        """Attach the QWebChannel on every chat-page load, independent of
+        replay. Wired once; survives web_view.reload(). Idempotent."""
+        try:
+            panel = getattr(self.window, "chat_panel", None)
+            if panel is None:
+                return
+            wv = getattr(panel, "web_view", None)
+            if wv is None:
+                return
+            from dev_center.ui_qt.shared import global_logs
+
+            def _register(ok=True):
+                try:
+                    self._register_web_channel(wv.page())
+                except Exception as _e:
+                    global_logs.append("System Log",
+                        f"[CHAT] channel register failed: {_e}")
+
+            try:
+                wv.loadFinished.connect(_register)
+            except Exception:
+                pass
+            # Immediate attempt in case loadFinished already fired before
+            # we connected (page may already be live).
+            from PySide6.QtCore import QTimer as _QTimer
+            _QTimer.singleShot(0, _register)
+            _QTimer.singleShot(400, _register)
+        except Exception:
+            pass
+
+    # --- patch29b:replay ---
+    def _arm_chat_replay(self):
+        """Wire a one-shot replay to the chat panel's loadFinished. Called
+        after the window finishes building (via singleShot), so chat_panel
+        exists by now."""
+        try:
+            panel = getattr(self.window, "chat_panel", None)
+            if panel is None or not getattr(self, "chat_history", None):
+                return
+            wv = getattr(panel, "web_view", None)
+            if wv is None:
+                return
+            # patch30a: register the JS->Python bridge for the hover menu.
+            try:
+                page = wv.page()
+                from dev_center.ui_qt.components.chat import ChatPage as _ChatPage
+                if isinstance(page, _ChatPage):
+                    _ChatPage.turn_action_cb = self._on_turn_action
+                # patch49: channel registration moved to _arm_channel so it
+                # runs on every load, not only when there is history to
+                # replay. (This block intentionally left as the hover-menu
+                # registration only.)
+            except Exception:
+                pass
+
+            def _do_replay(ok=True):
+                if getattr(self, "_replay_done", False):
+                    return
+                self._replay_done = True
+                try:
+                    self._replay_chat_into_view()
+                except Exception as _e:
+                    from dev_center.ui_qt.shared import global_logs
+                    global_logs.append("System Log", f"[CHAT] replay failed: {_e}")
+
+            # If the page is already loaded we can replay now; also connect
+            # loadFinished in case it loads (or reloads) later.
+            try:
+                wv.loadFinished.connect(_do_replay)
+            except Exception:
+                pass
+            # patch48: re-attach the QWebChannel on EVERY load so the
+            # compaction bar's bridge survives web_view.reload()
+            # (clear-chat path). Idempotent: reuses the same bridge.
+            def _reregister(ok=True):
+                try:
+                    p = wv.page()
+                    self._register_web_channel(p)
+                except Exception as _e:
+                    from dev_center.ui_qt.shared import global_logs
+                    global_logs.append("System Log",
+                        f"[CHAT] reregister web channel failed: {_e}")
+            try:
+                wv.loadFinished.connect(_reregister)
+            except Exception:
+                pass
+            # Best-effort immediate attempt shortly after arming, in case
+            # loadFinished already fired before we connected.
+            from PySide6.QtCore import QTimer as _QTimer
+            _QTimer.singleShot(600, _do_replay)
+        except Exception:
+            pass
+
+    def _chat_history_to_js(self):
+        """patch36a/46: rebuild the conversation into the SAME structured JS
+        hooks the live path uses, so a restored chat shows real thinking
+        blocks, tool containers (args + output), PARALLEL BATCH wrappers, and
+        COMPACTION bars instead of flat text.
+
+        tool_result->tool_call pairing: collect every tool_call id on active
+        assistant turns; a tool_result whose id is known closes its container
+        via endTool(); an orphaned one (parent folded by compaction) falls
+        back to appendSystem.
+
+        patch46 additions:
+          * compaction turns -> startCompaction()/endCompaction() (real bar,
+            expand + export work via the global bridge in index.html).
+          * an assistant turn whose tool_calls would have run as a parallel
+            batch -> wrapped in startBatch()/endBatch(), re-deriving the live
+            predicate from the registry (execution_mode is not persisted)."""
+        import json as _json
+        calls = []
+
+        # Pre-pass: every tool_call id that has an open container on replay.
+        known_tool_ids = set()
+        for m in self.chat_history or []:
+            if getattr(m, "role", "") == "assistant":
+                for tc in getattr(m, "tool_calls", []) or []:
+                    tid = getattr(tc, "id", None)
+                    if tid:
+                        known_tool_ids.add(tid)
+
+        # patch46: re-derive the live batch predicate. force_sequential = any
+        # tool in the group is execution_mode=='sequential'; a batch is a
+        # non-sequential group of >=2. A tool missing from the registry is
+        # treated as 'parallel' (the registry default) so a since-removed tool
+        # can't silently suppress a batch. Never raises into replay.
+        def _is_batch(tool_calls):
+            try:
+                if not tool_calls or len(tool_calls) < 2:
+                    return False
+                from dev_center.core.tool_registry import registry as _reg
+                for tc in tool_calls:
+                    tool = None
+                    try:
+                        tool = _reg.get_tool(getattr(tc, "name", "") or "")
+                    except Exception:
+                        tool = None
+                    mode = getattr(tool, "execution_mode", "parallel") if tool else "parallel"
+                    if mode == "sequential":
+                        return False  # force_sequential -> not a batch
+                return True
+            except Exception:
+                return False
+
+        for m in self.chat_history or []:
+            role = getattr(m, "role", "")
+            _mid = getattr(m, "id", None)
+            if role == "user":
+                calls.append(
+                    f"appendUser({_json.dumps(getattr(m, 'content', '') or '')}, "
+                    f"{_json.dumps(_mid)});")
+            elif role == "assistant":
+                if _mid:
+                    calls.append(f"window._pendingAssistantId = {_json.dumps(_mid)};")
+                calls.append("startAssistant();")
+                thinking = getattr(m, "thinking", None)
+                if thinking:
+                    calls.append(f"appendThinkChunk({_json.dumps(thinking)});")
+                content = getattr(m, "content", "") or ""
+                if content:
+                    calls.append(f"appendChunk({_json.dumps(content)});")
+                calls.append("finishThinking();")
+                if _mid:
+                    calls.append(
+                        f"if(window.stampLastAssistant) "
+                        f"window.stampLastAssistant({_json.dumps(_mid)});")
+                tool_calls = getattr(m, "tool_calls", []) or []
+                for tc in tool_calls:
+                    tid = getattr(tc, "id", "") or ""
+                    name = getattr(tc, "name", "?")
+                    args = getattr(tc, "args", {}) or {}
+                    calls.append(
+                        f"startTool({_json.dumps(tid)}, {_json.dumps(name)}, "
+                        f"{_json.dumps(args)});")
+                # patch46: if this group ran as a parallel batch, wrap the
+                # just-appended .tool divs. startBatch scoops the LAST `count`
+                # tool divs, so it must run AFTER the startTool()s above (the
+                # live path emits batch_start first, but the JS contract is to
+                # scoop already-present divs — see index.html startBatch).
+                if _is_batch(tool_calls):
+                    names = [getattr(tc, "name", "?") for tc in tool_calls]
+                    calls.append(
+                        f"if(window.startBatch) startBatch({len(tool_calls)}, "
+                        f"{_json.dumps(names)});")
+                    calls.append(
+                        f"if(window.endBatch) endBatch({len(tool_calls)});")
+            elif role == "tool_result":
+                tcid = getattr(m, "tool_call_id", "") or ""
+                is_err = bool(getattr(m, "is_error", False))
+                out = getattr(m, "details", None) or getattr(m, "content", "") or ""
+                if tcid and tcid in known_tool_ids:
+                    calls.append(
+                        f"endTool({_json.dumps(tcid)}, {str(is_err).lower()}, "
+                        f"{_json.dumps(out)});")
+                else:
+                    # Orphan: parent tool_call was folded into a summary.
+                    txt = out[:300]
+                    calls.append(
+                        "appendSystem(" + _json.dumps(
+                            f"<span style='color:#8b949e'>\u27f5 (orphaned result) "
+                            f"{txt}</span>") + ");")
+            elif role == "compaction":
+                # patch54a-fix-guarded: read range from the message FIELDS
+                # (intrinsic now). CRITICAL: do NOT call load_folded_range here
+                # during replay — that was the suspected startup flood. Replay
+                # paints the BAR only; folds load lazily on click (patch 52).
+                # folded_count is the cheap seq-span estimate; the exact count
+                # is corrected when the user expands.
+                summary = getattr(m, "summary", "") or ""
+                cf = getattr(m, "covers_from_seq", None)
+                ct = getattr(m, "covers_to_seq", None)
+                fc = 0
+                try:
+                    if cf is not None and ct is not None:
+                        fc = max(0, int(ct) - int(cf) + 1)
+                except Exception:
+                    fc = 0
+                _stoks = None
+                try:
+                    from dev_center.core.compaction import estimate_tokens as _est
+                    _stoks = _est(m)
+                except Exception:
+                    _stoks = None
+                calls.append(
+                    f"if(window.startCompaction) startCompaction({int(fc)});")
+                _lvl = getattr(m, "level", 1) or 1
+                _payload = {
+                    "summary": summary,
+                    "folded_count": int(fc),
+                    "covers_from_seq": cf,
+                    "covers_to_seq": ct,
+                    "summary_tokens": _stoks,
+                    "level": int(_lvl),
+                }
+                calls.append(
+                    f"if(window.endCompaction) endCompaction({_json.dumps(_payload)});")
+        return calls
+    _REPLAY_INVOCATIONS = 0
+    _MAX_REPLAYS = 5
+
+    def _replay_chat_into_view(self):
+        # patch54a-fix-guarded: hard cap on replay invocations. If replay is
+        # being re-entered (loadFinished/replay loop), this stops the GPU flood
+        # and logs the count + a short stack so the loop is visible instead of
+        # white-screening.
+        from dev_center.ui_qt.shared import global_logs
+        type(self)._REPLAY_INVOCATIONS += 1
+        n = type(self)._REPLAY_INVOCATIONS
+        if n > type(self)._MAX_REPLAYS:
+            import traceback
+            global_logs.append("System Log",
+                f"[CHAT] REPLAY GUARD tripped (#{n}) — aborting replay to "
+                f"avoid render flood. Stack:\n"
+                + "".join(traceback.format_stack(limit=6)))
+            return
+        global_logs.append("System Log", f"[CHAT] replay invocation #{n}")
+        panel = getattr(self.window, "chat_panel", None)
+        if panel is None:
+            return
+        page = panel.web_view.page()
+        calls = self._chat_history_to_js()
+        if not calls:
+            return
+        global_logs.append("System Log",
+            f"[CHAT] replay emitting {len(calls)} JS call(s)")
+        page.runJavaScript(";".join(calls))
+        from dev_center.ui_qt.shared import global_logs
+        global_logs.append("System Log",
+                           f"[CHAT] Restored {len([c for c in calls if c.startswith('appendUser')])} "
+                           "user turn(s) into view.")
+        # patch56: count [system prompt + restored turns] so the bottom
+        # token counter shows the real context size from launch, not 0.
+        try:
+            self._server_exact_tokens = None
+            _tot = self._refresh_token_counter(use_server_exact=False)
+            global_logs.append("System Log",
+                f"[CHAT] startup context ~{int(_tot)} tokens (estimate; "
+                f"reconciles to server-exact after first turn).")
+            # patch124: push a compaction status now so the
+            # 'compact now' button has a correct enabled-state from
+            # launch (not only after the first runtime status event).
+            try:
+                self._push_idle_compaction_status(int(_tot))
+            except Exception:
+                pass
+        except Exception as _e56:
+            global_logs.append("System Log",
+                f"[CHAT] startup token count failed: {_e56}")
+
+    # patch30a: hover-menu actions ----------------------------------------
+    def _on_turn_action(self, verb, turn_id):
+        """Called from ChatPage when the user picks Hide/Delete in the chat
+        bubble menu. 'hide' -> status hidden (reloadable), 'drop' -> dropped.
+        Both remove the turn from context; the raw turn stays on the spine."""
+        from dev_center.ui_qt.shared import global_logs
+        status = "hidden" if verb == "hide" else "dropped"
+        try:
+            from dev_center.core import session_store as _store
+            _store.set_turn_status(turn_id, status)
+            # Keep the live in-memory history in sync so the agent's next
+            # turn doesn't re-include what the user just removed.
+            self.chat_history = [m for m in (self.chat_history or [])
+                                 if getattr(m, "id", None) != turn_id]
+            global_logs.append("System Log",
+                f"[CHAT] turn {turn_id[:8]} -> {status}.")
+        except Exception as _e:
+            global_logs.append("System Log",
+                f"[CHAT] set status failed: {_e}")
+
+    # patch41b: QWebChannel bridge ---------------------------------------
+    def _register_web_channel(self, page):
+        # Attach a QWebChannel carrying a bridge QObject to the chat page.
+        # Idempotent: re-registration on reload reuses the same bridge.
+        from PySide6.QtWebChannel import QWebChannel
+        from dev_center.ui_qt.shared import global_logs
+        _fresh_bridge = getattr(self, "_web_bridge", None) is None
+        if getattr(self, "_web_bridge", None) is None:
+            self._web_bridge = _CompactionBridge(self)
+        if getattr(self, "_web_channel", None) is None:
+            self._web_channel = QWebChannel()
+            self._web_channel.registerObject("devcenter", self._web_bridge)
+        page.setWebChannel(self._web_channel)
+        global_logs.append("System Log",
+            f"[CHAT] web channel attached (fresh_bridge={_fresh_bridge}, "
+            f"page={id(page)}).")
+
+    def expand_folded_range(self, from_seq, to_seq, bar_id):
+        # Called from JS (via the bridge) when the user expands a compaction
+        # bar. Reads the folded raw turns for the seq range and renders them
+        # into the bar's expand area using the SAME JS hooks the live/replay
+        # paths use. Pure read - zero context tokens (section 3.2).
+        from dev_center.ui_qt.shared import global_logs
+        global_logs.append("System Log",
+            f"[CHAT] expand_folded_range slot ENTERED "
+            f"(from={from_seq}, to={to_seq}, bar={bar_id}).")
+        try:
+            from dev_center.core import session_store as _store
+            msgs = _store.load_folded_range(
+                self.chat_session_id, from_seq, to_seq)
+            global_logs.append("System Log",
+                f"[CHAT] load_folded_range returned {len(msgs)} turns.")
+        except Exception as _e:
+            global_logs.append("System Log",
+                f"[CHAT] load_folded_range failed: {_e}")
+            msgs = []
+        calls = self._messages_to_js(msgs)
+        from dev_center.ui_qt.shared import global_logs as _gl87
+        _gl87.append("System Log",
+            f"[CHAT] expand-trace: msgs={len(msgs)} render_calls={len(calls)} "
+            f"bar={bar_id} (from={from_seq} to={to_seq}).")
+        page = self.window.chat_panel.web_view.page()
+        import json as _json
+        try:
+            page.runJavaScript(
+                f'if(window.foldedExpandBegin) window.foldedExpandBegin({_json.dumps(bar_id)});')
+            if calls:
+                page.runJavaScript(";".join(calls))
+            page.runJavaScript(
+                f'if(window.foldedExpandEnd) window.foldedExpandEnd({_json.dumps(bar_id)}, {len(msgs)});')
+        except Exception as _e:
+            global_logs.append("System Log",
+                f"[CHAT] folded expand render failed: {_e}")
+
+    def _messages_to_js(self, messages):
+        # Render an arbitrary message list to JS hook calls by reusing the
+        # replay builder. Temporarily swaps chat_history so the existing
+        # _chat_history_to_js logic (thinking/tool containers) is reused
+        # verbatim - no second renderer to drift.
+        _saved = getattr(self, "chat_history", [])
+        try:
+            self.chat_history = messages
+            return self._chat_history_to_js()
+        finally:
+            self.chat_history = _saved
+
+    def export_compaction(self, bar_id, dest, from_seq=None, to_seq=None, summary=""):
+        # patch51: build the export from the STORE (summary + folded raw turns),
+        # never from the bar's rendered innerText (just the header when
+        # collapsed). dest='disk' writes a timestamped markdown file under the
+        # project .dev_center/logs; dest='editor' opens it in the workspace
+        # editor (real API resolved by patch 52), else falls back to disk.
+        from dev_center.ui_qt.shared import global_logs
+        from pathlib import Path
+        from datetime import datetime
+        global_logs.append("System Log",
+            f"[CHAT] export_compaction slot ENTERED "
+            f"(bar={bar_id}, dest={dest}, from={from_seq}, to={to_seq}).")
+        # JS sends -1 for an open/None bound; normalize back to None.
+        if from_seq is not None and int(from_seq) < 0:
+            from_seq = None
+        if to_seq is not None and int(to_seq) < 0:
+            to_seq = None
+        text = self._build_compaction_export(from_seq, to_seq, summary)
+        if dest == 'editor':
+            if self._open_in_editor(text):
+                global_logs.append("System Log",
+                    "[CHAT] compaction exported to editor.")
+                return
+            global_logs.append("System Log",
+                "[CHAT] no editor API found; falling back to disk.")
+            # fall through to disk
+        root = getattr(self.window, "project_context", None)
+        base = getattr(root, "project_root", None) if root else None
+        log_dir = (Path(base) / '.dev_center' / 'logs') if base \
+            else (Path.home() / '.config' / 'dev_center' / 'logs')
+        try:
+            log_dir.mkdir(parents=True, exist_ok=True)
+            ts = datetime.now().strftime('%Y%m%d_%H%M%S')
+            out = log_dir / ('compaction_' + ts + '.md')
+            out.write_text(text, encoding='utf-8')
+            global_logs.append("System Log",
+                f"[CHAT] compaction exported to {out} ({len(text)} chars)")
+        except Exception as _e:
+            global_logs.append("System Log",
+                f"[CHAT] compaction export failed: {_e}")
+
+    def _build_compaction_export(self, from_seq, to_seq, summary):
+        # Assemble a markdown transcript: the summary, then the folded raw turns
+        # read straight from the store. Pure read; never raises into the UI.
+        from dev_center.core.compaction import serialize_conversation
+        lines = ["# Compaction export", ""]
+        if from_seq is not None and to_seq is not None:
+            lines.append(f"Covered seq range: {from_seq}\u2013{to_seq}")
+            lines.append("")
+        lines.append("## Summary")
+        lines.append("")
+        lines.append((summary or "").strip() or "(no summary)")
+        lines.append("")
+        msgs = []
+        try:
+            from dev_center.core import session_store as _store
+            msgs = _store.load_folded_range(
+                self.chat_session_id, from_seq, to_seq)
+        except Exception:
+            msgs = []
+        lines.append(f"## Folded raw turns ({len(msgs)})")
+        lines.append("")
+        if msgs:
+            try:
+                lines.append(serialize_conversation(msgs))
+            except Exception:
+                for m in msgs:
+                    role = getattr(m, "role", "?")
+                    body = getattr(m, "content", "") or getattr(m, "summary", "") or ""
+                    lines.append(f"[{role}]: {body}")
+        else:
+            lines.append("(no folded turns in range)")
+        return chr(10).join(lines)
+
+    def _open_in_editor(self, text):
+        # patch51 stub: real editor API wired by patch 52 once confirmed. Probe
+        # the previously-guessed names; returns True only on a real success.
+        ws = getattr(self.window, "workspace_panel", None)
+        for meth in ('open_untitled', 'open_buffer', 'new_buffer'):
+            fn = getattr(ws, meth, None) if ws else None
+            if callable(fn):
+                try:
+                    fn(text)
+                    return True
+                except Exception:
+                    pass
+        return False
+
+    def set_compaction_suspended(self, on):
+        self._compaction_suspended = bool(on)
+        try:
+            if getattr(self, "service", None) and getattr(self.service, "messages", None) is not None:
+                self.service.options["compaction_suspended"] = bool(on)
+        except Exception:
+            pass
+        from dev_center.ui_qt.shared import global_logs
+        global_logs.append("System Log", f"[COMPACT] suspend={bool(on)}")
+
+    def set_skip_next_compaction(self, on):
+        self._skip_next_compaction = bool(on)
+        try:
+            if getattr(self, "service", None) and getattr(self.service, "messages", None) is not None:
+                self.service.options["skip_next_compaction"] = bool(on)
+        except Exception:
+            pass
+        from dev_center.ui_qt.shared import global_logs
+        global_logs.append("System Log", f"[COMPACT] skip_next={bool(on)}")
+
+    def compact_now(self):
+        from dev_center.ui_qt.shared import global_logs
+        running = bool(getattr(self, "agent_thread", None)) and self.agent_thread.isRunning()
+        if running and getattr(self, "service", None):
+            try:
+                self.service.options["force_compact_now"] = True
+            except Exception:
+                pass
+            global_logs.append("System Log", "[COMPACT] compact-now queued for next pre-call check.")
+            return
+        if getattr(self, "_idle_compaction_thread", None) is not None \
+                and self._idle_compaction_thread.isRunning():
+            global_logs.append("System Log", "[COMPACT] manual compaction already running.")
+            return
+        try:
+            mc = self._resolve_model_config()
+            s = self.window.app_config.settings
+            opts = {"keep_head_turns": s.get("keep_head_turns", 2)}
+            _keep = int(s.get("manual_compact_keep_tokens", 8000) or 8000)
+            self.window.chat_panel.set_running(True)
+            self._idle_compaction_thread = _IdleCompactionThread(
+                list(self.chat_history or []), mc, opts, self.chat_session_id,
+                keep_recent_tokens=_keep)
+            self._idle_compaction_thread.event_emitted.connect(self.handle_agent_event)
+            self._idle_compaction_thread.replaced.connect(self._on_idle_compaction_replaced)
+            self._idle_compaction_thread.done.connect(self._on_idle_compaction_done)
+            self._idle_compaction_thread.start()
+            global_logs.append("System Log", "[COMPACT] manual compaction (idle) started.")
+        except Exception as _e:
+            self.window.chat_panel.set_running(False)
+            global_logs.append("System Log", f"[COMPACT] manual compaction failed: {_e}")
+
+    def _on_idle_compaction_replaced(self, msgs):
+        self.chat_history = msgs
+
+    def _on_idle_compaction_done(self, info):
+        from dev_center.ui_qt.shared import global_logs
+        self.window.chat_panel.set_running(False)
+        try:
+            folded = info.get("folded_count", 0)
+            if not folded:
+                global_logs.append("System Log",
+                    "[COMPACT] manual compaction: nothing to fold.")
+            else:
+                cf = info.get("covers_from_seq")
+                ct = info.get("covers_to_seq")
+                stoks = info.get("summary_tokens")
+                rng = f" seq {cf}-{ct}" if cf is not None and ct is not None else ""
+                global_logs.append("System Log",
+                    f"[COMPACT] manual compaction done: folded {folded} turns{rng}, "
+                    f"summary ~{stoks} tok.")
+        except Exception:
+            global_logs.append("System Log", "[COMPACT] manual compaction done.")
+        try:
+            # patch123: the run is over; self.service holds the PRE-fold
+            # message list. Null it so _refresh_token_counter reads the
+            # folded chat_history (authoritative after a manual fold),
+            # not the stale service.messages. Next send_message rebuilds it.
+            self.service = None
+            # patch97: route through the ONE consolidated counter (messages +
+            # system/skills). The old private sum omitted the ~5k system cost
+            # and overwrote the correct total on every compact-now (10k -> 4k).
+            self._refresh_token_counter(use_server_exact=False)
+        except Exception:
+            pass
+
+    def rollup_selected(self, ranges_json):
+        """patch145: roll up selected level-1 summaries into one level-2.
+        ranges_json = JSON list of [from_seq,to_seq] pairs from checked bars."""
+        from dev_center.ui_qt.shared import global_logs
+        import json as _json
+        try:
+            if getattr(self, "_idle_compaction_thread", None) is not None \
+                    and self._idle_compaction_thread.isRunning():
+                global_logs.append("System Log",
+                    "[L2] a compaction is already running; ignored.")
+                return
+            if getattr(self, "_l2_thread", None) is not None \
+                    and self._l2_thread.isRunning():
+                global_logs.append("System Log",
+                    "[L2] roll-up already running; ignored.")
+                return
+            pairs = _json.loads(ranges_json or "[]")
+            from dev_center.core import session_store as _store
+            ids = _store.summaries_by_ranges(pairs, self.chat_session_id)
+            if len(ids) < 2:
+                global_logs.append("System Log",
+                    f"[L2] resolved {len(ids)} summaries from {len(pairs)} "
+                    f"range(s); need >=2. Aborted.")
+                return
+            mc = self._resolve_model_config()
+            self.window.chat_panel.set_running(True)
+            self._l2_thread = _L2RollupThread(ids, mc, self.chat_session_id)
+            self._l2_thread.event_emitted.connect(self.handle_agent_event)
+            self._l2_thread.done.connect(self._on_l2_rollup_done)
+            self._l2_thread.start()
+            global_logs.append("System Log",
+                f"[L2] rolling up {len(ids)} summaries.")
+        except Exception as _e:
+            try:
+                self.window.chat_panel.set_running(False)
+            except Exception:
+                pass
+            global_logs.append("System Log", f"[L2] roll-up failed: {_e}")
+
+    def _on_l2_rollup_done(self, info):
+        from dev_center.ui_qt.shared import global_logs
+        try:
+            self.window.chat_panel.set_running(False)
+        except Exception:
+            pass
+        err = (info or {}).get("error")
+        if err:
+            global_logs.append("System Log", f"[L2] roll-up error: {err}")
+        else:
+            n = (info or {}).get("folded_count", 0)
+            cf = (info or {}).get("covers_from_seq")
+            ct = (info or {}).get("covers_to_seq")
+            global_logs.append("System Log",
+                f"[L2] rolled up {n} summaries -> level-2 seq {cf}-{ct}.")
+        try:
+            self.service = None
+            self._refresh_token_counter(use_server_exact=False)
+        except Exception:
+            pass
+
+    def _context_opts(self):
+        s = self.window.app_config.settings
+        return {"agent_mode": s.get("agent_mode", "agent")}
+
+    def _project_root(self):
+        pr = getattr(self.window, "project_context", None)
+        return getattr(pr, "project_root", None) if pr else None
+
+    def _refresh_token_counter(self, use_server_exact=True):
+        """Single writer for the context-size counter. Server-exact when we
+        have it (and allowed), else full estimate (messages + system + skills)."""
+        try:
+            from dev_center.core.compaction import compute_context_tokens
+            msgs = None
+            if getattr(self, "service", None) and getattr(self.service, "messages", None) is not None:
+                msgs = self.service.messages
+            elif getattr(self, "chat_history", None) is not None:
+                msgs = self.chat_history
+            se = self._server_exact_tokens if use_server_exact else None
+            tot = compute_context_tokens(
+                msgs, self._context_opts(), self._project_root(), server_exact=se)
+            self.window.chat_panel.set_total_tokens(int(tot))
+            self._push_idle_compaction_status(int(tot))
+            return int(tot)
+        except Exception as _e:
+            from dev_center.ui_qt.shared import global_logs
+            global_logs.append("System Log", f"[TOKENS] counter refresh failed: {_e}")
+            return 0
+
+    def _push_idle_compaction_status(self, total_tokens):
+        try:
+            s = self.window.app_config.settings
+            mc = self._resolve_model_config()
+            hard = mc.get("context_hard_limit") or s.get("context_window", 80000)
+            hard = int(hard) if hard else 80000
+            reserve = 16000
+            soft = min(hard - reserve, int(hard * 0.85))
+            soft = max(soft, 1000)
+            ovr = s.get("compaction_trigger_tokens", 0) or 0
+            threshold = int(ovr) if ovr and int(ovr) > 0 else soft
+            info = {
+                "current_tokens": int(total_tokens), "threshold": threshold,
+                "hard": hard, "soft": soft,
+                "suspended": bool(getattr(self, "_compaction_suspended", False)),
+                "skip_next": bool(getattr(self, "_skip_next_compaction", False)),
+                "over_soft": int(total_tokens) > threshold, "suppressed": False,
+                # patch121: manual fold floor — the button enables
+                # only when context exceeds this (else compaction_noop).
+                "manual_keep_tail": int(
+                    s.get("manual_compact_keep_tokens", 8000) or 8000),
+            }
+            self.window.chat_panel.set_compaction_status(info)
+            import json as _j
+            self.window.chat_panel.web_view.page().runJavaScript(
+                f"if(window.setCompactionStatus) window.setCompactionStatus({_j.dumps(info)});")
+        except Exception:
+            pass
+
+    @Slot(object)
+    def handle_agent_event(self, event):
+        """Route AgentLoop events into the chat HTML. The JS hooks in
+        index.html turn these into structured DOM (thinking blocks, batch
+        containers, tool rows with args/output)."""
+        t = event.type
+        d = event.data or {}
+        page = self.window.chat_panel.web_view.page()
+
+        def js(call):
+            try: page.runJavaScript(call)
+            except Exception as e:
+                global_logs.append("System Log", f"[CHAT JS] {e}")
+
+        if t == "message_start":
+            # patch30a: pass the assistant message id so its bubble is
+            # deletable. d is the AssistantMessage for message_start.
+            _aid = getattr(d, "id", None)
+            if _aid:
+                js(f"window._pendingAssistantId = {json.dumps(_aid)};")
+            js("startAssistant();")
+
+        elif t == "message_update":
+            sub = d.get("type")
+            if sub == "thinking":
+                delta = d.get("delta", "")
+                self.window.chat_panel.on_stream_chunk(delta)
+                js(f"appendThinkChunk({json.dumps(delta)});")
+            elif sub == "text":
+                delta = d.get("delta", "")
+                self.window.chat_panel.on_stream_chunk(delta)
+                # NOTE: finishThinking() lives in message_end now. Closing
+                # the think container on every text chunk caused new
+                # .think divs to spawn below the answer when models
+                # interleave think/text/think/text. See hotfix48.
+                js(f"appendChunk({json.dumps(delta)});")
+            elif sub == "usage":
+                _tok = d.get("tokens", 0)
+                if _tok and int(_tok) > 0:
+                    self._server_exact_tokens = int(_tok)
+                self._refresh_token_counter(use_server_exact=True)
+
+        elif t == "turn_end":
+            # patch60: push the TRUE context size (estimate over the full
+            # message list, tool results included) to the bottom counter,
+            # so it stops under-counting tool-heavy turns. Server usage
+            # events still reconcile to exact later.
+            self._refresh_token_counter(use_server_exact=True)
+
+        elif t == "message_end":
+            # patch30a1: stamp the finished assistant bubble with its
+            # turn id so its hover menu can hide/delete it.
+            _aid = getattr(d, "id", None)
+            if _aid:
+                js(f"if(window.stampLastAssistant) window.stampLastAssistant({json.dumps(_aid)});")
+            # Close any open think container at the end of the turn.
+            # This is the ONLY place finishThinking() is called now.
+            js("finishThinking();")
+
+        elif t == "batch_start":
+            count = d.get("count", 0)
+            names = d.get("names", [])
+            js(f"startBatch({int(count)}, {json.dumps(names)});")
+
+        elif t == "batch_end":
+            count = d.get("count", 0)
+            js(f"endBatch({int(count)});")
+
+        elif t == "tool_start":
+            tid = d.get("id", "")
+            name = d.get("name", "?")
+            # Create the UI container instantly when the tool is called
+            js(f"startTool({json.dumps(tid)}, {json.dumps(name)}, {{}});")
+            global_logs.append("System Log", f"[TOOL START] {name}")
+
+        elif t == "tool_arg":
+            tid = d.get("id", "")
+            raw_args = d.get("raw_args", "")
+            chunk = d.get("chunk", "")
+            if chunk:
+                self.window.chat_panel.on_stream_chunk(chunk)
+            # Stream the JSON arguments live into the UI container
+            js(f"if(window.updateToolArgs) window.updateToolArgs({json.dumps(tid)}, {json.dumps(raw_args)});")
+
+        elif t == "tool_execution_start":
+            tid  = d.get("tool_call_id", "")
+            name = d.get("name", "?")
+            args = d.get("args", {}) or {}
+            # At execution, the args are fully parsed. Just update the final state.
+            js(f"if(window.updateToolArgs) window.updateToolArgs({json.dumps(tid)}, {json.dumps(json.dumps(args, indent=2))});")
+
+        elif t == "tool_execution_end":
+            tid   = d.get("tool_call_id", "")
+            is_err = bool(d.get("is_error", False))
+            # Prefer the detail-rich version for UI; fall back to content
+            output = d.get("details") or d.get("result") or ""
+            js(f"endTool({json.dumps(tid)}, {str(is_err).lower()}, {json.dumps(output)});")
+
+        elif t == "compaction_start":
+            # patch41b: open a real .compaction container with the fold
+            # count; the instrumentation spinner runs during summarize.
+            fc = int(d.get("folded_count", 0) or 0)
+            js(f"if(window.startCompaction) window.startCompaction({fc});")
+
+        elif t == "compaction_end":
+            # patch41b: close the bar with the summary, seq range,
+            # diagnostics, and accurate summary token count.
+            payload = {
+                "summary": d.get("summary", "") or "",
+                "folded_count": int(d.get("folded_count", 0) or 0),
+                "covers_from_seq": d.get("covers_from_seq"),
+                "covers_to_seq": d.get("covers_to_seq"),
+                "summary_tokens": d.get("summary_tokens"),
+                "active_total": d.get("active_total"),
+                "in_context": d.get("in_context"),
+                "folded": d.get("folded"),
+                "level": int(d.get("level", 1) or 1),
+            }
+            js(f"if(window.endCompaction) window.endCompaction({json.dumps(payload)});")
+
+        elif t == "compaction_noop":
+            keep = (d or {}).get("keep_recent_tokens", 0)
+            global_logs.append("System Log",
+                f"[COMPACT] nothing to fold \u2014 context is below the "
+                f"{keep} tok keep-tail.")
+
+        elif t == "compaction_progress":
+            try:
+                chars = int(d.get("chars", 0) or 0)
+                delta = d.get("delta", "") or ""
+                # patch94: forward the streamed delta so the open bar shows the
+                # summary building live (was dropped -> only an ellipsis showed).
+                js(f"if(window.compactionProgress) window.compactionProgress({chars}, {json.dumps(delta)});")
+            except Exception:
+                pass
+
+        elif t == "context_tokens":
+            # patch97: the authoritative context size from the loop's pre-call
+            # check (compute_context_tokens — same fn the UI uses). Mirror it to
+            # the label + status bar directly so display == trigger, always.
+            try:
+                _tok = int(d.get("current_tokens") or 0)
+                self.window.chat_panel.set_total_tokens(_tok)
+            except Exception:
+                pass
+            try:
+                import json as _j
+                js(f"if(window.setCompactionStatus) window.setCompactionStatus({_j.dumps(d)});")
+                self.window.chat_panel.set_compaction_status(d)
+            except Exception:
+                pass
+
+        elif t == "compaction_status":
+            try:
+                import json as _j
+                js(f"if(window.setCompactionStatus) window.setCompactionStatus({_j.dumps(d)});")
+            except Exception:
+                pass
+            try:
+                self.window.chat_panel.set_compaction_status(d)
+            except Exception:
+                pass
+
+        elif t == "agent_error":
+            error_msg = d.get("error", "Unknown error")
+            global_logs.append("System Log", f"[AGENT ERROR] {error_msg}")
+            if "Connection refused" in error_msg:
+                error_msg += ("<br><br><i>Tip: is the LLM server running? "
+                              "Settings → LLM Server → Start Server.</i>")
+            html = ('<div style="color:#f85149;margin-top:8px;'
+                    'border-left:2px solid #f85149;padding-left:8px">'
+                    '<b>Agent Error:</b><br>' + error_msg + '</div>')
+            js(f"appendSystem({json.dumps(html)});")
+
+
+# --- patch50: QWebChannel bridge object (the class patch41b forgot to add) ---
+from PySide6.QtCore import QObject as _QObject41b, Slot as _Slot41b
+
+
+from PySide6.QtCore import QThread as _QThread78, Signal as _Signal78
+
+
+class _IdleCompactionThread(_QThread78):
+    """Runs compact_messages off the GUI thread so the summarize HTTP call
+    never freezes the UI. Marshals all UI events back via queued signals."""
+    event_emitted = _Signal78(object)
+    replaced = _Signal78(object)
+    done = _Signal78(object)
+
+    def __init__(self, messages, model_config, options, session_id, parent=None,
+                 keep_recent_tokens=None):
+        super().__init__(parent)
+        self._messages = messages
+        self._mc = model_config
+        self._opts = options
+        self._sid = session_id
+        self._keep = keep_recent_tokens
+
+    def run(self):
+        from dev_center.core.ai_client import compact_messages
+        result = {"folded_count": 0}
+
+        def _emit(ev):
+            try:
+                if getattr(ev, "type", "") == "compaction_end":
+                    result.update(ev.data or {})
+                self.event_emitted.emit(ev)
+            except Exception:
+                pass
+
+        def _replaced(msgs):
+            self.replaced.emit(msgs)
+
+        try:
+            new_msgs = compact_messages(
+                self._messages, self._mc, self._opts, self._sid,
+                emit=_emit, on_messages_replaced=_replaced,
+                keep_recent_tokens=self._keep)
+            self.replaced.emit(new_msgs)
+        except Exception as _e:
+            result["error"] = str(_e)
+        self.done.emit(result)
+
+
+class _L2RollupThread(_QThread78):
+    """patch145: Level-2 selective roll-up off the GUI thread. Clones
+    _IdleCompactionThread's signal shape but summarizes already-built level-1
+    bodies and supersedes them (NOT compact_messages). Emits compaction_*
+    events so it renders in a normal bar."""
+    event_emitted = _Signal78(object)
+    done = _Signal78(object)
+
+    def __init__(self, event_ids, model_config, session_id, parent=None):
+        super().__init__(parent)
+        self._ids = list(event_ids or [])
+        self._mc = model_config
+        self._sid = session_id
+
+    def run(self):
+        from dev_center.core import session_store as _store
+        from dev_center.core.agent_types import AgentEvent
+
+        def _emit(ev):
+            try:
+                self.event_emitted.emit(ev)
+            except Exception:
+                pass
+
+        # patch146: delegate to the shared synchronous core. The thread owns ONLY
+        # the start/progress/end render events; the SQL+summarize+persist logic
+        # lives once in session_store.rollup_summaries (one ALGORITHM, two callers).
+        _emit(AgentEvent(type="compaction_start",
+                         data={"folded_count": len(self._ids), "level": 2}))
+
+        def _on_delta(piece):
+            _emit(AgentEvent(type="compaction_progress",
+                             data={"chars": len(piece), "delta": piece}))
+
+        result = _store.rollup_summaries(self._ids, self._mc, self._sid,
+                                         on_delta=_on_delta)
+        if not result.get("error"):
+            _emit(AgentEvent(type="compaction_end", data=dict(result)))
+        self.done.emit(result)
+
+
+class _CompactionBridge(_QObject41b):
+    """JS-callable bridge. Slots are invoked from the page's JS over the
+    QWebChannel. Delegates straight back to the controller so all real
+    logic stays in AgentSessionController (one place, testable)."""
+
+    def __init__(self, controller):
+        super().__init__()
+        self._c = controller
+
+    @_Slot41b(int, int, str)
+    def expand_folded_range(self, from_seq, to_seq, bar_id):
+        try:
+            self._c.expand_folded_range(from_seq, to_seq, bar_id)
+        except Exception as _e:
+            from dev_center.ui_qt.shared import global_logs
+            global_logs.append("System Log",
+                f"[CHAT] expand_folded_range bridge failed: {_e}")
+
+    @_Slot41b(bool)
+    def set_compaction_suspended(self, on):
+        try:
+            self._c.set_compaction_suspended(on)
+        except Exception:
+            pass
+
+    @_Slot41b(bool)
+    def set_skip_next_compaction(self, on):
+        try:
+            self._c.set_skip_next_compaction(on)
+        except Exception:
+            pass
+
+    @_Slot41b()
+    def compact_now(self):
+        try:
+            self._c.compact_now()
+        except Exception:
+            pass
+
+    @_Slot41b(str, str, int, int, str)
+    def export_compaction(self, bar_id, dest, from_seq, to_seq, summary):
+        try:
+            self._c.export_compaction(bar_id, dest, from_seq, to_seq, summary)
+        except Exception as _e:
+            from dev_center.ui_qt.shared import global_logs
+            global_logs.append("System Log",
+                f"[CHAT] export_compaction bridge failed: {_e}")
+
+    @_Slot41b(str)
+    def rollup_selected(self, ranges_json):
+        try:
+            self._c.rollup_selected(ranges_json)
+        except Exception as _e:
+            from dev_center.ui_qt.shared import global_logs
+            global_logs.append("System Log",
+                f"[CHAT] rollup_selected bridge failed: {_e}")
+
+
+

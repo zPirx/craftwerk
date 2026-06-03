@@ -1,0 +1,83 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dev-center"
+version = "0.0.1"
+description = "An AI-powered Architect Agent embedded directly in a PySide6 IDE."
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [{name = "Your Name"}]
+
+dependencies = [
+    "PySide6>=6.6.0",
+    "requests>=2.31.0",
+    "PyYAML>=6.0.1",
+    "pydantic>=2.7.0",
+    "psutil>=5.9.0"
+]
+
+[project.scripts]
+dev-center = "dev_center.main:main"
+
+# >>> dev-center patch 05: ruff config (start)
+# Added by patches/05_ruff_inventory.py. Report-only — no auto-fix, no
+# enforcement. To remove, run: python patches/05_ruff_inventory.py --revert
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = [
+    "patches",
+    "exports",
+    "dev_center_export.txt",
+    "*.bak_*",
+    "_pre09_snapshot.py",
+    "_pre10_snapshot.py",
+    "_pre11_snapshot.py",
+    "_pre13_snapshot.py",
+    "_pre13b_snapshot.py",
+]
+
+[tool.ruff.lint]
+# Curated for signal over noise. Add rules cautiously — every rule
+# added here generates work or noise.
+select = [
+    "F",      # pyflakes (unused imports, undefined names, redefs)
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "B",      # flake8-bugbear (real anti-patterns)
+    "SIM",    # flake8-simplify (clarity issues that often hide bugs)
+    "PIE",    # flake8-pie (small cleanups)
+    "UP",     # pyupgrade (informational, won't auto-apply)
+    "BLE",    # blind except (catches `except: pass` style)
+]
+ignore = [
+    "E501",   # line too long — codebase doesn't enforce
+    "E741",   # ambiguous variable name (`l`, `I`) — too noisy
+    "E722",   # bare except — covered better by BLE001
+    "B008",   # function call in default arg — used intentionally in this codebase
+    "UP015",  # unnecessary mode argument in open() — cosmetic
+    "SIM108", # ternary instead of if-else — sometimes harms readability
+    "SIM117", # nested with statements — sometimes intentional for clarity
+    # patch133: intentional patterns in this codebase — ignore to keep
+    # ruff signal meaningful (these three accounted for ~260/300).
+    "BLE001", # blind except — the deliberate anti-silence pattern
+    "SIM105", # suppressible exception — try/except: pass is intentional
+    "E402",   # import not at top — function-local imports are deliberate
+]
+
+[tool.ruff.lint.per-file-ignores]
+# (Previously had a loosened rule for the old components.py; removed
+#  in patch 12 because the file no longer exists — replaced by the
+#  components/ package.)
+# <<< dev-center patch 05: ruff config (end)
+
+[tool.pytest.ini_options]
+# Test suite added in patch 17 (project's first tests).
+testpaths = ["tests"]
+pythonpath = ["src"]
+# conftest.py adds src/ to sys.path and sets QT_QPA_PLATFORM=offscreen,
+# so tests run headless (no display needed — CI/SSH safe).
+addopts = "-v"

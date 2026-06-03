@@ -1,0 +1,265 @@
+# dev_center/core/compaction.py
+import json
+from typing import List, Tuple
+from dev_center.core.agent_types import (
+    AgentMessage, UserMessage, AssistantMessage, ToolResultMessage, CompactionMessage
+)
+
+def extract_file_ops(messages: list[AgentMessage]) -> tuple[list[str], list[str]]:
+    """Extract read and modified file paths from tool calls in a message list."""
+    read_files, modified_files = set(), set()
+    for msg in messages:
+        if isinstance(msg, AssistantMessage):
+            for tc in msg.tool_calls:
+                if tc.name in ("read_file", "search_file_content"):
+                    read_files.add(tc.args.get("path") or tc.args.get("directory", ""))
+                elif tc.name in ("write_file", "apply_patch", "replace_regex", "replace_text"):
+                    modified_files.add(tc.args.get("path", ""))
+
+    # Filter out empty strings
+    return list(filter(None, read_files)), list(filter(None, modified_files))
+
+def _heuristic_tokens(m: AgentMessage) -> int:
+    """Original len//4 fallback, kept verbatim so estimate_tokens can
+    degrade to it if the token counter is unavailable."""
+    if isinstance(m, UserMessage):
+        return len(str(m.content)) // 4
+    elif isinstance(m, AssistantMessage):
+        t = len(m.content or "") // 4
+        if m.thinking: t += len(m.thinking) // 4
+        for tc in m.tool_calls:
+            t += len(tc.name) + len(json.dumps(tc.args)) // 4
+        return t
+    elif isinstance(m, ToolResultMessage):
+        return len(m.content or "") // 4
+    elif isinstance(m, CompactionMessage):
+        return len(m.summary or "") // 4
+    return 50
+
+
+def estimate_tokens(m: AgentMessage) -> int:
+    """Token estimate for one message. Prefers an exact/calibrated count
+    from core.tokenizer; falls back to the len//4 heuristic if that module
+    can't be used. NEVER raises — compaction must not break on counting.
+
+    Note: this stays a pure per-message estimate so find_cut_point is
+    unchanged. Persisted exact per-turn counts (chat_turns.token_count)
+    are consumed by the 30b compaction layer, not here."""
+    try:
+        from dev_center.core.tokenizer import get_counter
+        return get_counter("qwen3").count_message(m)
+    except Exception:
+        return _heuristic_tokens(m)
+
+def _tool_call_ids(msg) -> set:
+    """tool_call ids an assistant message issued (empty for other roles)."""
+    out = set()
+    if isinstance(msg, AssistantMessage):
+        for tc in getattr(msg, "tool_calls", []) or []:
+            tid = getattr(tc, "id", None)
+            if tid:
+                out.add(tid)
+    return out
+
+
+def _tail_is_self_contained(messages: list, cut: int) -> bool:
+    """True iff every tool_result kept (index >= cut) has its issuing
+    assistant also kept. An orphan = a kept tool_result whose tool_call_id
+    is not issued by any kept assistant."""
+    kept_call_ids = set()
+    for m in messages[cut:]:
+        kept_call_ids |= _tool_call_ids(m)
+    for m in messages[cut:]:
+        if isinstance(m, ToolResultMessage):
+            tcid = getattr(m, "tool_call_id", "") or ""
+            if tcid and tcid not in kept_call_ids:
+                return False
+    return True
+
+
+def find_cut_point(messages: list[AgentMessage], keep_recent_tokens: int,
+                   keep_head_turns: int = 0) -> int:
+    """Index at which to cut; messages BEFORE it get summarized.
+
+    patch40: the cut must leave a SELF-CONTAINED tail — no kept
+    tool_result may reference a tool_call issued by a folded assistant.
+    We pick the token-budget point, snap forward to a UserMessage as
+    before, then move the boundary BACKWARD until the kept tail orphans
+    no tool_result (never splitting an assistant->tool_result group).
+
+    patch53: never cut into the first `keep_head_turns` turns — the chat's
+    opening stays raw and visible. The backward orphan-walk is bounded by
+    keep_head_turns (not 0), and a cut that would land at or below the head
+    region is clamped so the head is preserved. keep_head_turns counts spine
+    turns from index 0; a leading standing CompactionMessage (index 0 in the
+    in-memory [summary][raw] shape) is NOT counted toward the head, so the
+    head means the first raw turns, not a prior summary."""
+    # Resolve the head floor: skip a leading CompactionMessage when counting,
+    # so keep_head_turns refers to real opening turns.
+    head_floor = 0
+    if keep_head_turns and keep_head_turns > 0:
+        counted = 0
+        for idx, m in enumerate(messages):
+            if isinstance(m, CompactionMessage):
+                continue  # standing summary doesn't consume a head slot
+            counted += 1
+            head_floor = idx + 1
+            if counted >= keep_head_turns:
+                break
+
+    accumulated = 0
+    cut = 0
+    for i in range(len(messages) - 1, -1, -1):
+        accumulated += estimate_tokens(messages[i])
+        if accumulated > keep_recent_tokens:
+            # Original behaviour: snap forward to the next UserMessage.
+            cut = i
+            for j in range(i, len(messages)):
+                if isinstance(messages[j], UserMessage):
+                    cut = j
+                    break
+            else:
+                cut = i
+            break
+    else:
+        return 0
+
+    # patch40: pull the boundary back until the tail is self-contained.
+    # patch53: bounded by head_floor so the head region is never folded.
+    while cut > head_floor and not _tail_is_self_contained(messages, cut):
+        cut -= 1
+
+    # patch53: if the cut would fold into (or below) the head, clamp it to the
+    # head floor — nothing before the head is ever summarized.
+    if cut < head_floor:
+        cut = head_floor
+
+    return cut
+
+
+_SYS_TOKEN_CACHE = {}
+
+
+def system_skills_tokens(options=None, project_root=None):
+    """Token cost of the system prompt + injected skills catalog — the exact
+    string the model receives, measured via the real _build_system(). Cached
+    per (mode, project_root); recomputed only when those change. One disk read.
+    NEVER raises — returns 0 on any failure so the counter can't break."""
+    try:
+        mode = (options or {}).get("agent_mode", "agent")
+        key = (mode, str(project_root) if project_root else "")
+        if key in _SYS_TOKEN_CACHE:
+            return _SYS_TOKEN_CACHE[key]
+        from dev_center.core.ai_client import _build_system
+        s = _build_system(options or {"agent_mode": mode}, project_root)
+        toks = len(s) // 4
+        _SYS_TOKEN_CACHE[key] = toks
+        return toks
+    except Exception:
+        return 0
+
+
+def invalidate_system_skills_cache():
+    _SYS_TOKEN_CACHE.clear()
+
+
+def compute_context_tokens(messages, options=None, project_root=None,
+                           server_exact=None):
+    """THE single context-size number. If server_exact (the last
+    usage.prompt_tokens) is given, it wins — it is what the model actually
+    tokenized (system + skills + history + chat template). Otherwise estimate:
+    sum(estimate_tokens) over messages + system/skills cost. Never raises."""
+    try:
+        if server_exact is not None and int(server_exact) > 0:
+            return int(server_exact)
+    except Exception:
+        pass
+    try:
+        msg_toks = sum(estimate_tokens(m) for m in (messages or []))
+    except Exception:
+        msg_toks = 0
+    return msg_toks + system_skills_tokens(options, project_root)
+
+
+def serialize_conversation(messages: list[AgentMessage]) -> str:
+    """Flattens rich message history into a dense string for the summarizer LLM."""
+    lines = []
+    for m in messages:
+        if isinstance(m, UserMessage):
+            lines.append(f"[User]: {m.content}")
+        elif isinstance(m, AssistantMessage):
+            if m.thinking:
+                lines.append(f"[Assistant thinking]: {m.thinking[:100]}... (truncated)")
+            if m.content:
+                lines.append(f"[Assistant]: {m.content}")
+            if m.tool_calls:
+                calls = "; ".join(
+                    f"{tc.name}({', '.join(f'{k}={repr(v)}' for k, v in tc.args.items())})"
+                    for tc in m.tool_calls
+                )
+                lines.append(f"[Assistant tool calls]: {calls}")
+        elif isinstance(m, ToolResultMessage):
+            truncated = m.content[:2000]
+            lines.append(f"[Tool result]: {truncated}")
+        elif isinstance(m, CompactionMessage):
+            lines.append(f"[Earlier summary]: {m.summary}")
+    return "\n".join(lines)
+
+def summarize_with_llm(model_config, text: str, on_delta=None) -> str:
+    """Background LLM call to summarize the cut messages. When `on_delta` is
+    given, streams and fires on_delta(chunk) per token; otherwise synchronous."""
+    import requests, json as _json
+    url = f"http://{model_config['host']}:{model_config['port']}/v1/chat/completions"
+    prompt = (
+        "Summarize the following conversation history. "
+        "Focus strictly on: 1) The user's original goal 2) Decisions made "
+        "3) Current progress 4) Important context discovered.\n\n"
+        f"CONVERSATION:\n{text}"
+    )
+    if on_delta is None:
+        payload = {
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.3, "stream": False,
+        }
+        try:
+            r = requests.post(url, json=payload, timeout=120)
+            r.raise_for_status()
+            data = r.json()
+            return data["choices"][0]["message"]["content"]
+        except Exception as e:
+            return f"Error during summarization: {e}"
+
+    payload = {
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.3, "stream": True,
+    }
+    acc = []
+    try:
+        with requests.post(url, json=payload, stream=True, timeout=120) as r:
+            r.raise_for_status()
+            for line in r.iter_lines():
+                if not line:
+                    continue
+                decoded = line.decode("utf-8")
+                if not decoded.startswith("data: "):
+                    continue
+                data_str = decoded[6:]
+                if data_str == "[DONE]":
+                    break
+                try:
+                    chunk = _json.loads(data_str)
+                    delta = chunk["choices"][0].get("delta", {})
+                    piece = delta.get("content")
+                    if piece:
+                        acc.append(piece)
+                        try:
+                            on_delta(piece)
+                        except Exception:
+                            pass
+                except Exception:
+                    pass
+        return "".join(acc)
+    except Exception as e:
+        return "".join(acc) or f"Error during summarization: {e}"
+
+

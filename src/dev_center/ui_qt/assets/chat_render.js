@@ -1,0 +1,1212 @@
+/* chat_render.js — Dev-Center chat render layer (patch 116).
+ *
+ * Extracted from index.html's inline <script> (Slice 0 of the render-layer
+ * cleanup). Concerns moved here: assistant/user/think/tool/batch/compaction
+ * rendering, the fold-expand redirect, header instrumentation, transcript
+ * builders, the two click routers (compaction bar + hover-menu/code-block).
+ *
+ * STAYS in index.html: the QWebChannel bridge (_bridgeCall/initChannel) and
+ * the scroll/autofollow subsystem (forceScrollBottom et al.) — self-contained,
+ * stable, not the churn source. This module CALLS window.forceScrollBottom and
+ * window._bridgeCall; it does not own them.
+ *
+ * KEY STRUCTURAL CHANGES vs the inline version (all behavior-preserving):
+ *  - Fold/render state is MODULE-CLOSURE-LOCAL (see `S` below), not window.*.
+ *    The window.* FUNCTIONS Python calls are unchanged, so the Python side
+ *    (agent_controller.py, chat.py) needs no edits.
+ *  - ONE _foldHost() rule decides where every new top-level container goes.
+ *  - .fold-controls / .folded-area are built with the correct single scroll
+ *    parent (.compaction-body) from creation — structural sticky fix.
+ *  - renderEvent(type, data) is the single documented dispatch seam; the
+ *    legacy window.* hooks delegate through it. (Self-check/trace next session.)
+ */
+(function () {
+  "use strict";
+
+  /* patch118: resident subsystems (libs/bridge/scroll) */
+
+  // ── lib availability detection (markdown/highlight gate) ─────────────────
+  window._hasMarked = (typeof marked !== 'undefined' && marked.parse);
+  window._hasHljs   = (typeof hljs   !== 'undefined' && hljs.highlightElement);
+  if (!window._hasMarked || !window._hasHljs) {
+    var _warn = document.createElement('div');
+    _warn.className = 'lib-warning';
+    _warn.innerHTML = '\u26a0 Chat libraries not bundled locally. Markdown rendering disabled.';
+    var _chatEl = document.getElementById('chat');
+    if (_chatEl) _chatEl.appendChild(_warn);
+  }
+
+  // ── scroll / autofollow subsystem ────────────────────────────────────────
+  var BOTTOM_THRESHOLD = 50;
+  window._autoFollowEnabled = true;
+  window._followBottom = true;
+  var _lastScrollY = window.scrollY || window.pageYOffset || 0;
+
+  var _scrollAnchor = document.createElement('div');
+  _scrollAnchor.id = "chat-bottom-anchor";
+  _scrollAnchor.style.height = "1px";
+  document.body.appendChild(_scrollAnchor);
+
+  function _isAtBottom() {
+    var scrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+    var clientH = window.innerHeight || document.documentElement.clientHeight;
+    var scrollH = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+    return (scrollH - (scrollY + clientH)) <= BOTTOM_THRESHOLD;
+  }
+  function _scrollToBottom() {
+    if (!window._autoFollowEnabled || !window._followBottom) return;
+    requestAnimationFrame(function () { _scrollAnchor.scrollIntoView(false); });
+  }
+  var _chatForObserver = document.getElementById('chat');
+  if (_chatForObserver) {
+    var _observer = new MutationObserver(function () {
+      if (window._autoFollowEnabled && window._followBottom) _scrollToBottom();
+    });
+    _observer.observe(_chatForObserver, { childList: true, subtree: true, characterData: true });
+  }
+  window.addEventListener('scroll', function () {
+    var currentScrollY = window.scrollY || window.pageYOffset || 0;
+    var delta = currentScrollY - _lastScrollY;
+    _lastScrollY = currentScrollY;
+    var atBottom = _isAtBottom();
+    if (atBottom) window._followBottom = true;
+    else if (delta < 0 && !atBottom) window._followBottom = false;
+  }, { passive: true });
+  window.forceScrollBottom = function () {
+    window._followBottom = true;
+    _scrollToBottom();
+  };
+  window.setAutoExpand = function (v) { window._autoFollowEnabled = !!v; };
+
+  // ── QWebChannel bridge (ready-gated, queued — anti-silence) ──────────────
+  window._channelReady = false;
+  window._channelQueue = [];
+  window._bridge = null;
+  window._bridgeCall = function (method, args) {
+    if (window._channelReady && window._bridge) {
+      console.log('[bridge] CALL ' + method + ' (ready)');
+      try { window._bridge[method].apply(window._bridge, args || []); }
+      catch (e) { console.error('bridge call failed', method, e); }
+    } else {
+      console.warn('[bridge] QUEUED ' + method + ' (not ready yet)');
+      window._channelQueue.push([method, args || []]);
+    }
+  };
+  (function initChannel() {
+    function bind(channel) {
+      window._bridge = channel.objects.devcenter;
+      window._channelReady = true;
+      var q = window._channelQueue; window._channelQueue = [];
+      console.log('[bridge] BOUND; draining ' + q.length + ' queued call(s); '
+        + 'devcenter=' + (window._bridge ? 'present' : 'MISSING'));
+      q.forEach(function (c) { window._bridgeCall(c[0], c[1]); });
+    }
+    try {
+      if (typeof QWebChannel === 'undefined' || typeof qt === 'undefined' || !qt.webChannelTransport) {
+        if (!window._chanWaitLogged) {
+          console.warn('[bridge] waiting for transport ('
+            + 'QWebChannel=' + (typeof QWebChannel) + ', '
+            + 'qt=' + (typeof qt) + ', '
+            + 'transport=' + (typeof qt !== 'undefined' && qt.webChannelTransport ? 'yes' : 'no') + ')');
+          window._chanWaitLogged = true;
+        }
+        return setTimeout(initChannel, 50);
+      }
+      console.log('[bridge] transport present; constructing QWebChannel');
+      new QWebChannel(qt.webChannelTransport, bind);
+    } catch (e) {
+      console.error('QWebChannel init error', e);
+      setTimeout(initChannel, 100);
+    }
+  })();
+
+
+  // ── module-closure render state (was scattered window.* globals) ─────────
+  const S = {
+    assistantDiv: null,
+    content: "",
+    thinkDiv: null,
+    thinkBody: null,
+    batchDiv: null,
+    compactionDiv: null,
+    foldTarget: null,
+    foldRedirect: false,
+    pendingAssistantId: null,
+    lastThinkTokens: undefined,
+    outPrev: true,
+  };
+  const toolData = {};
+  const _instr = {}; // id -> { t0, iv, tokSpan, timeSpan, spin }
+
+  // ── patch119: render trace + self-check state ───────────────────────────
+  // Permanent, default-OFF. window._setRenderTrace(true) turns it on; the
+  // single renderEvent dispatch point (below) logs each event + data shape.
+  let _renderTrace = false;
+  function _setRenderTrace(on) { _renderTrace = !!on; }
+  function _shape(d) {
+    if (d == null) return String(d);
+    if (typeof d !== 'object') return typeof d + ':' + String(d).slice(0, 40);
+    try { return '{' + Object.keys(d).join(',') + '}'; } catch (e) { return '[obj]'; }
+  }
+
+  // window._renderSelfCheck() — assert render invariants. Returns an array of
+  // violation strings (empty == clean) and logs each via console.error so it
+  // reaches the System Log through ChatPage.javaScriptConsoleMessage. This is
+  // the §5.1 test oracle: DOM paint is otherwise unobservable to pytest.
+  function _renderSelfCheck(phase) {
+    const V = [];
+    try {
+      // (1) foldRedirect set but no target — appends would leak / be dropped.
+      if (S.foldRedirect && !S.foldTarget) {
+        V.push('foldRedirect set with no foldTarget');
+      }
+      // (5) foldTarget detached from the live DOM.
+      if (S.foldTarget && !document.body.contains(S.foldTarget)) {
+        V.push('foldTarget detached from document');
+      }
+      // (3) compactionDiv non-null outside an active fold (post-turn phase).
+      if (phase === 'post-turn' && S.compactionDiv) {
+        V.push('compactionDiv non-null after turn end');
+      }
+      // (2) a .tool leaked as a direct child of #chat WHILE folding (it should
+      //     have been routed into the fold area by _foldHost).
+      if (S.foldRedirect) {
+        const chat = document.getElementById('chat');
+        if (chat) {
+          for (const ch of chat.children) {
+            if (ch.classList && ch.classList.contains('tool')) {
+              V.push('.tool leaked into #chat during fold'); break;
+            }
+          }
+        }
+      }
+      // (4) every rendered .tool[id] has a toolData record.
+      document.querySelectorAll('.tool[id]').forEach(function (el) {
+        if (!Object.prototype.hasOwnProperty.call(toolData, el.id)) {
+          V.push('tool container without toolData: ' + el.id);
+        }
+      });
+      // (6) §6-paired: a STILL-STREAMING bar must not have an active
+      //     fold-expand button (folded turns don't exist until endCompaction).
+      if (S.compactionDiv) {
+        const b = S.compactionDiv.querySelector('.act-show-folded');
+        if (b && b.getAttribute('data-shown') === '1') {
+          V.push('streaming bar has an active fold-expand button');
+        }
+      }
+      // (7) patch148: a level>=2 bar must NOT carry an .l2-pick checkbox -- a
+      //     roll-up cannot be rolled up into itself (only level-1 is rollable).
+      document.querySelectorAll('.compaction[data-level]').forEach(function (bar) {
+        const lv = parseInt(bar.getAttribute('data-level'), 10);
+        if (lv >= 2 && bar.querySelector('.l2-pick')) {
+          V.push('level-' + lv + ' bar carries an l2-pick checkbox');
+        }
+      });
+    } catch (e) {
+      V.push('selfcheck threw: ' + e);
+    }
+    if (V.length) {
+      console.error('[render-selfcheck' + (phase ? ':' + phase : '')
+        + '] ' + V.length + ' violation(s): ' + V.join(' | '));
+    } else if (_renderTrace) {
+      console.log('[render-selfcheck' + (phase ? ':' + phase : '') + '] clean');
+    }
+    return V;
+  }
+
+  // Some code paths (the live click guard) historically read
+  // window.currentCompactionDiv. Expose a read-only mirror so that guard and
+  // any external reader keep working without owning the state.
+  function _syncMirror() {
+    window.currentCompactionDiv = S.compactionDiv;
+  }
+
+  // ── lib availability (read from window; index.html sets these) ───────────
+  function hasMarked() { return !!window._hasMarked; }
+  function hasHljs() { return !!window._hasHljs; }
+
+  // ── helpers ──────────────────────────────────────────────────────────────
+  function escapeHtml(unsafe) {
+    return String(unsafe)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function _msgTools() {
+    return '<span class="msg-tools"><span class="dots">\u22ef</span>' +
+      '<span class="msg-menu">' +
+        '<div class="item act-hide">Hide from context</div>' +
+        '<div class="item danger act-drop">Delete</div>' +
+      '</span></span>';
+  }
+  function _stampId(el, id) {
+    if (el && id) el.setAttribute('data-turn-id', id);
+    return el;
+  }
+
+  // patch145: Level-2 selective roll-up. Checkbox per level-1 bar; a floating
+  // control appears when >=2 are checked; click -> bridge rollup_selected.
+  function _ensureL2Pick(bar) {
+    if (!bar || bar.querySelector('.l2-pick')) return;
+    const hdr = bar.querySelector('.compaction-header');
+    if (!hdr) return;
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.className = 'l2-pick';
+    box.title = 'select for level-2 roll-up';
+    box.style.cssText = 'margin-right:6px;cursor:pointer;';
+    box.addEventListener('click', function (e) { e.stopPropagation(); });
+    box.addEventListener('change', _updateL2Control);
+    hdr.insertBefore(box, hdr.firstChild);
+  }
+  function _checkedL1Bars() {
+    return Array.prototype.slice.call(
+      document.querySelectorAll('.compaction[data-level="1"] .l2-pick:checked'))
+      .map(function (b) { return b.closest('.compaction'); })
+      .filter(Boolean);
+  }
+  function _updateL2Control() {
+    const bars = _checkedL1Bars();
+    let ctrl = document.getElementById('l2-rollup-ctrl');
+    if (bars.length < 2) { if (ctrl) ctrl.remove(); return; }
+    if (!ctrl) {
+      ctrl = document.createElement('div');
+      ctrl.id = 'l2-rollup-ctrl';
+      ctrl.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:9999;'
+        + 'background:#1f6feb;color:#fff;padding:8px 14px;border-radius:6px;'
+        + 'cursor:pointer;font-size:12px;font-weight:bold;'
+        + 'box-shadow:0 2px 8px rgba(0,0,0,.4);';
+      ctrl.addEventListener('click', _doL2Rollup);
+      document.body.appendChild(ctrl);
+    }
+    ctrl.textContent = 'compact ' + bars.length + ' selected summaries';
+  }
+  function _doL2Rollup() {
+    const bars = _checkedL1Bars();
+    if (bars.length < 2) return;
+    const pairs = bars.map(function (bar) {
+      const f = bar.getAttribute('data-from');
+      const t = bar.getAttribute('data-to');
+      return [f === '' ? null : parseInt(f, 10),
+              t === '' ? null : parseInt(t, 10)];
+    }).filter(function (p) { return p[0] != null && p[1] != null; });
+    if (pairs.length < 2) return;
+    const ctrl = document.getElementById('l2-rollup-ctrl');
+    if (ctrl) ctrl.textContent = 'rolling up' + decodeURIComponent('%E2%80%A6');
+    if (window._bridgeCall)
+      window._bridgeCall('rollup_selected', [JSON.stringify(pairs)]);
+    document.querySelectorAll('.l2-pick:checked').forEach(function (b) {
+      b.checked = false;
+    });
+    if (ctrl) ctrl.remove();
+  }
+
+  // THE single "where does a new top-level container go right now" rule.
+  // During a fold expand it is the bar's fold area; otherwise #chat. All three
+  // append paths (appendHtml, startTool, startBatch) obey this — the unified
+  // version of patch 98's down payment.
+  function _foldHost() {
+    if (S.foldRedirect && S.foldTarget) return S.foldTarget;
+    return document.getElementById('chat');
+  }
+
+  function appendHtml(html) {
+    if (S.foldRedirect && !S.foldTarget) {
+      console.error('[expand] foldRedirect set but no target -- '
+        + 'dropping append to avoid leaking into main chat');
+      return null;
+    }
+    const target = _foldHost();
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    target.appendChild(div);
+    return div.firstElementChild;
+  }
+
+  // ── config (mirrored on window so chat.py's setInstrConfig still works) ───
+  window.devcenterConfig = window.devcenterConfig || {
+    timer_thinking: true, timer_tools: true, timer_compaction: true,
+    tokens_thinking: true, tokens_compaction: true,
+    exp_tools: true, exp_summaries: true, exp_thinking: true,
+    auto_collapse: false,
+  };
+  function cfg() { return window.devcenterConfig || {}; }
+
+  // ── header instrumentation (timer + token counter) ───────────────────────
+  function _estTokens(text) {
+    return Math.max(0, Math.round((text || "").length / 4));
+  }
+  function instrStart(id, headerEl, opts) {
+    if (!headerEl || _instr[id]) return;
+    opts = opts || {};
+    const wrap = document.createElement('span');
+    wrap.className = 'instr';
+    wrap.style.cssText = 'margin-left:8px;font-size:10px;color:#6e7681;font-weight:normal;';
+    let html = '';
+    if (opts.tokens) html += '<span class="instr-tok">0 tok</span> ';
+    if (opts.timer) html += '<span class="instr-spin">\u25f4</span>'
+                          + '<span class="instr-time">0s</span>';
+    wrap.innerHTML = html;
+    headerEl.appendChild(wrap);
+    const rec = {
+      t0: Date.now(), iv: null,
+      timeSpan: wrap.querySelector('.instr-time'),
+      spin: wrap.querySelector('.instr-spin'),
+      tokSpan: wrap.querySelector('.instr-tok'),
+    };
+    if (opts.timer && rec.timeSpan) {
+      const frames = ['\u25f4', '\u25f7', '\u25f6', '\u25f5'];
+      let f = 0;
+      rec.iv = setInterval(() => {
+        const s = Math.floor((Date.now() - rec.t0) / 1000);
+        rec.timeSpan.textContent = s + 's';
+        if (rec.spin) rec.spin.textContent = frames[(f++) % 4];
+      }, 250);
+    }
+    _instr[id] = rec;
+  }
+  function instrTokens(id, text) {
+    const rec = _instr[id];
+    if (rec && rec.tokSpan) rec.tokSpan.textContent = _estTokens(text) + ' tok';
+  }
+  function instrStop(id, finalTokens) {
+    const rec = _instr[id];
+    if (!rec) return;
+    if (rec.iv) clearInterval(rec.iv);
+    if (rec.spin) rec.spin.textContent = '\u2713';
+    if (rec.tokSpan && finalTokens !== null && finalTokens !== undefined) {
+      rec.tokSpan.textContent = finalTokens + ' tok';
+    }
+    delete _instr[id];
+  }
+
+  // ── markdown / summary rendering ──────────────────────────────────────────
+  function setOutputPreview(v) { S.outPrev = !!v; }
+
+  function rerenderMarkdown(on) {
+    S.outPrev = !!on;
+    try { rerenderSummaries(on); } catch (e) {}
+    document.querySelectorAll('.msg-assistant[data-md]').forEach(el => {
+      const src = el.getAttribute('data-md') || '';
+      const sid = el.getAttribute('data-turn-id');
+      let md = src;
+      if (((md.match(/```/g) || []).length) % 2 !== 0) md += '\n```';
+      if (on && hasMarked()) {
+        try { el.innerHTML = marked.parse(md); }
+        catch (e) { el.innerHTML = '<pre><code>' + escapeHtml(src) + '</code></pre>'; }
+      } else {
+        el.innerHTML = '<pre><code>' + escapeHtml(src) + '</code></pre>';
+      }
+      el.querySelectorAll('pre').forEach(pre => {
+        if (!pre.querySelector('.code-header')) {
+          pre.innerHTML = '<div class="code-header">'
+            + '<button class="collapse-btn">\u25bc Collapse</button>'
+            + '<button class="copy-btn">\ud83d\udccb Copy</button></div>' + pre.innerHTML;
+        }
+        const code = pre.querySelector('code');
+        if (code && !code.classList.contains('hljs') && hasHljs()) {
+          try { hljs.highlightElement(code); } catch (e) {}
+        }
+      });
+      if (!el.querySelector('.msg-tools')) el.insertAdjacentHTML('afterbegin', _msgTools());
+      if (sid) el.setAttribute('data-turn-id', sid);
+      el.setAttribute('data-md', src);
+    });
+  }
+
+  function renderSummaryNode(bar) {
+    if (!bar) return;
+    const summ = bar.querySelector('.summary');
+    if (!summ) return;
+    const src = bar.getAttribute('data-summary-md');
+    if (src == null) return;
+    const body = src.trim();
+    if (S.outPrev && hasMarked()) {
+      try { summ.innerHTML = marked.parse(body); }
+      catch (e) { summ.textContent = body; }
+    } else {
+      summ.textContent = body;
+    }
+  }
+  function rerenderSummaries(on) {
+    S.outPrev = !!on;
+    document.querySelectorAll('.compaction').forEach(function (bar) {
+      if (bar.getAttribute('data-summary-md') != null) renderSummaryNode(bar);
+    });
+  }
+
+  // ── user / assistant / thinking ───────────────────────────────────────────
+  function appendUser(text, id) {
+    const el = appendHtml('<div class="msg msg-user">' + _msgTools() +
+      'User: ' + escapeHtml(text) + '</div>');
+    _stampId(el, id);
+    if (window.forceScrollBottom) window.forceScrollBottom();
+  }
+
+  function _newThinkDiv() {
+    const c = cfg();
+    const open = (c.exp_thinking !== false);
+    const cls = 'think empty' + (open ? '' : ' collapsed');
+    const lbl = open ? '\u25bc thinking' : '\u25b6 thinking';
+    return appendHtml(
+      '<div class="' + cls + '">' +
+        '<div class="think-header"><span class="think-label">' + lbl + '</span></div>' +
+        '<div class="think-body"></div>' +
+      '</div>'
+    );
+  }
+
+  function startAssistant() {
+    S.thinkDiv = _newThinkDiv();
+    S.thinkBody = S.thinkDiv.querySelector('.think-body');
+    S.thinkDiv.id = S.thinkDiv.id ||
+      ('think-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7));
+    const c = cfg();
+    const hdr = S.thinkDiv.querySelector('.think-header');
+    if (hdr && (c.timer_thinking || c.tokens_thinking)) {
+      instrStart(S.thinkDiv.id, hdr,
+        { timer: !!c.timer_thinking, tokens: !!c.tokens_thinking });
+    }
+    S.assistantDiv = appendHtml('<div class="msg msg-assistant">' + _msgTools() + '</div>');
+    if (S.pendingAssistantId) {
+      _stampId(S.assistantDiv, S.pendingAssistantId);
+      S.pendingAssistantId = null;
+    }
+    S.content = "";
+  }
+
+  function appendChunk(text) {
+    if (!S.assistantDiv) startAssistant();
+    S.content += text;
+    renderContent();
+  }
+
+  function renderContent() {
+    if (!S.assistantDiv) return;
+    const savedId = S.assistantDiv.getAttribute('data-turn-id');
+    S.assistantDiv.setAttribute('data-md', S.content);
+
+    let md = S.content;
+    if (((md.match(/```/g) || []).length) % 2 !== 0) md += '\n```';
+
+    if (S.outPrev && hasMarked()) {
+      try { S.assistantDiv.innerHTML = marked.parse(md); }
+      catch (e) {
+        S.assistantDiv.innerHTML = '<pre><code>' + escapeHtml(S.content) + '</code></pre>';
+      }
+    } else {
+      S.assistantDiv.innerHTML = '<pre><code>' + escapeHtml(S.content) + '</code></pre>';
+    }
+
+    S.assistantDiv.querySelectorAll('pre').forEach(pre => {
+      if (!pre.querySelector('.code-header')) {
+        pre.innerHTML =
+          '<div class="code-header">' +
+          '<button class="collapse-btn">\u25bc Collapse</button>' +
+          '<button class="copy-btn">\ud83d\udccb Copy</button>' +
+          '</div>' + pre.innerHTML;
+      }
+      const code = pre.querySelector('code');
+      if (code && !code.classList.contains('hljs') && hasHljs()) {
+        try { hljs.highlightElement(code); } catch (e) {}
+      }
+    });
+    if (!S.assistantDiv.querySelector('.msg-tools')) {
+      S.assistantDiv.insertAdjacentHTML('afterbegin', _msgTools());
+    }
+    if (savedId) S.assistantDiv.setAttribute('data-turn-id', savedId);
+  }
+
+  function appendThinkChunk(text) {
+    if (!S.thinkDiv) {
+      S.thinkDiv = _newThinkDiv();
+      S.thinkBody = S.thinkDiv.querySelector('.think-body');
+    }
+    if (S.thinkDiv.classList.contains('empty')) S.thinkDiv.classList.remove('empty');
+    S.thinkBody.innerText += text;
+    if (S.thinkDiv && S.thinkDiv.id) instrTokens(S.thinkDiv.id, S.thinkBody.innerText);
+  }
+
+  function stampLastAssistant(id) {
+    if (!id) return;
+    const bubbles = document.querySelectorAll('.msg-assistant:not([data-turn-id])');
+    if (bubbles.length) bubbles[bubbles.length - 1].setAttribute('data-turn-id', id);
+  }
+
+  function finishThinking() {
+    if (S.thinkDiv) {
+      if (!S.thinkBody || !S.thinkBody.innerText.trim()) {
+        S.thinkDiv.classList.add('empty');
+      } else {
+        const c = cfg();
+        const keepOpen = c.auto_collapse ? false : (c.exp_thinking !== false);
+        const hdr = S.thinkDiv.querySelector('.think-label');
+        if (keepOpen) {
+          S.thinkDiv.classList.remove('collapsed');
+          if (hdr) hdr.innerText = '\u25bc thinking';
+        } else {
+          S.thinkDiv.classList.add('collapsed');
+          if (hdr) hdr.innerText = '\u25b6 thinking';
+        }
+      }
+    }
+    if (S.thinkDiv && S.thinkDiv.id) {
+      instrStop(S.thinkDiv.id,
+        (S.lastThinkTokens !== undefined ? S.lastThinkTokens : null));
+      S.lastThinkTokens = undefined;
+    }
+    S.thinkDiv = null;
+    S.thinkBody = null;
+    try { _renderSelfCheck('post-turn'); } catch (e) {}
+  }
+
+  // ── tools / batches ────────────────────────────────────────────────────────
+  function summarizeArgs(args) {
+    if (!args || typeof args !== 'object') return '...';
+    const keys = Object.keys(args);
+    if (keys.length === 0) return '';
+    const priority = ['path', 'query', 'command', 'name', 'pattern', 'directory'];
+    for (const k of priority) {
+      if (k in args) {
+        const v = String(args[k]);
+        return k + '=' + (v.length > 60 ? v.slice(0, 57) + '...' : v);
+      }
+    }
+    return '...';
+  }
+
+  function startBatch(count, names) {
+    const html = '<div class="batch-container collapsed" style="border-left: 3px solid #d29922; margin: 10px 0; background: rgba(210, 153, 34, 0.05); border-radius: 4px;">' +
+      '<div class="batch-header" style="cursor: pointer; color: #d29922; font-size: 11px; font-weight: bold; padding: 5px 10px; user-select: none;">\u25b6 PARALLEL BATCH (' + count + ' tools)</div>' +
+      '<div class="batch-tools" style="padding-left: 10px; display: none;"></div></div>';
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    const host = _foldHost();
+    host.appendChild(div.firstElementChild);
+
+    const newBatch = host.lastElementChild;
+    S.batchDiv = newBatch.querySelector('.batch-tools');
+
+    const tools = Array.from(host.querySelectorAll(':scope > .tool')).slice(-count);
+    tools.forEach(t => S.batchDiv.appendChild(t));
+  }
+
+  function endBatch(count) { S.batchDiv = null; }
+
+  // patch193: skill container. A skill span groups every tool row emitted
+  // between startSkill and endSkill. While S.skillDiv is set, _foldHost
+  // (via the body element) is where new tool containers land — see the
+  // skill-body push below. endSkill clears the active span.
+  function startSkill(name, writeAuth) {
+    const collapsed = cfg().exp_tools ? '' : ' collapsed';
+    const ro = (writeAuth && writeAuth !== 'read');
+    const badge = ro
+      ? '<span class="skill-auth skill-auth-write">write_authority=' + escapeHtml(writeAuth) + '</span>'
+      : '<span class="skill-auth skill-auth-read">read-only</span>';
+    const html = '<div class="skill' + collapsed + (ro ? ' skill-auth-write-box' : '') + '">' +
+      '<div class="skill-header">' +
+      '<span class="skill-name">\ud83e\udde9 skill: ' + escapeHtml(name) + '</span>' +
+      badge +
+      '<span class="skill-status">active\u2026</span>' +
+      '</div>' +
+      '<div class="skill-body"></div></div>';
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    const node = div.firstElementChild;
+    _foldHost().appendChild(node);
+    S.skillDiv = node;
+    S.skillBody = node.querySelector('.skill-body');
+    const hdr = node.querySelector('.skill-header');
+    if (hdr) hdr.addEventListener('click', () => node.classList.toggle('collapsed'));
+  }
+
+  function endSkill() {
+    if (S.skillDiv) {
+      const st = S.skillDiv.querySelector('.skill-status');
+      if (st) st.textContent = 'done';
+      S.skillDiv.classList.add('skill-done');
+    }
+    S.skillDiv = null;
+    S.skillBody = null;
+  }
+
+  function startTool(id, name, args) {
+    if (document.getElementById(id)) return;
+    toolData[id] = { name: name, args: args };
+    const argSummary = summarizeArgs(args);
+    const tc = cfg().exp_tools ? '' : ' collapsed';
+    const html = '<div class="tool' + tc + '" id="' + id + '">' +
+      '<div class="tool-header">' +
+      '<span class="tool-name">\u2699\ufe0f ' + escapeHtml(name) + '(' + escapeHtml(argSummary) + ')</span>' +
+      '<span class="tool-status">running\u2026</span>' +
+      '</div>' +
+      '<div class="tool-body">' +
+      '<div class="label">arguments</div>' +
+      '<pre><code>' + escapeHtml(JSON.stringify(args || {}, null, 2)) + '</code></pre>' +
+      '<div class="label">output</div>' +
+      '<pre><code class="tool-output">\u2026</code></pre>' +
+      '</div></div>';
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    if (S.batchDiv) {
+      S.batchDiv.appendChild(div.firstElementChild);
+    } else if (S.skillBody) {
+      S.skillBody.appendChild(div.firstElementChild);
+    } else {
+      _foldHost().appendChild(div.firstElementChild);
+    }
+    const c = cfg();
+    if (c.timer_tools) {
+      const el = document.getElementById(id);
+      const hdr = el && el.querySelector('.tool-header');
+      if (hdr) instrStart(id, hdr, { timer: true, tokens: false });
+    }
+  }
+
+  function updateToolArgs(id, raw_args) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const pre = el.querySelector('.tool-body pre code');
+    if (pre) pre.textContent = raw_args;
+    try {
+      const args = JSON.parse(raw_args);
+      const summary = summarizeArgs(args);
+      const originalName = toolData[id] ? toolData[id].name : 'tool';
+      const nameEl = el.querySelector('.tool-name');
+      if (nameEl) nameEl.textContent = '\u2699\ufe0f ' + originalName + '(' + summary + ')';
+    } catch (e) { /* partial JSON */ }
+  }
+
+  function _ensureEvictedStyle() {
+    if (document.getElementById('evicted-style')) return;
+    var s = document.createElement('style');
+    s.id = 'evicted-style';
+    s.textContent = '.tool.tool-evicted{opacity:0.5;filter:grayscale(1);}'
+      + '.tool.tool-evicted .tool-output{font-style:italic;color:#6e7681;}';
+    document.head.appendChild(s);
+  }
+  function endTool(id, is_err, out) {
+    _ensureEvictedStyle();
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.add(is_err ? 'tool-err-border' : 'tool-ok-border');
+    const status = el.querySelector('.tool-status');
+    if (status) {
+      status.textContent = is_err ? 'failed' : 'done';
+      status.classList.add(is_err ? 'err' : 'ok');
+    }
+    const outNode = el.querySelector('.tool-output');
+    if (outNode) {
+      outNode.textContent = (out === null || out === undefined || out === '')
+        ? '(no output)' : String(out);
+      if (hasHljs()) { try { hljs.highlightElement(outNode); } catch (e) {} }
+    }
+    // patch174: grey the container when bytes were superseded/evicted.
+    var _o = (out === null || out === undefined) ? '' : String(out);
+    if (_o.indexOf('[superseded') === 0 || _o.indexOf('[evicted') === 0) {
+      el.classList.add('tool-evicted');
+    } else {
+      el.classList.remove('tool-evicted');
+    }
+    if (toolData[id]) { toolData[id].output = out; toolData[id].is_error = is_err; }
+    instrStop(id, null);
+    if (cfg().auto_collapse) {
+      el.classList.add('collapsed');
+      const h = el.querySelector('.tool-header');
+      if (h && h.scrollIntoView) h.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function appendSystem(html) { appendHtml(html); }
+
+  function setCompactionStatus(info) { window._compactionStatus = info || {}; }
+
+  function jumpToLastCompaction() {
+    const bars = document.querySelectorAll('.compaction');
+    if (!bars.length) return false;
+    bars[bars.length - 1].scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return true;
+  }
+
+  // ── compaction bar ──────────────────────────────────────────────────────────
+  function startCompaction(foldedCount) {
+    const c = cfg();
+    const cls = 'compaction collapsed';
+    const id = 'cmp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+    const html = '<div class="' + cls + '" id="' + id + '">' +
+      '<div class="compaction-header"><span class="clabel">' +
+        '\u27d0 Compacting ' + foldedCount + ' turns\u2026</span></div>' +
+      '<div class="compaction-body">' +
+        '<div class="summary"><i>summarizing\u2026</i></div>' +
+        '<div class="folded"></div>' +
+      '</div></div>';
+    S.compactionDiv = appendHtml(html);
+    _syncMirror();
+    try {
+      const hdr = S.compactionDiv.querySelector('.compaction-header');
+      if (hdr && c.timer_compaction !== false) {
+        instrStart(id, hdr, { timer: true, tokens: c.tokens_compaction !== false });
+      }
+    } catch (e) {}
+    if (window.forceScrollBottom) window.forceScrollBottom();
+  }
+
+  function compactionProgress(chars, delta) {
+    if (!S.compactionDiv || !S.compactionDiv.id) return;
+    const rec = _instr[S.compactionDiv.id];
+    if (rec && rec.tokSpan) {
+      rec.tokSpan.textContent = Math.max(0, Math.round(chars / 4)) + ' tok';
+    }
+    const summ = S.compactionDiv.querySelector('.summary');
+    if (!summ) return;
+    if (delta) {
+      const prev = S.compactionDiv.getAttribute('data-summary-md') || '';
+      const acc = prev + delta;
+      S.compactionDiv.setAttribute('data-summary-md', acc);
+      summ.textContent = acc;
+    } else if (summ.querySelector('i')) {
+      summ.textContent = '\u2026';
+    }
+  }
+
+  // Build the fold area + sticky controls with the CORRECT single scroll
+  // parent from creation. .folded-area scrolls inside .compaction-body;
+  // .fold-controls is a DIRECT child of .compaction-body (the one scroll
+  // container) so position:sticky;bottom:0 binds to it. Structural fix for
+  // the 89-92 nested-scroll churn — built right once, not re-patched in CSS.
+  function _ensureFoldScaffold(div, foldedCount) {
+    const cbody = div.querySelector('.compaction-body');
+    if (!cbody) return;
+    let folded = div.querySelector('.folded');
+    if (!folded) {
+      folded = document.createElement('div');
+      folded.className = 'folded';
+      cbody.appendChild(folded);
+    }
+    if (!folded.querySelector('.folded-area')) {
+      folded.innerHTML = '<div class="folded-area"></div>';
+    }
+    if (!cbody.querySelector('.fold-controls')) {
+      const n = foldedCount || 0;
+      const ctrls = document.createElement('div');
+      ctrls.className = 'fold-controls';
+      ctrls.innerHTML =
+        '<button class="cbtn act-show-folded">show ' + n + ' original turns</button>' +
+        '<button class="cbtn act-export-disk">export \u2192 disk</button>' +
+        '<button class="cbtn act-export-editor">export \u2192 editor</button>' +
+        '<button class="cbtn disabled act-restore" title="Restore these turns to the model\u2019s context (coming in a later update). Expanding above is free and does NOT use context.">restore to context</button>';
+      cbody.appendChild(ctrls);
+    }
+  }
+
+  function endCompaction(info) {
+    info = info || {};
+    const div = S.compactionDiv;
+    S.compactionDiv = null;
+    _syncMirror();
+    if (!div) return;
+    const id = div.id;
+    const fromS = info.covers_from_seq, toS = info.covers_to_seq;
+    const n = info.folded_count || 0;
+    const rangeTxt = (fromS != null && toS != null) ? (' (seq ' + fromS + '\u2013' + toS + ')') : '';
+    const _l2 = ((info.level == null) ? 1 : info.level) >= 2;  // patch147
+    const lbl = div.querySelector('.clabel');
+    if (lbl) {
+      lbl.textContent = _l2
+        ? ('\u27d0\u27d0 Level-2 \u00b7 rolled up ' + n + ' summaries' + rangeTxt)
+        : ('\u27d0 Compacted ' + n + ' turns' + rangeTxt);
+    }
+    if (_l2) {
+      div.classList.add('compaction-l2');
+      div.style.borderLeft = '3px solid #a371f7';
+      div.style.background = 'rgba(163, 113, 247, 0.06)';
+    }
+    const summ = div.querySelector('.summary');
+    if (summ) {
+      const body = (info.summary || '').trim();
+      div.setAttribute('data-summary-md', body);
+      if (S.outPrev && hasMarked()) {
+        try { summ.innerHTML = marked.parse(body); }
+        catch (e) { summ.textContent = body; }
+      } else { summ.textContent = body; }
+    }
+    div.setAttribute('data-from', fromS == null ? '' : fromS);
+    div.setAttribute('data-to', toS == null ? '' : toS);
+    const _lvl = (info.level == null) ? 1 : info.level;
+    div.setAttribute('data-level', _lvl);
+    if (_lvl === 1) _ensureL2Pick(div);
+    _ensureFoldScaffold(div, n);
+    try { instrStop(id, (info.summary_tokens != null ? info.summary_tokens : null)); }
+    catch (e) {}
+    if (cfg().auto_collapse) div.classList.add('collapsed');
+    try { _renderSelfCheck('end-compaction'); } catch (e) {}
+  }
+
+  function foldedExpandBegin(barId) {
+    const div = document.getElementById(barId);
+    if (!div) {
+      console.error('[expand] bar not found: ' + barId
+        + ' -- refusing to leak turns into main chat');
+      S.foldTarget = null;
+      S.foldRedirect = false;
+      return;
+    }
+    // Build the scaffold if a reload-built bar lacks it (no folded_count
+    // known here; controls already say "show N" from creation if present).
+    _ensureFoldScaffold(div, 0);
+    const area = div.querySelector('.folded-area');
+    S.foldTarget = area;
+    S.foldRedirect = true;
+    area.innerHTML =
+      '<div class="fold-subhead">folded turns'
+      + '<span class="ctx-note">not in context \u00b7 free to view</span>'
+      + '</div>';
+  }
+
+  function foldedExpandEnd(barId, count) {
+    S.foldRedirect = false;
+    S.foldTarget = null;
+    const div = document.getElementById(barId);
+    if (div) {
+      div.setAttribute('data-folds-loaded', '1');
+      const b = div.querySelector('.act-show-folded');
+      if (b) {
+        b.textContent = 'hide ' + count + ' original turns';
+        b.setAttribute('data-shown', '1');
+      }
+    }
+    try { _renderSelfCheck('fold-expand'); } catch (e) {}
+  }
+
+  // ── transcript builders ───────────────────────────────────────────────────
+  function blockToText(el, expandTools) {
+    if (el.classList.contains('msg-user')) return el.innerText.trim();
+    if (el.classList.contains('msg-assistant')) return el.innerText.trim();
+    if (el.classList.contains('think')) {
+      if (el.classList.contains('empty')) return '';
+      if (!expandTools && el.classList.contains('collapsed')) return '[thinking] (collapsed)';
+      const body = el.querySelector('.think-body');
+      const txt = body ? body.innerText.trim() : '';
+      if (!txt) return '';
+      return '[thinking]\n' + txt;
+    }
+    if (el.classList.contains('tool')) {
+      const name = (el.querySelector('.tool-name') || {}).innerText || '(tool)';
+      const status = (el.querySelector('.tool-status') || {}).innerText || '';
+      let out = name.trim() + '  [' + status.trim() + ']';
+      const collapsed = el.classList.contains('collapsed');
+      if (expandTools || !collapsed) {
+        const pres = el.querySelectorAll('.tool-body pre code');
+        if (expandTools) {
+          if (pres.length >= 1) out += '\n  arguments: ' + pres[0].innerText.trim();
+          if (pres.length >= 2) out += '\n  output: ' + pres[1].innerText.trim();
+        }
+      }
+      return out;
+    }
+    if (el.classList.contains('compaction')) {
+      const lbl = (el.querySelector('.clabel') || {}).innerText || '(compaction)';
+      if (!expandTools && el.classList.contains('collapsed')) return lbl.trim();
+      const summ = el.querySelector('.summary');
+      return lbl.trim() + (summ ? '\n' + summ.innerText.trim() : '');
+    }
+    if (el.classList.contains('lib-warning')) return '';
+    return el.innerText.trim();
+  }
+
+  function buildTranscript(expandTools) {
+    const chat = document.getElementById('chat');
+    const parts = [];
+    for (const ch of chat.children) {
+      for (const inner of (ch.children.length ? ch.children : [ch])) {
+        const t = blockToText(inner, expandTools);
+        if (t) parts.push(t);
+      }
+    }
+    return parts.join('\n\n');
+  }
+
+  function toggleAllBlocks(mode, types) {
+    const wantExpanded = (mode === 'expand');
+    const want = types && types.length ? types : ['tool', 'think'];
+    const sel = [];
+    if (want.includes('tool')) sel.push('.tool');
+    if (want.includes('think')) sel.push('.think');
+    if (want.includes('compaction')) sel.push('.compaction');
+    if (sel.length) document.querySelectorAll(sel.join(', ')).forEach(el => {
+      if (wantExpanded) {
+        el.classList.remove('collapsed');
+        const hdr = el.querySelector('.think-label');
+        if (hdr) hdr.innerText = '\u25bc thinking';
+      } else {
+        el.classList.add('collapsed');
+        const hdr = el.querySelector('.think-label');
+        if (hdr) hdr.innerText = '\u25b6 thinking';
+      }
+    });
+    if (want.includes('batch') || want.includes('tool')) {
+      document.querySelectorAll('.batch-container').forEach(div => {
+        const tools = div.querySelector('.batch-tools');
+        const hdr = div.querySelector('.batch-header');
+        if (wantExpanded) {
+          div.classList.remove('collapsed');
+          if (tools) tools.style.display = 'block';
+          if (hdr) hdr.innerText = '\u25bc' + hdr.innerText.substring(1);
+        } else {
+          div.classList.add('collapsed');
+          if (tools) tools.style.display = 'none';
+          if (hdr) hdr.innerText = '\u25b6' + hdr.innerText.substring(1);
+        }
+      });
+    }
+  }
+
+  // ── click routers ──────────────────────────────────────────────────────────
+  function _closeMenus() {
+    document.querySelectorAll('.msg-menu.open').forEach(m => m.classList.remove('open'));
+  }
+  function _turnIdOf(el) {
+    const m = el.closest('.msg');
+    return m ? m.getAttribute('data-turn-id') : null;
+  }
+
+  // Router 1: compaction bar (header toggle + fold buttons).
+  document.addEventListener('click', function (e) {
+    const hdr = e.target.closest('.compaction-header');
+    if (hdr && !e.target.classList.contains('cbtn')) {
+      const c = hdr.closest('.compaction');
+      // patch148 (§6): the header toggle is ALWAYS allowed, even while the
+      // summary streams — that is how the live summary is read as it builds
+      // (patch 94). Only the fold-expand BUTTON is guarded (handled below),
+      // because the folded raw turns it fetches don't exist until endCompaction.
+      c.classList.toggle('collapsed');
+      if (c.classList.contains('collapsed') && hdr.scrollIntoView)
+        hdr.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (e.target.classList.contains('act-show-folded')) {
+      const bar = e.target.closest('.compaction');
+      // patch148 (§6): the folded raw turns don't exist until the fold
+      // completes (mark_out_of_context runs at endCompaction). Refuse the
+      // fold-expand button while THIS bar is still streaming its summary.
+      if (S.compactionDiv && bar === S.compactionDiv) {
+        console.warn('[expand] fold-expand pressed while still streaming -- '
+          + 'ignored until compaction completes');
+        return;
+      }
+      const area = bar.querySelector('.folded-area');
+      if (bar.getAttribute('data-folds-loaded') === '1' && area) {
+        const shown = area.style.display !== 'none';
+        area.style.display = shown ? 'none' : 'block';
+        const cnt = area.querySelectorAll('.msg-user,.msg-assistant').length || '';
+        e.target.textContent = (shown ? 'show ' : 'hide ') + cnt + ' original turns';
+        if (!/\d/.test(e.target.textContent))
+          e.target.textContent = shown ? 'show original turns' : 'hide original turns';
+        return;
+      }
+      const f = bar.getAttribute('data-from');
+      const t = bar.getAttribute('data-to');
+      const fromS = f === '' ? null : parseInt(f, 10);
+      const toS = t === '' ? null : parseInt(t, 10);
+      e.target.textContent = 'loading\u2026';
+      if (window._bridgeCall) window._bridgeCall('expand_folded_range', [fromS, toS, bar.id]);
+      return;
+    }
+    if (e.target.classList.contains('act-restore')) return; // disabled stub (A3)
+    if (e.target.classList.contains('act-export-disk') ||
+        e.target.classList.contains('act-export-editor')) {
+      const bar = e.target.closest('.compaction');
+      const dest = e.target.classList.contains('act-export-editor') ? 'editor' : 'disk';
+      const f = bar.getAttribute('data-from');
+      const t = bar.getAttribute('data-to');
+      const fromS = (f === '' || f == null) ? -1 : parseInt(f, 10);
+      const toS = (t === '' || t == null) ? -1 : parseInt(t, 10);
+      const sEl = bar.querySelector('.summary');
+      const summary = sEl ? sEl.innerText : '';
+      if (window._bridgeCall)
+        window._bridgeCall('export_compaction', [bar.id, dest, fromS, toS, summary]);
+      return;
+    }
+  });
+
+  // Router 2: hover-menu (hide/delete) + structural toggles + code-block btns.
+  document.addEventListener('click', function (e) {
+    if (e.target.matches('.msg-tools .dots')) {
+      const menu = e.target.parentElement.querySelector('.msg-menu');
+      const wasOpen = menu.classList.contains('open');
+      _closeMenus();
+      if (!wasOpen) menu.classList.add('open');
+      e.stopPropagation();
+      return;
+    }
+    if (e.target.matches('.msg-menu .act-hide') || e.target.matches('.msg-menu .act-drop')) {
+      const id = _turnIdOf(e.target);
+      const verb = e.target.classList.contains('act-drop') ? 'drop' : 'hide';
+      _closeMenus();
+      if (id) {
+        const bubble = e.target.closest('.msg');
+        if (bubble) bubble.remove();
+        window.location.href = 'devcenter://' + verb + '/' + encodeURIComponent(id);
+      }
+      e.stopPropagation();
+      return;
+    }
+    _closeMenus();
+    if (e.target.matches('.batch-header')) {
+      const div = e.target.closest('.batch-container');
+      const toolsDiv = div.querySelector('.batch-tools');
+      const isCollapsed = div.classList.toggle('collapsed');
+      toolsDiv.style.display = isCollapsed ? 'none' : 'block';
+      e.target.innerText = (isCollapsed ? '\u25b6' : '\u25bc') + e.target.innerText.substring(1);
+      return;
+    }
+    if (e.target.closest('.think-header')) {
+      const div = e.target.closest('.think');
+      div.classList.toggle('collapsed');
+      const lbl = div.querySelector('.think-label');
+      if (lbl) lbl.innerText = div.classList.contains('collapsed') ? '\u25b6 thinking' : '\u25bc thinking';
+      if (div.classList.contains('collapsed')) {
+        const h = e.target.closest('.think-header');
+        if (h && h.scrollIntoView) h.scrollIntoView({ block: 'nearest' });
+      }
+      return;
+    }
+    const toolHeader = e.target.closest('.tool-header');
+    if (toolHeader) {
+      const t = toolHeader.closest('.tool');
+      t.classList.toggle('collapsed');
+      if (t.classList.contains('collapsed') && toolHeader.scrollIntoView)
+        toolHeader.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (e.target.matches('.collapse-btn')) {
+      const code = e.target.closest('pre').querySelector('code');
+      if (code.style.display === 'none') {
+        code.style.display = 'block';
+        e.target.innerText = '\u25bc Collapse';
+      } else {
+        code.style.display = 'none';
+        e.target.innerText = '\u25b6 Expand';
+      }
+      return;
+    }
+    if (e.target.matches('.copy-btn')) {
+      const code = e.target.closest('pre').querySelector('code');
+      // patch189: navigator.clipboard is undefined on QWebEngine's non-secure
+      // origin -> the .then() threw and nothing copied. Fall back to execCommand.
+      const _ok = () => {
+        e.target.innerText = '\u2713 Copied!';
+        e.target.style.color = '#3fb950';
+        setTimeout(() => {
+          e.target.innerText = '\ud83d\udccb Copy';
+          e.target.style.color = '#8b949e';
+        }, 2000);
+      };
+      const _fallback = () => {
+        try {
+          const r = document.createRange(); r.selectNodeContents(code);
+          const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+          document.execCommand('copy'); sel.removeAllRanges(); _ok();
+        } catch (err) {}
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code.innerText).then(_ok).catch(_fallback);
+      } else {
+        _fallback();
+      }
+    }
+  });
+
+  // ── dispatch seam (single documented entry; legacy hooks delegate here) ───
+  // renderEvent(type, data) is the ONE place that maps an event name to a
+  // render action. The window.* hooks below remain (Python calls them
+  // unchanged) but each is a thin delegate. Next session's _renderSelfCheck /
+  // _renderTrace hang off this one function — nothing else changes.
+  const DISPATCH = {
+    user:           (d) => appendUser(d.text, d.id),
+    assistant_start:(d) => { if (d && d.id) S.pendingAssistantId = d.id; startAssistant(); },
+    chunk:          (d) => appendChunk(d.text),
+    think_chunk:    (d) => appendThinkChunk(d.text),
+    finish_thinking:()  => finishThinking(),
+    stamp_assistant:(d) => stampLastAssistant(d.id),
+    batch_start:    (d) => startBatch(d.count, d.names),
+    batch_end:      (d) => endBatch(d.count),
+    tool_start:     (d) => startTool(d.id, d.name, d.args),
+    tool_args:      (d) => updateToolArgs(d.id, d.raw_args),
+    tool_end:       (d) => endTool(d.id, d.is_err, d.out),
+    system:         (d) => appendSystem(d.html),
+    compaction_start:(d)=> startCompaction(d.folded_count),
+    compaction_progress:(d) => compactionProgress(d.chars, d.delta),
+    compaction_end:(d)  => endCompaction(d.info || d),
+  };
+  function renderEvent(type, data) {
+    const fn = DISPATCH[type];
+    if (_renderTrace) {
+      console.log('[render-trace] ' + type + ' ' + _shape(data));
+    }
+    if (!fn) { console.warn('[render] unknown event: ' + type); return; }
+    try { fn(data || {}); }
+    catch (e) { console.error('[render] event ' + type + ' failed', e); }
+  }
+
+  // ── public surface: exactly the window.* names the Python side calls ──────
+  // (Signatures unchanged from the inline version. Do not rename — chat.py /
+  // agent_controller.py call these by name.)
+  window.renderEvent          = renderEvent;
+  window._renderSelfCheck     = _renderSelfCheck;
+  window._setRenderTrace      = _setRenderTrace;
+  Object.defineProperty(window, '_renderTrace', {
+    get: function () { return _renderTrace; },
+    set: function (v) { _renderTrace = !!v; }, configurable: true });
+  window.appendUser           = appendUser;
+  window.startAssistant       = startAssistant;
+  window.appendChunk          = appendChunk;
+  window.appendThinkChunk     = appendThinkChunk;
+  window.stampLastAssistant   = stampLastAssistant;
+  window.finishThinking       = finishThinking;
+  window.startBatch           = startBatch;
+  window.endBatch             = endBatch;
+  window.startTool            = startTool;
+  window.updateToolArgs       = updateToolArgs;
+  function markToolEvicted(id, stub) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    try { instrStop(id, null); } catch (e) {}
+    var status = el.querySelector('.tool-status');
+    if (status) { status.textContent = 'done'; status.classList.add('ok'); }
+    var outNode = el.querySelector('.tool-output');
+    if (outNode) { outNode.textContent = String(stub || '[evicted]'); }
+    el.classList.add('tool-evicted');
+    el.classList.add('collapsed');
+  }
+  window.markToolEvicted      = markToolEvicted;
+  function clearChat() {
+    var c = document.getElementById('chat');
+    if (c) c.innerHTML = '';
+    try { if (window.S) { S.assistantDiv = null; S.compactionDiv = null; } } catch (e) {}
+  }
+  window.clearChat            = clearChat;
+  window.endTool              = endTool;
+  window.appendSystem         = appendSystem;
+  window.setCompactionStatus  = setCompactionStatus;
+  window.jumpToLastCompaction = jumpToLastCompaction;
+  window.startSkill           = startSkill;
+  window.endSkill             = endSkill;
+  window.startCompaction      = startCompaction;
+  window.compactionProgress   = compactionProgress;
+  window.endCompaction        = endCompaction;
+  window.foldedExpandBegin    = foldedExpandBegin;
+  window.foldedExpandEnd      = foldedExpandEnd;
+  window.renderSummaryNode    = renderSummaryNode;
+  window.rerenderSummaries    = rerenderSummaries;
+  window.rerenderMarkdown     = rerenderMarkdown;
+  window.setOutputPreview     = setOutputPreview;
+  window.setInstrConfig       = (c) => { try { Object.assign(window.devcenterConfig, c || {}); } catch (e) {} };
+  window.instrStart           = instrStart;
+  window.instrTokens          = instrTokens;
+  window.instrStop            = instrStop;
+  window.getTranscript        = () => buildTranscript(false);
+  window.getFullTranscript    = () => buildTranscript(true);
+  window.toggleAllBlocks      = toggleAllBlocks;
+  // _foldHost kept on window for any external reader (its rule now lives here).
+  window._foldHost            = _foldHost;
+})();
