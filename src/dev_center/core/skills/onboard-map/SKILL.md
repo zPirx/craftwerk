@@ -28,6 +28,9 @@ You are done when:
 - The Current focus section is left as a placeholder for the user
   (do not invent content for it).
 
+When the map is written, call `end_skill("onboard-map")` to release write
+authority before handing off to the knowledge phase.
+
 Time budget: aim for under 8 tool calls. If you need more, stop and ask.
 
 ## Procedure

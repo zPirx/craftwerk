@@ -72,6 +72,12 @@ Ask yourself: *will this still be true in six months?*
 
 7. **Confirm.** One sentence: what was created or changed, and the path.
 
+## Stop condition
+
+You are done when the doc is written (or patched) and `FILE_REGISTER.md` —
+plus `agent_instructions.md` for a new README — reflects it. Call
+`end_skill("update-knowledge-base")` to release write authority.
+
 ## House style
 
 - Prose over bullet lists when explaining concepts. Bullets are for

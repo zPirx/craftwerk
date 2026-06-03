@@ -26,6 +26,9 @@ You are done when:
 Time budget: 4–8 tool calls per subsystem. If a subsystem needs more,
 write what you have and add `_(needs deeper investigation)_` markers.
 
+When every subsystem README is written and indexed, call
+`end_skill("onboard-knowledge")` to release write authority.
+
 ## Procedure
 
 1. **Read the project map** once at the start:

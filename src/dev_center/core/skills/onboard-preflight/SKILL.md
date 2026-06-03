@@ -48,7 +48,8 @@ This phase is strictly read-only. Do not write or edit any files.
 ## Stop condition
 
 You are done after step 5. Do not start filling in
-`agent_instructions.md` — that is Phase 1's job.
+`agent_instructions.md` — that is Phase 1's job. Call
+`end_skill("onboard-preflight")` once you have reported back.
 
 ## What not to do
 

@@ -22,6 +22,9 @@ You are done when:
   typical, <60 maximum).
 - The user has confirmed each preset before it was written.
 
+When the presets are written and verified, call `end_skill("onboard-presets")`
+to release the write authority — do not hold the span open across unrelated work.
+
 ## Procedure
 
 1. **Read the project map and existing presets.**

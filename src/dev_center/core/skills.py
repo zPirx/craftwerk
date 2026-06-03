@@ -23,6 +23,7 @@ demand by the agent via read_file.
 
 from __future__ import annotations
 import logging
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional
@@ -40,6 +41,7 @@ class Skill:
     raw_frontmatter: dict = field(default_factory=dict)
     has_references: bool = False    # sibling references/ dir present
     has_scripts: bool = False       # sibling scripts/ dir (project-local runnable)
+    script_paths: list = field(default_factory=list)  # project-local runnable script paths (patch210)
     warnings: list = field(default_factory=list)  # soft-validation findings (panel surfaces)
 
 
@@ -122,10 +124,15 @@ def _load_skill_file(skill_file: Path, source: str, base_for_relpath: Path) -> S
         except ValueError:
             relative_path = str(skill_file.resolve())
 
+    # patch210: hard-fail non-kebab name (breaks folder-name + prompt anchor).
+    _name_for_check = meta.get("name") or skill_file.parent.name
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", _name_for_check or ""):
+        logging.warning("Skill %s: name %r not kebab-case — skipped.",
+                        skill_file, _name_for_check)
+        return None
     # patch199a: soft validation. NEVER skips — collects findings the Workshop
     # skill panel surfaces with an inspect/repair action. Hard fails (no
     # description, unreadable) already returned None above.
-    import re as _re199
     _warn = []
     _known = {"name", "description", "requires_confirmation", "write_authority"}
     for _k in meta.keys():
@@ -135,10 +142,20 @@ def _load_skill_file(skill_file: Path, source: str, base_for_relpath: Path) -> S
         _warn.append("description contains angle brackets (breaks prompt rendering)")
     if len(description) > 1024:
         _warn.append(f"description too long ({len(description)} chars, max 1024)")
-    if not _re199.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name or ""):
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name or ""):
         _warn.append(f"name {name!r} is not kebab-case")
     for _m in _warn:
         logging.warning("Skill %s: %s", skill_file, _m)
+    # patch210: project-local scripts/ → relative paths for the use_skill body.
+    _script_paths = []
+    _scripts_dir = skill_file.parent / "scripts"
+    if source == "project" and _scripts_dir.is_dir():
+        for _sp in sorted(_scripts_dir.glob("*")):
+            if _sp.is_file():
+                try:
+                    _script_paths.append(str(_sp.relative_to(base_for_relpath)).replace("\\", "/"))
+                except ValueError:
+                    _script_paths.append(str(_sp.resolve()))
     return Skill(
         name=name,
         description=description,
@@ -150,6 +167,7 @@ def _load_skill_file(skill_file: Path, source: str, base_for_relpath: Path) -> S
         raw_frontmatter=meta,
         has_references=(skill_file.parent / "references").is_dir(),
         has_scripts=(source == "project" and (skill_file.parent / "scripts").is_dir()),
+        script_paths=_script_paths,
         warnings=_warn,
     )
 

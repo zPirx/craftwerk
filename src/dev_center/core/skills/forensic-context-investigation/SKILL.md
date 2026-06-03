@@ -32,6 +32,17 @@ deliverable is a finding.
 - An earlier patch aimed at this symptom did not fix it (STOP fixing; run this).
 - A handoff says "the bug is X" and you are about to act on it (verify X first).
 
+## Example invocation
+```
+use_skill("forensic-context-investigation")
+# rung 1: which session holds the symptom?
+search_file_content(query="qt_session", directory=".dev_center")
+# rung 4 (decisive): did the 'empty' turn actually carry thinking + calls?
+read_file(".dev_center/session_store.db")  # via the store helpers, not raw
+# ...report finding...
+end_skill("forensic-context-investigation")
+```
+
 ## The escalation ladder
 Descend one rung at a time. **After each rung, ask: does the data so far match the
 leading theory?** If it does AND the mechanism is now unambiguous, stop and report.
@@ -108,6 +119,11 @@ You are done when the layer is identified and reported, OR when the ladder is
 exhausted and you must escalate to an armed live probe (a logging probe that fires
 only when the symptom recurs, since some bugs can't be reproduced on demand).
 Do NOT begin editing source. Do NOT flip any store flag to "test" a theory.
+
+When the layer is identified and reported (or you have escalated to an armed
+live probe), call `end_skill("forensic-context-investigation")` to release the
+read-only lock — your finding is the deliverable, and writing the fix happens
+outside this skill's span.
 
 ## What not to do
 - Do not patch on the strength of rung 1, 2, or 3 alone if the symptom is severe —

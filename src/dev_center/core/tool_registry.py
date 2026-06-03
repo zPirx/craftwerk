@@ -339,10 +339,14 @@ class UseSkillTool(Tool):
         except Exception:
             pass  # span event is best-effort; activation already took effect.
         _auth = f" [write_authority={skill.write_authority}]" if skill.write_authority != "read" else " [read-only]"
+        _sp = getattr(skill, "script_paths", []) or []
+        _scripts_note = ("\n\nRunnable project-local scripts (call via execute_bash):\n"
+                         + "\n".join(f"  - {p}" for p in _sp)) if _sp else ""
         return ToolResult(
             content=f"Now operating under skill '{skill.name}'{_auth}. Follow it; "
-                    f"call end_skill('{skill.name}') when its stop-condition is met.\n\n"
-                    f"--- skill body ---\n{body}")
+                    f"call end_skill('{skill.name}') when its stop-condition is met."
+                    + _scripts_note +
+                    f"\n\n--- skill body ---\n{body}")
 
 
 class EndSkillArgs(BaseModel):

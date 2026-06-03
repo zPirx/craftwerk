@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTreeWidget,
     QTreeWidgetItem, QSizePolicy,
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
 
 _AUTH_COLOR = {"read": "#1f6feb", "write": "#d29922", "shell": "#f85149"}
@@ -54,6 +54,38 @@ class SkillSpanPanel(QWidget):
             "border: none; padding: 4px; font-size: 11px; }")
         self._tree.setColumnWidth(0, 320)
         lay.addWidget(self._tree, 1)
+        # patch217: restore persisted column widths, wire coalesced save.
+        self._save_timer = QTimer(self)
+        self._save_timer.setSingleShot(True)
+        self._save_timer.setInterval(400)
+        self._save_timer.timeout.connect(self._persist_columns)
+        self._restore_columns()
+        self._tree.header().sectionResized.connect(
+            lambda *_: self._save_timer.start())
+
+
+    def _restore_columns(self):
+        try:
+            cfg = self._c.window.app_config.settings
+            widths = cfg.get("skill_panel_columns", []) or []
+        except Exception:
+            return
+        for i, w in enumerate(widths):
+            if i < self._tree.columnCount() and isinstance(w, int) and w > 0:
+                self._tree.setColumnWidth(i, w)
+
+    def _persist_columns(self):
+        try:
+            ac = self._c.window.app_config
+        except Exception:
+            return
+        widths = [self._tree.columnWidth(i)
+                  for i in range(self._tree.columnCount())]
+        try:
+            ac.settings["skill_panel_columns"] = widths
+            ac.save()
+        except Exception:
+            pass  # persistence is best-effort; never break the panel.
 
     def refresh(self):
         try:
