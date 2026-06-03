@@ -197,6 +197,17 @@ CREATE TABLE IF NOT EXISTS documents(
     path        TEXT,            -- .dev_center/knowledge/<file>.md
     body        TEXT
 );
+
+-- patch194a: skill span detail. Hangs off the skill_start spine event so a
+-- span carries its name + write_authority (the bare event row didn't). The
+-- matching skill_end stays a bare spine event; skill_spans() pairs them by
+-- seq order. Append-only: one row per activation, never mutated.
+CREATE TABLE IF NOT EXISTS skill_spans(
+    event_id        TEXT PRIMARY KEY REFERENCES events(id),  -- the skill_start event
+    name            TEXT,
+    write_authority TEXT,
+    relative_path   TEXT
+);
 """
 
 _FTS_SCHEMA = """
@@ -1494,7 +1505,11 @@ def loaded_files_in_context(session_id):
                                        "orig_tokens": 0})
             rec["reads"] += 1
             _tok = len(content or "") // 4
-            rec["orig_tokens"] += _tok
+            # patch201: orig_tokens is the file's single-read size (largest seen),
+            # NOT summed over re-reads — re-reads are the same bytes, and dedup
+            # folds the stale ones anyway. Summing showed 27x for a 770-tok file.
+            if _tok > rec["orig_tokens"]:
+                rec["orig_tokens"] = _tok
             if in_ctx == 1:
                 rec["_has_active"] = True
                 rec["tokens"] += _tok          # only active counts as live
@@ -1601,3 +1616,104 @@ def coverage_diagnostics(session_id):
     finally:
         c.close()
 
+
+
+# ===========================================================================
+# patch194a: SKILL SPANS (194 Workshop panel substrate). Read-only spine query.
+# A span = a skill_start (carrying name+write_authority via skill_spans detail)
+# paired with the next skill_end on the session stream. Files touched = fs_commits
+# whose chat_seq falls in the span range; tools run = tool_call names on assistant
+# turns in the range. ONE attribution join, reused by the panel + future eval runner.
+# ===========================================================================
+import json as _json194
+
+
+def skill_spans(session_id):
+    """Return one dict per skill activation, seq order:
+      {event_id, name, write_authority, relative_path, from_seq, to_seq|None,
+       active(bool), files:[paths], tools:[names]}
+    Open span (skill_start with no later skill_end) -> to_seq=None, active=True;
+    its range is [from_seq, +inf) so in-flight activity still attributes.
+    Pure read over the append-only spine. Never raises -> [] on error."""
+    c = connect()
+    try:
+        # 1. ordered skill_start / skill_end events on the session stream.
+        evs = c.execute(
+            "SELECT id, seq, type FROM events "
+            "WHERE session_id=? AND type IN ('skill_start','skill_end') "
+            "ORDER BY seq ASC", (session_id,)).fetchall()
+        # 2. detail rows for the starts.
+        det = {}
+        for (eid, nm, wa, rp) in c.execute(
+                "SELECT event_id, name, write_authority, relative_path "
+                "FROM skill_spans").fetchall():
+            det[eid] = (nm, wa, rp)
+        # 3. pair via a LIFO start-stack. patch203: the old code force-closed an
+        #    OLDER open start open-ended when a new start arrived, orphaning it
+        #    (it could never receive an end) — the 820/825 stuck-open bug. Now:
+        #    push every start, pop+close on every end. Surplus ends (force-fold
+        #    spam) find an empty stack and no-op. Only genuinely-unclosed starts
+        #    stay active.
+        spans = []
+        stack = []  # open starts, oldest..newest
+        for (eid, seq, typ) in evs:
+            if typ == "skill_start":
+                stack.append((eid, seq))
+            else:  # skill_end closes the most-recent open start
+                if stack:
+                    s_eid, s_seq = stack.pop()
+                    spans.append([s_eid, s_seq, seq])
+        # any starts still on the stack are truly active (no end paired)
+        for (s_eid, s_seq) in stack:
+            spans.append([s_eid, s_seq, None])
+        # restore seq order for display (pops produced reverse-ish order)
+        spans.sort(key=lambda x: x[1])
+
+        # 4. attribute files + tools per span by seq range.
+        out = []
+        for (start_eid, from_seq, to_seq) in spans:
+            nm, wa, rp = det.get(start_eid, (None, "read", None))
+            hi = to_seq if to_seq is not None else (1 << 62)
+            files = [r[0] for r in c.execute(
+                "SELECT DISTINCT fc.file_path FROM fs_commits fc "
+                "WHERE fc.chat_seq IS NOT NULL "
+                "AND fc.chat_seq > ? AND fc.chat_seq <= ? "
+                "AND fc.file_path IS NOT NULL "
+                "ORDER BY fc.file_path", (from_seq, hi)).fetchall()]
+            tools = []
+            arows = c.execute(
+                "SELECT t.tool_calls_json FROM chat_turns t "
+                "JOIN events e ON e.id=t.event_id "
+                "WHERE e.session_id=? AND t.role='assistant' "
+                "AND t.tool_calls_json IS NOT NULL "
+                "AND e.seq > ? AND e.seq <= ? "
+                "ORDER BY e.seq ASC", (session_id, from_seq, hi)).fetchall()
+            for (tcj,) in arows:
+                try:
+                    for tc in _json194.loads(tcj or "[]"):
+                        _n = tc.get("name")
+                        if _n and _n not in ("use_skill", "end_skill"):
+                            tools.append(_n)
+                except Exception:
+                    continue
+            out.append({
+                "event_id": start_eid, "name": nm or "(unnamed)",
+                "write_authority": wa or "read", "relative_path": rp,
+                "from_seq": from_seq, "to_seq": to_seq,
+                "active": to_seq is None,
+                "files": files, "tools": tools,
+            })
+        return out
+    except Exception:
+        return []
+    finally:
+        c.close()
+
+
+def record_skill_start(conn, event_id, name, write_authority, relative_path):
+    """patch194a: write the skill_start detail row in the SAME txn as the spine
+    event. Best-effort caller (UseSkillTool) wraps this; idempotent on event_id."""
+    conn.execute(
+        "INSERT OR IGNORE INTO skill_spans(event_id, name, write_authority, "
+        "relative_path) VALUES (?,?,?,?)",
+        (event_id, name, write_authority, relative_path))

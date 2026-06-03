@@ -49,6 +49,23 @@ class AgentService:
             "options": self.options,
             "hooks": self.hooks,
         }
+        # patch194c: re-arm an open skill span into the fresh per-turn context.
+        # The marker is per-turn (rebuilt every run); the OPEN-ness is durable on
+        # the spine. Re-seat it so the write_authority lock survives turn-rebuild
+        # AND restart, matching what the Workshop panel reports as active.
+        try:
+            from dev_center.core import session_store as _ss194
+            from dev_center.core.skills import discover_skills as _disc194
+            _open = [s for s in _ss194.skill_spans(session_id) if s.get("active")]
+            if _open:
+                _proot = getattr(self.project, "project_root", None)
+                _cat = _disc194(Path(_proot) if _proot else None)
+                _want = _open[-1].get("name")
+                _sk = next((s for s in _cat if s.name == _want), None)
+                if _sk is not None:
+                    ctx["active_skill"] = _sk
+        except Exception:
+            pass
         self.loop = AgentLoop(self.model_config, self.options, ctx)
         self.loop.messages = list(messages)
         self.loop.on_messages_replaced = on_messages_replaced

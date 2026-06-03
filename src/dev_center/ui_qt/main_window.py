@@ -271,6 +271,16 @@ class DevCenterWindow(QMainWindow):
         self.active_files_panel = _ActiveFilesPanel(self.agent_controller, self)
         self.agent_controller.active_files_panel = self.active_files_panel
         self.workshop_panel.add_section("Context files", self.active_files_panel)
+        # patch194b: skill-span lens — one row per use_skill activation, files
+        # + tools attributed by seq span. Reads via the controller.
+        from dev_center.ui_qt.components.skill_panel import SkillSpanPanel as _SkillSpanPanel
+        self.skill_panel = _SkillSpanPanel(self.agent_controller, self)
+        self.agent_controller.skill_panel = self.skill_panel
+        self.workshop_panel.add_section("Skill log", self.skill_panel)
+        try:
+            self.skill_panel.refresh()
+        except Exception:
+            pass
         try:
             self.active_files_panel.refresh()
         except Exception:

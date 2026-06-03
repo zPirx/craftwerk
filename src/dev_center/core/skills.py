@@ -39,6 +39,8 @@ class Skill:
     write_authority: str = "read"       # "read" | "write" | "shell"
     raw_frontmatter: dict = field(default_factory=dict)
     has_references: bool = False    # sibling references/ dir present
+    has_scripts: bool = False       # sibling scripts/ dir (project-local runnable)
+    warnings: list = field(default_factory=list)  # soft-validation findings (panel surfaces)
 
 
 def _parse_frontmatter(text: str) -> tuple[dict, str]:
@@ -120,6 +122,23 @@ def _load_skill_file(skill_file: Path, source: str, base_for_relpath: Path) -> S
         except ValueError:
             relative_path = str(skill_file.resolve())
 
+    # patch199a: soft validation. NEVER skips — collects findings the Workshop
+    # skill panel surfaces with an inspect/repair action. Hard fails (no
+    # description, unreadable) already returned None above.
+    import re as _re199
+    _warn = []
+    _known = {"name", "description", "requires_confirmation", "write_authority"}
+    for _k in meta.keys():
+        if _k not in _known:
+            _warn.append(f"unknown frontmatter key: {_k!r}")
+    if "<" in description or ">" in description:
+        _warn.append("description contains angle brackets (breaks prompt rendering)")
+    if len(description) > 1024:
+        _warn.append(f"description too long ({len(description)} chars, max 1024)")
+    if not _re199.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name or ""):
+        _warn.append(f"name {name!r} is not kebab-case")
+    for _m in _warn:
+        logging.warning("Skill %s: %s", skill_file, _m)
     return Skill(
         name=name,
         description=description,
@@ -130,6 +149,8 @@ def _load_skill_file(skill_file: Path, source: str, base_for_relpath: Path) -> S
         write_authority=write_auth,
         raw_frontmatter=meta,
         has_references=(skill_file.parent / "references").is_dir(),
+        has_scripts=(source == "project" and (skill_file.parent / "scripts").is_dir()),
+        warnings=_warn,
     )
 
 

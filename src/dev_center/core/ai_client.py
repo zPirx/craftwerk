@@ -111,6 +111,19 @@ def _build_system(options=None, project_root: Path = None):
         from dev_center.core.skills import discover_skills, format_skills_for_prompt  # [skills-loader-v1]
         skills = discover_skills(project_root)
         skills_section = format_skills_for_prompt(skills)
+        # patch213: authoritative active-skill state. The model must trust THIS,
+        # not its own prior narration (which can survive a fold while the
+        # skill_start raw turn is compacted away).
+        _active = (options or {}).get("active_skill_name")
+        if _active:
+            skills_section += ("\n\n## ACTIVE SKILL\nYou are CURRENTLY operating "
+                "under skill '" + str(_active) + "'. Its governance is in effect. "
+                "Call end_skill('" + str(_active) + "') when its stop-condition is met.")
+        else:
+            skills_section += ("\n\n## ACTIVE SKILL\nNONE. No skill is currently "
+                "active. If asked to start or use a skill you MUST call use_skill — "
+                "do NOT assume any skill is active from prior conversation; only a "
+                "use_skill call activates one.")
     except Exception as _e:
         import logging as _logging
         _logging.warning("Skill loader failed: %s", _e)
@@ -599,6 +612,11 @@ class AgentLoop:
             project_root = None
             if self.context and self.context.get("project") is not None:
                 project_root = getattr(self.context["project"], "project_root", None)
+            try:
+                _as = self.context.get("active_skill") if self.context else None
+                self.options["active_skill_name"] = getattr(_as, "name", None) if _as else None
+            except Exception:
+                pass
             system_prompt = _build_system(self.options, project_root)
 
             self.emit(AgentEvent(type="agent_start"))

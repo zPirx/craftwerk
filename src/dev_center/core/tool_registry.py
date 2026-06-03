@@ -285,7 +285,11 @@ class UseSkillTool(Tool):
         "skill panel) until you call end_skill. A skill whose write_authority is "
         "'read' BLOCKS all write/shell tools while active — honor that. Each skill "
         "defines its own stop-condition in its body; call end_skill when that "
-        "condition is met. Prefer use_skill over reading a skill file directly: it "
+        "condition is met. ALWAYS call use_skill when asked to start or use a "
+        "skill, even if you believe it is already active — your belief about "
+        "active state from prior conversation is NOT authoritative; only the "
+        "tool call activates a skill and opens its span. Prefer use_skill over "
+        "reading a skill file directly: it "
         "is what makes the skill's permissions and activity tracking take effect."
     )
     args_schema = UseSkillArgs
@@ -315,9 +319,20 @@ class UseSkillTool(Tool):
                               is_error=True)
         context["active_skill"] = skill
         try:
+            from dev_center.core import debug as _dbg
+            _dbg.log("skill", f"use_skill '{skill.name}' "
+                     f"(write_authority={getattr(skill, 'write_authority', 'read')}) "
+                     f"sid={sid}")
+        except Exception:
+            pass
+        try:
             c = _store.connect()
             try:
-                _store.append_event(c, "session", "skill_start", sid)
+                _seid, _ = _store.append_event(c, "session", "skill_start", sid)
+                _store.record_skill_start(
+                    c, _seid, skill.name,
+                    getattr(skill, "write_authority", "read"),
+                    getattr(skill, "relative_path", None))
                 c.commit()
             finally:
                 c.close()
@@ -351,6 +366,11 @@ class EndSkillTool(Tool):
         prev = context.get("active_skill")
         prev_name = getattr(prev, "name", None) if prev else None
         context["active_skill"] = None
+        try:
+            from dev_center.core import debug as _dbg
+            _dbg.log("skill", f"end_skill prev={prev_name!r} sid={sid}")
+        except Exception:
+            pass
         try:
             c = _store.connect()
             try:

@@ -28,5 +28,13 @@ class LogManager(QObject):
     # instrumentation (solved the 109-115 explorer-paint arc) routes
     # through here; flip TRACE_SELECTION=True to re-enable. No-op when off.
     def trace(self, log_name, text):
+        # patch211: routed through the 'selection' debug channel (Settings ->
+        # Debug channels). TRACE_SELECTION kept as a legacy force-on override.
         if self.TRACE_SELECTION:
             self.append(log_name, text)
+            return
+        try:
+            from dev_center.core import debug as _dbg
+            _dbg.log("selection", str(text))
+        except Exception:
+            pass

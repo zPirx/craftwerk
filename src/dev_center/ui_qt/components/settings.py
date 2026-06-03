@@ -9,7 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
+    QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QGroupBox,
     QLabel, QPushButton, QCheckBox, QComboBox, QSpinBox,
     QFontComboBox, QPlainTextEdit, QScrollArea, QSlider,
     QSizePolicy, QApplication, QInputDialog,
@@ -22,6 +22,39 @@ class SettingsPanel(QWidget):
     # Result of an async GPU apply. (ok: bool, msg: str)
     # Used to marshal subprocess outcomes back to the UI thread.
     _gpu_apply_result = Signal(bool, str)
+
+    def _build_debug_channels_group(self, sec):
+        """One checkbox per registered debug channel. Persists the whole
+        {channel: bool} dict under app_config['debug_channels'] and mirrors
+        each toggle into the live debug._ENABLED set so it takes effect now.
+        Attaches via sec.addWidget (matching the other debug widgets)."""
+        from dev_center.core import debug as _dbg
+        chans = _dbg.registered_channels()
+        if not chans:
+            return
+        saved = self.app_config.settings.get("debug_channels", {}) or {}
+        box = QGroupBox("Debug channels")
+        grid = QGridLayout(box)
+        row = 0
+        for name in sorted(chans):
+            cb = QCheckBox(name)
+            cb.setToolTip(chans.get(name, ""))
+            on = bool(saved.get(name, False))
+            cb.setChecked(on)
+            _dbg.set_enabled(name, on)
+
+            def _mk(n):
+                def _h(v):
+                    _dbg.set_enabled(n, bool(v))
+                    d = dict(self.app_config.settings.get("debug_channels", {}) or {})
+                    d[n] = bool(v)
+                    self.app_config.settings.update({"debug_channels": d})
+                    self.app_config.save()
+                return _h
+            cb.toggled.connect(_mk(name))
+            grid.addWidget(cb, row // 2, row % 2)
+            row += 1
+        sec.addWidget(box)
 
     def __init__(self, app_config, apply_style_cb):
         super().__init__()
@@ -715,15 +748,7 @@ class SettingsPanel(QWidget):
         # [polish-r3-settings] cleaned debug section
         sec = self.create_section("Debug Tools")
 
-        cb_dbg_monaco = QCheckBox("Verbose Monaco diagnostic logging")
-        cb_dbg_monaco.setToolTip(
-            "When checked, the diff and editor panels log their template path, "
-            "Monaco load state, and option-application results to the System Log. "
-            "Use this to diagnose minimap/rendering issues."
-        )
-        cb_dbg_monaco.setChecked(self.app_config.settings.get("debug_monaco", False))
-        cb_dbg_monaco.toggled.connect(lambda v: [self.app_config.settings.update({"debug_monaco": v}), self.app_config.save()])
-        sec.addWidget(cb_dbg_monaco)
+        self._build_debug_channels_group(sec)
 
         row = QHBoxLayout()
         btn_reset = QPushButton("↺ Reset Warning Flags")

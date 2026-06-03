@@ -55,6 +55,14 @@ class AgentSessionController(QObject):
         try:
             from dev_center.core import session_store as _store134
             _store134.ensure_session(self.chat_session_id)
+            try:
+                from dev_center.core import debug as _dbg207
+                _dbg207.set_project_root(self._project_root())
+                _dbg207.set_all_enabled(
+                    self.window.app_config.settings.get("debug_channels", {}) or {})
+            except Exception:
+                import logging as _lg207
+                _lg207.exception("[patch207] debug seed failed")
         except Exception:
             import logging
             logging.exception("[patch134] ensure_session failed")
@@ -249,6 +257,124 @@ class AgentSessionController(QObject):
                 self.refresh_active_files()
         self.agent_thread.finished_stream.connect(_on_finish)
         self.agent_thread.start()
+
+    def refresh_skill_panel(self):
+        panel = getattr(self, "skill_panel", None)
+        if panel is not None:
+            try:
+                panel.refresh()
+            except Exception:
+                pass
+
+    # patch194c: memory-only live-read overlay. transient (a read is only "in
+    # flight" in THIS process); never persisted. path currently being read, or
+    # None. The active_files panel renders a synthetic 'reading' row from it.
+    _reading_path = None
+
+    def reading_path(self):
+        return self._reading_path
+
+    def _set_reading(self, path):
+        self._reading_path = path or None
+        panel = getattr(self, "active_files_panel", None)
+        if panel is not None:
+            try:
+                panel.refresh()
+            except Exception:
+                pass
+
+    def skill_meta(self, name):
+        """patch199b: resolve a skill by name -> {warnings, path, has_scripts,
+        write_authority} for the panel's inspect/editor actions. {} on miss."""
+        from dev_center.core.skills import discover_skills
+        try:
+            proot = getattr(self.window, "project_path", None)
+            for s in discover_skills(Path(proot) if proot else None):
+                if s.name == name:
+                    return {"warnings": list(getattr(s, "warnings", []) or []),
+                            "path": str(s.path),
+                            "has_scripts": bool(getattr(s, "has_scripts", False)),
+                            "write_authority": s.write_authority}
+        except Exception:
+            pass
+        return {}
+
+    def open_skill_in_editor(self, name):
+        """patch199b: load a skill's SKILL.md into the Monaco editor tab."""
+        meta = self.skill_meta(name)
+        p = meta.get("path")
+        if not p:
+            return
+        try:
+            self.window.workspace.load_script(Path(p))
+            self.window.central_tabs.setCurrentWidget(self.window.workspace)
+        except Exception:
+            pass
+
+    def inspect_skill(self, name):
+        """patch199b: ask the agent to inspect (and optionally repair) a skill.
+        Injects a prompt into the chat input + sends via the one send path. The
+        prompt names the skill, lists any soft-validation warnings, and REQUIRES
+        a backup before any edit (the always-available repair affordance)."""
+        meta = self.skill_meta(name)
+        p = meta.get("path", "(unknown path)")
+        warns = meta.get("warnings", [])
+        lines = [f"Inspect the skill '{name}' (file: {p}).",
+                 "Explain what it does and how it is meant to be used."]
+        if warns:
+            lines.append("It has these validation warnings: "
+                         + "; ".join(warns) + ".")
+            lines.append("If I ask you to fix them, FIRST copy the file to "
+                         f"{p}.bak, then edit the original.")
+        prompt = " ".join(lines)
+        try:
+            box = self.window.chat_panel.input_box
+            box.setPlainText(prompt)
+            self.send_message()
+        except Exception:
+            pass
+
+    def skill_spans_rows(self):
+        """patch194b: thin pass-through to session_store.skill_spans for the
+        Workshop skill panel (panel never touches the store directly)."""
+        from dev_center.core import session_store as _store
+        try:
+            return _store.skill_spans(self.chat_session_id)
+        except Exception:
+            return []
+
+    def force_fold_skill(self):
+        """patch194b: end the active skill from the UI. SAME effect as
+        EndSkillTool (one algorithm): clear the live active_skill marker AND
+        append a skill_end spine event so the span closes. Best-effort."""
+        from dev_center.core import session_store as _store
+        try:
+            svc = getattr(getattr(self, "agent_thread", None), "service", None)
+            loop = getattr(svc, "loop", None)
+            ctx = getattr(loop, "ctx", None)
+            if isinstance(ctx, dict):
+                ctx["active_skill"] = None
+        except Exception:
+            pass
+        try:
+            spans = _store.skill_spans(self.chat_session_id)
+            if not any(s.get("active") for s in (spans or [])):
+                from dev_center.ui_qt.shared import global_logs
+                global_logs.append("System Log",
+                    "[SKILL] force_fold: no active span; skip skill_end.")
+                return
+        except Exception:
+            pass  # if the reader fails, fall through (old behavior)
+        try:
+            c = _store.connect()
+            try:
+                _store.append_event(c, "session", "skill_end",
+                                    self.chat_session_id)
+                c.commit()
+            finally:
+                c.close()
+        except Exception:
+            pass
 
     def _dedup_reread_in_store(self):
         """patch173: keep only the NEWEST live read per path; evict older
@@ -1021,7 +1147,8 @@ class AgentSessionController(QObject):
                 f"avoid render flood. Stack:\n"
                 + "".join(traceback.format_stack(limit=6)))
             return
-        global_logs.append("System Log", f"[CHAT] replay invocation #{n}")
+        from dev_center.core import debug as _dbg210a
+        _dbg210a.log("render", f"replay invocation #{n}")
         panel = getattr(self.window, "chat_panel", None)
         if panel is None:
             return
@@ -1029,8 +1156,8 @@ class AgentSessionController(QObject):
         calls = self._chat_history_to_js()
         if not calls:
             return
-        global_logs.append("System Log",
-            f"[CHAT] replay emitting {len(calls)} JS call(s)")
+        from dev_center.core import debug as _dbg210b
+        _dbg210b.log("render", f"replay emitting {len(calls)} JS call(s)")
         page.runJavaScript(";".join(calls))
         from dev_center.ui_qt.shared import global_logs
         global_logs.append("System Log",
@@ -1088,9 +1215,8 @@ class AgentSessionController(QObject):
             self._web_channel = QWebChannel()
             self._web_channel.registerObject("devcenter", self._web_bridge)
         page.setWebChannel(self._web_channel)
-        global_logs.append("System Log",
-            f"[CHAT] web channel attached (fresh_bridge={_fresh_bridge}, "
-            f"page={id(page)}).")
+        from dev_center.core import debug as _dbg
+        _dbg.log("bridge", f"web channel attached (fresh_bridge={_fresh_bridge}, page={id(page)}).")
 
     def expand_folded_range(self, from_seq, to_seq, bar_id):
         # Called from JS (via the bridge) when the user expands a compaction
@@ -1506,10 +1632,12 @@ class AgentSessionController(QObject):
             wa = d.get("write_authority", "read")
             js(f"if(window.startSkill) startSkill({json.dumps(name)}, {json.dumps(wa)});")
             global_logs.append("System Log", f"[SKILL START] {name} (write_authority={wa})")
+            self.refresh_skill_panel()
 
         elif t == "skill_end":
             js("if(window.endSkill) endSkill();")
             global_logs.append("System Log", "[SKILL END]")
+            self.refresh_skill_panel()
 
         elif t == "tool_start":
             tid = d.get("id", "")
@@ -1528,6 +1656,10 @@ class AgentSessionController(QObject):
             js(f"if(window.updateToolArgs) window.updateToolArgs({json.dumps(tid)}, {json.dumps(raw_args)});")
 
         elif t == "tool_execution_start":
+            _tn = d.get("name") or d.get("tool")
+            if _tn in ("read_file", "search_file_content"):
+                _a = d.get("args") or {}
+                self._set_reading(_a.get("path") or _a.get("directory"))
             tid  = d.get("tool_call_id", "")
             name = d.get("name", "?")
             args = d.get("args", {}) or {}
@@ -1535,6 +1667,9 @@ class AgentSessionController(QObject):
             js(f"if(window.updateToolArgs) window.updateToolArgs({json.dumps(tid)}, {json.dumps(json.dumps(args, indent=2))});")
 
         elif t == "tool_execution_end":
+            if self._reading_path is not None:
+                self._set_reading(None)
+            self.refresh_skill_panel()
             tid   = d.get("tool_call_id", "")
             is_err = bool(d.get("is_error", False))
             # Prefer the detail-rich version for UI; fall back to content

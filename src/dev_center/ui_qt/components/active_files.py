@@ -27,6 +27,7 @@ _STATUS_COLOR = {
     "active": "#3fb950",
     "folded": "#8b949e",
     "evicted": "#6e7681",
+    "reading": "#58a6ff",
 }
 
 
@@ -158,6 +159,21 @@ class ActiveFilesPanel(QWidget):
             rows = self._c.active_files_rows()
         except Exception:
             rows = []
+        # patch194c: live-read overlay. If a read is in flight, mark its row
+        # 'reading' (or inject a synthetic row when the bytes haven't persisted
+        # yet) and float it to the top. Memory-only; vanishes on stop/restart.
+        try:
+            _reading = self._c.reading_path()
+        except Exception:
+            _reading = None
+        if _reading:
+            _hit = next((x for x in rows if x.get("path") == _reading), None)
+            if _hit is not None:
+                _hit["status"] = "reading"
+            else:
+                rows = [{"path": _reading, "status": "reading", "tokens": 0,
+                         "orig_tokens": 0, "reads": 0, "has_finding": False}] + rows
+            rows = sorted(rows, key=lambda x: 0 if x.get("status") == "reading" else 1)
         self._table.setSortingEnabled(False)  # don't reorder mid-fill
         self._table.setRowCount(0)
         active_tok = 0
