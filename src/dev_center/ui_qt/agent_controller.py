@@ -1153,7 +1153,26 @@ class AgentSessionController(QObject):
         if panel is None:
             return
         page = panel.web_view.page()
-        calls = self._chat_history_to_js()
+        # patch219: render hidden turns greyed IN-PLACE (overlay-not-destroy
+        # §0). Pull the hidden-aware list (active+hidden, seq-merged) for the
+        # RENDER only; self.chat_history stays active-only so token/context
+        # paths never see hidden. Reuse the existing chat_history-swap pattern
+        # so _chat_history_to_js logic isn't duplicated.
+        from dev_center.core import session_store as _store219
+        try:
+            _render_msgs, _hidden_ids = _store219.load_active_context(
+                self.chat_session_id, include_hidden=True)
+        except Exception:
+            _render_msgs, _hidden_ids = (self.chat_history or []), set()
+        _saved_ch = self.chat_history
+        try:
+            self.chat_history = _render_msgs
+            calls = self._chat_history_to_js()
+        finally:
+            self.chat_history = _saved_ch
+        for _hid in _hidden_ids:
+            import json as _json219
+            calls.append(f"if(window._greyTurn) _greyTurn({_json219.dumps(_hid)});")
         if not calls:
             return
         from dev_center.core import debug as _dbg210b
@@ -1188,14 +1207,31 @@ class AgentSessionController(QObject):
         bubble menu. 'hide' -> status hidden (reloadable), 'drop' -> dropped.
         Both remove the turn from context; the raw turn stays on the spine."""
         from dev_center.ui_qt.shared import global_logs
-        status = "hidden" if verb == "hide" else "dropped"
+        # patch220: 'show' restores (status=active); was mis-mapping to dropped.
+        status = {"hide": "hidden", "show": "active"}.get(verb, "dropped")
         try:
             from dev_center.core import session_store as _store
-            # patch218: hide the WHOLE turn, then rebuild chat_history from the
-            # filtered store so the render list matches disk. (Step 1: vanishes
-            # on reload; greying is Step 2.)
-            n = _store.set_turn_status_range(turn_id, status, self.chat_session_id)
+            import json as _json220
+            # patch218: hide the WHOLE turn; rebuild chat_history (active-only)
+            # so context/tokens match disk. patch220: also grey/ungrey EVERY
+            # bubble of the turn live via the affected-id list, so the live DOM
+            # matches reload (clicked-id-only left the prompt visible).
+            n, _aff = _store.set_turn_status_range(
+                turn_id, status, self.chat_session_id)
             self.chat_history = _store.load_active_context(self.chat_session_id) or []
+            try:
+                _fn = "_ungreyTurn" if status == "active" else "_greyTurn"
+                _js = ";".join(
+                    f"if(window.{_fn}) {_fn}({_json220.dumps(_id)})" for _id in _aff)
+                if status == "dropped":
+                    _js = ";".join(
+                        f"(function(el){{if(el)el.remove();}})("
+                        f"document.querySelector('[data-turn-id=\\'+CSS.escape("
+                        f"{_json220.dumps(_id)})+\\']'))" for _id in _aff)
+                if _js:
+                    self.window.chat_panel.web_view.page().runJavaScript(_js)
+            except Exception:
+                pass
             global_logs.append("System Log",
                 f"[CHAT] turn {turn_id[:8]} -> {status} ({n} rows).")
         except Exception as _e:

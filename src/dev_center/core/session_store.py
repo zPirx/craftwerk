@@ -662,7 +662,7 @@ def set_turn_status_range(event_id, status, session_id):
     try:
         row = c.execute("SELECT seq FROM events WHERE id=?", (event_id,)).fetchone()
         if not row:
-            return 0
+            return 0, []
         start_seq = row[0]
         clicked = c.execute(
             "SELECT role FROM chat_turns WHERE event_id=?", (event_id,)).fetchone()
@@ -709,8 +709,19 @@ def set_turn_status_range(event_id, status, session_id):
                 "  SELECT t.event_id FROM chat_turns t JOIN events e ON e.id=t.event_id "
                 "  WHERE e.session_id=? AND e.seq>=? AND e.seq<?)",
                 (status, session_id, lo, hi))
+        # patch220: collect the affected event_ids so the caller can grey/
+        # ungrey every bubble of the turn live (not just the clicked one).
+        if hi is None:
+            _aff = [r[0] for r in c.execute(
+                "SELECT t.event_id FROM chat_turns t JOIN events e ON e.id=t.event_id "
+                "WHERE e.session_id=? AND e.seq>=?", (session_id, lo)).fetchall()]
+        else:
+            _aff = [r[0] for r in c.execute(
+                "SELECT t.event_id FROM chat_turns t JOIN events e ON e.id=t.event_id "
+                "WHERE e.session_id=? AND e.seq>=? AND e.seq<?",
+                (session_id, lo, hi)).fetchall()]
         c.commit()
-        return cur.rowcount
+        return cur.rowcount, _aff
     finally:
         c.close()
 
@@ -911,7 +922,7 @@ def _summary_message_from_row(event_id, body, level,
                              covers_to_seq=covers_to_seq, level=level or 1)
 
 
-def load_active_context(session_id):
+def load_active_context(session_id, include_hidden=False):
     """THE assembler. Rebuild the live conversation honoring BOTH axes:
       - skip turns with status != 'active' (user hide/drop)
       - skip turns with in_context=0 (folded into a summary) UNLESS pinned
@@ -931,8 +942,16 @@ def load_active_context(session_id):
             "       COALESCE(t.in_context, 1), COALESCE(t.pinned, 0), e.seq, "
             "       t.evict_stub "
             "FROM chat_turns t JOIN events e ON e.id = t.event_id "
-            "WHERE e.session_id = ? AND t.status = 'active' "
+            "WHERE e.session_id = ? AND t.status IN ('active','hidden') "
             "ORDER BY e.seq ASC", (session_id,)).fetchall()
+        # patch219: render path passes include_hidden=True to KEEP hidden turns
+        # (greyed in-place); every other caller (context/tokens/LLM) omits the
+        # flag and we drop hidden rows here so behaviour is byte-identical.
+        _hidden_ids = set()
+        if not include_hidden:
+            rows = [r for r in rows if r[6] == 'active']
+        else:
+            _hidden_ids = {r[0] for r in rows if r[6] == 'hidden'}
         ordered = []
         for (tid, role, content, thinking, tcj, details,
              status, in_ctx, pinned, seq, evict_stub) in rows:
@@ -972,7 +991,10 @@ def load_active_context(session_id):
                 sid_, body, level, covers_from_seq=cf, covers_to_seq=_ctv)))
 
         ordered.sort(key=lambda x: x[0])
-        return [m for _, m in ordered]
+        _msgs = [m for _, m in ordered]
+        if include_hidden:
+            return _msgs, _hidden_ids
+        return _msgs
     finally:
         c.close()
 

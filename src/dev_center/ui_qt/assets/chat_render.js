@@ -235,6 +235,7 @@
     return '<span class="msg-tools"><span class="dots">\u22ef</span>' +
       '<span class="msg-menu">' +
         '<div class="item act-hide">Hide from context</div>' +
+        '<div class="item act-show">Restore to context</div>' +
         '<div class="item danger act-drop">Delete</div>' +
       '</span></span>';
   }
@@ -1038,13 +1039,30 @@
       e.stopPropagation();
       return;
     }
+    if (e.target.matches('.msg-menu .act-show')) {
+      const id = _turnIdOf(e.target);
+      _closeMenus();
+      if (id) {
+        _ungreyTurn(id);
+        window.location.href = 'devcenter://show/' + encodeURIComponent(id);
+      }
+      e.stopPropagation();
+      return;
+    }
     if (e.target.matches('.msg-menu .act-hide') || e.target.matches('.msg-menu .act-drop')) {
+      // patch219: no hiding inside an unfolded compaction (those turns are
+      // already in_context=0; hiding would desync coverage). §3.6 guard.
+      if (e.target.closest('.folded-area')) { _closeMenus(); e.stopPropagation(); return; }
       const id = _turnIdOf(e.target);
       const verb = e.target.classList.contains('act-drop') ? 'drop' : 'hide';
       _closeMenus();
       if (id) {
-        const bubble = e.target.closest('.msg');
-        if (bubble) bubble.remove();
+        if (verb === 'drop') {
+          const bubble = e.target.closest('.msg');
+          if (bubble) bubble.remove();
+        } else {
+          _greyTurn(id);  // B1: overlay-not-destroy (§0) — grey, don't remove
+        }
         window.location.href = 'devcenter://' + verb + '/' + encodeURIComponent(id);
       }
       e.stopPropagation();
@@ -1115,6 +1133,43 @@
       }
     }
   });
+
+  function _ensureHiddenStyle() {
+    if (document.getElementById('hidden-turn-style')) return;
+    var s = document.createElement('style');
+    s.id = 'hidden-turn-style';
+    s.textContent =
+      '.turn-hidden:not(.msg) { opacity:0.55; filter:grayscale(0.7); }' +
+      '.msg.turn-hidden > *:not(.msg-tools):not(.hidden-note) { opacity:0.55; filter:grayscale(0.7); }' +
+      '.msg.turn-hidden { color: #6e7681; }' +
+      '.turn-hidden .hidden-note{display:inline-block;margin:2px 8px 4px 0;' +
+      'font-size:10px;color:#b0883b;font-weight:bold;}';
+    document.head.appendChild(s);
+  }
+  function _greyTurn(id) {
+    _ensureHiddenStyle();
+    var nodes = document.querySelectorAll('[data-turn-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+    if (!nodes.length) return;
+    nodes.forEach(function (el) {
+      el.classList.add('turn-hidden');
+      if (!el.querySelector(':scope > .hidden-note')) {
+        var n = document.createElement('div');
+        n.className = 'hidden-note';
+        n.textContent = 'hidden';
+        el.insertBefore(n, el.firstChild);
+      }
+    });
+  }
+  window._greyTurn = _greyTurn;
+  function _ungreyTurn(id) {
+    var nodes = document.querySelectorAll('[data-turn-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+    nodes.forEach(function (el) {
+      el.classList.remove('turn-hidden');
+      var n = el.querySelector(':scope > .hidden-note');
+      if (n) n.remove();
+    });
+  }
+  window._ungreyTurn = _ungreyTurn;
 
   // ── dispatch seam (single documented entry; legacy hooks delegate here) ───
   // renderEvent(type, data) is the ONE place that maps an event name to a
