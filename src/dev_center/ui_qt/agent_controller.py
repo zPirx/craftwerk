@@ -1191,13 +1191,13 @@ class AgentSessionController(QObject):
         status = "hidden" if verb == "hide" else "dropped"
         try:
             from dev_center.core import session_store as _store
-            _store.set_turn_status(turn_id, status)
-            # Keep the live in-memory history in sync so the agent's next
-            # turn doesn't re-include what the user just removed.
-            self.chat_history = [m for m in (self.chat_history or [])
-                                 if getattr(m, "id", None) != turn_id]
+            # patch218: hide the WHOLE turn, then rebuild chat_history from the
+            # filtered store so the render list matches disk. (Step 1: vanishes
+            # on reload; greying is Step 2.)
+            n = _store.set_turn_status_range(turn_id, status, self.chat_session_id)
+            self.chat_history = _store.load_active_context(self.chat_session_id) or []
             global_logs.append("System Log",
-                f"[CHAT] turn {turn_id[:8]} -> {status}.")
+                f"[CHAT] turn {turn_id[:8]} -> {status} ({n} rows).")
         except Exception as _e:
             global_logs.append("System Log",
                 f"[CHAT] set status failed: {_e}")

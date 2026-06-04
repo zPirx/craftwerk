@@ -652,6 +652,51 @@ def save_turns(messages, session_id):
         c.close()
 
 
+def set_turn_status_range(event_id, status, session_id):
+    """Hide/drop a WHOLE turn as a unit: from the clicked row's owning user
+    prompt through to (not including) the next user row. Append-only overlay.
+    Strict <hi protects the neighbour; hi=None -> trailing tail only. §B1."""
+    if status not in ("active", "hidden", "dropped"):
+        raise ValueError(f"bad status: {status}")
+    c = connect()
+    try:
+        row = c.execute("SELECT seq FROM events WHERE id=?", (event_id,)).fetchone()
+        if not row:
+            return 0
+        start_seq = row[0]
+        clicked = c.execute(
+            "SELECT role FROM chat_turns WHERE event_id=?", (event_id,)).fetchone()
+        if clicked and clicked[0] == "user":
+            lo = start_seq
+        else:
+            owner = c.execute(
+                "SELECT MAX(e.seq) FROM chat_turns t JOIN events e ON e.id=t.event_id "
+                "WHERE e.session_id=? AND t.role='user' AND e.seq<=?",
+                (session_id, start_seq)).fetchone()
+            lo = owner[0] if (owner and owner[0] is not None) else start_seq
+        nxt = c.execute(
+            "SELECT MIN(e.seq) FROM chat_turns t JOIN events e ON e.id=t.event_id "
+            "WHERE e.session_id=? AND t.role='user' AND e.seq>?",
+            (session_id, lo)).fetchone()
+        hi = nxt[0] if (nxt and nxt[0] is not None) else None
+        if hi is None:
+            cur = c.execute(
+                "UPDATE chat_turns SET status=? WHERE event_id IN ("
+                "  SELECT t.event_id FROM chat_turns t JOIN events e ON e.id=t.event_id "
+                "  WHERE e.session_id=? AND e.seq>=?)",
+                (status, session_id, lo))
+        else:
+            cur = c.execute(
+                "UPDATE chat_turns SET status=? WHERE event_id IN ("
+                "  SELECT t.event_id FROM chat_turns t JOIN events e ON e.id=t.event_id "
+                "  WHERE e.session_id=? AND e.seq>=? AND e.seq<?)",
+                (status, session_id, lo, hi))
+        c.commit()
+        return cur.rowcount
+    finally:
+        c.close()
+
+
 def load_turns(session_id, include_hidden=False):
     """Rebuild the conversation (agent_types dataclasses) in seq order.
     By default only `active` turns are returned — this is what the live
