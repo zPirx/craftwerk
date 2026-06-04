@@ -1,6 +1,6 @@
 ---
 name: forensic-context-investigation
-description: Investigate a chat/agent-loop bug whose symptom appears in the UI (blank turns, repeated stubs, model "stalling", a poisoning loop) by reconstructing what the model ACTUALLY received, before forming any fix theory. Use when a handoff or a user report names a likely cause but the mechanism is unconfirmed, or when an earlier fix attempt failed. Strictly read-only — produces a finding, never a patch.
+description: Investigate a chat/agent-loop bug whose symptom appears in the UI (blank turns, repeated stubs, model "stalling", a poisoning loop, or a hidden/restored turn that reappears or vanishes wrong across reload) by reconstructing what the model ACTUALLY received, before forming any fix theory. Use when a handoff or a user report names a likely cause but the mechanism is unconfirmed, or when an earlier fix attempt failed. Strictly read-only — produces a finding, never a patch.
 requires_confirmation: false
 write_authority: read
 ---
@@ -99,6 +99,57 @@ the session, BEFORE assembly, showing for each turn: `seq`, `role`, `in_context`
     nothing. Now look UPSTREAM (the stream payload, the system prompt, the
     endpoint), not at the store.
 - Whichever way it splits, you now know the layer. That is the finding.
+
+### Rung 5 — The STATUS axis (hide / restore / drop)
+Use this rung when the symptom is a turn that hides/restores wrong: a hidden turn
+reappears on reload, only part of a turn hides, a restore brings back only one
+bubble, or an `end_skill` result orphans. `status` (active|hidden|dropped) is the
+USER axis; `in_context` (0=folded) is the COMPACTION axis — they are ORTHOGONAL.
+A turn can be hidden AND folded; both are independent recoverable flags. Never
+conflate "vanished because hidden" with "vanished because folded".
+
+The decisive probe — dump the exact seq-range status off disk (NOT the render,
+NOT the in-memory list):
+```
+sqlite3 .dev_center/session_store.db "SELECT substr(t.event_id,1,6) id, t.role, \
+  t.status, e.seq FROM chat_turns t JOIN events e ON e.id=t.event_id \
+  WHERE e.session_id='qt_session' ORDER BY e.seq DESC LIMIT 20;"
+```
+Read it as: a "turn" is seq-contiguous (user row -> assistant -> tool_results ->
+next user). For a correctly-hidden turn, EVERY row in that range reads `hidden`,
+with no `active` row sandwiched between two `hidden` ones. An active row inside a
+hidden stretch is the bug — it is what re-renders on reload (the "second restart
+makes it vanish" two-state tell: a later reload finally refilters it).
+
+Skill-span integrity (skill_start/skill_end are SESSION-stream events, not
+chat_turns — they will not show in the dump above):
+```
+sqlite3 .dev_center/session_store.db "SELECT e.seq, e.type FROM events e \
+  WHERE e.session_id='qt_session' AND e.type IN ('skill_start','skill_end') \
+  ORDER BY e.seq DESC LIMIT 8;"
+```
+A hide that touches a span MUST swallow it whole: the skill_start and skill_end
+seqs must both fall inside one contiguous hidden block. A span split across a
+hidden/active boundary orphans the `end_skill` result on reload.
+
+Status census (quick "did anything land?" check):
+```
+sqlite3 .dev_center/session_store.db "SELECT t.status, COUNT(*) FROM chat_turns t \
+  JOIN events e ON e.id=t.event_id WHERE e.session_id='qt_session' \
+  GROUP BY t.status;"
+```
+
+The layer split this rung produces:
+- Rows read correctly on disk but the turn renders wrong -> RENDER/REPLAY layer
+  (the render reads `self.chat_history`/the DOM, not the store; or `data-turn-id`
+  is stamped per-bubble so a single-id grey/ungrey misses the rest of the turn).
+- Rows read wrong on disk (active inside a hidden range, or only one row flipped)
+  -> the WRITE path (`set_turn_status_range` seq-range / skill-span snap), not the
+  render. Fix there, not in JS.
+
+TRAP that cost ~12 rounds: do NOT theorize a `save_turns`/`service.messages`
+"stomp" — `save_turns` is append-only idempotent and never UPDATEs status. The
+disk dump above settles it in one reproduction; a fix-on-theory does not.
 
 ## Reporting the finding
 State, in this order and tightly:
