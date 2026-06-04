@@ -1032,14 +1032,46 @@
   // Router 2: hover-menu (hide/delete) + structural toggles + code-block btns.
   document.addEventListener('click', function (e) {
     if (e.target.matches('.msg-tools .dots')) {
+      // patch225: no menu inside an unfolded compaction — folded turns
+      // are already out of context; hide/restore there is meaningless.
+      if (e.target.closest('.folded-area')) { _closeMenus(); e.stopPropagation(); return; }
       const menu = e.target.parentElement.querySelector('.msg-menu');
       const wasOpen = menu.classList.contains('open');
       _closeMenus();
-      if (!wasOpen) menu.classList.add('open');
+      if (!wasOpen) {
+        // patch224: grey the item that doesn't apply to this turn's
+        // current state. hidden turn -> can't hide; active -> can't restore.
+        const _bubble = e.target.closest('.msg');
+        const _hidden = !!(_bubble && _bubble.classList.contains('turn-hidden'));
+        const _h = menu.querySelector('.act-hide');
+        const _s = menu.querySelector('.act-show');
+        if (_h) _h.classList.toggle('disabled', _hidden);
+        if (_s) _s.classList.toggle('disabled', !_hidden);
+        // patch226: open downward by default; flip up if the menu would
+        // spill past #chat's bottom edge (last short message was clipped).
+        menu.classList.remove('flip-up');
+        menu.classList.add('open');
+        try {
+          const _mr = menu.getBoundingClientRect();
+          // #chat is the inner CONTENT element (its .bottom is the bottom of
+          // the whole transcript), so clip against the real visible viewport:
+          // the window, tightened by the scroll-parent's visible bottom.
+          let _limit = window.innerHeight || document.documentElement.clientHeight;
+          const _chat = document.getElementById('chat');
+          const _sp = _chat && _chat.parentElement;
+          if (_sp) {
+            const _spb = _sp.getBoundingClientRect().bottom;
+            if (_spb && _spb < _limit) _limit = _spb;
+          }
+          if (_mr.bottom > _limit - 4) menu.classList.add('flip-up');
+        } catch (_e) {}
+      }
       e.stopPropagation();
       return;
     }
     if (e.target.matches('.msg-menu .act-show')) {
+      if (e.target.classList.contains('disabled')) {
+        _closeMenus(); e.stopPropagation(); return; }
       const id = _turnIdOf(e.target);
       _closeMenus();
       if (id) {
@@ -1053,6 +1085,9 @@
       // patch219: no hiding inside an unfolded compaction (those turns are
       // already in_context=0; hiding would desync coverage). §3.6 guard.
       if (e.target.closest('.folded-area')) { _closeMenus(); e.stopPropagation(); return; }
+      // patch224: greyed 'hide' on an already-hidden turn is a no-op.
+      if (e.target.classList.contains('disabled')) {
+        _closeMenus(); e.stopPropagation(); return; }
       const id = _turnIdOf(e.target);
       const verb = e.target.classList.contains('act-drop') ? 'drop' : 'hide';
       _closeMenus();
@@ -1141,6 +1176,8 @@
     s.textContent =
       '.turn-hidden:not(.msg) { opacity:0.55; filter:grayscale(0.7); }' +
       '.msg.turn-hidden > *:not(.msg-tools):not(.hidden-note) { opacity:0.55; filter:grayscale(0.7); }' +
+      '.msg-menu .item.disabled { opacity:0.4; pointer-events:none; cursor:default; }' +
+      '.msg-menu.flip-up { top:auto; bottom:18px; }' +
       '.msg.turn-hidden { color: #6e7681; }' +
       '.turn-hidden .hidden-note{display:inline-block;margin:2px 8px 4px 0;' +
       'font-size:10px;color:#b0883b;font-weight:bold;}';
@@ -1265,3 +1302,72 @@
   // _foldHost kept on window for any external reader (its rule now lives here).
   window._foldHost            = _foldHost;
 })();
+
+  // patch229: sticky hover dots. The .msg-tools is absolute top:2px on the
+  // bubble; on a tall message scrolled past its top, the dots vanish above the
+  // viewport. While hovered, offset .msg-tools so it rides the visible top edge.
+  // One bubble at a time, rAF-throttled, cleared on leave. No global listener.
+  (function _installStickyDots() {
+    var _activeMsg = null, _raf = 0;
+    function _vpTop() {
+      // visible top boundary: the chat scroll-parent's top edge if it
+      // sits below the window top, else the window top (0).
+      try {
+        var chat = document.getElementById('chat');
+        var sp = chat && chat.parentElement;
+        if (sp) {
+          var r = sp.getBoundingClientRect();
+          return r.top > 0 ? r.top : 0;
+        }
+      } catch (e) {}
+      return 0;
+    }
+    function _reposition() {
+      _raf = 0;
+      var msg = _activeMsg;
+      if (!msg) return;
+      var tools = msg.querySelector(':scope > .msg-tools');
+      if (!tools) return;
+      var mr = msg.getBoundingClientRect();
+      var top = _vpTop();
+      // how far the bubble top is above the visible top:
+      var hidden = top - mr.top;
+      if (hidden > 2 && mr.bottom > top + 24) {
+        // ride down to 1px below the visible top edge; never past the
+        // bubble bottom (leave 24px). Raise + solidify so it stays a
+        // clickable target over the message text below it.
+        var off = Math.min(hidden + 3, mr.height - 24);
+        tools.style.top = off + 'px';
+        tools.style.zIndex = '5';
+      } else {
+        tools.style.top = '';
+        tools.style.zIndex = '';
+      }
+    }
+    function _schedule() {
+      if (!_raf) _raf = requestAnimationFrame(_reposition);
+    }
+    // capture=true catches scroll on ANY ancestor scroller; passive;
+    // _reposition early-returns when nothing is hovered, so idle = free.
+    window.addEventListener('scroll', _schedule, { capture: true, passive: true });
+    document.addEventListener('mouseover', function (e) {
+      var msg = e.target.closest ? e.target.closest('.msg') : null;
+      if (msg === _activeMsg) return;
+      if (_activeMsg) {
+        var pt = _activeMsg.querySelector(':scope > .msg-tools');
+        if (pt) { pt.style.top = ''; pt.style.zIndex = ''; }
+      }
+      _activeMsg = msg;
+      if (msg) _schedule();
+    }, true);
+    document.addEventListener('mouseout', function (e) {
+      // only act when leaving the active bubble entirely
+      if (!_activeMsg) return;
+      var to = e.relatedTarget;
+      if (to && _activeMsg.contains(to)) return;
+      var pt = _activeMsg.querySelector(':scope > .msg-tools');
+      if (pt) { pt.style.top = ''; pt.style.zIndex = ''; }
+      _activeMsg = null;
+    }, true);
+  })();
+

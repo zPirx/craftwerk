@@ -1219,6 +1219,9 @@ class AgentSessionController(QObject):
             n, _aff = _store.set_turn_status_range(
                 turn_id, status, self.chat_session_id)
             self.chat_history = _store.load_active_context(self.chat_session_id) or []
+            # patch224: hide/restore changes active context — re-sum
+            # (server-exact predates the edit, so estimate).
+            self._refresh_token_counter(use_server_exact=False)
             try:
                 _fn = "_ungreyTurn" if status == "active" else "_greyTurn"
                 _js = ";".join(
@@ -1474,6 +1477,22 @@ class AgentSessionController(QObject):
             # system/skills). The old private sum omitted the ~5k system cost
             # and overwrote the correct total on every compact-now (10k -> 4k).
             self._refresh_token_counter(use_server_exact=False)
+            # patch234: detach folded turns from the DOM (OOM fix). Remove
+            # exactly the in_context=0 turn nodes by store-resolved id —
+            # idempotent, self-limiting; bars/survivors are never in the set.
+            try:
+                import json as _json234
+                from dev_center.core import session_store as _store234
+                _ids = _store234.folded_turn_dom_ids(self.chat_session_id)
+                _rm = list(_ids.get('event_ids', [])) + list(_ids.get('tool_call_ids', []))
+                if _rm:
+                    _page = self.window.chat_panel.web_view.page()
+                    _page.runJavaScript(
+                        'if(window.pruneFoldedTurns) pruneFoldedTurns('
+                        + _json234.dumps(_rm) + ');')
+            except Exception as _e234:
+                global_logs.append('System Log',
+                    f'[COMPACT] prune-folded push failed: {_e234}')
         except Exception:
             pass
 

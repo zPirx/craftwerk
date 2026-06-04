@@ -1018,6 +1018,37 @@ def context_diagnostics(session_id):
 
 
 # --- patch41b:load_folded_range ---
+def folded_turn_dom_ids(session_id):
+    """patch234: DOM ids of every folded (in_context=0) chat_turn for the
+    session: event_ids (match data-turn-id) + tool_call_ids (match a tool
+    container #id). Used to detach folded turns from #chat after a fold so
+    the DOM stays bounded (OOM fix). Pure read; never raises."""
+    import json as _j
+    out_eids, out_tcids = [], []
+    c = connect()
+    try:
+        rows = c.execute(
+            "SELECT t.event_id, t.tool_calls_json "
+            "FROM chat_turns t JOIN events e ON e.id = t.event_id "
+            "WHERE e.session_id = ? AND COALESCE(t.in_context, 1) = 0",
+            (session_id,)).fetchall()
+        for eid, tcj in rows:
+            if eid:
+                out_eids.append(eid)
+            if tcj:
+                try:
+                    tcid = _j.loads(tcj).get("tool_call_id")
+                    if tcid:
+                        out_tcids.append(tcid)
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    finally:
+        c.close()
+    return {"event_ids": out_eids, "tool_call_ids": out_tcids}
+
+
 def load_folded_range(session_id, from_seq, to_seq):
     """VISUAL-EXPAND read (§3.2): return the raw turns a compaction folded,
     for the inclusive seq range [from_seq, to_seq], as agent_types dataclasses.
