@@ -380,6 +380,56 @@
     delete _instr[id];
   }
 
+  // patch235: detach folded (in_context=0) turns from #chat after a fold.
+  // BLACKLIST — removes ONLY store-named ids; an id absent from the DOM is a
+  // no-op, so this structurally cannot over-remove (the 233 whitelist bug).
+  // Never touches .compaction bars or anything inside .folded-area.
+  // patch236 PROBE (revert after 235 verified): periodic DOM census.
+  (function () {
+    function _census() {
+      try {
+        var chat = document.getElementById('chat');
+        var nodes = chat ? chat.querySelectorAll('*').length : -1;
+        var tools = document.querySelectorAll('.tool[id]').length;
+        var timers = Object.keys((window._instr || {})).length;
+        console.log('[leak-probe] nodes=' + nodes + ' tools=' + tools +
+          ' liveTimers=' + timers);
+      } catch (e) {}
+    }
+    setInterval(_census, 20000);
+    setTimeout(_census, 1500);
+  })();
+
+  window.pruneFoldedTurns = function (removeIds) {
+    if (!removeIds || !removeIds.length) return;
+    var removed = 0;
+    removeIds.forEach(function (rid) {
+      if (!rid) return;
+      // tool containers live by #id (== tool_call_id); turns by data-turn-id.
+      var el = document.getElementById(rid);
+      if (!el) {
+        var nodes = document.querySelectorAll('[data-turn-id="' + rid + '"]');
+        if (nodes.length) el = nodes[0];
+      }
+      if (!el) return;                                  // absent → no-op
+      if (el.closest('.compaction') || el.closest('.folded-area')) return;
+      try {
+        el.querySelectorAll('.tool[id]').forEach(function (t) {
+          try { instrStop(t.id); } catch (e) {}
+        });
+        if (el.classList && el.classList.contains('tool')) {
+          try { instrStop(el.id); } catch (e) {}
+        }
+      } catch (e) {}
+      el.remove();
+      removed++;
+    });
+    try {
+      console.log('[prune] removed ' + removed +
+        ' folded node(s)');
+    } catch (e) {}
+  };
+
   // ── markdown / summary rendering ──────────────────────────────────────────
   function setOutputPreview(v) { S.outPrev = !!v; }
 
