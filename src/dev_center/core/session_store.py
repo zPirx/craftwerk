@@ -679,6 +679,24 @@ def set_turn_status_range(event_id, status, session_id):
             "WHERE e.session_id=? AND t.role='user' AND e.seq>?",
             (session_id, lo)).fetchone()
         hi = nxt[0] if (nxt and nxt[0] is not None) else None
+        # patch218b: never split a skill span. Extend [lo,hi) outward to
+        # swallow any overlapping span (skill_start..skill_end), so the whole
+        # span hides as a unit -> no orphaned end_skill result on reload.
+        try:
+            for sp in skill_spans(session_id):
+                f_ = sp.get("from_seq")
+                t_ = sp.get("to_seq")
+                if f_ is None:
+                    continue
+                t_eff = t_ if t_ is not None else f_
+                hi_eff = hi if hi is not None else (t_eff + 1)
+                # overlap test between [lo, hi_eff) and [f_, t_eff]
+                if f_ < hi_eff and t_eff >= lo:
+                    lo = min(lo, f_)
+                    if hi is not None:
+                        hi = max(hi, t_eff + 1)
+        except Exception:
+            pass
         if hi is None:
             cur = c.execute(
                 "UPDATE chat_turns SET status=? WHERE event_id IN ("
