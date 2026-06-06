@@ -338,6 +338,13 @@ not under `_is_updating` suppression).
   out as a UNIT (218b outward-snap) — NEVER a bare result (the 239 orphan that froze
   the Workshop). Lossless (identical text), recoverable, §0. Active (unclosed) span is
   always the newest -> never dropped. 270b fixed the role filter ('tool'->'tool_result',
+  the body query was inert); 270c imported hashlib (a NameError hit the bare
+  except -> returned [] -> dedup STILL inert until 270c). PROBE-VERIFIED on
+  qt_session: 12 body-bearing spans, 2 distinct hashes, 10 dropped, keepers are
+  the newest of each hash; re-run returns [] (durable + idempotent). 272 batches
+  the drops into one connection + one grey JS call (large-N polish). Old dropped
+  spans are folded out of the live DOM so nothing greys in the chat scroll — the
+  shrink shows in the Token Inspector Skills section, by design. NOTE the role filter ('tool'->'tool_result',
   the body query was inert). Grey-in-view reuses `_greyTurn` by event_id.
 - **A3 cleanup primitives (264/268, COMPLETE + disk-verified):**
   `drop_turns`(L1 `status='dropped'`, wraps `set_turn_status_range` —
@@ -748,6 +755,17 @@ debug channels toggle (all-off → near-silent startup); active-skill line injec
   chat_render.js scroll-to-seq bridge (same cross-panel-link mechanism as the
   Skills↔Skill-log fix above; build once, reuse).
 
+- **`refresh_active_files()` GUI-thread freeze on turn-finish (NEW — probe next session).**
+  The app stalls (then recovers) at the END of any turn that ran tools. Isolated to
+  `_on_finish` AFTER the REREAD/skill-dedup steps (both proven NOT the cause: dedup
+  returned [] = zero work and it still froze). Last call in `_on_finish` is
+  `self.refresh_active_files()` — suspect it scans the store synchronously on the GUI
+  thread (read_first §8: CPU/IO off the GUI thread). PROBE: time refresh_active_files;
+  if it's the cost, move the store read to a QThread + queued signal like the L2/idle
+  threads. Pre-existing (A4 just surfaced it via close log-watching); NOT an A4 bug.
+- **A4 PROBE in tree:** `python patches/probe_a4_dedup.py [session]` — read-only, prints
+  every skill span + body hash + what `stale_skill_body_spans` returns ([3] must match
+  [2]). Keep until the freeze above is chased; `git rm` after.
 - **Dev-Center input-terminal multi-line paste mangling (NEW — probe).** Pasting a
   multi-line command block into the in-app terminal collapses it to ONE line (newlines
   stripped), so `cmd1 \n cmd2` runs as `cmd1 cmd2` — args/filenames of later commands
