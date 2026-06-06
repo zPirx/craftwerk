@@ -328,6 +328,17 @@ not under `_is_updating` suppression).
   items; observed 662.7k full vs ~31.8k in-context). Reconcile invariant intact
   throughout — all display-layer, manifest token math untouched.
 
+- **A4 skill-body dedup (270/271/270b, COMPLETE):** `use_skill` re-injected the
+  full SKILL.md body every call with NO supersession (unlike file reads) — identical
+  bodies stacked (the confirmed ~98k bloat). FIX mirrors patch173 read-dedup at the
+  SAME post-persist seam (agent_controller line 243): `stale_skill_body_spans()`
+  (store, pure read) groups spans by name+body-hash, returns all-but-newest identical
+  spans; `_dedup_skill_bodies_in_store()` (controller) whole-turn-drops each via
+  `set_turn_status_range(status='dropped')` so the skill_start..skill_end span snaps
+  out as a UNIT (218b outward-snap) — NEVER a bare result (the 239 orphan that froze
+  the Workshop). Lossless (identical text), recoverable, §0. Active (unclosed) span is
+  always the newest -> never dropped. 270b fixed the role filter ('tool'->'tool_result',
+  the body query was inert). Grey-in-view reuses `_greyTurn` by event_id.
 - **A3 cleanup primitives (264/268, COMPLETE + disk-verified):**
   `drop_turns`(L1 `status='dropped'`, wraps `set_turn_status_range` —
   whole-turn + skill-outward-snap, recoverable) · `collect_dropped`(L2
@@ -497,7 +508,8 @@ context-curation feature and the Phase-D God-Class refactors.
 
 > **A2 (Token Inspector) COMPLETE (238/238e2/238f).** A1+A2 done; A3 is next.
 > Items 4–7 below revised post-session:
-> 4. **Skill-body lifecycle — UNBUILT, REDO REQUIRED.** Bloat confirmed + visible
+> 4. **Skill-body lifecycle — DONE (270/271/270b).** Whole-turn dedup at the p173
+>    seam; span-aware drop, no bare-result orphan. Was: UNBUILT/REDO. Bloat confirmed + visible
 >    (Inspector Skills = re-injected onboard-preflight bodies, ~2.5–3.3k tok).
 >    patch239 evicted BARE tool_results → orphaned them → Workshop freeze + black
 >    chat; reverted (248). REDO with WHOLE-TURN machinery (218–224
@@ -692,6 +704,7 @@ debug channels toggle (all-off → near-silent startup); active-skill line injec
 
 ## 9. HOUSEKEEPING & LOOSE ENDS (track until cleared)
 
+- **A4 DONE (270/271/270b).** Skill-body whole-turn dedup at the p173 seam; NEXT A-item: A5 (`context-cleanup` skill over manifest + drop_turns/collect_dropped, two modes cheap/deep). A5 is now the §8 frontier.
 - **A3 DONE (264/268).** Primitives + agent tools built, disk-verified (destructive round-trip on a /tmp copy). NEXT A-item: A4 (skill-body lifecycle redo, whole-turn machinery — 239 bare-result eviction reverted 248) then A5 (`context-cleanup` skill over manifest + drop_turns/collect_dropped). NOTE: `_delete_eligible` supersedes_json check is intentional dead-code for turns (guards summaries, unreachable by delete_turns) — leave it; documented in README_patches 264.
 - **Skills↔Skill-log UX DISCREPANCY (NEW — design + build).** The Inspector "Skills"
   section reads "onboard-preflight (18 turns)" which LOOKS like one active 18-turn
@@ -735,6 +748,15 @@ debug channels toggle (all-off → near-silent startup); active-skill line injec
   chat_render.js scroll-to-seq bridge (same cross-panel-link mechanism as the
   Skills↔Skill-log fix above; build once, reuse).
 
+- **Dev-Center input-terminal multi-line paste mangling (NEW — probe).** Pasting a
+  multi-line command block into the in-app terminal collapses it to ONE line (newlines
+  stripped), so `cmd1 \n cmd2` runs as `cmd1 cmd2` — args/filenames of later commands
+  get swallowed by the first (observed: three sed/grep lines became one sed, every later
+  token read as a filename -> spurious "No such file"). Works correctly from the OS
+  terminal (Konsole) and survives an app restart -> it is the WIDGET's paste handler,
+  not the shell. WORKAROUND: paste ONE command per line, or `;`-join. Sibling to the
+  §0 stray-tag drop. Suspect the terminal input widget's paste/insertFromMimeData path
+  not preserving `\n`. Probe next session.
 - **§10 ANOMALY — idle DOM `tools` oscillation (NEW, probe next session).** With no
   user action for 20+ min, the leak-probe shows `tools` cycling ~106↔115 every ~60s
   (nodes stay bounded — 235 is fine; separate). Something adds ~9 tool nodes then
