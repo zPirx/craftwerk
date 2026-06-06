@@ -652,6 +652,66 @@ def save_turns(messages, session_id):
         c.close()
 
 
+def stale_skill_body_spans(session_id):
+    """patch270 (A4): identical re-activations of the same skill stack full
+    SKILL.md bodies in context (use_skill has no supersession, unlike file
+    reads). Return the skill_start event_ids of every span that is a DUPLICATE
+    of a LATER span of the SAME skill (same name + same body bytes), keeping the
+    newest. The controller whole-turn-drops these via set_turn_status_range, so
+    the skill_start..skill_end span snaps out as a unit (outward-snap protects
+    the end). Lossless + recoverable (status='dropped'). Pure read -> [] on error.
+
+    Body bytes per span = the assistant tool_result content in [from_seq,to_seq]
+    whose tool_calls_json names use_skill (the turn carrying '--- skill body ---').
+    Match by name+hash so a CHANGED SKILL.md is NOT deduped (it is new content)."""
+    import json as _j270
+    try:
+        spans = skill_spans(session_id)
+    except Exception:
+        return []
+    if not spans:
+        return []
+    c = connect()
+    try:
+        # newest-first per name; for each, hash the use_skill result body in range
+        by_name = {}
+        for sp in spans:
+            nm = sp.get("name")
+            f_ = sp.get("from_seq")
+            if not nm or f_ is None:
+                continue
+            t_ = sp.get("to_seq")
+            hi = t_ if t_ is not None else (1 << 62)
+            # the use_skill result turn inside this span carries the body.
+            row = c.execute(
+                "SELECT t.content FROM chat_turns t JOIN events e ON e.id=t.event_id "
+                "WHERE e.session_id=? AND t.role='tool_result' "
+                "AND e.seq>=? AND e.seq<=? "
+                "AND COALESCE(t.status,'active')='active' "
+                "AND t.content LIKE '%--- skill body ---%' "
+                "ORDER BY e.seq ASC LIMIT 1",
+                (session_id, f_, hi)).fetchone()
+            if not row or not row[0]:
+                continue
+            h = hashlib.sha1(row[0].encode("utf-8", "replace")).hexdigest()
+            by_name.setdefault(nm, []).append((sp.get("from_seq"), sp["event_id"], h))
+        stale = []
+        for nm, lst in by_name.items():
+            lst.sort(key=lambda x: x[0])          # seq order, oldest first
+            # keep the NEWEST span of each distinct hash; drop older identical ones
+            seen_newest = {}                       # hash -> newest event_id
+            for (_seq, eid, h) in lst:
+                seen_newest[h] = eid               # last write wins = newest
+            for (_seq, eid, h) in lst:
+                if eid != seen_newest[h]:
+                    stale.append(eid)
+        return stale
+    except Exception:
+        return []
+    finally:
+        c.close()
+
+
 def set_turn_status_range(event_id, status, session_id):
     """Hide/drop a WHOLE turn as a unit: from the clicked row's owning user
     prompt through to (not including) the next user row. Append-only overlay.

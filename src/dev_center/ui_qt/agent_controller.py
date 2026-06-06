@@ -241,6 +241,7 @@ class AgentSessionController(QObject):
                 self.chat_history = self.agent_thread.service.messages
                 self._persist_chat()  # patch29: append new turns to spine
                 self._dedup_reread_in_store()  # patch173
+                self._dedup_skill_bodies_in_store()  # patch271 (A4)
                 # patch106: stash the run's transient CAR ratings so the
                 # active-files panel can show them between runs (the run's
                 # context dict is otherwise gone after the thread ends).
@@ -375,6 +376,60 @@ class AgentSessionController(QObject):
                 c.close()
         except Exception:
             pass
+
+    def _dedup_skill_bodies_in_store(self):
+        """patch271 (A4): keep only the NEWEST activation of each skill whose
+        SKILL.md body is identical; whole-turn-drop the older duplicate spans.
+        use_skill re-injects the full body every call with no supersession (the
+        confirmed bloat); this is the skill-body sibling of patch173's read dedup.
+        Drops via set_turn_status_range so the skill_start..skill_end span snaps
+        out as a UNIT (outward-snap, patch218b) -> no orphaned result (the 239
+        bug). Lossless (identical text) + recoverable (status='dropped'). §0."""
+        from dev_center.core import session_store as _store
+        from dev_center.ui_qt.shared import global_logs
+        try:
+            stale = _store.stale_skill_body_spans(self.chat_session_id)
+        except Exception as _e:
+            global_logs.append("System Log",
+                "[SKILL-DEDUP] scan failed: %s" % _e)
+            return
+        if not stale:
+            return
+        any_change = False
+        aff_all = []
+        for start_eid in stale:
+            try:
+                n, aff = _store.set_turn_status_range(
+                    start_eid, "dropped", self.chat_session_id)
+                if n:
+                    any_change = True
+                    aff_all.extend(aff or [])
+            except Exception as _e:
+                global_logs.append("System Log",
+                    "[SKILL-DEDUP] drop failed for %s: %s" % (start_eid, _e))
+        if any_change:
+            global_logs.append("System Log",
+                "[SKILL-DEDUP] dropped %d stale skill-body span(s)" % len(stale))
+            try:
+                import json as _j271
+                panel = getattr(self.window, "chat_panel", None)
+                if panel is not None:
+                    page = panel.web_view.page()
+                    for _eid in aff_all:
+                        page.runJavaScript(
+                            "if(window._greyTurn) _greyTurn(%s);"
+                            % _j271.dumps(str(_eid)))
+            except Exception:
+                pass
+            try:
+                self.chat_history = _store.load_active_context(
+                    self.chat_session_id)
+            except Exception:
+                pass
+            try:
+                self._refresh_token_counter(use_server_exact=False)
+            except Exception:
+                pass
 
     def _dedup_reread_in_store(self):
         """patch173: keep only the NEWEST live read per path; evict older

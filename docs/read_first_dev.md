@@ -10,6 +10,43 @@ Pasted AFTER Roadmap V8 to reinforce it. Where it names a principle, V8 holds th
 > - Patches: `patches/NN_name.py` (unchanged)
 > Any checkout/merge command targets `docs/roadmaps/ROADMAP_V8.md`.
 
+## -1. ORIENT FIRST (HARD RULE — step zero of every session)
+
+**Repo root = the git toplevel. ALL source lives under `src/dev_center/`.**
+Every relative path in this file and in V8 (`core/...`, `ui_qt/...`) is rooted at
+`src/dev_center/` UNLESS it begins with `docs/` or `patches/` (those are repo-root).
+So `core/session_store.py` MEANS `src/dev_center/core/session_store.py`. Claude does
+NOT guess this and does NOT ask the user where a file is — the root is fixed, here.
+
+**Run `./session_start.sh` from the repo root FIRST, and paste the whole output.**
+It is the single step-zero. Three gated phases:
+  1. GIT — shows tree state (rename-aware), then on confirm `git add -A` + commit,
+     so the prior session's work is durable HEAD before anything new starts.
+  2. CLEANUP — deletes the `.bak` stack, but ONLY after a clean commit is verified
+     (never deletes a backup while tracked work is uncommitted — no-recovery guard).
+  3. VERIFY — key files (exists + line count) AND the §11 on-disk reconcile
+     (`drop_turns`, `context_manifest`, `skill_span_id`, … + the negative checks),
+     kept probes, remaining `.bak`s. Claude reads paths + frontier from THIS output.
+If `session_start.sh` is missing, regenerate it (shape in §-1a).
+
+**"Continue the work" is FULLY SPECIFIED — never a question.** The answer is always:
+  1. `./session_start.sh` (commit prior work, clean, reconcile — paths + state),
+  2. open `docs/roadmaps/ROADMAP_V8.md`; the VERIFY phase already ran §11,
+  3. frontier = the TOPMOST unbuilt item in §8 BUILD ORDER (today: A4 skill-body
+     lifecycle redo, then A5 context-cleanup skill).
+Claude STATES the frontier item and proceeds. It does NOT ask "which topic?" or "how
+do I get the files?" — §-1 answers both. A question is allowed ONLY for a genuine
+UX/naming/scope DECISION (§2/§3), never for a fact `session_start.sh` already prints.
+
+## -1a. session_start.sh (repo root; regenerate if missing)
+A read-cautious bash script at REPO ROOT. It `cd`s to `git rev-parse --show-toplevel`,
+sets `SRC=src/dev_center`, and runs the three gated phases above. Each destructive step
+(commit, .bak delete) is behind a `[y/N]` confirm; the commit message may be passed as
+`$1` to skip the prompt. The CLEANUP phase aborts if any tracked file is still modified
+after commit. The VERIFY phase greps the §11 claims on disk (presence, not just file
+existence) plus the two negative checks (no `DeleteTurnsTool`; `tokens_folded` absent).
+It PRINTS and (only on confirm) commits/deletes — it never edits source.
+
 ## 0. Delivery Mechanics (HARD RULES)
 - Every patch ships as ONE `cat > patches/NN_short_name.py << 'EOF'` heredoc, then a
   `--dry-run`, then exactly two blocks: Apply and Revert.
@@ -156,6 +193,7 @@ spend them on code, not novels.
 ---
 
 ## 13. THE SHORT LIST — everything load-bearing, in one breath
+- **"Continue the work" = `./session_start.sh`, then take the topmost unbuilt §8 item.** It commits prior work, cleans `.bak`s, runs §11. Never ask which topic or how to find files — root is `src/dev_center/` (§-1).
 - **Bare run = apply.** `--dry-run` checks, `--revert` undoes, no flag writes.
 - **Claude never executes code.** "Run the tests" = the USER runs it on their PC.
 - **Keep answers short.** Commands first, one paragraph max, no postamble.
