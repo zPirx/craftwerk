@@ -2029,7 +2029,37 @@ def tool_result_ids_for_path(path, session_id):
         c.close()
 
 
+_loaded_files_memo = {}  # patch281: {session_id: (seq_value, rows)}
+
+
+def _current_seq_value(session_id):
+    # patch281: O(1) read of the monotonic seq counter (memo validity key).
+    try:
+        c = connect()
+        try:
+            return c.execute(
+                'SELECT value FROM seq_counter WHERE id = 0').fetchone()[0]
+        finally:
+            c.close()
+    except Exception:
+        return None
+
+
 def loaded_files_in_context(session_id):
+    # patch281: per-turn memo over _loaded_files_in_context_compute. New turn
+    # advances seq -> memo misses -> recompute. Deep copies (callers overlay CAR).
+    import copy as _copy
+    seqv = _current_seq_value(session_id)
+    cached = _loaded_files_memo.get(session_id)
+    if cached is not None and seqv is not None and cached[0] == seqv:
+        return _copy.deepcopy(cached[1])
+    rows = _loaded_files_in_context_compute(session_id)
+    if seqv is not None:
+        _loaded_files_memo[session_id] = (seqv, rows)
+    return _copy.deepcopy(rows)
+
+
+def _loaded_files_in_context_compute(session_id):
     """patch105: one dict per file currently loaded into context via a
     read_file/search_file_content tool result. Drives the active-file panel.
     Pure read over the append-only spine; never raises (returns [] on error).

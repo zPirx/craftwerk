@@ -257,7 +257,20 @@ class TokenInspectorPanel(QWidget):
         except Exception:
             return rows
 
+    def showEvent(self, e):
+        # patch280: run a real refresh on becoming visible if one was skipped
+        # while hidden, so the panel is current the moment it's looked at.
+        super().showEvent(e)
+        if getattr(self, "_pending_refresh", False):
+            self._pending_refresh = False
+            self.refresh()
+
     def refresh(self, _resort_only=False):
+        # patch280: a hidden panel (wrong tab/collapsed) skips the ~1250ms
+        # fetch; the request is remembered and runs once on showEvent.
+        if not self.isVisible():
+            self._pending_refresh = True
+            return
         if _resort_only and getattr(self, "_data", None) is not None:
             data = self._data
         else:

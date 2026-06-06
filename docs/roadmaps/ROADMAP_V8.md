@@ -755,7 +755,7 @@ debug channels toggle (all-off → near-silent startup); active-skill line injec
   chat_render.js scroll-to-seq bridge (same cross-panel-link mechanism as the
   Skills↔Skill-log fix above; build once, reuse).
 
-- **`refresh_active_files()` GUI-thread freeze on turn-finish (NEW — probe next session).**
+- **`refresh_active_files()` GUI-thread freeze — PARTIALLY FIXED (280/281); FINISH next session (README 280/281): freeze 2.85s->~1s via the inspector visibility gate (280) + the loaded_files per-turn memo (281). OWED, no compromise: (1) persist `path` on the tool_result row at write time (schema 30->31) so loaded_files is an indexed SELECT not an O(history) JSON re-parse (why the freeze grew over a session); (2) thread the _on_finish tail (§7, validate test_agent_review.py before+after). Do #1, re-measure, then #2.**
   The app stalls (then recovers) at the END of any turn that ran tools. Isolated to
   `_on_finish` AFTER the REREAD/skill-dedup steps (both proven NOT the cause: dedup
   returned [] = zero work and it still froze). Last call in `_on_finish` is
