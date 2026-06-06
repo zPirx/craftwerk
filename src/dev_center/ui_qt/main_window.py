@@ -277,6 +277,15 @@ class DevCenterWindow(QMainWindow):
         self.skill_panel = _SkillSpanPanel(self.agent_controller, self)
         self.agent_controller.skill_panel = self.skill_panel
         self.workshop_panel.add_section("Skill log", self.skill_panel)
+
+        from dev_center.ui_qt.components.token_inspector import TokenInspectorPanel as _TokenInspectorPanel
+        self.token_inspector = _TokenInspectorPanel(self.agent_controller, self)
+        self.agent_controller.token_inspector = self.token_inspector
+        self.workshop_panel.add_section("Token Inspector", self.token_inspector)
+        try:
+            self.token_inspector.refresh()
+        except Exception:
+            pass
         try:
             self.skill_panel.refresh()
         except Exception:

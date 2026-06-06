@@ -270,6 +270,109 @@ class RollupSummariesTool(Tool):
             "(recoverable)."))
 
 
+class DropTurnsArgs(BaseModel):
+    seqs: list[int] = Field(
+        description="Spine seq positions (from context_manifest) of turns to "
+                    "drop from context. Each drops its WHOLE turn group "
+                    "(user->assistant->tool_results), recoverable. Pass the "
+                    "seq of any row in a turn; the group resolves automatically.")
+
+
+@registry.register
+class DropTurnsTool(Tool):
+    """patch268 (A3/L1): drop whole-turn groups from context (status='dropped',
+    append-only, recoverable). Reuses the store's set_turn_status_range grouping
+    (user->next-user, snapped outward around skill spans). Dedupes overlapping
+    seqs to distinct groups so a group is never dropped twice. NOT a WRITE_TOOL:
+    this curates the chat log (§2.6 agent-exposable), it does not touch the
+    filesystem or run code. L3 hard-delete is UI-only — no agent tool."""
+    name = "drop_turns"
+    description = ("Drop one or more chat turns from the live context to "
+                   "reclaim tokens (e.g. obvious duplicates flagged by "
+                   "context_manifest's is_duplicate_of). Pass seqs from the "
+                   "manifest; each drops its whole turn group, RECOVERABLE "
+                   "(the user can restore). Use for routine cleanup of "
+                   "redundant context; never drop a turn you may still need.")
+    args_schema = DropTurnsArgs
+    execution_mode = "sequential"
+    requires_confirmation = True
+
+    def confirmation_message(self, args):
+        seqs = args.get("seqs") if isinstance(args, dict) else getattr(args, "seqs", [])
+        return f"Allow agent to drop {len(seqs or [])} turn(s) from context (recoverable)?"
+
+    def execute(self, args, context):
+        from dev_center.core import session_store as _store
+        sid = context.get("session_id", "nosession")
+        seqs = list(args.seqs or [])
+        if not seqs:
+            return ToolResult(content="No seqs provided.", is_error=True)
+        # map each seq -> its turn event_id (events join; chat_turns has no seq)
+        c = _store.connect()
+        try:
+            seq_to_eid = {}
+            for s in seqs:
+                row = c.execute(
+                    "SELECT t.event_id FROM chat_turns t JOIN events e "
+                    "ON e.id=t.event_id WHERE e.session_id=? AND e.seq=?",
+                    (sid, s)).fetchone()
+                if row:
+                    seq_to_eid[s] = row[0]
+        finally:
+            c.close()
+        bad = [s for s in seqs if s not in seq_to_eid]
+        if bad:
+            return ToolResult(
+                content="Unknown seq(s) (not chat turns in this session): "
+                        + str(bad) + ". Call context_manifest for valid seqs.",
+                is_error=True)
+        # drop each group; dedupe — skip a seq already swept into a prior group
+        already = set()
+        dropped_groups = 0
+        total_rows = 0
+        for s in sorted(seq_to_eid):
+            if seq_to_eid[s] in already:
+                continue
+            n, aff = _store.drop_turns(seq_to_eid[s], sid)
+            if n:
+                dropped_groups += 1
+                total_rows += n
+            already.update(aff)
+        context["_evict_refresh"] = True  # ask the loop to rebuild from store
+        return ToolResult(
+            content=f"Dropped {dropped_groups} turn group(s) "
+                    f"({total_rows} row(s)) from context. Recoverable by the "
+                    f"user via the chat menu.",
+            details=f"dropped_groups={dropped_groups} rows={total_rows}")
+
+
+@registry.register
+class CollectDroppedTool(Tool):
+    """patch268 (A3/L2 enumeration): list the dropped turns so the agent can
+    review the recoverable pile. The collapsed-container UI (true L2 collect)
+    is blocked on per-container IDs (§8-B2); this is the core enumeration."""
+    name = "collect_dropped"
+    description = ("List all turns currently dropped from context (the "
+                   "recoverable pile), in seq order, with a short preview. "
+                   "Use to review what has been dropped before deciding "
+                   "whether to restore or leave it.")
+    args_schema = None
+    execution_mode = "sequential"
+
+    def execute(self, args, context):
+        from dev_center.core import session_store as _store
+        sid = context.get("session_id", "nosession")
+        rows = _store.collect_dropped(sid)
+        if not rows:
+            return ToolResult(content="No dropped turns; the context is "
+                                      "fully active.")
+        lines = [f"  seq {seq:>5}  {role:<11} {prev!r}"
+                 for (eid, seq, role, prev) in rows]
+        return ToolResult(
+            content=f"{len(rows)} dropped turn(s) (recoverable):\n"
+                    + "\n".join(lines))
+
+
 # ── patch190: skill execution as a governed, bracketed span ──────────────────
 class UseSkillArgs(BaseModel):
     name: str = Field(..., description="The skill name from the Available skills catalog to begin operating under.")

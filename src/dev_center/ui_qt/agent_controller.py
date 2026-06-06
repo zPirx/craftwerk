@@ -1564,6 +1564,55 @@ class AgentSessionController(QObject):
         pr = getattr(self.window, "project_context", None)
         return getattr(pr, "project_root", None) if pr else None
 
+
+    def context_inspector_data(self):
+        """A2: read-only data for the Token Inspector. Wraps context_manifest
+        (the store keystone) + the SAME system/skills baseline compute_context_tokens
+        adds, via the SAME _context_opts/_project_root the counter uses — so the
+        panel total reconciles to the chat counter by construction (one algorithm,
+        not one call site). Never raises."""
+        try:
+            from dev_center.core.session_store import context_manifest
+            from dev_center.core.compaction import system_skills_tokens
+            manifest = context_manifest(self.chat_session_id) or []
+            baseline = int(system_skills_tokens(
+                self._context_opts(), self._project_root()) or 0)
+            chat = sum(int(i.get("tokens") or 0) for i in manifest
+                       if i.get("in_assembler"))
+            try:
+                from dev_center.core.session_store import loaded_files_in_context
+                files = loaded_files_in_context(self.chat_session_id) or []
+            except Exception:
+                files = []
+            instructions = []
+            try:
+                from dev_center.core.ai_client import _build_system
+                from dev_center.core.compaction import estimate_tokens
+                from dev_center.core.agent_types import AssistantMessage as _AM
+                segs = _build_system(self._context_opts(), self._project_root(),
+                                     itemize=True) or []
+                for _lbl, _txt, _pth in segs:
+                    try:
+                        _tk = int(estimate_tokens(_AM(content=_txt)))
+                    except Exception:
+                        _tk = len(_txt) // 4
+                    instructions.append({"label": _lbl, "tokens": _tk, "path": _pth})
+            except Exception:
+                instructions = []
+            return {"manifest": manifest, "baseline": baseline,
+                    "files": files, "total": chat + baseline,
+                    "instructions": instructions}
+        except Exception:
+            return None
+
+    def refresh_token_inspector(self):
+        panel = getattr(self, "token_inspector", None)
+        if panel is not None:
+            try:
+                panel.refresh()
+            except Exception:
+                pass
+
     def _refresh_token_counter(self, use_server_exact=True):
         """Single writer for the context-size counter. Server-exact when we
         have it (and allowed), else full estimate (messages + system + skills)."""
@@ -1579,6 +1628,7 @@ class AgentSessionController(QObject):
                 msgs, self._context_opts(), self._project_root(), server_exact=se)
             self.window.chat_panel.set_total_tokens(int(tot))
             self._push_idle_compaction_status(int(tot))
+            self.refresh_token_inspector()
             return int(tot)
         except Exception as _e:
             from dev_center.ui_qt.shared import global_logs
@@ -1725,6 +1775,7 @@ class AgentSessionController(QObject):
             if self._reading_path is not None:
                 self._set_reading(None)
             self.refresh_skill_panel()
+            self.refresh_token_inspector()
             tid   = d.get("tool_call_id", "")
             is_err = bool(d.get("is_error", False))
             # Prefer the detail-rich version for UI; fall back to content

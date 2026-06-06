@@ -49,7 +49,7 @@ def _load_context_list(project_root: Path = None):
         except: pass
     return result
 
-def _build_system(options=None, project_root: Path = None):
+def _build_system(options=None, project_root: Path = None, itemize=False):
     from pathlib import Path
 
     # 1. Load Core System Prompt
@@ -131,7 +131,38 @@ def _build_system(options=None, project_root: Path = None):
 
     skills_block = ("\n\n" + skills_section) if skills_section else ""
 
-    return (base + "\n\n## Live preset list\n" + preset_lines + sandbox_status + thinking_rule + mode_rule + skills_block)
+    # patch252: itemized segments. Texts join byte-identical to the legacy
+    # string (the join below IS the old return). base bundles core.md +
+    # agent-name + project-instructions; split for the two file-backed parts.
+    _core_path = str(core_file) if core_file.exists() else None
+    _proj_inst_path = None
+    _mode_path = None
+    try:
+        if project_root is not None:
+            from dev_center.core.config import resolve_instructions_path
+            _pi = resolve_instructions_path(Path(project_root) / ".dev_center")
+            if _pi.exists():
+                _proj_inst_path = str(_pi)
+            _pm = Path(project_root) / ".dev_center" / "prompts" / f"{mode}.md"
+            if _pm.exists():
+                _mode_path = str(_pm)
+        if _mode_path is None:
+            _am = app_prompts_dir / f"{mode}.md"
+            if _am.exists():
+                _mode_path = str(_am)
+    except Exception:
+        pass
+    segs = [
+        ("Core + project", base, _core_path if _proj_inst_path is None else _proj_inst_path),
+        ("Live preset list", "\n\n## Live preset list\n" + preset_lines, None),
+        ("Sandbox status", sandbox_status, None),
+        ("Thinking rule", thinking_rule, None),
+        ("Mode rule", mode_rule, _mode_path),
+        ("Skills catalog", skills_block, None),
+    ]
+    if itemize:
+        return segs
+    return "".join(t for _, t, _ in segs)
 
 def convert_to_llm(messages: list[AgentMessage]) -> list[dict]:
     """Strips internal app state (and tool 'details') into raw LLM-compatible dictionaries."""
