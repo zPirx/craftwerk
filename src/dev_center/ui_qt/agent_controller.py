@@ -395,30 +395,26 @@ class AgentSessionController(QObject):
             return
         if not stale:
             return
-        any_change = False
-        aff_all = []
-        for start_eid in stale:
-            try:
-                n, aff = _store.set_turn_status_range(
-                    start_eid, "dropped", self.chat_session_id)
-                if n:
-                    any_change = True
-                    aff_all.extend(aff or [])
-            except Exception as _e:
-                global_logs.append("System Log",
-                    "[SKILL-DEDUP] drop failed for %s: %s" % (start_eid, _e))
+        try:
+            _n, aff_all = _store.drop_skill_spans(stale, self.chat_session_id)
+        except Exception as _e:
+            global_logs.append("System Log",
+                "[SKILL-DEDUP] drop failed: %s" % _e)
+            return
+        any_change = _n > 0
         if any_change:
             global_logs.append("System Log",
                 "[SKILL-DEDUP] dropped %d stale skill-body span(s)" % len(stale))
             try:
                 import json as _j271
                 panel = getattr(self.window, "chat_panel", None)
-                if panel is not None:
+                if panel is not None and aff_all:
                     page = panel.web_view.page()
-                    for _eid in aff_all:
-                        page.runJavaScript(
-                            "if(window._greyTurn) _greyTurn(%s);"
-                            % _j271.dumps(str(_eid)))
+                    # ONE batched JS call: grey only ids the renderer knows.
+                    _calls = ";".join(
+                        "if(window._greyTurn) _greyTurn(%s)" % _j271.dumps(str(_e))
+                        for _e in aff_all)
+                    page.runJavaScript(_calls)
             except Exception:
                 pass
             try:

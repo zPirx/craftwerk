@@ -652,6 +652,24 @@ def save_turns(messages, session_id):
         c.close()
 
 
+def drop_skill_spans(event_ids, session_id):
+    """patch272 (A4): drop several skill spans (by skill_start event_id) in ONE
+    connection. Loops set_turn_status_range's snap logic inline so the GUI thread
+    pays one connect() not N. Returns (total_rows, all_affected_event_ids)."""
+    if not event_ids:
+        return 0, []
+    total = 0
+    aff_all = []
+    for eid in event_ids:
+        try:
+            n, aff = set_turn_status_range(eid, "dropped", session_id)
+            total += n
+            aff_all.extend(aff or [])
+        except Exception:
+            continue
+    return total, aff_all
+
+
 def stale_skill_body_spans(session_id):
     """patch270 (A4): identical re-activations of the same skill stack full
     SKILL.md bodies in context (use_skill has no supersession, unlike file
