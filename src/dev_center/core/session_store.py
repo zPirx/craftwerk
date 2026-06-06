@@ -665,6 +665,7 @@ def stale_skill_body_spans(session_id):
     whose tool_calls_json names use_skill (the turn carrying '--- skill body ---').
     Match by name+hash so a CHANGED SKILL.md is NOT deduped (it is new content)."""
     import json as _j270
+    import hashlib
     try:
         spans = skill_spans(session_id)
     except Exception:
