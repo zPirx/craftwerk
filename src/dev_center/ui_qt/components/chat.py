@@ -230,6 +230,11 @@ class ChatPanel(QWidget):
         if current_mode in ("agent", "ask", "plan", "review"): self.cmb_mode.setCurrentText(current_mode)
         self.cmb_mode.setStyleSheet("QComboBox { background: transparent; color: #8b949e; font-size: 11px; border: none; padding: 1px 4px; } QComboBox:hover { color: #79c0ff; } QComboBox::drop-down { border: none; width: 14px; }")
         self.cmb_mode.currentTextChanged.connect(self._on_mode_changed)
+        self.cb_allow_delete = QCheckBox("allow delete")
+        self.cb_allow_delete.setChecked(bool(self.app_config.settings.get("allow_agent_delete", False)))
+        self.cb_allow_delete.setStyleSheet("QCheckBox { color: #8b949e; font-size: 11px; spacing: 4px; border: none; outline: none; } QCheckBox:hover { color: #f85149; }")
+        self.cb_allow_delete.setToolTip("Permit the agent to PERMANENTLY delete turns this session (unrecoverable; each call still asks).")
+        self.cb_allow_delete.toggled.connect(self._on_allow_delete)
 
         row2.addWidget(self.btn_settings_row)
         row2.addWidget(self.cb_thinking)
@@ -238,6 +243,7 @@ class ChatPanel(QWidget):
         lbl_mode.setStyleSheet("color: #6e7681; font-size: 11px;")
         row2.addWidget(lbl_mode)
         row2.addWidget(self.cmb_mode)
+        row2.addWidget(self.cb_allow_delete)
         ab_layout.addLayout(row2)
 
         # patch42: hidden settings block — TWO lines, opened by the arrow.
@@ -746,6 +752,10 @@ class ChatPanel(QWidget):
             )
         except Exception:
             pass
+
+    def _on_allow_delete(self, on):
+        self.app_config.settings["allow_agent_delete"] = bool(on)
+        self.app_config.save()
 
     def _on_mode_changed(self, mode):
         self.app_config.settings["agent_mode"] = mode

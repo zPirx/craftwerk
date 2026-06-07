@@ -3723,3 +3723,50 @@ patch300, A4 landed via whole-turn machinery not these). 92 lines. Anchor on
   extraction (verified, sched), thread deleteLater leak (verified 1663/1721, sched),
   bare-except audit (constitution-known, §9). DROPPED: yaml swap in skills.py
   (deliberate constrained parser, not debt); picker/settings dup (grep unproven).
+
+
+## 2026-06-08 — patches 329-333 (store_db base + A5 closed + delete toggle)
+
+### 329 (§8-D) — store_db.py base extracted; store_* cycle KILLED
+connect/_migrate/next_seq/append_event + _SCHEMA/_FTS_SCHEMA/_set+get_user_version
+/_now/_project_root/db_path/_has_fts5/DB_FILENAME -> core/store_db.py (verbatim, two
+non-contiguous spans 30-62 + 207-286; schema text 63-206 between). session_store
+re-exports all 13 (top shim). 5 siblings + git_tools repoint to store_db. store_db
+imports NOTHING from session_store -> cycle dead (ast.parse can't catch it, §6).
+GOTCHA: store_compaction's import was MIXED — connect/next_seq/_now from store_db BUT
+_message_from_row/_serialize_tool_calls stay session_store-owned (333/345, below cut);
+split manually (one-way, not a cycle). Smoke: ImportFrom-walk asserts no session_store
+in store_db. test green. commit 72757a2.
+
+### 330 (A5 read side) — ContextManifestTool
+The missing read: drop_turns SAID 'pass seqs from the manifest' but NO tool returned
+it (list_context is PRESETS, not the manifest). New no-arg read tool over
+store_cleanup.context_manifest -> {active_token_total, duplicate_seqs, turns[], summaries[]}.
+NOT a WRITE_TOOL.
+
+### 331 (A5 FRONTIER) — context-cleanup SKILL.md
+Folder home core/skills/context-cleanup/. write_authority:read (blocks WRITE_TOOLS
+while curating). Two modes: cheap (act on is_duplicate_of directly) / deep (load+judge,
+staleness RANKS only). Cites context_manifest->drop_turns->collect_dropped. GOTCHA:
+SKILL.md line-wraps differ from source — anchor on the wrapped substring (cat the file).
+
+### 332 (A5/L3) — gated agent delete (the §0.1 carve-out, agent path)
+Constitution review (CONTEXT_MANAGEMENT.md §6.2): user-TRIGGERED delete IS sanctioned,
+agent-AUTONOMOUS is not. DeleteTurnsTool: seqs+reason, 3 gates — (1) options.allow_agent_delete
+(user session opt-in, OFF default), (2) requires_confirmation per call, (3) store
+_delete_eligible. NOT a WRITE_TOOL (read-skill must call it once armed). Never staleness-
+triggered. store_cleanup.delete_turns_with_log wraps delete_turns + writes APPEND-ONLY
+documents(kind='delete_log') provenance (first documents-table writer). commit 61dee92 (330-332).
+
+### 333 — 'allow delete' checkbox (arms 332)
+chat row2 checkbox -> settings.allow_agent_delete; agent_controller:208 opts thread.
+Red-hover + tooltip. Until this, 332 was inert-but-correct.
+
+### KNOWN BUG (BLOCKS cleanup testing — fix FIRST next session)
+Token Inspector shows ONLY Instructions (~6.2k) while chat counter = 48.9k. NOT data:
+context_manifest('qt_session') = 1765 turns, 203 in_assembler, HEALTHY. The inspector
+PANEL isn't consuming/rendering the manifest's turn rows (render-wiring regression,
+likely post-329/330 or a stale prefetch). Probe: token_inspector.render_data /_prefetched
+(patch301) vs context_inspector_data; confirm it reads context_manifest('qt_session')
+not an empty/other session. DO NOT run the cleanup/delete skill until the inspector
+reconciles (delta must be ~0, §7 invariant).

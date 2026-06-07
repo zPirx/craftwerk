@@ -538,7 +538,11 @@ pre-condition for the A5 cleanup skill is met.
 **A1 (manifest), A2 (Token Inspector), A3 (cleanup primitives), A4 (skill-body dedup)
 ALL COMPLETE.** The remaining A-item is the agent skill that orchestrates them.
 
-**A5 — `context-cleanup` skill (THE FRONTIER).** A governed agent skill over the A1
+**A5 — COMPLETE (329-333).** FRONTIER NOW: the Token Inspector render regression
+(only Instructions show; manifest is healthy — panel-consume bug), THEN B1 snapshots
+(the recovery net to safely test the cleanup/delete skill). HISTORICAL A5 spec below:
+
+**A5 — `context-cleanup` skill (was THE FRONTIER, now built).** A governed agent skill over the A1
 manifest + A3 ops + A4 dedup signal. It authors a `SKILL.md`, it does NOT add core
 (the core is all on disk and verified).
 - **Home:** `src/dev_center/core/skills/context-cleanup/SKILL.md` (folder home, §2.4).
@@ -846,8 +850,12 @@ preset and runs §11 first.
 - `load_active_context` skips `in_context=0` (the counter is correct; don't "fix" it);
   `include_hidden` flag is render-path-only (grep no non-render caller passes it).
 - `tokens_folded` STILL absent (only `summary_tokens`) — §8-C3 is a real build.
-- **STILL NOT on disk** (Phase A5/B targets): the `context-cleanup` SKILL.md (A5,
-  FRONTIER); the Copy feature; per-container stable IDs; the `hidden`→`dropped` rename.
+- **A5 COMPLETE (patch329-333):** store_db base (329, store_* cycle killed);
+  ContextManifestTool (330); context-cleanup SKILL.md (331); gated agent delete
+  (332, §0.1 user-triggered) + allow-delete toggle (333). **KNOWN BUG: Token
+  Inspector renders only Instructions (~6.2k) vs counter 48.9k — manifest HEALTHY
+  (1765 turns/203 in_assembler), the PANEL isn't consuming it. FIX FIRST.**
+  **STILL NOT on disk** (Phase B targets): the Copy feature; per-container stable IDs; the `hidden`→`dropped` rename.
 - patch 236 leak-probe presence (decide keep/revert).
 - HEAD branch durable (no orphaned shadow-only commits).
 
@@ -885,3 +893,5 @@ What I'd do instead:
 So: not insane that they're big, but the roadmap wording is too triumphant about it. Want me to write the merge patch that softens the Phase-D done-claim and adds project_picker to §9 as untracked debt? That's a one-anchor edit to the V9 artifact — and this time I'll dry-run-confirm the anchors against the file before writing anything.
 
 <!-- merge_v9_checkout_327_328 -->
+
+<!-- merge_v9_checkout_329_333 -->

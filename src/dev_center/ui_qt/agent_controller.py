@@ -206,6 +206,7 @@ class AgentSessionController(QObject):
         s = self.window.app_config.settings
         opts = {
             "agent_mode":              s.get("agent_mode", "agent"),
+            "allow_agent_delete":      s.get("allow_agent_delete", False),
             "enable_thinking":         s.get("enable_thinking", True),
             "thinking_budget_tokens":  s.get("think_budget_slider", 4096),
             "tool_call_limit":         s.get("agent_tool_call_limit", 25),
