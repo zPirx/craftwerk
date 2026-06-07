@@ -1,23 +1,19 @@
-"""Unified Session Store — the single persistence spine for Dev-Center.
+"""Session Store — the persistence spine for Dev-Center (patch27).
 
-Introduced in patch 27. This module owns ONE SQLite database
-(`<project>/.dev_center/session_store.db`) built around an event spine:
+Owns ONE SQLite DB (`<project>/.dev_center/session_store.db`) built on an
+event spine: events(id, ts, seq, stream, type, session_id). Every recorded
+thing is an events row; detail tables reference it via event_id. A single
+monotonic seq gives one clock across all three streams (fs/chat/session).
 
-    events(id, ts, seq, stream, type, session_id)
+LOAD-BEARING: the log is append-only. Destructive-looking features (delete a
+message, compact, supersede a note) are appended state-change events + flags
+that assembly/queries respect — never row mutation or deletion (the one
+carve-out is user L3 delete_turns, in store_cleanup).
 
-Every recorded thing is an `events` row; detail tables reference it via
-`event_id`. A single monotonic `seq` counter gives one clock across all
-three streams (fs / chat / session), so the unified activity timeline is
-just `SELECT ... FROM events ORDER BY seq`.
-
-DESIGN PRINCIPLE (load-bearing): the log is append-only. Features that
-look destructive (delete a message, compact context, supersede a wrong
-knowledge note) are implemented as appended state-change events + flags
-that assembly/queries respect — never as row mutation or deletion.
-
-Patch 27 creates the full schema but only wires the `fs` stream (through
-the backup.py shim). Chat, summaries, snapshots, etc. get their tables
-now and their consumers in later patches.
+Families extracted to siblings behind re-export shims: git_tools (patch308),
+store_compaction (323), store_skills (325), store_files (326), store_cleanup
+(322). This module is the spine core: connect/migrate/seq/append_event +
+chat-turn CRUD + the coverage diagnostic.
 """
 
 import os
@@ -25,7 +21,7 @@ import sqlite3
 import uuid
 from datetime import datetime
 try:
-    from datetime import UTC  # py3.11+
+    from datetime import UTC
 except ImportError:
     from datetime import timezone as _tz  # noqa: F401 — 3.9 floor shim
     UTC = _tz.utc
@@ -35,17 +31,13 @@ DB_FILENAME = "session_store.db"
 
 
 def _project_root() -> Path:
-    # Accept the current name first; fall back to the legacy rldeck-era name
-    # (kept for compatibility with launchers that still set it). Migrate the
-    # setter to DEV_CENTER_PROJECT_ROOT, then drop RLDECK_PROJECT_ROOT.
-    root = (os.environ.get("DEV_CENTER_PROJECT_ROOT")
-            or ".")
+    # Legacy RLDECK_PROJECT_ROOT fallback retained for old launchers; drop once
+    # all setters use DEV_CENTER_PROJECT_ROOT.
+    root = os.environ.get("DEV_CENTER_PROJECT_ROOT") or "."
     return Path(root).resolve()
 
 
 def db_path() -> Path:
-    """Path to the active project's session store. Each project gets its
-    own store under .dev_center/ — never under any legacy user/ tree."""
     return _project_root() / ".dev_center" / DB_FILENAME
 
 
@@ -53,13 +45,9 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-# ---------------------------------------------------------------------------
-# FTS5 capability probe. Some Python sqlite builds lack FTS5; the store must
-# still work (search just becomes a slower LIKE fallback in a later patch).
-# ---------------------------------------------------------------------------
 _FTS5_CACHE = None
 def _has_fts5(conn: sqlite3.Connection) -> bool:
-    # patch295: probe ONCE, cache. Was CREATE+DROP on every connect() (app-wide tax).
+    # patch295: probe ONCE, cache. Was CREATE+DROP on every connect() (app tax).
     global _FTS5_CACHE
     if _FTS5_CACHE is not None:
         return _FTS5_CACHE
@@ -72,14 +60,10 @@ def _has_fts5(conn: sqlite3.Connection) -> bool:
     return _FTS5_CACHE
 
 
-# ---------------------------------------------------------------------------
-# Schema.
-# ---------------------------------------------------------------------------
 _SCHEMA = """
 PRAGMA journal_mode=WAL;
 PRAGMA foreign_keys=ON;
 
--- The single counter that issues monotonic seq values across all streams.
 CREATE TABLE IF NOT EXISTS seq_counter(
     id      INTEGER PRIMARY KEY CHECK (id = 0),
     value   INTEGER NOT NULL
@@ -92,7 +76,7 @@ CREATE TABLE IF NOT EXISTS events(
     ts          TEXT NOT NULL,
     seq         INTEGER NOT NULL UNIQUE,
     stream      TEXT NOT NULL,   -- 'fs' | 'chat' | 'session'
-    type        TEXT NOT NULL,   -- 'edit','chat_turn','compaction','snapshot',...
+    type        TEXT NOT NULL,
     session_id  TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_events_seq      ON events(seq);
@@ -100,23 +84,20 @@ CREATE INDEX IF NOT EXISTS idx_events_stream   ON events(stream);
 CREATE INDEX IF NOT EXISTS idx_events_type     ON events(type);
 CREATE INDEX IF NOT EXISTS idx_events_session  ON events(session_id);
 
--- Sessions (replaces the legacy `sessions` table, same conceptual role).
 CREATE TABLE IF NOT EXISTS sessions(
     id          TEXT PRIMARY KEY,
     started_at  TEXT,
     summary     TEXT
 );
 
--- fs stream: a thin index over git. Git is the source of truth for code
--- history; this table only joins a commit to its spine event + chat turn.
--- `sha` is nullable because patch 27 records edits before commit-on-edit
--- (patch 28) exists; patch 28 backfills/sets it.
+-- fs stream: a thin index over git (git is the source of truth for code
+-- history). sha is nullable: patch27 records edits before commit-on-edit.
 CREATE TABLE IF NOT EXISTS fs_commits(
     event_id    TEXT PRIMARY KEY REFERENCES events(id),
     sha         TEXT,
     branch      TEXT,
     file_path   TEXT,
-    original    TEXT,    -- retained for the transition period / revert
+    original    TEXT,
     patch       TEXT,
     tool        TEXT,
     reverted    INTEGER DEFAULT 0,
@@ -124,27 +105,24 @@ CREATE TABLE IF NOT EXISTS fs_commits(
 );
 CREATE INDEX IF NOT EXISTS idx_fs_commits_path ON fs_commits(file_path);
 
--- chat stream: append-only conversation. status/pinned are the assembly
--- flags (delete button, context restore). Raw turns are NEVER deleted.
+-- chat stream: append-only. status/pinned/in_context are the assembly flags;
+-- raw turns are NEVER deleted (except user L3, store_cleanup).
 CREATE TABLE IF NOT EXISTS chat_turns(
     event_id        TEXT PRIMARY KEY REFERENCES events(id),
-    role            TEXT,            -- user|assistant|tool_result
+    role            TEXT,            -- user|assistant|tool_result|compaction
     content         TEXT,
     thinking        TEXT,
     tool_calls_json TEXT,
     details         TEXT,            -- UI-only; stripped from LLM context
-    status          TEXT DEFAULT 'active',  -- active|hidden|dropped
-    pinned          INTEGER DEFAULT 0,      -- force raw into context
-    path            TEXT                    -- patch282: file path for a file-read tool_result (NULL otherwise)
+    status          TEXT DEFAULT 'active',  -- active|hidden|dropped (user axis)
+    pinned          INTEGER DEFAULT 0,
+    path            TEXT             -- patch282: file path for a file-read tool_result
 );
 
--- The summary pyramid. level 0 = raw region, 1 = session compaction,
--- 2 = session summary, 3 = project digest, ... Each summary covers a
--- seq range on a stream and may supersede lower summaries.
 CREATE TABLE IF NOT EXISTS summaries(
     event_id        TEXT PRIMARY KEY REFERENCES events(id),
     stream          TEXT,
-    level           INTEGER DEFAULT 1,
+    level           INTEGER DEFAULT 1,   -- 0 raw | 1 segment | 2 rollup | 3 digest
     covers_from_seq INTEGER,
     covers_to_seq   INTEGER,
     body            TEXT,
@@ -153,9 +131,8 @@ CREATE TABLE IF NOT EXISTS summaries(
 CREATE INDEX IF NOT EXISTS idx_summaries_cover
     ON summaries(stream, covers_from_seq, covers_to_seq);
 
--- Knowledge base notes: agent-extracted durable facts, with provenance.
--- relates_to_paths is the invalidation link (note tied to files that may
--- later change). status supports append-only supersession.
+-- KB notes. relates_to_paths is the invalidation link; status supports
+-- append-only supersession.
 CREATE TABLE IF NOT EXISTS kb_notes(
     event_id        TEXT PRIMARY KEY REFERENCES events(id),
     title           TEXT,
@@ -169,17 +146,16 @@ CREATE TABLE IF NOT EXISTS kb_notes(
 );
 CREATE INDEX IF NOT EXISTS idx_kb_status ON kb_notes(status);
 
--- Snapshots: a labeled instant = pointers on each stream + a manifest.
+-- Snapshots: a labeled instant = pointers per stream + a manifest.
 CREATE TABLE IF NOT EXISTS snapshots(
     event_id        TEXT PRIMARY KEY REFERENCES events(id),
     name            TEXT,
     created_by      TEXT,            -- auto_close|manual|pre_roadmap|end_session
     chat_until_seq  INTEGER,
-    fs_sha          TEXT,            -- git checkout target on restore
-    manifest_json   TEXT             -- presets, open files, pending state
+    fs_sha          TEXT,
+    manifest_json   TEXT
 );
 
--- Deferred diffs that survive restart. status drives the queue.
 CREATE TABLE IF NOT EXISTS pending_diffs(
     event_id    TEXT PRIMARY KEY REFERENCES events(id),
     file_path   TEXT,
@@ -189,28 +165,27 @@ CREATE TABLE IF NOT EXISTS pending_diffs(
     status      TEXT DEFAULT 'deferred'  -- deferred|applied|discarded
 );
 
--- Persistent pending tasks: workflow phases + deferred confirmations.
+-- pending_tasks = runtime CONTINUATIONS (~one session); distinct from the
+-- future `tasks` table (intent/goals, spans weeks). payload is re-dispatch
+-- data, NOT a live callback.
 CREATE TABLE IF NOT EXISTS pending_tasks(
     event_id    TEXT PRIMARY KEY REFERENCES events(id),
-    kind        TEXT,            -- workflow_phase|confirmation|...
-    payload_json TEXT,           -- re-dispatch data (NOT a live callback)
+    kind        TEXT,
+    payload_json TEXT,
     status      TEXT DEFAULT 'pending'   -- pending|done|failed|dismissed
 );
 
--- Generated documents (roadmaps/summaries): file-backed, indexed here.
 CREATE TABLE IF NOT EXISTS documents(
     event_id    TEXT PRIMARY KEY REFERENCES events(id),
-    kind        TEXT,            -- roadmap|summary|...
-    path        TEXT,            -- .dev_center/knowledge/<file>.md
+    kind        TEXT,            -- roadmap|summary|digest|...
+    path        TEXT,
     body        TEXT
 );
 
--- patch194a: skill span detail. Hangs off the skill_start spine event so a
--- span carries its name + write_authority (the bare event row didn't). The
--- matching skill_end stays a bare spine event; skill_spans() pairs them by
--- seq order. Append-only: one row per activation, never mutated.
+-- patch194a: skill_start detail (the bare spine event can't carry these).
+-- The matching skill_end stays a bare event; skill_spans() pairs them.
 CREATE TABLE IF NOT EXISTS skill_spans(
-    event_id        TEXT PRIMARY KEY REFERENCES events(id),  -- the skill_start event
+    event_id        TEXT PRIMARY KEY REFERENCES events(id),
     name            TEXT,
     write_authority TEXT,
     relative_path   TEXT
@@ -218,10 +193,8 @@ CREATE TABLE IF NOT EXISTS skill_spans(
 """
 
 _FTS_SCHEMA = """
--- Full-text search over the human-readable bodies in the store. This is a
--- standalone content table we write into from the app layer (contentless
--- external-content FTS is deliberately avoided to keep writes simple and
--- robust across the append-only model). One row per searchable item.
+-- Standalone content table (contentless external-content FTS avoided to keep
+-- writes simple under the append-only model). One row per searchable item.
 CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
     event_id UNINDEXED,
     kind     UNINDEXED,   -- 'chat'|'commit'|'summary'|'kb'|'document'
@@ -240,8 +213,7 @@ def get_user_version(conn: sqlite3.Connection) -> int:
 
 
 def connect() -> sqlite3.Connection:
-    """Open (creating if needed) the session store and ensure the schema
-    exists. Idempotent: safe to call on every process start."""
+    """Open (creating if needed) the store and ensure schema. Idempotent."""
     p = db_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(p)
@@ -256,41 +228,25 @@ def connect() -> sqlite3.Connection:
 
 
 def _migrate(conn: sqlite3.Connection) -> None:
-    """Idempotent, additive schema migrations. Append-only-safe: we only
-    ADD columns (NULL-defaulted), never alter or drop. Guarded by a
-    PRAGMA table_info check so re-running is a no-op.
-
-    patch30b-pre: chat_turns.token_count INTEGER — the exact (or
-    calibrated) token count for a turn, filled lazily at turn-finish.
-    NULL means not-yet-counted."""
-    cols = {r[1] for r in conn.execute(
-        "PRAGMA table_info(chat_turns)").fetchall()}
-    if "token_count" not in cols:
+    """Idempotent, additive migrations — only ADD NULL-defaulted columns,
+    guarded by a table_info check so re-running is a no-op. Per-column patch
+    refs are the audit trail; keep them."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(chat_turns)").fetchall()}
+    if "token_count" not in cols:  # patch30b-pre: lazy exact/calibrated count
         conn.execute("ALTER TABLE chat_turns ADD COLUMN token_count INTEGER")
-    # patch35: orthogonal compaction-fold axis (distinct from status).
-    if "in_context" not in cols:
+    if "in_context" not in cols:   # patch35: orthogonal compaction-fold axis
         conn.execute("ALTER TABLE chat_turns ADD COLUMN in_context INTEGER DEFAULT 1")
-    # patch100: eviction stub. When in_context=2 (evicted) the assembler emits
-    # this short stub in place of the (untouched) raw content. NULL until a
-    # turn is evicted. Append-only: original content is never overwritten.
-    if "evict_stub" not in cols:
+    if "evict_stub" not in cols:   # patch100: stub shown when in_context=2
         conn.execute("ALTER TABLE chat_turns ADD COLUMN evict_stub TEXT")
-    # patch54a: summaries get the same in_context axis so level-1 (and later
-    # level-2 checkpoints) can be folded/recovered like raw turns.
-    scols = {r[1] for r in conn.execute(
-        "PRAGMA table_info(summaries)").fetchall()}
-    if "in_context" not in scols:
+    scols = {r[1] for r in conn.execute("PRAGMA table_info(summaries)").fetchall()}
+    if "in_context" not in scols:  # patch54a: same fold axis on summaries
         conn.execute("ALTER TABLE summaries ADD COLUMN in_context INTEGER DEFAULT 1")
-    # patch101: which skill produced a finding (the recorded gap — skills were
-    # injected into the prompt but never linked to the turn/finding). Additive.
-    kcols = {r[1] for r in conn.execute(
-        "PRAGMA table_info(kb_notes)").fetchall()}
-    if "skill" not in kcols:
+    kcols = {r[1] for r in conn.execute("PRAGMA table_info(kb_notes)").fetchall()}
+    if "skill" not in kcols:       # patch101: which skill produced a finding
         conn.execute("ALTER TABLE kb_notes ADD COLUMN skill TEXT")
-    # patch282: persist file-read path on the tool_result row (schema 30->31) so
+    # patch282 (schema 30->31): persist file-read path on the tool_result row so
     # loaded_files_in_context is an indexed SELECT, not an O(history) JSON walk.
-    # Backfill existing rows via the shared derive helper (same algorithm as the
-    # write site) so old and new rows are byte-identical. Idempotent.
+    # Backfill via the shared derive helper (same algorithm as the write site).
     if "path" not in cols:
         conn.execute("ALTER TABLE chat_turns ADD COLUMN path TEXT")
         import json as _j282
@@ -305,42 +261,33 @@ def _migrate(conn: sqlite3.Connection) -> None:
                 tcid = None
             pth = _derive_path_for_result(conn, tcid, sid)
             if pth:
-                conn.execute("UPDATE chat_turns SET path=? WHERE event_id=?",
-                             (pth, eid))
+                conn.execute("UPDATE chat_turns SET path=? WHERE event_id=?", (pth, eid))
 
 
 def next_seq(conn: sqlite3.Connection) -> int:
-    """Allocate the next monotonic seq. Must be called inside the same
-    transaction as the event insert so the clock can't skip or collide."""
+    """Allocate the next monotonic seq. MUST be called in the same txn as the
+    event insert so the clock can't skip or collide."""
     conn.execute("UPDATE seq_counter SET value = value + 1 WHERE id = 0")
     return conn.execute("SELECT value FROM seq_counter WHERE id = 0").fetchone()[0]
 
 
 def append_event(conn: sqlite3.Connection, stream: str, type_: str,
                  session_id: str | None = None) -> tuple[str, int]:
-    """Append one spine event and return (event_id, seq). The caller writes
-    the matching detail-table row in the same transaction."""
+    """Append one spine event, return (event_id, seq). Caller writes the
+    matching detail-table row in the same transaction."""
     eid = str(uuid.uuid4())
     seq = next_seq(conn)
     conn.execute(
-        "INSERT INTO events(id, ts, seq, stream, type, session_id) "
-        "VALUES (?,?,?,?,?,?)",
+        "INSERT INTO events(id, ts, seq, stream, type, session_id) VALUES (?,?,?,?,?,?)",
         (eid, _now(), seq, stream, type_, session_id),
     )
     return eid, seq
 
 
 def ensure_session(session_id: str):
-    """patch134: idempotent bootstrap for a (possibly hardcoded) session id.
-
-    Inserts the `sessions` row if absent — backfilling a parent for turns that
-    were persisted under this id before the row existed — and lays the git
-    groundwork (init repo, ignore .dev_center/, create the shadow branch).
-    Safe to call on every app open. Returns session_id.
-
-    This is the deterministic sibling of new_session(): new_session() mints a
-    random id; ensure_session() adopts a caller-supplied stable one (qt_session).
-    """
+    """patch134: idempotent bootstrap for a stable session id — insert the
+    sessions row if absent (backfilling a parent for turns persisted before it
+    existed) and lay git groundwork. Safe on every app open."""
     if not session_id:
         return session_id
     c = connect()
@@ -350,7 +297,6 @@ def ensure_session(session_id: str):
         c.commit()
     finally:
         c.close()
-    # Git groundwork — no-op if git is absent or already initialized.
     try:
         root = _project_root()
         ensure_repo(root)
@@ -360,39 +306,27 @@ def ensure_session(session_id: str):
     return session_id
 
 
-def timeline(conn: sqlite3.Connection, limit: int = 200,
-             stream: str | None = None):
-    """The unified activity timeline: spine rows newest-first, optionally
-    filtered to one stream. The Project Hub's default lens."""
+def timeline(conn: sqlite3.Connection, limit: int = 200, stream: str | None = None):
+    """Unified activity timeline: spine rows newest-first, optionally one stream."""
     if stream:
         return conn.execute(
             "SELECT id, ts, seq, stream, type, session_id FROM events "
-            "WHERE stream = ? ORDER BY seq DESC LIMIT ?",
-            (stream, limit),
-        ).fetchall()
+            "WHERE stream = ? ORDER BY seq DESC LIMIT ?", (stream, limit)).fetchall()
     return conn.execute(
         "SELECT id, ts, seq, stream, type, session_id FROM events "
-        "ORDER BY seq DESC LIMIT ?",
-        (limit,),
-    ).fetchall()
+        "ORDER BY seq DESC LIMIT ?", (limit,)).fetchall()
 
 
-# ===========================================================================
-# GIT FOUNDATION
-# Detect git, init the project repo if needed, and ensure the agent's
-# shadow branch exists. Commit-on-edit is patch 28 — this only lays ground.
-# ===========================================================================
-# --- patch308: git layer extracted to core/git_tools.py (D3). Re-export
-# shims keep internal (_migrate) + external (backup.py via _store.*) callers
-# working byte-for-byte. git_tools imports _project_root/connect back from
-# here (one-way; no cycle — this module only re-exports).
+# --- patch308: git layer extracted to core/git_tools.py (D3). Re-export shims
+# keep _migrate + backup.py callers byte-for-byte; git_tools imports
+# _project_root/connect back from here (one-way, no cycle).
 from dev_center.core.git_tools import (
     git_available, _git, is_git_repo, ensure_repo, shadow_branch_name,
     ensure_shadow_branch, _git_commit_file, commit_edit,
 )
 
 
-# --- patch29:chat_store ---
+# --- patch29: chat store ---
 import json as _json
 
 
@@ -409,19 +343,16 @@ def _serialize_tool_calls(tool_calls):
 
 
 def _row_from_message(msg):
-    """Map an agent_types dataclass to (role, content, thinking,
-    tool_calls_json, details) for a chat_turns row. Role-specific fields
-    are folded into these columns; CompactionMessage stores its summary in
-    `content` and its extra fields in tool_calls_json (reused as a payload
-    slot) so the row stays uniform."""
+    """Map an agent_types dataclass to a chat_turns row tuple. CompactionMessage
+    stores its summary in content and extras in tool_calls_json (payload slot)
+    so the row stays uniform."""
     role = getattr(msg, "role", "")
     if role == "user":
         return (role, getattr(msg, "content", ""), None, None, None)
     if role == "assistant":
         return (role, getattr(msg, "content", "") or "",
                 getattr(msg, "thinking", None),
-                _serialize_tool_calls(getattr(msg, "tool_calls", [])),
-                None)
+                _serialize_tool_calls(getattr(msg, "tool_calls", [])), None)
     if role == "tool_result":
         payload = _json.dumps({
             "tool_call_id": getattr(msg, "tool_call_id", ""),
@@ -436,7 +367,6 @@ def _row_from_message(msg):
             "modified_files": getattr(msg, "modified_files", []),
         })
         return (role, getattr(msg, "summary", "") or "", None, payload, None)
-    # Unknown role: store what we can.
     return (role, getattr(msg, "content", "") or "", None, None, None)
 
 
@@ -473,12 +403,10 @@ def _message_from_row(turn_id, role, content, thinking, tcj, details):
     return UserMessage(content=content or "", id=turn_id)
 
 
-
 def _derive_path_for_result(conn, tool_call_id, session_id):
     """patch282: resolve a tool_result's tool_call_id -> the file path of the
-    read_file/search_file_content assistant call that produced it. ONE place;
-    used by write-time persist, _migrate backfill, and the compute read. Returns
-    str|None. Never raises."""
+    read_file/search_file_content call that produced it. ONE place, used by
+    write-time persist + _migrate backfill + the compute read. Never raises."""
     import json as _j
     if not tool_call_id:
         return None
@@ -503,24 +431,18 @@ def _derive_path_for_result(conn, tool_call_id, session_id):
 
 def save_turns(messages, session_id):
     """Append any turns whose msg.id is not already stored. Append-only and
-    idempotent: re-saving the same conversation inserts nothing new.
-    Returns the number of turns newly inserted.
+    idempotent. Returns the count newly inserted.
 
-    patch57: TWO hardenings against the 'UNIQUE constraint failed: events.id'
-    batch-abort that silently dropped conversations:
-      (1) Compaction summaries are owned by the `summaries` table since 54a
-          (save_compaction_summary writes their events row). They must NEVER be
-          routed through save_turns. We skip any compaction/summary message AND
-          include summaries.event_id in the existence snapshot, so a summary id
-          can't be mistaken for an unsaved turn.
-      (2) Each turn is inserted in its OWN try/except. A single collision logs
-          and is skipped — it can never abort the rest of the batch (lesson #8b).
-    """
+    patch57: two hardenings against the UNIQUE-constraint batch-abort that
+    silently dropped conversations: (1) compaction summaries are owned by the
+    summaries table (save_compaction_summary) — never routed here, and their
+    event_ids are included in the existence snapshot so one can't be mistaken
+    for an unsaved turn; (2) each turn inserts in its OWN try/except, so a
+    single collision is logged and skipped, never aborting the batch."""
     c = connect()
     try:
         existing = {r[0] for r in c.execute(
             "SELECT event_id FROM chat_turns").fetchall()}
-        # patch57: summaries also own event ids — never re-insert them.
         try:
             existing |= {r[0] for r in c.execute(
                 "SELECT event_id FROM summaries").fetchall()}
@@ -530,15 +452,13 @@ def save_turns(messages, session_id):
         for msg in messages:
             mid = getattr(msg, "id", None)
             role = getattr(msg, "role", "")
-            # patch57: compaction summaries are persisted by the summaries
-            # table, not here. Skip them unconditionally.
-            if role == "compaction":
+            if role == "compaction":  # owned by the summaries table, not here
                 continue
             if not mid or mid in existing:
                 continue
             try:
                 row_role, content, thinking, tcj, details = _row_from_message(msg)
-                # Reuse the message's own uuid as the event id so persistence is
+                # Reuse the message uuid as the event id so persistence is
                 # idempotent across runs and joins are stable.
                 seq = next_seq(c)
                 c.execute(
@@ -562,11 +482,9 @@ def save_turns(messages, session_id):
                 existing.add(mid)
                 inserted += 1
             except Exception as _e:
-                # One bad row must not abort the batch. Log and continue.
                 try:
                     import logging
-                    logging.warning("[save_turns] skipped id=%s: %s",
-                                    str(mid)[:8], _e)
+                    logging.warning("[save_turns] skipped id=%s: %s", str(mid)[:8], _e)
                 except Exception:
                     pass
                 continue
@@ -578,8 +496,8 @@ def save_turns(messages, session_id):
 
 def set_turn_status_range(event_id, status, session_id):
     """Hide/drop a WHOLE turn as a unit: from the clicked row's owning user
-    prompt through to (not including) the next user row. Append-only overlay.
-    Strict <hi protects the neighbour; hi=None -> trailing tail only. §B1."""
+    prompt through to (not including) the next user row. Append-only overlay;
+    strict <hi protects the neighbour; hi=None -> trailing tail only."""
     if status not in ("active", "hidden", "dropped"):
         raise ValueError(f"bad status: {status}")
     c = connect()
@@ -603,9 +521,9 @@ def set_turn_status_range(event_id, status, session_id):
             "WHERE e.session_id=? AND t.role='user' AND e.seq>?",
             (session_id, lo)).fetchone()
         hi = nxt[0] if (nxt and nxt[0] is not None) else None
-        # patch218b: never split a skill span. Extend [lo,hi) outward to
-        # swallow any overlapping span (skill_start..skill_end), so the whole
-        # span hides as a unit -> no orphaned end_skill result on reload.
+        # patch218b: never split a skill span — extend [lo,hi) outward to
+        # swallow any overlapping span so it hides as a unit (no orphaned
+        # end_skill result on reload).
         try:
             for sp in skill_spans(session_id):
                 f_ = sp.get("from_seq")
@@ -614,7 +532,6 @@ def set_turn_status_range(event_id, status, session_id):
                     continue
                 t_eff = t_ if t_ is not None else f_
                 hi_eff = hi if hi is not None else (t_eff + 1)
-                # overlap test between [lo, hi_eff) and [f_, t_eff]
                 if f_ < hi_eff and t_eff >= lo:
                     lo = min(lo, f_)
                     if hi is not None:
@@ -633,8 +550,8 @@ def set_turn_status_range(event_id, status, session_id):
                 "  SELECT t.event_id FROM chat_turns t JOIN events e ON e.id=t.event_id "
                 "  WHERE e.session_id=? AND e.seq>=? AND e.seq<?)",
                 (status, session_id, lo, hi))
-        # patch220: collect the affected event_ids so the caller can grey/
-        # ungrey every bubble of the turn live (not just the clicked one).
+        # patch220: return the affected event_ids so the caller can grey every
+        # bubble of the turn live, not just the clicked one.
         if hi is None:
             _aff = [r[0] for r in c.execute(
                 "SELECT t.event_id FROM chat_turns t JOIN events e ON e.id=t.event_id "
@@ -651,39 +568,30 @@ def set_turn_status_range(event_id, status, session_id):
 
 
 def load_turns(session_id, include_hidden=False):
-    """Rebuild the conversation (agent_types dataclasses) in seq order.
-    By default only `active` turns are returned — this is what the live
-    context is rebuilt from on restart. Pass include_hidden=True to get
-    everything (for a full history view)."""
+    """Rebuild the conversation in seq order. Default returns the FOLDED
+    active view via load_active_context (the single assembler, so live-loop and
+    restart-reload can't drift). include_hidden=True returns full raw history."""
     c = connect()
     try:
-        q = ("SELECT t.event_id, t.role, t.content, t.thinking, "
-             "       t.tool_calls_json, t.details, t.status "
-             "FROM chat_turns t JOIN events e ON e.id = t.event_id "
-             "WHERE e.session_id = ? ")
         if not include_hidden:
-            # patch35: the live-context path is the FOLDED view. Delegate to
-            # the single assembler so this can never drift from what the
-            # agent loop produces in memory. (include_hidden=True falls
-            # through to the full raw history below.)
             return load_active_context(session_id)
-        q += "ORDER BY e.seq ASC"
-        rows = c.execute(q, (session_id,)).fetchall()
-        return [_message_from_row(r[0], r[1], r[2], r[3], r[4], r[5])
-                for r in rows]
+        rows = c.execute(
+            "SELECT t.event_id, t.role, t.content, t.thinking, "
+            "       t.tool_calls_json, t.details, t.status "
+            "FROM chat_turns t JOIN events e ON e.id = t.event_id "
+            "WHERE e.session_id = ? ORDER BY e.seq ASC", (session_id,)).fetchall()
+        return [_message_from_row(r[0], r[1], r[2], r[3], r[4], r[5]) for r in rows]
     finally:
         c.close()
 
 
 def set_turn_status(turn_id, status):
-    """active|hidden|dropped. Append-only overlay — the row stays, only the
-    flag changes; the raw turn is never destroyed."""
+    """active|hidden|dropped. Append-only overlay — row stays, only the flag."""
     if status not in ("active", "hidden", "dropped"):
         raise ValueError(f"bad status: {status}")
     c = connect()
     try:
-        c.execute("UPDATE chat_turns SET status=? WHERE event_id=?",
-                  (status, turn_id))
+        c.execute("UPDATE chat_turns SET status=? WHERE event_id=?", (status, turn_id))
         c.commit()
     finally:
         c.close()
@@ -693,42 +601,22 @@ def active_turn_ids(session_id):
     c = connect()
     try:
         return [r[0] for r in c.execute(
-            "SELECT t.event_id FROM chat_turns t "
-            "JOIN events e ON e.id = t.event_id "
+            "SELECT t.event_id FROM chat_turns t JOIN events e ON e.id = t.event_id "
             "WHERE e.session_id=? AND t.status='active' "
             "ORDER BY e.seq ASC", (session_id,)).fetchall()]
     finally:
         c.close()
 
 
-
-# ===========================================================================
-# patch35: non-destructive compaction support
-# ---------------------------------------------------------------------------
-# A new ORTHOGONAL axis on chat_turns: `in_context`. This is distinct from
-# `status` (the user-facing hide/drop menu). A turn can be status='active'
-# (user never touched it) AND in_context=0 (compaction folded it into a
-# summary). The raw row always survives; in_context just controls whether the
-# live context reconstruction emits the raw turn or the summary that covers it.
-#
-#   status     ∈ active | hidden | dropped   (user intent)
-#   in_context ∈ 1 | 0                        (compaction fold state)
-#
-# load_active_context() is the SINGLE assembler used by BOTH the live agent
-# loop (after compaction) and restart-reload, so the two can never drift.
-# ===========================================================================
-
 def mark_out_of_context(turn_ids, session_id):
-    """Fold raw turns into a summary: set in_context=0. Append-only — the
-    rows stay, only the flag changes. No-op for ids not present."""
+    """Fold raw turns into a summary: set in_context=0. Append-only — rows stay."""
     if not turn_ids:
         return 0
     c = connect()
     try:
         n = 0
         for tid in turn_ids:
-            cur = c.execute(
-                "UPDATE chat_turns SET in_context=0 WHERE event_id=?", (tid,))
+            cur = c.execute("UPDATE chat_turns SET in_context=0 WHERE event_id=?", (tid,))
             n += cur.rowcount
         c.commit()
         return n
@@ -736,68 +624,65 @@ def mark_out_of_context(turn_ids, session_id):
         c.close()
 
 
-# --- patch323: compaction family extracted to core/store_compaction.py
-# Re-export shims: _store.* handle (ai_client save_compaction_summary,
-# agent_controller summaries_by_ranges/rollup_summaries), the _storeNN
-# module aliases (load_active_context at ai_client 826 / agent_controller
-# 1012,1233), and tool_registry summary_manifest/rollup all resolve here.
+# --- patch323: compaction family extracted to core/store_compaction.py.
+# Re-export shims cover the _store.* handle, the _storeNN module aliases, and
+# tool_registry's summary_manifest/rollup callers.
 from dev_center.core.store_compaction import (
     save_compaction_turn, save_compaction_summary, _summary_message_from_row,
     load_active_context, context_diagnostics, active_summary_event_ids,
     summary_manifest, rollup_summaries, summaries_by_ranges, supersede_summaries,
 )
 
-# --- patch326: file/findings family extracted to core/store_files.py
-# Re-export shims keep _store.* callers byte-identical. The dead
-# file_result_ids_in_context (orphaned 238d) is DROPPED, not moved.
+# --- patch326: file/findings family extracted to core/store_files.py.
+# The dead file_result_ids_in_context (orphaned 238d) was DROPPED, not moved.
 from dev_center.core.store_files import (
     stage_or_load_file, evict_turns, restore_evicted, evicted_turn_ids,
     save_finding, active_finding_for_path, render_eviction_stub,
     tool_result_ids_for_path, loaded_files_in_context,
 )
 
+# --- patch325: skill-span family extracted to core/store_skills.py.
+from dev_center.core.store_skills import (
+    drop_skill_spans, stale_skill_body_spans, tool_result_ids_in_span,
+    skill_spans, record_skill_start,
+)
+
+# --- patch322: destructive cleanup family extracted to core/store_cleanup.py
+# (the §0.1 carve-out). delete_turns is L3 UI-only, not an agent tool.
+from dev_center.core.store_cleanup import (
+    drop_turns, _delete_eligible, delete_turns, collect_dropped, context_manifest,
+)
+
+
 def _current_seq_value(session_id):
-    # patch281: O(1) read of the monotonic seq counter (memo validity key).
+    # patch281: O(1) read of the seq counter (memo-validity key).
     try:
         c = connect()
         try:
-            return c.execute(
-                'SELECT value FROM seq_counter WHERE id = 0').fetchone()[0]
+            return c.execute("SELECT value FROM seq_counter WHERE id = 0").fetchone()[0]
         finally:
             c.close()
     except Exception:
         return None
 
-def coverage_diagnostics(session_id):
-    """patch86: READ-ONLY. Return a dict describing the active-summary
-    coverage map + tail, for post-fold logging. Never raises; on any error
-    returns a dict with an 'error' key so the caller can log it.
 
-    Returns:
-      {
-        'summaries': [(from, to, level, summary_seq), ...]  # in_context=1, seq order
-        'overlaps':  [((a_from,a_to),(b_from,b_to)), ...]   # pairwise range overlaps
-        'gaps':      [(prev_to, next_from), ...]             # holes between consecutive
-        'tail':      int   # raw turns status=active AND in_context=1
-        'folded':    int   # raw turns status=active AND in_context=0
-        'n_summaries': int
-      }
-    """
+def coverage_diagnostics(session_id):
+    """patch86: READ-ONLY post-fold coverage map. Never raises; on error returns
+    {'error': ...}. Returns summaries (in_context=1, seq order), pairwise
+    range overlaps, gaps between consecutive ranges, and tail/folded/evicted
+    raw counts. Evicted (in_context=2) are counted apart so they're never
+    reported as a gap."""
     c = connect()
     try:
         srows = c.execute(
-            "SELECT s.covers_from_seq, s.covers_to_seq, "
-            "       COALESCE(s.level,1), e.seq "
+            "SELECT s.covers_from_seq, s.covers_to_seq, COALESCE(s.level,1), e.seq "
             "FROM summaries s JOIN events e ON e.id = s.event_id "
             "WHERE e.session_id = ? AND e.stream = 'chat' "
-            "AND COALESCE(s.in_context,1) = 1 "
-            "ORDER BY e.seq ASC", (session_id,)).fetchall()
+            "AND COALESCE(s.in_context,1) = 1 ORDER BY e.seq ASC", (session_id,)).fetchall()
         summaries = [(r[0], r[1], r[2], r[3]) for r in srows]
 
-        # Overlap check: any two ranges that intersect (both bounds known).
         overlaps = []
-        ranges = [(f, t) for (f, t, _l, _s) in summaries
-                  if f is not None and t is not None]
+        ranges = [(f, t) for (f, t, _l, _s) in summaries if f is not None and t is not None]
         for i in range(len(ranges)):
             for j in range(i + 1, len(ranges)):
                 a_f, a_t = ranges[i]
@@ -805,12 +690,10 @@ def coverage_diagnostics(session_id):
                 if a_f <= b_t and b_f <= a_t:
                     overlaps.append(((a_f, a_t), (b_f, b_t)))
 
-        # Gap check: sort by from; report holes between consecutive ranges.
         gaps = []
         sr = sorted(ranges, key=lambda x: x[0])
         for k in range(1, len(sr)):
-            prev_to = sr[k - 1][1]
-            next_from = sr[k][0]
+            prev_to, next_from = sr[k - 1][1], sr[k][0]
             if next_from > prev_to + 1:
                 gaps.append((prev_to, next_from))
 
@@ -822,9 +705,6 @@ def coverage_diagnostics(session_id):
             "SELECT COUNT(*) FROM chat_turns t JOIN events e ON e.id=t.event_id "
             "WHERE e.session_id=? AND t.status='active' "
             "AND COALESCE(t.in_context,1)=0", (session_id,)).fetchone()[0]
-        # patch100: evicted turns are in_context=2 — intentionally uncovered by
-        # any summary. Counted separately so the coverage map never reports
-        # them as a GAP.
         evicted = c.execute(
             "SELECT COUNT(*) FROM chat_turns t JOIN events e ON e.id=t.event_id "
             "WHERE e.session_id=? AND t.status='active' "
@@ -837,23 +717,3 @@ def coverage_diagnostics(session_id):
         return {"error": str(_e)}
     finally:
         c.close()
-
-
-
-# ===========================================================================
-# patch194a: SKILL SPANS (194 Workshop panel substrate). Read-only spine query.
-# A span = a skill_start (carrying name+write_authority via skill_spans detail)
-# paired with the next skill_end on the session stream. Files touched = fs_commits
-# whose chat_seq falls in the span range; tools run = tool_call names on assistant
-# turns in the range. ONE attribution join, reused by the panel + future eval runner.
-# ===========================================================================
-import json as _json194
-
-# --- patch325: skill family extracted to core/store_skills.py
-# Re-export shims: _store.skill_spans/stale_skill_body_spans/drop_skill_spans
-# (agent_controller), record_skill_start (tool_registry), _ss194.skill_spans
-# (agent_service) all resolve here.
-from dev_center.core.store_skills import (
-    drop_skill_spans, stale_skill_body_spans, tool_result_ids_in_span,
-    skill_spans, record_skill_start,
-)
