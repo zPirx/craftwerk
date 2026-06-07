@@ -324,6 +324,7 @@ class FileTreePanelBase(BaseTreePanel):
                 # patch115 bug). Probe v4: unguarded drive sticks (hit=stuck=92).
                 from PySide6.QtCore import Qt as _Qt316, QModelIndex as _QMI316
                 _pm = self.proxy_model
+                _fm = self.file_model
                 def _drive(parent):
                     for r in range(_pm.rowCount(parent)):
                         ix = _pm.index(r, 0, parent)
@@ -332,7 +333,20 @@ class FileTreePanelBase(BaseTreePanel):
                             _pm.setData(ix, _Qt316.CheckState.Checked,
                                         _Qt316.CheckStateRole)
                         _drive(ix)
-                _drive(_QMI316())
+                # patch317/D1b: block model signals during the drive so
+                # selectionChanged -> export.update_token_count fires ONCE
+                # (after), not per-node (the watchdog 200ms export storm). Glyph
+                # paint is a per-item setCheckState/setForeground op, NOT the
+                # signal, so blocking signals does not affect the repaint.
+                _blocked = _fm.blockSignals(True)
+                try:
+                    _drive(_QMI316())
+                finally:
+                    _fm.blockSignals(_blocked)
+                try:
+                    _fm.selectionChanged.emit(_fm.get_selected_count())
+                except Exception:
+                    pass
             if hasattr(self, 'tree_view'):
                 def restore_exp(idx):
                     if self.proxy_model.data(idx, Qt.UserRole) in expanded_paths:
