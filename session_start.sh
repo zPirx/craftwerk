@@ -1,115 +1,124 @@
 #!/usr/bin/env bash
-# session_start.sh — checkout hygiene, three gated phases:
-#   1) GIT: show state (renames detected), stage -A, commit
-#   2) CLEAN: delete .bak stack (only after a verified clean commit)
-#   3) VERIFY: key files + §11 reconcile, copy-paste ready
-# Usage: ./session_start.sh ["commit message"]   (msg optional; prompts if absent)
+# session_start.sh (V9) — checkout hygiene, three gated phases:
+#   1) GIT  2) CLEAN .bak  3) VERIFY (paths + §11 reconcile via IMPORT-asserts)
+# Reconcile imports the moved store_* families (322-326) so re-export shims are
+# tested, not file-local greps (the V8 script gave 6 false MISSINGs post-decomp).
 set -u
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$ROOT" || { echo "not a git repo"; exit 1; }
 SRC="src/dev_center"
 ARG_MSG="${1:-}"
-
 pause() { read -rp "$1 [y/N] " a; [ "$a" = "y" ] || [ "$a" = "Y" ]; }
 
-echo "############################################"
-echo "# PHASE 1 — GIT"
-echo "############################################"
-echo "--- current state (rename-aware) ---"
-git status -sb
-echo
-echo "--- staged-rename preview (git detects R after add) ---"
+echo "############ PHASE 1 — GIT ############"
+git status -sb; echo
 git add -A -n 2>/dev/null
-echo
 DIRTY=$(git status --porcelain | wc -l)
 if [ "$DIRTY" -eq 0 ]; then
-  echo ">> Tree already CLEAN. Skipping to cleanup."
+  echo ">> Tree CLEAN. Skipping to cleanup."
 else
-  echo "--- diff stat (HEAD) ---"
-  git diff --stat HEAD
-  echo
-  echo ">> $DIRTY path(s) uncommitted. NOTE: a 'D old / ?? new' pair is a RENAME,"
-  echo ">> not a loss — git add -A records it as R. Safe to commit."
-  if pause ">> Stage ALL (git add -A) and commit?"; then
-    git add -A
-    echo "--- what WILL be committed (R=rename, M=mod, A=add, D=delete) ---"
-    git status -s
-    echo
-    MSG="$ARG_MSG"
-    if [ -z "$MSG" ]; then read -rp ">> Commit message: " MSG; fi
+  git diff --stat HEAD; echo
+  echo ">> $DIRTY uncommitted (D old / ?? new = RENAME, safe)."
+  if pause ">> Stage ALL + commit?"; then
+    git add -A; git status -s; echo
+    MSG="$ARG_MSG"; [ -z "$MSG" ] && read -rp ">> Commit message: " MSG
     [ -z "$MSG" ] && MSG="session checkout: stage working tree"
-    git commit -m "$MSG" || { echo "!! commit failed — STOPPING (no cleanup)"; exit 1; }
-    echo ">> committed."
-  else
-    echo "!! Declined. Cleanup is UNSAFE with uncommitted work. STOPPING."
-    exit 0
-  fi
+    git commit -m "$MSG" || { echo "!! commit failed — STOPPING"; exit 1; }
+  else echo "!! Declined. Cleanup UNSAFE with uncommitted work. STOPPING."; exit 0; fi
 fi
 echo
 DIRTY2=$(git status --porcelain | grep -v '^??' | wc -l)
-if [ "$DIRTY2" -ne 0 ]; then
-  echo "!! Tracked files still modified after commit — STOPPING (no cleanup)."
-  git status -sb; exit 1
-fi
-echo ">> Clean (no modified tracked files). Proceeding."
-echo
+[ "$DIRTY2" -ne 0 ] && { echo "!! tracked files still modified — STOPPING"; git status -sb; exit 1; }
+echo ">> Clean. Proceeding."; echo
 
-echo "############################################"
-echo "# PHASE 2 — CLEANUP (.bak stack)"
-echo "############################################"
+echo "############ PHASE 2 — CLEANUP (.bak) ############"
 mapfile -t BAKS < <(find "$SRC" -name '*.bak' 2>/dev/null)
-if [ "${#BAKS[@]}" -eq 0 ]; then
-  echo ">> No .bak files."
+if [ "${#BAKS[@]}" -eq 0 ]; then echo ">> No .bak files."
 else
-  echo ">> ${#BAKS[@]} .bak files:"
   printf '   %s\n' "${BAKS[@]}"
-  echo
-  if pause ">> Delete ALL ${#BAKS[@]} .bak files?"; then
-    find "$SRC" -name '*.bak' -delete; echo ">> deleted."
-  else
-    echo ">> kept (your choice)."
-  fi
+  if pause ">> Delete ALL ${#BAKS[@]} .bak?"; then find "$SRC" -name '*.bak' -delete; echo ">> deleted."
+  else echo ">> kept."; fi
 fi
 echo
 
-echo "############################################"
-echo "# PHASE 3 — VERIFY (paths + §11 reconcile)"
-echo "############################################"
+echo "############ PHASE 3 — VERIFY (paths + §11 reconcile) ############"
 echo "=== GIT ==="; git log --oneline -3; git status -sb; echo
 echo "=== KEY FILES (exists? lines) ==="
 for f in \
-  docs/roadmaps/ROADMAP_V8.md docs/read_first_dev.md patches/README_patches.md \
-  "$SRC/core/session_store.py" "$SRC/core/tool_registry.py" "$SRC/core/ai_client.py" \
-  "$SRC/core/skills.py" "$SRC/core/debug.py" "$SRC/core/compaction.py" \
-  "$SRC/ui_qt/agent_controller.py" "$SRC/ui_qt/main_window.py" \
-  "$SRC/ui_qt/components/token_inspector.py" "$SRC/ui_qt/assets/chat_render.js" ; do
+  docs/roadmaps/ROADMAP_V9.md docs/read_first_dev.md patches/README_patches.md \
+  "$SRC/core/session_store.py" "$SRC/core/store_cleanup.py" "$SRC/core/store_compaction.py" \
+  "$SRC/core/store_skills.py" "$SRC/core/store_files.py" "$SRC/core/git_tools.py" \
+  "$SRC/core/tool_registry.py" "$SRC/core/ai_client.py" "$SRC/core/skills.py" \
+  "$SRC/core/debug.py" "$SRC/core/compaction.py" \
+  "$SRC/ui_qt/agent_controller.py" "$SRC/ui_qt/shared/threads.py" "$SRC/ui_qt/bridge.py" \
+  "$SRC/ui_qt/chat_replay_manager.py" "$SRC/core/file_tree_state.py" \
+  "$SRC/ui_qt/main_window.py" "$SRC/ui_qt/components/token_inspector.py" \
+  "$SRC/ui_qt/assets/chat_render.js" ; do
   if [ -f "$f" ]; then printf "  OK  %5s  %s\n" "$(wc -l < "$f")" "$f"
   else                 printf "  ??  %5s  %s\n" "-" "$f"; fi
 done
 echo
-echo "=== §11 RECONCILE (on-disk presence, not just file existence) ==="
-SS="$SRC/core/session_store.py"; TR="$SRC/core/tool_registry.py"
-chk()  { if grep -q "$2" "$3" 2>/dev/null; then echo "  OK  $1"; else echo "  !!  MISSING: $1"; fi; }
-chkn() { if grep -q "$2" "$3" 2>/dev/null; then echo "  !!  UNEXPECTED: $1"; else echo "  OK  $1"; fi; }
-chk  "schema user_version=30"     "_set_user_version(conn, 30)" "$SS"
-chk  "drop_turns"                 "def drop_turns"              "$SS"
-chk  "delete_turns"               "def delete_turns"            "$SS"
-chk  "_delete_eligible"           "def _delete_eligible"        "$SS"
-chk  "collect_dropped"            "def collect_dropped"         "$SS"
-chk  "context_manifest"           "def context_manifest"        "$SS"
-chk  "full_tokens"                "full_tokens"                 "$SS"
-chk  "skill_span_id"              "skill_span_id"               "$SS"
-chk  "set_turn_status_range"      "def set_turn_status_range"   "$SS"
-chk  "tool_result_ids_in_span"    "def tool_result_ids_in_span" "$SS"
-chk  "DropTurnsTool"              "class DropTurnsTool"         "$TR"
-chk  "CollectDroppedTool"         "class CollectDroppedTool"    "$TR"
-chkn "delete_turns NOT agent tool (L3 UI-only)" "class DeleteTurnsTool" "$TR"
-chkn "tokens_folded still absent (§8-C3 unbuilt)" "tokens_folded"       "$SS"
+echo "=== §11 RECONCILE (import-asserts — tests shims, not file-local greps) ==="
+PYTHONPATH=src python - <<'PY'
+import importlib, sys
+ok = lambda m: print(f"  OK  {m}")
+bad = lambda m: print(f"  !!  {m}")
+def has(modname, *names):
+    try: mod = importlib.import_module(modname)
+    except Exception as e: 
+        for n in names: bad(f"{modname}.{n}  (import FAILED: {e})")
+        return
+    for n in names:
+        (ok if hasattr(mod, n) else bad)(f"{modname}.{n}")
+# spine + shims: every store_* family name must resolve THROUGH session_store (shim)
+has("dev_center.core.session_store",
+    "connect","append_event","next_seq",
+    "drop_turns","delete_turns","_delete_eligible","collect_dropped","context_manifest",
+    "set_turn_status_range","tool_result_ids_in_span",
+    "save_finding","loaded_files_in_context","rollup_summaries","load_active_context")
+# families exist as real modules too
+has("dev_center.core.store_cleanup","drop_turns","delete_turns","context_manifest")
+has("dev_center.core.store_compaction","load_active_context","rollup_summaries")
+has("dev_center.core.store_skills","tool_result_ids_in_span")
+has("dev_center.core.store_files","save_finding","loaded_files_in_context")
+# Phase-D homes
+has("dev_center.core.git_tools","commit_edit","ensure_repo")
+has("dev_center.ui_qt.shared.threads",
+    "_StoreScanThread","_IdleCompactionThread","_L2RollupThread","_TokenCountThread")  # 327
+has("dev_center.ui_qt.chat_replay_manager","chat_history_to_js")
+has("dev_center.core.file_tree_state","dir_state","selected_files")
+# controller shim for the moved threads (327)
+import dev_center.ui_qt.agent_controller as ac
+import dev_center.ui_qt.shared.threads as th
+for n in ("_IdleCompactionThread","_L2RollupThread","_TokenCountThread"):
+    (ok if getattr(ac,n,None) is getattr(th,n) else bad)(f"agent_controller shim -> threads.{n}")
+# 328: dead methods gone
+src = open("src/dev_center/ui_qt/agent_controller.py").read()
+for n in ("_dedup_skill_bodies_in_store","_dedup_reread_in_store"):
+    (bad if n in src else ok)(f"328 swept: {n} ABSENT")
+# tool_registry: agent cleanup tools present, delete_turns NOT a tool (L3 UI-only)
+has("dev_center.core.tool_registry","DropTurnsTool","CollectDroppedTool")
+import dev_center.core.tool_registry as tr
+(bad if hasattr(tr,"DeleteTurnsTool") else ok)("delete_turns NOT agent tool (L3 UI-only)")
+PY
+echo
+echo "=== SCHEMA user_version (expect 31, patch282 chat_turns.path) ==="
+grep -rnE "_set_user_version\(conn, 31\)|user_version = 31|PRAGMA user_version = 31" "$SRC/core/" 2>/dev/null | head -3 \
+  || echo "  !!  schema bump line not found — grep manually"
+echo
+echo "=== NEGATIVE checks (still-unbuilt — expect NOT present) ==="
+grep -q "tokens_folded" "$SRC/core/session_store.py" 2>/dev/null \
+  && echo "  !!  UNEXPECTED tokens_folded (§8-C3 was unbuilt)" || echo "  OK  tokens_folded still absent (§8-C3)"
+[ -f "$SRC/core/store_db.py" ] \
+  && echo "  !!  store_db.py EXISTS — frontier may be DONE, update §8-D" || echo "  OK  store_db.py absent (= the FRONTIER, §8-D)"
+[ -f "$SRC/core/skills/context-cleanup/SKILL.md" ] \
+  && echo "  ..  context-cleanup SKILL.md exists (A5 may be done)" || echo "  OK  context-cleanup SKILL.md absent (A5 still owed)"
 echo
 echo "=== KEPT PROBES (leak-probe 236) ==="
-grep -rn "leak-probe" "$SRC/ui_qt/assets/chat_render.js" 2>/dev/null
+grep -rn "leak-probe" "$SRC/ui_qt/assets/chat_render.js" 2>/dev/null | head -1
 echo
 echo "=== REMAINING .bak (expect none if cleaned) ==="
 find "$SRC" -name '*.bak' 2>/dev/null | head
 echo
-echo ">> Step-zero complete. Frontier = topmost unbuilt §8 item (A4 skill-body lifecycle)."
+echo ">> Step-zero complete. Frontier: store_db.py base-module extraction (§8-D, kills"
+echo ">> the store_* bottom-import cycle). A5 context-cleanup SKILL.md still owed (Phase A)."
