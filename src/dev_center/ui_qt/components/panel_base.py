@@ -306,17 +306,33 @@ class FileTreePanelBase(BaseTreePanel):
         # rebuild (marks flashed then vanished). singleShot(0) is the settle.
         from PySide6.QtCore import QTimer as _QTimer114
 
-        def _deferred_restore():
+        # patch314/D1b: restore hangs off modelLoaded (the build is async,
+        # 302) — set_selected_by_paths writes the source directly from the
+        # checked set, no proxy re-drive, no settle timer (kills 109-115).
+        def _restore_on_loaded():
             try:
-                from dev_center.ui_qt.shared import global_logs as _gl114d
-                _def_rows = self.proxy_model.rowCount(self.proxy_model.index(0, 0).parent())
-                _gl114d.trace("System Log",
-                    f"[SEL-TRACE] deferred re-check proxy_top_rows={_def_rows} "
-                    f"checked_n={len(checked_paths)}")
+                self.file_model.modelLoaded.disconnect(_restore_on_loaded)
             except Exception:
                 pass
             if checked_paths:
-                self._reapply_checks(checked_paths)
+                self.file_model.set_selected_by_paths(checked_paths)
+                # patch316/D1b: re-drive checked leaves through the PROXY so the
+                # glyphs paint. set_selected_by_paths writes the SOURCE under
+                # _is_updating (data correct, no paint). The proxy setData must
+                # route to on_item_changed UNGUARDED — guarding it (315) makes
+                # the handler early-return and the glyph never repaints (the
+                # patch115 bug). Probe v4: unguarded drive sticks (hit=stuck=92).
+                from PySide6.QtCore import Qt as _Qt316, QModelIndex as _QMI316
+                _pm = self.proxy_model
+                def _drive(parent):
+                    for r in range(_pm.rowCount(parent)):
+                        ix = _pm.index(r, 0, parent)
+                        if (_pm.data(ix, _Qt316.UserRole + 1) == "file"
+                                and _pm.data(ix, _Qt316.UserRole) in checked_paths):
+                            _pm.setData(ix, _Qt316.CheckState.Checked,
+                                        _Qt316.CheckStateRole)
+                        _drive(ix)
+                _drive(_QMI316())
             if hasattr(self, 'tree_view'):
                 def restore_exp(idx):
                     if self.proxy_model.data(idx, Qt.UserRole) in expanded_paths:
@@ -327,7 +343,7 @@ class FileTreePanelBase(BaseTreePanel):
                 if root_idx.isValid():
                     restore_exp(root_idx.parent())
 
-        _QTimer114.singleShot(0, _deferred_restore)
+        self.file_model.modelLoaded.connect(_restore_on_loaded)
 
     def _reapply_checks(self, checked_paths):
         try:

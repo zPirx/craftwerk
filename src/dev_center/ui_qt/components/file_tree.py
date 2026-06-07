@@ -424,15 +424,8 @@ class FileTreeModel(QStandardItemModel):
             elif child.data(Qt.UserRole + 1) == "dir": count += self._count_checked_files(child)
         return count
 
-    def get_selected_files(self):
-        selected = []
-        def traverse(parent_item):
-            for i in range(parent_item.rowCount()):
-                child = parent_item.child(i, 0)
-                if child.data(Qt.UserRole + 1) == "file" and child.checkState() == Qt.CheckState.Checked: selected.append(child.data(Qt.UserRole))
-                elif child.data(Qt.UserRole + 1) == "dir": traverse(child)
-        traverse(self.invisibleRootItem())
-        return selected
+    def get_selected_files(self):  # patch314/D1b: set is source of truth
+        return sorted(self.checked)
 
     def get_selected_count(self): return len(self.get_selected_files())
 
