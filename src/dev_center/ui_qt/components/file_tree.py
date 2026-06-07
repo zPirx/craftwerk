@@ -223,6 +223,7 @@ class FileTreeModel(QStandardItemModel):
         self.setHorizontalHeaderLabels(["Name", "Size", "Type", "Date Modified"])
         self._is_updating = False
         self.show_icons = True   # toggled by Settings → show_explorer_icons
+        self.checked = set()  # patch313/D1b: mirror of checked file paths (additive; not yet source of truth)
         self.itemChanged.connect(self.on_item_changed)
 
     def load(self, apply_excludes=True):
@@ -350,6 +351,7 @@ class FileTreeModel(QStandardItemModel):
         if item.data(Qt.UserRole + 1) == "file":
             color = "#79c0ff" if state == Qt.CheckState.Checked else base_color
             item.setForeground(QColor(color))
+            self._sync_checked(item, state)  # patch313/D1b
         else:
             self._set_children_state(item, state)
             color = "#79c0ff" if state == Qt.CheckState.Checked else base_color
@@ -366,6 +368,8 @@ class FileTreeModel(QStandardItemModel):
             child = parent_item.child(i, 0)
             if child:
                 child.setCheckState(state)
+                if child.data(Qt.UserRole + 1) == "file":
+                    self._sync_checked(child, state)  # patch313/D1b
                 if state == Qt.CheckState.Checked: child.setForeground(QColor("#79c0ff"))
                 elif state == Qt.CheckState.PartiallyChecked: child.setForeground(QColor("#d29922"))
                 else:
@@ -403,6 +407,15 @@ class FileTreeModel(QStandardItemModel):
         parent.setForeground(color)
         self._update_parents_upward(parent)
 
+    def _sync_checked(self, item, state):  # patch313/D1b
+        p = item.data(Qt.UserRole)
+        if not p:
+            return
+        if state == Qt.CheckState.Checked:
+            self.checked.add(p)
+        else:
+            self.checked.discard(p)
+
     def _count_checked_files(self, parent_item):
         count = 0
         for i in range(parent_item.rowCount()):
@@ -438,6 +451,7 @@ class FileTreeModel(QStandardItemModel):
         also drives the proxy via setData so the VIEW repaints (see export.py).
         """
         wanted = {str(p) for p in (paths or [])}
+        self.checked = set(wanted)  # patch313/D1b
         self._is_updating = True
 
         def walk(parent_item):
