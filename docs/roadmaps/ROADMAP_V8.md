@@ -328,6 +328,20 @@ not under `_is_updating` suppression).
   items; observed 662.7k full vs ~31.8k in-context). Reconcile invariant intact
   throughout — all display-layer, manifest token math untouched.
 
+- **TOOL-BURST FREEZE — ROOT-CAUSED + fixed (290-298):** the §9 freeze (chased
+  wrong across 280-285) was named by a GUI-thread STALL WATCHDOG (bg sampler,
+  live main-thread stack). Causes: (1) `_reapply_checks` -> per-node
+  `selectionChanged` -> `export.update_token_count` disk-read storm; (2)
+  `token_inspector` ~700ms (manifest+system re-tokenize) on `tool_execution_end`
+  AND inside `_refresh_token_counter`; (3) `skill_panel` ~130ms (`skill_spans`
+  2-SQL/span) per tool; (4) `_has_fts5` CREATE+DROP per connect(); (5) `_on_finish`
+  synchronous ~900ms tail. FIXES: 290 (inspector off tool_end), 291 (off counter),
+  292/293 (skill_panel/skill-events deferred to _on_finish), 294 (reapply guard),
+  295 (fts5 cache), 296 (export mtime-cache), 297 (WATCHDOG as a kept debug
+  channel), 298 (stderr mirror). Burst now clean. RESIDUAL (next session): the
+  `_on_finish` tail + `estimate_tokens` on the GUI-thread counter path (163ms,
+  watchdog-caught). KEY: the freeze reproduces with Workshop OPEN -> visibility
+  gates necessary, NOT sufficient; work must move OFF the GUI thread.
 - **282/283/285 (COMPLETE — store + replay perf; NOT the freeze):** loaded_files_in_context O(history)->indexed (new chat_turns.path column, schema 30->31, filled at write + backfilled, both via one _derive_path_for_result) 646ms->3ms; active_finding_for_path fan-out batched (_active_findings_for_paths, one kb_notes read on the open conn) 618ms->41ms; bounded chat replay (_N285=25 raw turns, keep all compaction entries, JS router unchanged) 21k->2.2k DOM nodes. 284 (logbuffer list) REVERTED (broke a buffer reader; not the freeze). Freeze REMAINS open — see §9.
 - **A4 skill-body dedup (270/271/270b, COMPLETE):** `use_skill` re-injected the
   full SKILL.md body every call with NO supersession (unlike file reads) — identical
@@ -479,6 +493,17 @@ Workshop board is a VIEW over `tasks` (the auto-generated todo list, §8 Phase E
 - **Data-correct + paint-wrong points at the change handler, not the data path**
   (the explorer selection-paint arc).
 - **Keep CPU/IO off the GUI thread; anti-silence everywhere.**
+- **NO store/compute on the GUI thread — panels are PROJECTIONS fed by queued
+  signals (the §2.3 render rule, extended to COMPUTE).** The 290-298 freeze hunt:
+  6 sessions of theory chasing the wrong subsystem; the fix was an INSTRUMENT —
+  a bg-sampler watchdog dumping the live main-thread stack named the frame in one
+  run. Build the instrument that measures the symptom BEFORE theorizing (§4a).
+  The watchdog is now a kept debug channel — enable it during any GUI-perf work.
+- **Refresh by ONE chokepoint, gated + debounced — never scattered per-event
+  panel.refresh() calls.** Every mutation -> `invalidate(views)`; one coalescer
+  refreshes each VISIBLE panel once per tick. Scattered manual refreshes caused
+  BOTH the freeze (ungated per-tool) AND the stale-panel bug (a mutation refreshed
+  some panels, not all). One algorithm, not one call site — at the REFRESH layer.
 
 ---
 
@@ -538,6 +563,25 @@ context-curation feature and the Phase-D God-Class refactors.
 >    inactive turns carry `skill_span` and route to Skills not Chat (§9 probe). The
 >    C-metric "lifetime tokens processed this session" → project-stats (B5; needs a
 >    session-wide cumulative counter, not a manifest snapshot).
+
+**PHASE A.5 — STRUCTURAL (DO THIS BEFORE ANY MORE A-FEATURES OR PANELS).**
+The 290-298 freeze proved the context/token pillar leaks GUI-thread blocking and
+stale-view bugs from scattered synchronous refreshes. EVERY new panel/feature
+inherits the disease + adds a call site to untangle later. STOP adding features;
+fix the foundation while it is small. Two rules, made mechanical:
+  1. **Thread the store/compute layer.** All `connect()`/`skill_spans()`/
+     `context_inspector_data()`/dedup/`estimate_tokens`-over-history work runs on a
+     worker thread (the `_IdleCompactionThread` pattern). Panels receive DATA via
+     queued signal and only RENDER. Any panel awaiting data shows a pending/progress
+     indicator — NEVER blocks. (2026 standard: never freeze; show pending.)
+  2. **One refresh chokepoint** — `invalidate(views)` + a per-tick coalescer that
+     refreshes each VISIBLE panel once. No site calls a panel `.refresh()` directly.
+  FIRST CONCRETE STEP: thread `_on_finish` (split each dedup into store-scan[thread]
+  + GUI-repaint[main-thread callback]; `context_inspector_data` is a pure read ->
+  runs in-thread, result rendered on callback) + move the `estimate_tokens` counter
+  recompute off the GUI thread. VALIDATE `test_agent_review.py` BEFORE+AFTER (§7
+  thread-affinity). Do this WITH the Phase-D2 controller decomposition — same seams,
+  same thread-affinity risk; do not do them twice.
 
 The largest new thread. Build bottom-up; the manifest is the keystone everything
 else consumes. Do NOT build the agent cleanup skill before the primitives are solid.
@@ -756,6 +800,7 @@ debug channels toggle (all-off → near-silent startup); active-skill line injec
   chat_render.js scroll-to-seq bridge (same cross-panel-link mechanism as the
   Skills↔Skill-log fix above; build once, reuse).
 
+- **TOOL-BURST FREEZE — ROOT-CAUSED + LARGELY FIXED (290-298, committed 68179df/315b1fd).** A GUI-thread stall WATCHDOG (bg sampler, live main-thread stack; now a kept debug channel) named every frame in one run after 6 sessions of wrong theory. Causes + fixes in README_patches 2026-06-07 and §4 ledger. RESIDUAL (next session, Phase A.5): the `_on_finish` ~900ms synchronous tail (thread it — split store-scan from GUI-repaint) + `estimate_tokens` on the GUI-thread counter path (163ms, watchdog-caught). Enable the `watchdog` channel to re-measure. The OLD open note (now resolved, kept for history):
 - **TOOL-BURST FREEZE — STILL OPEN (282/283/285 did NOT fix it; the §9/§280 `refresh_active_files` attribution was WRONG).** Symptom (user, repeated): the UI locks DURING a running skill's tool-call burst (use_skill -> list_directory -> read_file... -> end_skill) and releases when tools stop; scroll-lock is the symptom, not the trigger. RULED OUT this session: Python GUI-thread timers (poll_logs/status._check_all probed SILENT), DOM size (bounded 21k->2.2k via 285, still stutters), the scroll handler, the #chat MutationObserver (286 coalesced it, no fix), the log buffer (284 reverted), loaded_files/refresh_active_files cost (282/283 fixed it, freeze persists). LIVE LEAD — START HERE NEXT SESSION: handle_agent_event (GUI thread) calls _refresh_token_counter on usage/turn_end and many events; _refresh_token_counter (line ~1698) runs compute_context_tokens AND refresh_token_inspector() (line ~1713) — a tool burst fires these rapidly -> repeated full token recompute + inspector rebuild ON THE GUI THREAD per event. SAME shape as the 280 bug (inspector riding inside the counter) but on the PER-EVENT path. PROBE _refresh_token_counter duration when called from handle_agent_event during a burst BEFORE patching (§4a); then gate the inspector to visibility (mirror 280) and/or debounce/move the recompute off the GUI thread. The OLD note (kept below for history, now superseded):
 - _superseded_:**  — PARTIALLY FIXED (280/281); FINISH next session (README 280/281): freeze 2.85s->~1s via the inspector visibility gate (280) + the loaded_files per-turn memo (281). OWED, no compromise: (1) persist `path` on the tool_result row at write time (schema 30->31) so loaded_files is an indexed SELECT not an O(history) JSON re-parse (why the freeze grew over a session); (2) thread the _on_finish tail (§7, validate test_agent_review.py before+after). Do #1, re-measure, then #2.**
   The app stalls (then recovers) at the END of any turn that ran tools. Isolated to
