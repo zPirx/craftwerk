@@ -1,0 +1,3725 @@
+# Dev-Center Refactoring Patches
+
+A running log of mechanical refactoring patches applied to the dev-center codebase.
+
+## How patches work
+
+Each patch is a self-contained Python script under `patches/` named `NN_<concern>.py`. Patches are designed to be:
+
+- **Reversible.** Every patch writes a backup copy (`<file>.bak_NN`) before modifying anything, and supports `--revert` to restore.
+- **Idempotent or anchor-validated.** Patches either detect they've already been applied (idempotent) or use unique anchor strings that won't match a second time (anchor-validated).
+- **Self-verifying.** Each patch runs a post-apply check (`py_compile`, import smoke test, behavior assertions) and tells you to revert if anything fails.
+
+## Running a patch
+
+From the repo root:
+
+```bash
+# Preview without writing
+python patches/NN_concern.py --dry-run
+
+# Apply
+python patches/NN_concern.py
+
+# Revert if something looks wrong
+python patches/NN_concern.py --revert
+```
+
+## Patches applied
+
+| # | Concern | Backup suffix | Line Δ |
+|---|---------|---------------|--------|
+| 01 | Remove dead and duplicated code | `.bak_01` | −51 |
+| 02 | Remove unused _match_glob_or_regex from components.py | `.bak_02` | −81 |
+| 03 | Extract Monaco HTML templates to assets/ | `.bak_03` | −99 |
+| 04 | Workflow housekeeping | `(none)` | 0 (additive only) |
+
+## Details
+
+### Patch 01: Remove dead and duplicated code
+
+**Files touched:** src/dev_center/ui_qt/components.py, src/dev_center/core/file_tools.py, src/dev_center/ui_qt/project_picker.py
+
+**Backup suffix:** `.bak_01`
+
+**Net line change:** −51
+
+Removed unreachable duplicate _on_save block in WorkspaceEditor.save, dead difflib.restore block in apply_patch, and the first of two duplicate definitions of ONBOARD_*_PROMPT constants in project_picker.py.
+
+### Patch 02: Remove unused _match_glob_or_regex from components.py
+
+**Files touched:** src/dev_center/ui_qt/components.py
+
+**Backup suffix:** `.bak_02`
+
+**Net line change:** −81
+
+components.py contained a local copy of _match_glob_or_regex with zero call sites. The canonical (LRU-cached) version in shared.py is the only one used in the codebase. Pure dead code removal — no call sites changed.
+
+### Patch 03: Extract Monaco HTML templates to assets/
+
+**Files touched:** src/dev_center/ui_qt/components.py, src/dev_center/ui_qt/assets/monaco_editor.html.tpl (new), src/dev_center/ui_qt/assets/monaco_diff.html.tpl (new)
+
+**Backup suffix:** `.bak_03`
+
+**Net line change:** −99
+
+Moved MONACO_EDITOR_TEMPLATE and DIFF_EDITOR_TEMPLATE out of components.py into dedicated .tpl files. Replaced the inline strings with a _TemplateString shim that loads on first .format() call and caches. Call sites unchanged. SHA256 of loaded templates verified equal to originals.
+
+### Patch 04: Workflow housekeeping
+
+**Files touched:** .gitignore, patches/README.md (new)
+
+**Backup suffix:** `(none)`
+
+**Net line change:** 0 (additive only)
+
+Added .gitignore patterns for *.bak_NN backups and created this README to track the patch series.
+
+## Reverting all patches
+
+To roll back the entire series in order:
+
+```bash
+python patches/04_*.py --revert
+python patches/03_*.py --revert
+python patches/02_*.py --revert
+python patches/01_*.py --revert
+```
+
+## Notes
+
+- `.bak_NN` files are gitignored — they only exist locally as an undo buffer per patch.
+- A patch's `--revert` flag deletes its own backup after restoring. To re-apply, run the patch again normally.
+- If you need to apply patches to a new clone, run them in numerical order. Anchors in later patches depend on earlier ones having been applied.
+
+### Patch 05: Configure ruff and generate lint inventory
+
+**Files touched:** `pyproject.toml`, `patches/ruff_inventory.md` (new)
+
+**Backup suffix:** `.bak_05`
+
+**Net line change:** additive only (configuration + generated docs)
+
+Added a curated `[tool.ruff]` block to `pyproject.toml` in report-only
+mode, then ran ruff against `src/` and wrote a categorized inventory of
+findings to `patches/ruff_inventory.md`. This inventory directs
+prioritization for subsequent cleanup patches but does not enforce
+anything in CI. Re-run the patch script to refresh the inventory after
+future changes.
+
+### Patch 06: Apply ruff's safe auto-fixes
+
+**Files touched:** multiple under `src/` (see backups: `*.bak_06`)
+
+**Backup suffix:** `.bak_06`
+
+**Net line change:** depends on findings — typically several dozen
+line removals for unused imports plus minor edits.
+
+Applied ruff's `--fix` for a curated, low-risk ruleset: `F401` (unused
+imports), `F811` (redefined unused names), `F541` (f-string without
+placeholders), `E401` (multiple imports on one line), `SIM118`
+(`dict.keys()` membership test), and `B007` (unused loop variable).
+Deliberately excluded `SIM105` (contextlib.suppress conversion),
+`SIM115` (file context managers), and `F841` (unused locals) for
+case-by-case handling in subsequent patches.
+
+### Patch 07: Hand-fix remaining low-risk findings
+
+**Files touched:** `src/dev_center/core/hooks.py`,
+`src/dev_center/core/tool_registry.py`,
+`src/dev_center/ui_qt/components.py`,
+`src/dev_center/ui_qt/main_window.py`
+
+**Backup suffix:** `.bak_07`
+
+**Net line change:** −3 (three unused-variable assignments removed) plus
+two single-line refactors (B007 rename, SIM118 .keys() removal).
+
+Cleaned up the residual findings that ruff's auto-fix couldn't safely
+apply: renamed `priority` → `_priority` in `HookRegistry.fire` (the
+variable is read implicitly via sort order but never inside the loop
+body); dropped the unused `.keys()` in a membership test (located via
+regex, not line number, to survive drift); and removed three
+assigned-but-unused locals (`rel_to_ctx`, `s_tabs`, `n`) after manual
+verification that each value was genuinely dead.
+
+### Patch 08: Preserve Explorer selection across export refreshes
+
+**Files touched:** `src/dev_center/ui_qt/components.py`
+
+**Backup suffix:** `.bak_08`
+
+**Net line change:** +~30 lines (selection-preservation helper)
+
+Bug: after exporting a `.txt` or folder, the file selection in the
+Explorer panel was silently cleared, even though the Context Presets
+panel still showed the preset checked. Root cause was the
+`QFileSystemWatcher` in `FileTreePanelBase` firing on export-file
+creation, which triggered `_do_fs_refresh` → `_load_tree` → full
+model rebuild → all check states wiped.
+
+Fix is two-part: `_do_fs_refresh` now snapshots the selection before
+reload and re-applies it after via a new `_reapply_checks` helper,
+and `_refresh_watcher_paths` skips the `exports/` directory entirely
+so unrelated export activity doesn't trigger reloads in the first
+place.
+
+### Patch 09: Begin splitting components.py — foundation layer
+
+**Files touched:** `src/dev_center/ui_qt/components.py` (replaced by package),
+new `src/dev_center/ui_qt/components/{__init__.py, monaco.py, file_tree.py,
+panel_base.py}`
+
+**Backup suffix:** `.bak_09` not used. Original preserved as
+`components/_pre09_snapshot.py` inside the new package.
+
+**Net line change:** ~−1000 lines from __init__.py (moved into the
+new submodules); net code is the same.
+
+Converted `components.py` from a 2,200-line monolith into a Python
+package. Extracted the foundation layer (Monaco classes, file-tree
+models, base panels) into dedicated submodules. The package's
+`__init__.py` re-exports everything so no consumer code changes.
+Also removed all stale `.bak_01`–`.bak_07` files from `src/`.
+
+Patches 10 and 11 will continue the split for tree panels and the
+remaining widgets.
+
+### Patch 10: Split components — tree panels
+
+**Files touched:** `src/dev_center/ui_qt/components/__init__.py`,
+new `components/{favorites,explorer,scripts,context}.py`
+
+**Backup:** original __init__.py preserved as
+`components/_pre10_snapshot.py`
+
+Extracted the four tree-style panels (Favorites, Explorer, Scripts,
+Context) plus ContextTreeItem helper into dedicated submodules.
+Added a pre-flight scan for `__file__` references to prevent the
+path-resolution bugs that hit patch 09 (09b–09f).
+
+### Patch series — final state (post-patch-12 cleanup)
+
+After 12 patches plus 5 small follow-ups (09b-f) for path bugs:
+
+- `components.py` → `components/` package (13 submodules)
+- `__init__.py` is 91 lines of re-exports + `__all__` (was 2,300 lines)
+- Ruff findings: 581 (baseline) → ~512 (real-bug findings cleared,
+  remaining are cosmetic/judgment)
+- All real bugs surfaced by ruff have been fixed:
+  - F401, F811, F541, F841 — auto-fixed or hand-fixed
+  - F821 — undefined name in logs.py fixed
+  - B007 — unused loop var renamed
+- One real UX bug fixed (Explorer selection lost on export)
+
+Remaining ~512 findings are not actionable as bugs:
+- 244 E (whitespace in Qt `lambda: [a, b]` patterns — cosmetic)
+- 122 BLE (bare excepts in UI code — intentionally robust)
+- 92 UP (modernization — `Optional[X]` etc., cosmetic)
+- 34 SIM (mostly SIM105 — judgment per case)
+- 20 W (whitespace)
+
+These can be addressed later if specific bugs surface; not worth a
+pre-emptive pass.
+
+### Patch 13a: Split shared.py — leaf modules
+
+**Files touched:** `shared.py` → `shared/` package; new
+`shared/{patterns,projects}.py`.
+
+**Backup:** `shared/_pre13_snapshot.py`.
+
+Step 1 of 2 splitting shared.py. Extracted the two zero-coupling leaf
+modules: pattern matching and project persistence. Added `@lru_cache`
+to `_compile_pattern` on the way (clean-on-the-way improvement).
+Singletons (global_logs, llm_manager) and coupled classes stay in
+__init__.py until patch 13b.
+
+### Patch 13b: Split shared.py — coupled modules + singleton wiring
+
+**Files touched:** `shared/__init__.py` + new
+`shared/{logs,processes,context,wheel_filter}.py`.
+
+**Backup:** `shared/_pre13b_snapshot.py`.
+
+Completed the shared.py split. Singletons (`global_logs`,
+`llm_manager`) and their cross-wiring now live in `__init__.py`;
+process managers reference `global_logs` via deferred imports to avoid
+an init cycle. shared.py is now a clean package of single-purpose
+submodules.
+
+### Patch 13b follow-up: lazy global_logs proxy
+
+Manual fix after 13b. `processes.py` and `context.py` reference
+`global_logs` inside methods, but the AST extraction left them as bare
+names with no import. A top-level import would hit the package-init
+cycle (these modules load before the singleton exists), so each got a
+small `_LazyLogs` proxy that resolves the real singleton on first use.
+Symptom that surfaced it: script Execution Output was silently empty
+(NameError swallowed inside the Qt signal callback).
+
+### Refactor series — COMPLETE
+
+Final state after patches 01–13b plus follow-ups.
+
+**Structural wins:**
+- `components.py` (2,300 lines, god-module) → `components/` package,
+  13 focused submodules + 91-line re-export `__init__.py`
+- `shared.py` (660 lines, mixed concerns) → `shared/` package,
+  6 single-purpose submodules
+- One real UX bug fixed (Explorer selection lost on export)
+- `_compile_pattern` now LRU-cached (faster preset resolution)
+
+**Lint:** 581 (baseline) → 457. Every real-bug finding cleared
+(F401/F811/F841/F821/F541/B007). Remaining 457 are deliberately left:
+- 238 E701/E702 — whitespace in Qt `lambda: [a,b]` signal patterns
+- 150 BLE001/SIM105 — intentional bare excepts (UI robustness)
+- ~70 misc cosmetic/modernization
+
+These are not bugs; addressed only if a specific issue surfaces.
+
+**Lessons codified for future splits:**
+- AST extraction reliably moves code but misses three things: module-
+  level constants, imports used only inside methods, and orphaned
+  decorators/wiring. Pre-flight for all three next time.
+- Code with location-relative paths (`Path(__file__)`) breaks when
+  moved between package levels — scan before extracting.
+- Smoke tests must exercise runtime paths, not just imports: silent
+  failures (NameError swallowed in Qt callbacks) don't show up at
+  import time.
+
+**Roadmap (deferred, not blocking):**
+- `main_window.py` decomposition — most-coupled file, needs real
+  design work (controller/view separation), best as its own session.
+
+### Patch 14: Extract apply_global_styles from main_window.py
+
+**Files touched:** `main_window.py`, new `main_window_styles.py`.
+
+**Backup:** `main_window.py.bak_14`.
+
+First (lowest-risk) cut of the main_window.py decomposition. Moved the
+~95-line `apply_global_styles` method into a free function
+`apply_global_styles(window)` in a new module; the method is now a
+one-line delegate. Pure mechanical move (`self.` → `window.`), no
+behavior or state-ownership change. Establishes the
+function-with-window-param pattern for further main_window extractions.
+
+### Patch 15: Extract favorites preset loaders from main_window.py
+
+**Files touched:** `main_window.py`, new `main_window_presets.py`.
+
+**Backup:** `main_window.py.bak_15`.
+
+Step 2 of the main_window.py decomposition. Moved the two
+favorites-preset-loading methods into free functions taking the window;
+DevCenterWindow keeps thin @Slot delegate methods (Qt needs the
+decorator on connected methods). The generator uses whole-word
+`\bself\b` replacement to catch bare `self` in `hasattr(self, ...)`
+calls (the gap that needed a manual fix in patch 14). `clear_chat` left
+in place — it's agent-cluster state for the future runtime extraction.
+
+### Patch 16: Extract layout cluster from main_window.py
+
+**Files touched:** `main_window.py`, new `main_window_layout.py`.
+
+**Backup:** `main_window.py.bak_16`.
+
+Step 3 of the main_window.py decomposition. Moved save_layout,
+restore_layout, and _make_architect_titlebar into free functions taking
+the window. closeEvent (Qt override) and _switch_project (self-
+instantiating) deliberately left in place.
+
+### Patch 17: First test suite — agent-loop harness
+
+**Files touched:** new `tests/{conftest.py,fakes.py,test_agent_events.py,
+test_agent_review.py}`, `pyproject.toml` (pytest config).
+
+**Deps:** pytest, pytest-qt.
+
+The project's first automated tests. Six tests covering the two
+highest-risk agent flows, using the REAL AgentWorkerThread + ReviewBridge
+with fakes only at the boundaries (LLM, Qt WebEngine):
+
+- Event routing: scripted AgentEvents → correct chat-panel JS calls,
+  stream-chunk forwarding, token usage, and early-stop.
+- Cross-thread review: a review emitted from a background QThread is
+  proven to arrive at the diff panel ON THE MAIN THREAD (thread IDs
+  asserted). This guards the AgentSessionController extraction (patch 18).
+
+Run headless via QT_QPA_PLATFORM=offscreen + pythonpath=src. `pytest`.
+
+### Patch 18: Extract AgentSessionController — the agent runtime
+
+**Files touched:** `main_window.py`, new `agent_controller.py`.
+
+**Backup:** `main_window.py.bak_18`.
+
+The final untangling. The entire agent runtime left DevCenterWindow:
+chat_history, service, agent_thread, the ReviewBridge, and all 8 agent
+methods now live in AgentSessionController(QObject). The window creates
+it in __init__ and keeps thin delegates (send_message, clear_chat,
+_on_stop_clicked, etc.) so ChatPanel wiring and onboarding are unchanged.
+window.review_bridge is a back-compat alias to the controller's bridge.
+
+This was done no-compromise (bridge included) BECAUSE patch 17's tests
+guard it: pytest run before and after the extraction, both green —
+test_agent_review proving the worker→main-thread review hop still lands
+on the main thread after the move.
+
+A contributor wanting to understand "how a message becomes an agent run"
+now reads one file: agent_controller.py.
+
+### Patch 19: Slim setup_ui into builders + extract SlimDockTitleBar
+
+**Files touched:** `main_window.py`, `main_window_layout.py`.
+
+**Backup:** none scripted — done via guided edits; main_window.py.bak_18
+predates this, external snapshot covers it.
+
+Split the ~220-line setup_ui into four builder methods
+(_build_central_widgets, _build_dock_panels, _build_dock_titlebars,
+_build_toolbar) so setup_ui reads as a 5-line table of contents. Pulled
+SlimDockTitleBar out of its nested-in-a-method definition into
+main_window_layout.py alongside make_architect_titlebar.
+
+DEFERRED (carry forward): .dev_center/architect_instructions.md still has
+a stale ## Layout table — predates the components/ + shared/ split,
+agent_controller.py, the main_window_* helpers, and tests/. Needs
+updating so the in-app agent's project map matches reality.
+
+### Patch 20: Fix file-handle leaks + final housekeeping — SERIES COMPLETE
+
+**Files touched:** `core/file_tools.py`, new `tests/test_file_tools.py`.
+
+Fixed the three temp-file leaks in write_file/apply_patch: the syntax-
+check blocks unlinked manually on each return path, leaking the temp
+file if any unexpected exception fired between create and unlink. Wrapped
+each in try/finally so cleanup always runs. Proven empirically (broke
+Python on purpose, asserted zero orphaned temp files) and locked with
+3 regression tests. The remaining SIM115 warnings are annotated noqa:
+the delete=False + try/finally pattern is correct here (py_compile must
+reopen the file by name, which a `with` context manager would prevent).
+
+Also: deleted dead _pre*_snapshot.py files, cleared caches.
+
+## FINAL STATE
+
+Test suite: 9 tests (6 agent-loop, 3 file_tools), all green, ~0.1s.
+Real bugs: zero known.
+
+Structure — every heavy concern in its own file:
+- components/  : 13 panel submodules + re-export __init__
+- shared/      : 6 single-purpose submodules + singleton wiring
+- agent_controller.py : the entire agent runtime (state + threads + bridge)
+- main_window_styles/presets/layout.py : extracted UI concerns
+- main_window.py : thin orchestrator — __init__, setup_ui (table of
+  contents), 4 builders, lifecycle, thin agent delegates
+- tests/       : first test suite, guards the riskiest code
+
+Ruff: 581 (baseline) → ~463. All remaining are deliberate:
+- E701/E702 : whitespace in Qt `lambda: [a,b]` patterns
+- BLE001     : intentional bare excepts (UI robustness)
+- SIM105/UP/E402 : cosmetic; addressed only if a real issue surfaces
+
+## DEFERRED (carry forward)
+.dev_center/architect_instructions.md ## Layout table is stale — predates
+the components/+shared/ split, agent_controller, main_window_* helpers,
+and tests/. Update so the in-app agent's project map matches reality.
+Best done by the agent itself (dogfood test of the modular structure).
+
+### Patch 20: Fix file-handle leaks + final housekeeping — SERIES COMPLETE
+
+**Files touched:** `core/file_tools.py`, new `tests/test_file_tools.py`.
+
+Fixed the three temp-file leaks in write_file/apply_patch: the syntax-
+check blocks unlinked manually on each return path, leaking the temp
+file if any unexpected exception fired between create and unlink. Wrapped
+each in try/finally so cleanup always runs. Proven empirically (broke
+Python on purpose, asserted zero orphaned temp files) and locked with
+3 regression tests. The remaining SIM115 warnings are annotated noqa:
+the delete=False + try/finally pattern is correct here (py_compile must
+reopen the file by name, which a `with` context manager would prevent).
+
+Also: deleted dead _pre*_snapshot.py files, cleared caches.
+
+## FINAL STATE
+
+Test suite: 9 tests (6 agent-loop, 3 file_tools), all green, ~0.1s.
+Real bugs: zero known.
+
+Structure — every heavy concern in its own file:
+- components/  : 13 panel submodules + re-export __init__
+- shared/      : 6 single-purpose submodules + singleton wiring
+- agent_controller.py : the entire agent runtime (state + threads + bridge)
+- main_window_styles/presets/layout.py : extracted UI concerns
+- main_window.py : thin orchestrator — __init__, setup_ui (table of
+  contents), 4 builders, lifecycle, thin agent delegates
+- tests/       : first test suite, guards the riskiest code
+
+Ruff: 581 (baseline) → ~463. All remaining are deliberate:
+- E701/E702 : whitespace in Qt `lambda: [a,b]` patterns
+- BLE001     : intentional bare excepts (UI robustness)
+- SIM105/UP/E402 : cosmetic; addressed only if a real issue surfaces
+
+## DEFERRED (carry forward)
+.dev_center/architect_instructions.md ## Layout table is stale — predates
+the components/+shared/ split, agent_controller, main_window_* helpers,
+and tests/. Update so the in-app agent's project map matches reality.
+Best done by the agent itself (dogfood test of the modular structure).
+
+
+Here is the new entry for the patch folder `README.md`, matching the style and summarizing our recent work:
+
+### Patches 20-26: LLM Readiness UX, Editor Polish, and Filetree Resilience
+
+**Files touched:** `main_window.py`, `project_picker.py`, `components/status.py`, `components/workspace.py`, `components/diff.py`, `components/context.py`, `components/panel_base.py`, `components/explorer.py`, `components/scripts.py`.
+
+Solved the LLM startup race condition at the root. Replaced the main window's blind 800ms dispatch timer and the picker's shallow TCP socket check with a true HTTP probe (`/v1/models`). The Project Picker now strictly gates the onboarding process: buttons remain disabled with a spinning indicator (`⠋ starting...`) until model weights are fully loaded into VRAM. Added a custom instruction input field to inject user prompts after the core onboarding instructions. 
+
+Polished the editor and filetree UX:
+- Added a `[fit]` toggle to both the Workspace and Diff viewers to shrink the Monaco minimap to show the entire file.
+- Added a "pop-out" button (⤢) to the mini LLM terminal to view full logs in a dedicated window with a "Copy All" function.
+- Implemented a 40px bounding box check in the Context, Explorer, and Scripts panels so double-clicking checkboxes no longer accidentally opens files.
+- Re-wrote the `QFileSystemWatcher` refresh logic to snapshot and restore the `isExpanded` state of folders recursively. With tree-collapse fixed, the `exports` directory was un-ignored, allowing live filetree updates for internal exports.
+- Hovering the active filename in the editor now displays its absolute path as a tooltip.
+
+## FINAL STATE
+
+The UX flow from project selection to LLM spin-up to onboarding dispatch is now bulletproof. No blind timers, no race conditions, no locked UI threads.
+
+Editor and file selection behaviors feel natively robust. Visual state (folder expansion, minimap fit, checkbox states) persists seamlessly across file system events and user clicks.
+
+## DEFERRED (Next Phase Focus)
+
+**The Session Store / Unified Persistence Schema**:
+The major focus for the next session is establishing a single SQLite schema (expanding `edit_history.db`) to serve as the unified "event spine". This will capture:
+- `activities` (formalized edit log)
+- `snapshots` (session state captures / savegames)
+- `pending_tasks` (workflow tasks and deferred diffs)
+- `chat_sessions`
+Designing this schema first will cleanly unlock the Undo Stack (#6), Chat Autosave (#11), Diff Deferral (#12), and the Synthesis/Roadmap generator (#9/#10) without building redundant storage layers.
+
+**Carry-over**: 
+`.dev_center/architect_instructions.md` `## Layout` table is still stale. Update it so the in-app agent's project map matches reality once the persistence schema groundwork is laid.
+
+
+### Patches 27-30a: The Session Store — Persistence Spine, Git History, Chat Survival
+
+**Files touched:** `core/session_store.py` (new), `core/backup.py` (rewritten shim), `core/file_tools.py`, `ui_qt/agent_controller.py`, `ui_qt/components/chat.py`, `ui_qt/components/settings.py`, `ui_qt/main_window.py`, `ui_qt/assets/index.html`.
+
+Built the foundation the next six roadmap items hang off of: a single SQLite store (`.dev_center/session_store.db`) organized around an **event spine** — one `events` table with a monotonic `seq` clock that every other table references, so "everything that happened, in order" is one query. The legacy `edit_history.db` was deliberately NOT migrated; the new schema starts clean.
+
+- **Patch 27 — schema + spine + git foundation.** Created the full table set (`events`, `fs_commits`, `chat_turns`, `summaries`, `kb_notes`, `snapshots`, `pending_diffs`, `pending_tasks`, `documents`) plus an FTS5 search index. Rewrote `backup.py` as a thin compatibility shim over the spine, preserving every public signature so no consumer changed. Added the git foundation: detect/init the repo, ignore `.dev_center/`, and prepare the per-session shadow branch `dev-center/session-<id>`.
+- **Patch 28 — commit-on-edit.** Every successful `write_file`/`apply_patch` now commits the file to the session shadow branch and records the SHA on its `fs_commits` row. Because all four edit tools route through those two functions, one hook covers every edit path. Best-effort: a git failure never blocks a save. This is what makes "revert to where xyz worked" real — `git log -S` pickaxe + checkout against the recorded SHAs.
+- **Patch 29 — chat persistence.** The `chat` stream now persists to the spine, append-only keyed by each message's stable `uuid`, round-tripping all four `agent_types` dataclasses (including the UI-only `details` field). The controller persists on turn-finish and reloads prior turns on construction, so a conversation survives restart. `clear_chat` hides turns rather than deleting them.
+- **Patch 29b — restore the chat *view* + LLM persistence.** Fixed the bug where a restored chat loaded into memory but never repainted: turns now replay into the web view once the panel is ready. Also defaulted `shutdown_kill_llm` to off so the LLM server survives app restarts, with a `[LLM] Reconnected to already-running server` log line on startup.
+- **Patch 30a (+30a1/30a2 fixes) — per-message hover menu.** A Gemini-style `⋯` menu appears on hover over any chat bubble, offering **Hide from context** and **Delete**. Both flip the turn's status (`hidden`/`dropped`) via the patch-29 backend and remove the bubble; the raw turn stays on the spine. Dependency-free JS→Python bridge via a `devcenter://` navigation scheme intercepted by `ChatPage.acceptNavigationRequest`. Follow-up fixes threaded the turn id onto assistant bubbles (stamped at `message_end`) and stopped `renderContent` from wiping the menu span on each chunk.
+
+## FINAL STATE
+
+The persistence spine is live and the first two of three streams are wired end to end. Code edits become real git commits on a per-session shadow branch with their SHAs indexed on the spine; chat conversations survive restart and repaint into the view; the LLM server persists across restarts; and any chat message can be hidden or deleted from context through a hover menu — non-destructively, since nothing is ever removed from the underlying log. Every feature is a row in one `events` table, so the unified activity timeline, undo stack, and synthesis corpus are now all queries against a single source rather than parallel half-systems.
+
+Test coverage: 25 pytest cases across `test_session_store.py`, `test_commit_on_edit.py`, and `test_chat_persistence.py` — spine seq monotonicity, shim signature compatibility, git shadow-branch behavior, message round-trips, and the status overlay.
+
+## DEFERRED (Next Phase Focus)
+
+- **Patch 30b — non-destructive compaction**: rework `compact_history()` so the summary is an overlay and summarized raw turns survive on the spine (expected to dissolve the "Response ended prematurely" compaction error).
+- **Snapshots / restore** (#12): savegames as `(chat_until_seq, fs_sha, manifest)` pointers; "restore" = git checkout + chat-view truncation.
+- **Project Hub panel** (#5): the unified timeline + filters + FTS search bar as lenses over the `events` table.
+- **Undo stack + agent undo tools** (#6): `undo_edit`/`revert_to` over the git history.
+- **Knowledge base evolution** (#7) and **Synthesis/Roadmap generator** (#9/#10): `kb_notes` provenance + supersession, then the summary pyramid.
+
+**Carry-over:** `.dev_center/architect_instructions.md` `## Layout` table is still stale — predates the components/+shared/ split, the agent_controller extraction, and the entire session-store layer. Update it so the in-app agent's project map matches reality.
+
+**Cleanup note:** the temporary `window.dumpMsgs` helper in `index.html` and the `[DUMP]` probe in `agent_controller.py` (added while diagnosing the hover-menu bugs) should be stripped before the next patch.
+
+
+### Patches 31-33: Export Selection Preservation (the long one)
+
+**Files touched:** `ui_qt/components/export.py`, `ui_qt/components/file_tree.py`, `ui_qt/components/settings.py`.
+
+Fixed the bug where checking a `.json` preset and exporting wiped the Explorer
+file selection. Shipped as an opt-out feature: **Settings → User Interface →
+"Restore file selection after export"** (default on; `revert_selection_after_export`).
+
+The bug took three tries because the cause was buried under two false leads:
+- **Patch 31 (reverted)** — re-fired the Context panel's preset resolution.
+  Wrong layer: it raced the reload and targeted the preset tree, not the
+  Explorer's file model.
+- **Patch 32 / 32b (reverted)** — snapshot-then-restore, first with a blind
+  `singleShot(0)` (lost to the watcher's 250ms-debounced reload), then with a
+  `modelLoaded` one-shot. The data restored correctly at every layer — counts,
+  `get_selected_files`, even `proxy.data()` all reported Checked — **but the
+  view never repainted the tick glyphs.** Also: 32's settings checkbox went
+  into dead-code `settings_dialog.py` instead of the live `SettingsPanel`.
+- **Patch 33 (the fix)** — the view only repaints a check-state when it arrives
+  via `proxy.setData(index, Checked, CheckStateRole)` — the exact path a user
+  *click* uses. Re-checking the source items with `item.setCheckState()`
+  updates the data but never paints a freshly-reloaded tree generation. So the
+  restore now drives the **proxy** with `setData`, on **every** `modelLoaded`
+  across a 1500ms settling window (an export triggers *two* reloads, which
+  stranded the one-shot). `FileTreeModel.set_selected_by_paths` restores the
+  data/colours/tri-state; the proxy walk paints it.
+
+**Test:** `test_restore_selection_after_export.py` — real offscreen-Qt
+model+proxy+view, asserts the selection survives single and double reloads.
+
+**Lesson (codified):** in the Explorer, programmatic check-state that must be
+*visible* goes through `proxy.setData(...CheckStateRole)`, NOT
+`item.setCheckState()` on the source — the reloaded view generation won't
+repaint otherwise. Export fires two reloads; restore across a settling window,
+never one-shot.
+
+## WHAT'S NEXT
+
+Back to the Session Store roadmap (blueprint §14), starting with the deferred
+persistence work now that the export warm-up is closed:
+
+- **Patch 30b-pre — accurate token counter** (`core/tokenizer.py`): replace the
+  `len//4` heuristic with server `/tokenize` → local `tokenizers` → calibrated
+  fallback, cached per chat turn (`chat_turns.token_count`). Build first —
+  30b's budget-driven correctness depends on it.
+- **Patch 30b — non-destructive compaction:** summary as overlay, raw turns
+  survive on the spine. Should dissolve the "Response ended prematurely" error.
+- Then per build order: **snapshots/restore (#12)** → **diff deferral (#12/#3)**
+  → **Project Hub (#5)** → **undo tools (#6)** → **KB evolution (#7)** →
+  **workflow/End Session (#3/#4)** → **synthesis/roadmap (#9/#10)**.
+
+**Carry-over:** `.dev_center/architect_instructions.md` `## Layout` table is
+still stale — update it once the schema groundwork is laid (dogfood the
+in-app agent).
+
+
+### Patch 30b-pre: Accurate token counter (foundation for non-destructive compaction) Should be 34b.
+
+**Files touched:** `core/tokenizer.py` (new), `core/compaction.py`,
+`core/session_store.py`, `requirements.txt`, `tests/test_tokenizer.py` (new).
+
+**Backup suffix:** `.pre30bpre.bak`
+
+Replaced the blind `len // 4` heuristic with a real token counter. The old
+aggregate was fine (~4.0 chars/tok measured on the Qwen3.6 vocab) but the
+**per-message** error is large — code/JSON run ~3.1–3.3 c/t, prose ~4.4–4.7.
+Compaction walks message-by-message, so the variance (not the average) is
+what overshoots the context budget and trips "Response ended prematurely".
+This patch supplies real counts; 30b's budget-driven correctness depends on
+it.
+
+`core/tokenizer.py` is a cached `TokenCounter` with a strict, lazy fallback
+ladder that **never raises into the agent loop**:
+- **Tier A** — local `tokenizers` vocab (`tokenizer.json`), EXACT and offline.
+  Preferred. Vocab is cached **per model family** at
+  `~/.config/dev_center/tokenizers/<adapter_id>.json` (shared across all
+  projects — never copied into a project's `.dev_center/`). Resolution order:
+  explicit settings path → family cache → seed from a bring-up
+  `/tmp/qwen36_tokenizer.json` → one-time best-effort HF fetch
+  (`Qwen/Qwen3.6-27B`).
+- **Tier B** — server `/tokenize` (llama.cpp), EXACT but network-bound.
+  Reserved for the persisted per-turn count, never the live counter.
+- **Tier C** — calibrated `len/k`, instant. `k` defaults to the measured
+  4.0 and is **re-derived from Tier A** on load so the live estimate agrees
+  with the loaded vocab.
+
+`compaction.estimate_tokens` now delegates to the counter, with the original
+`len//4` preserved verbatim as `_heuristic_tokens` and used as a guaranteed
+fallback if the counter can't import. `find_cut_point` is unchanged (still a
+pure per-message estimate).
+
+`session_store.connect()` gained an idempotent, additive `_migrate()`:
+`ALTER TABLE chat_turns ADD COLUMN token_count INTEGER` (guarded by a
+`PRAGMA table_info` check), `user_version` 27 → 28. NULL = not-yet-counted;
+append-only-safe, no row migration.
+
+**Deliberately NOT in this patch (scope discipline):**
+- The column is **created but not yet written** — populating `token_count`
+  at turn-finish belongs in 30b, where the value is consumed. Writing it
+  here would be dead writes.
+- The chat panel's **live streaming display** still uses `len/4.0`. Per-chunk
+  exact tokenizing would stutter the stream for a cosmetic number; left as a
+  fast estimate by design.
+- **Export / preset token counts are untouched.** That's a different
+  subsystem (`components/export.py`, `file_tree.py`); routing it through the
+  counter, if wanted, is a separate follow-up.
+
+**Test:** `tests/test_tokenizer.py` — calibrated-fallback safety/monotonicity,
+all-roles `count_message`, exact tier when a vocab is present (skips
+otherwise), `estimate_tokens` delegation + heuristic fallback, and migration
+idempotency. 7 tests (6 + 1 env-gated exact-tier).
+
+**Setup note:** `tokenizers` was added to `requirements.txt`; install into the
+app venv (`./venv/bin/python -m pip install -r requirements.txt`) and seed the
+vocab once (`cp /tmp/qwen36_tokenizer.json
+~/.config/dev_center/tokenizers/qwen3.json`).
+
+**Carry-over surfaced (unrelated, file separately):** `session_store.py`
+imports `datetime.UTC` (3.11+) while `pyproject.toml` declares
+`requires-python = ">=3.9"` — on a real 3.9 install the store crashes at
+import. `tokenizer.py` was kept strictly 3.9-safe to not widen the gap.
+
+
+### Patch 35: Non-destructive compaction
+
+**Files touched:** `core/ai_client.py` (compact_history), `core/session_store.py`
+(migration + helpers), `tests/test_nondestructive_compaction.py` (new).
+
+**Backup suffix:** `.pre35.bak`
+
+Compaction no longer destroys history. The old `compact_history()` did
+`self.messages = [summary] + to_keep` — the folded raw turns were gone, so
+when compaction misbehaved ("Response ended prematurely") the conversation
+evaporated and the failure couldn't be inspected. Now the folded turns are
+**preserved on the spine** and merely flagged out-of-context; the summary is
+persisted as a compaction turn carrying the seq range it covers.
+
+**The new axis: `chat_turns.in_context`** (INTEGER DEFAULT 1), orthogonal to
+`status`. A turn can be `status='active'` (user never touched it) AND
+`in_context=0` (compaction folded it). `status` = user intent (hide/drop);
+`in_context` = compaction fold-state. Additive idempotent migration;
+`user_version` 28 → 29.
+
+**One assembler, no drift.** `load_active_context()` is the single function
+that rebuilds the bounded `[summary][recent raw]` view, honoring both axes
+(skip `status≠active`, skip `in_context=0` unless `pinned`). `load_turns()`'s
+live path (`include_hidden=False`) now **delegates to it** rather than running
+its own SQL, so the live agent-loop view and the restart-reloaded view are
+produced by the same code and cannot diverge. `include_hidden=True` still
+returns the full raw history (the history-view path).
+
+The summary is written *after* the turns it folds (higher seq), so the
+assembler sorts it by its `covers_from_seq` — it lands FIRST, at the position
+of the region it replaces, not at the end. (This was a real bug the behavioral
+test caught: pre-fix the reloaded view put the summary last.)
+
+`compact_history` rewrite: same cut logic, same in-memory result
+(`[c_msg] + to_keep` — the agent loop sees no change). Persistence of the
+overlay is **best-effort** — a DB/git failure logs and the in-memory
+compaction proceeds regardless, so compaction can never break the live loop.
+Adds a `[COMPACT] folded N turns (seq A-B); active=… in_context=… preserved_raw=…`
+log line — the "Response ended prematurely" failure is now **inspectable**
+(raw turns persist; you can see exactly what was folded). Whether the bug is
+*dissolved* is to be confirmed against the real model — this patch makes it
+debuggable, which it wasn't before.
+
+**Test:** `tests/test_nondestructive_compaction.py` — raw preservation,
+folded-and-summary-first ordering, single-assembler no-drift,
+restart-matches-in-memory, diagnostics counts, pinned-turn survives fold,
+empty-cut no-op, migration idempotency. 8 tests.
+
+**Manual check:** `./run.sh`, open a project, hold a long conversation until a
+compaction fires (or lower `context_window` in Settings to force it), then:
+```
+sqlite3 .dev_center/session_store.db \
+  "SELECT role, status, in_context FROM chat_turns ORDER BY rowid;"
+```
+Folded turns show `active|0`; the summary shows `compaction|active|1`; recent
+turns show `active|1`. Restart the app — the chat repaints to the folded view,
+and the raw folded turns are still in the table.
+
+**Scope held to single-level** (one summary + recent tail — today's shape).
+The summary pyramid (§4.1: summaries-of-summaries, greedy multi-level fill)
+is later patches; this patch makes the existing single compaction
+non-destructive and durable across restart, nothing more.
+
+**Carry-over still open:** the `datetime.UTC` vs `requires-python>=3.9`
+mismatch in `session_store.py` (surfaced in 30b-pre), and the stale
+`architect_instructions.md` `## Layout` table.
+
+## Session: Chat persistence fidelity, compaction safety & action-bar instrumentation (patches 36a–42)
+
+Builds on the patch 27–35 session store (unified spine, non-destructive
+compaction). This session closed two correctness bugs and reworked the chat
+action bar.
+
+### 36a — Replay fidelity
+`_chat_history_to_js` was a debugging stub that flattened restored chats into
+one-line `appendSystem` rows: thinking dropped, tool args/output collapsed to
+300 chars. Rewrote it to drive the SAME structured JS hooks the live path uses
+(`startAssistant`/`appendThinkChunk`/`appendChunk`/`finishThinking`/`startTool`/
+`endTool`), pairing each `tool_result` back to its `tool_call` by id. Orphaned
+results (parent folded by compaction) render with an explicit "(orphaned
+result)" label — itself a diagnostic that patch 40 hasn't snapped the cut yet.
+Thinking blocks and tool containers now restore with full structure on restart.
+
+### 40 — Compaction cut-point refinement (orphaned tool_result fix)
+`find_cut_point` snapped FORWARD to the next `UserMessage`, but a steering or
+limit-catch user turn can sit inside an `assistant→tool_result` group — folding
+the assistant while its results stay in the kept tail, orphaning them. OpenAI-
+compatible servers reject a `tool` message whose `tool_call` is absent; a likely
+contributor to "Response ended prematurely". Made the snap orphan-aware: after
+the forward snap, walk the boundary BACKWARD until the kept tail is
+self-contained (every kept `tool_result` has its issuing assistant kept). Ships
+with `tests/test_compaction_boundaries.py` (5 cases, all green).
+
+### 41 / 41a — Container instrumentation (timer + token counter)
+Reusable header-mounted widget: indeterminate spinner + elapsed-seconds timer,
+and a running token count (live estimate during stream, accurate count on
+close). Wired onto thinking and tool containers; five independent settings
+(`show_timer_thinking/tools/compaction`, `show_tokens_thinking/compaction`).
+41a made container headers `position: sticky` so the caret + metrics stay
+visible while a long body scrolls, and fixed the metrics-vanish bug by splitting
+the thinking header label into its own `.think-label` span (collapse retitles
+the label, not the whole header, so the instr span survives).
+
+### 42 — Collapsible action-bar settings row
+Row2 was running out of space. Added an arrow that opens a hidden two-line
+settings block. Visible row: `[arrow] thinking · expand · agent mode`. Hidden:
+`exp. tools / exp. sum. / exp. think` and `render markdown / autoscroll`.
+Master `expand` checkbox cascades to the three per-type toggles (and reflects
+"all on"); per-type expand drives `toggleAllBlocks(mode, types)` retroactively
+and sets the initial collapsed state of new tool containers. Renamed `out.prev.`
+→ "render markdown", retired the old "expand all" button, fixed sticky-header
+`top` cutoff (`-10px` → `0`).
+
+**Deferred / next:** patch 41b — inline collapsible compaction bar (spinner +
+elapsed + summary token count + expand-to-read folded turns from the store +
+export). `exp. sum.` toggle is wired but inert until 41b creates `.compaction`
+containers. Later: startup token count (system prompt + restored chat not yet
+counted at launch); "send to editor" on code blocks; context-restore pinning.
+
+## Patches 46–54a — Compaction Bar, Visual Expand, Summaries-Table Migration
+
+**Goal of this run:** finish A1 (inline compaction bar + visual expand + export), then begin the Model-A summary chain and the level-2 foundation.
+
+**46** Replay fidelity for containers: `_chat_history_to_js` now rebuilds compaction bars and parallel-batch wrappers on reload (was flat text). Batch re-derived from the live registry (`execution_mode`).
+**47** Header overflow guard (status/timer no longer slide under the scrollbar) + collapse-scroll snap (`scrollIntoView` so collapsing doesn't strand mid-next-bubble).
+**48** Bridge diagnostics + reload re-registration. Logging at every QWebChannel handshake checkpoint — this is what pinpointed the real bug.
+**49** Register the QWebChannel on every `loadFinished`, not just when there's history to replay (`_arm_channel`, independent of replay).
+**50 (v2)** **Root bridge fix:** the `_CompactionBridge` QObject was never written to disk — patch 41b built the class string but its `_plan()` never staged it. Appended the class; `setWebChannel` now runs, handshake completes, buttons fire. (v2 fixed a heredoc double-escaped-newline SyntaxError; now AST-verifies before writing.)
+**51 (v2)** Export from the store, not `bar.innerText` (which was just the collapsed header). `export_compaction` now assembles summary + folded turns via `load_folded_range`; JS sends the seq range, not DOM text.
+**52** True visual-expand: folded turns render *inside* the bar (`appendHtml` honors `_foldRedirect`/`_foldTarget`), lazy + cached (no re-fetch/re-highlight), sticky fold sub-header, disabled "restore to context" stub for A3.
+**53** Model A — standing summaries: `compact_history` no longer folds prior summaries (they stay `in_context=1`); summaries form a flat chain, never merged. Added `keep_head_turns` (default 2) so the chat's opening stays visible.
+**54a** Migration: level-1 summaries moved from `chat_turns` to the `summaries` table (level, covers range, new `in_context` column; user_version 30). `load_active_context` rewritten to merge raw turns (`chat_turns`) + summaries (`summaries` table) by seq. Pure refactor toward level-2 checkpoints. Optional backfill script provided for old DBs.
+**54a-fix-guarded** Corrects 54a: `CompactionMessage` gains real `covers_from_seq`/`covers_to_seq`/`level` fields (range round-trips); covered range computed from the contiguous folded set, not `MIN/MAX` over ids (fixed the "covers 3–186" over-fold); never-summaries-only guard (skip+warn) enforcing §3; and a replay flood guard (removed per-compaction `load_folded_range` from replay — the GPU-context-loss cause — capped replay invocations at 5 with stack logging).
+
+**Lessons codified:**
+- A "patch built a class string but never staged it" can masquerade as a runtime handshake bug for several sessions — always confirm the artifact reached disk (50).
+- Heredoc delivery can double-escape `\n`; AST-parse the staged text before writing (50 v2 onward).
+- A Python data change *can* cause a GPU render flood: per-item store reads inside the replay path flooded QtWebEngine's compositor → "context marked as lost" white screens. Replay must paint cheaply; defer heavy reads to lazy/on-click (54a-fix-guarded).
+- Covered ranges must come from the contiguous folded set, never `MIN/MAX` over an id list a stray low-seq turn can stretch (54a-fix-guarded).
+- The §3 "never summaries-only" rule is load-bearing: a fold that leaves no raw tail produces a degenerate prompt (400 / collapsed view). Guard it explicitly.
+
+**Status at break:** Bridge, visual-expand, export, Model-A chain, summaries-table all working. **Open:** (1) main-chat tool calls + message text don't repaint on reload — only compaction bars show (the same tool calls *do* render inside an unfolded bar, so it's a `_chat_history_to_js` / `load_active_context` raw-turn issue, not the hooks); (2) per-bar `folded_count` stale except the last bar.
+
+**Next:** diagnose (1) via the `load_active_context` role-count dump (missing-data vs dropped-render), fix it, then (2). Then the deferred queue: sticky footer → compaction instrumentation (live stream + final token count) → 54c checkpoints (level-2, purple bar, `summaries` level=2) → 55 `in_context` checkbox (coverage invariant) → real "compaction context limit" setting (distinct from `architect_max_read_chars`; guard `context_window < 16000` reserve-goes-negative).
+
+# README_patches.md — append: patches 56–64
+
+**56 — Token visibility + settable trigger.** Startup token count
+(`set_total_tokens` over restored history + system prompt); new
+`compaction_trigger_tokens` setting (0 = derived, >0 = test override);
+`[COMPACT] check:` and `[COMPACT] about to fold N turns` diagnostic logs. Turned
+the lights on for the whole context-debugging arc.
+
+**57 — `save_turns` summary-safe.** Root cause of the silent chat loss: since 54a,
+compaction summaries are owned by the `summaries` table, but `CompactionMessage`s
+still flow through `_persist_chat → save_turns`, which re-inserted their ids into
+`events` → `UNIQUE constraint failed: events.id`, **aborting the whole batch and
+dropping every queued turn**. Fix: skip `role='compaction'`; include
+`summaries.event_id` in the existence snapshot; per-row try/except so one
+collision can't abort the batch. Test: `test_save_turns_summary_safe.py`.
+
+**58 — Context limits from server.** Trigger was calibrated to a hardcoded
+`context_window=80000` while the server `n_ctx` is 65536 → context overflowed
+(503s) and over-folded to recover. Now reads hard limit from the active model
+YAML (`server_parameters.n_ctx.default`), derives
+`soft = min(hard − 16000, int(hard × 0.85))`, triggers at soft (override wins
+when set), and refreshes the bottom counter after compaction via the usage
+channel. Test: `test_context_limits.py`. Verified live.
+
+**59 — Sane read cap.** `read_file` already capped + emitted a `[TRUNCATED:]`
+marker; only the value/key were wrong. Lowered default 80000 → 20000 chars under
+the honest key `max_read_chars` (legacy `architect_/autopilot_max_read_chars` as
+fallbacks). Stops whole-file tool_results bloating context. Test: `test_read_cap.py`.
+
+**60 — Visibility & copy.** Counter sync at `turn_end` (counts tool_results, not
+just streamed text — fixed the ~28k-vs-52k undercount); startup push of
+`exp_tools/summaries/thinking` (ended the check-uncheck dance for collapsed-on-
+create); `copy` respects collapsed state so it differs from `copy all`; copy log
+shows line/char counts.
+
+**61 — Think after-turn state honors `exp_thinking`** (+ `[think]` debug log).
+`finishThinking` previously collapsed unconditionally / ignored the setting.
+
+**62 — Think collapsed AT CREATION.** Both create paths (`startAssistant` and the
+`appendThinkChunk` fallback) now read `exp_thinking` and spawn collapsed when off,
+not just after the turn. With 61: collapsed-at-rest end to end.
+
+**63 — `auto-coll.` toggle.** New checkbox beside autoscroll: fold expanded
+think/tool/compaction containers after each turn. `finishThinking` rebased onto
+`auto_collapse`; `endTool`/`endCompaction` gained fold hooks; startup-wired.
+
+**64 — Grey `auto-coll.` when nothing expanded.** **REVERTED — not applied.**
+Per-type-toggle anchor spliced at a bad indent (IndentationError, chat.py:554).
+Cleanly reverted; repo sits on a working patch-63 base. Re-do is first task next
+session — re-anchor `_on_exp_type_toggled`'s tail uniquely.
+
+**Data repairs (scripts, not patches):**
+`repair_unfold_tail_172_210.py` (un-fold over-folded tail; receipt-backed revert),
+`repair_drop_legacy_compaction_chat_turns.py` (no-op by run time; kept for reference).
+
+**Trivial in-place (no patch file):** `run.sh` GPU flag
+(`QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu --disable-gpu-compositing"`, mitigates
+the cross-window compositor bleed); `session_store._project_root()` dual-name shim
+(`DEV_CENTER_PROJECT_ROOT` → falls back to `RLDECK_PROJECT_ROOT`).
+
+**Lesson codified:** patch anchors must be uniquely *identifiable*, not merely
+present — a recurring/abutting block (patch 64) splices at the wrong indent even
+when the dry-run reports "staged cleanly." Prefer a distinctive preceding line.
+
+## Patches 65–74 — Container UX, terminal workflow, restart selector
+
+- **65 — expand-row redesign.** Removed the destructive master "expand" checkbox
+  (it overwrote per-type states). Per-type boxes (`tools`/`summaries`/`thinking`)
+  now set creation-defaults only — no retroactive toggling. Added grey `exp.`/`coll.`
+  action buttons in row1; `auto-collapse containers` on its own row, always enabled.
+- **66 — batch toggle.** `toggleAllBlocks` now expands/collapses parallel-batch
+  containers (and reveals their nested tools).
+- **67 — retroactive render-markdown.** Assistant bubbles stash raw source as
+  `data-md`; `rerenderMarkdown()` re-renders the whole transcript on toggle.
+  (Caveat: only bubbles created/replayed after this carry `data-md`.)
+- **68 — scope menu.** Right-click the action bar to choose which container kinds
+  `exp.`/`coll.` affect (thinking/tools/summaries/batches); persisted to `chat_toggle_scope`.
+- **69 — terminal send + auto-send.** Green `send` button + `auto-send` checkbox
+  under the input; paste-only auto-run via a `PasteRunEdit` `insertFromMimeData` override.
+- **70 — execution auto-copy.** `📋`→blue `copy` text button; debounced (500ms idle)
+  copy-on-finish of the latest execution block; right-click "Auto copy to clipboard".
+- **71 — auto-copy as checkbox.** Header control became a non-bold checkbox, visible
+  only on the Execution Output pane.
+- **72 — auto-copy persistence + LED.** Tiny grey `●` LED flashes green 200ms on every
+  copy (manual + auto). (Persistence attempt here still used the broken `self.window()`
+  path — fixed in 74.)
+- **73 — restart project selector.** Combobox beside the restart button populated from
+  `load_projects()` + "⟳ last loaded" + "📁 project picker…"; selection sets the target,
+  restart acts on it.
+- **74 — log-pane app_config injection.** Root-caused the persistence failure: `DynamicLogPane`
+  reached config via `self.window().app_config`, which returns the wrong top-level inside the
+  dock/splitter and threw silently. `app_config` is now injected from `LogsPanel` into each pane.
+  Fixes auto-copy *and* echo-commands persistence.
+
+**Trivial in-place edits (not patches):** `_do_restart` target wrapped in `Path()` (crash fix);
+"last loaded" reopens `self.project_path` in-process instead of `os.execv` (argv was polluted
+by main.py's chromium-flag extend).
+
+All patches have `.preNN.bak` backups; `--revert` on each.
+
+---
+
+## Patches 75–81 — Compaction Controls + Token Counter (one arc)
+
+**75 — compaction controls core.** Extracted `compact_messages()` (one impl for the
+live loop and the manual button); `AgentLoop.compact_history` is now a thin wrapper.
+Added skip-next (one-shot, consumed on suppression), suspend (sticky toggle disabling
+the soft trigger; `compute_suspend_floor` force-folds before the summarize call can't
+fit; server-503 emergency path remains last resort), the system-prompt counter fix on
+the estimate-fallback branch, a `compaction_status` event per pre-call check, and
+`row1b` in the chat action bar (compact now / skip next / suspend / jump symbol).
+Control state lives on the controller (loop is per-message) and is injected into `opts`.
+
+**76 — tokens-till-compaction bar.** Thin fill bar in the metrics row (`btn_row`,
+60–100px). Fills `current/threshold`; green → amber (≥85%) → red (over-soft/suppressed)
+→ purple (suspended). Live during turns via `compaction_status`; refreshed at rest from
+turn_end + startup so it's never blank.
+
+**77 — live summarize streaming.** `summarize_with_llm` gains optional `on_delta`;
+when present it streams (`stream:True`) and fires per-chunk. `compact_messages` emits
+`compaction_progress`; the bar's spinner ticks and token count climbs live during the
+summarize wait (previously frozen by the synchronous call).
+
+**78 — idle compaction threaded.** Manual `compact_now` between turns now runs on
+`_IdleCompactionThread` (QThread) instead of the GUI thread — the synchronous summarize
+HTTP call was freezing the UI and painting the container only after completion. Events
+marshal back via queued signals; metrics logged on done.
+
+**79 — manual keep-tail.** `compact_messages` accepts a `keep_recent_tokens` override;
+the idle button passes `manual_compact_keep_tokens` (default later raised to 8000 — 2000
+was too aggressive, stripped context to near-nothing). `cut_idx<=0` now logs "nothing to
+fold" + emits `compaction_noop` instead of reporting "folded 0 / ~None tok".
+
+**80 — per-turn batch result ceiling.** `_apply_batch_budget` caps the AGGREGATE token
+cost of a parallel tool batch (`max_batch_result_tokens`, default 24000); trims each
+result proportionally only when the batch exceeds budget, with a `[TRUNCATED: batch
+budget ...]` marker. Fix for the 12-file read batch (~57k tokens) that overflowed n_ctx
+and 400'd the server. Single reads and small batches pass untouched.
+
+**81 — token-counter consolidation (ends the ~30-patch saga).** New single source
+`compaction.compute_context_tokens()` — server-exact `prompt_tokens` when available,
+else `estimate_tokens(messages) + system_skills_tokens()`. `system_skills_tokens()`
+measures the real `_build_system()` string (system prompt + injected skills — the piece
+the counter always omitted, ~5k low), cached per (mode, project_root). Every counter
+writer (usage / turn_end / startup) routes through one `_refresh_token_counter()`; the
+old patch-56 startup and patch-60 turn_end estimates are replaced. Behaviour: accurate
+full estimate at open/rest, smooth estimate during stream, quiet snap to server-exact at
+turn end. Also added `invalidate_system_skills_cache()`.
+
+**Trivial in-place edits:** read-cap default 20000→8000; manual keep-tail default
+2000→8000.
+
+**Incident (resolved, no data loss):** a pre-80 12-file read batch left ~57k raw tokens
+in context, causing reload to over-trigger compaction and collapse the view to
+summary-only. All 132 turns remained on the spine (`status=active`); recovered via two
+receipt-backed scripts in `.dev_center/logs/` (un-fold tail, re-fold oversized
+tool-results to `in_context=0`). Mechanism confirmed via spine dump before any repair.
+
+All 75–81 have `.preNN.bak` backups; revert via `python patches/NN_*.py --revert`.
+
+---
+
+## Session: Compaction-bar polish, font controls, expand fix (patches 82–92)
+
+Context: continuing the Track-A compaction-bar arc (roadmap §6 A-polish) plus
+two unplanned UX fixes that surfaced during testing. Net result: suppression
+logging, dedicated code/table font controls, the folded-expand feature finally
+rendering, and the sticky compaction footer landed. One real bug confirmed but
+NOT yet fixed (summary accretion + overlapping coverage) — diagnostics left in
+place for the next session.
+
+### 82 — Compaction suppression logging
+`ai_client.AgentLoop.run` pre-call block. Before, suspend/skip-next only logged
+on TOGGLE (controller `set_compaction_*`); the moment a fold was actually
+withheld was silent (only the `compaction_status` bar color reflected it). Added
+`[COMPACT] suspended: under floor (N < F) -> fold SUPPRESSED` and
+`[COMPACT] skip-next consumed -> fold SUPPRESSED this once` inside the decision
+branches, so the verify-first compaction checks are testable from the log.
+
+### 83 — Dedicated code-bubble font size
+Code bubbles ignored the architect font because `index.html` hardcoded
+`pre code { font-size: 11.5px }` / `.tool-body pre code { 10.5px }`, overriding
+body inheritance. Added a `code_font_size` setting (default 11) routed through a
+`--code-font-size` CSS custom property on `:root`, pushed from chat.py.
+**Lesson logged:** first attempt patched `settings_dialog.py` — the UNUSED
+settings class. The wired UI is `SettingsPanel` (components/settings.py),
+instantiated at main_window.py:175. Confirm the consumer before patching the
+producer. `settings_dialog.py` is now confirmed dead (no references) — flagged
+for removal in a dedicated cleanup, NOT folded into a feature patch.
+
+### 84 — Markdown tables honor the chat font
+`table { font-size: 12px }` hardcoded, same disease as code bubbles. Routed
+through `--chat-font-size` initially; superseded by 85.
+
+### 85 — Live chat fonts + separate table font key
+Made the chat-page font vars LIVE (pushed from `SettingsPanel.save_fonts`, not
+just on page load), matching every other font spinbox. Separated tables into
+their own `table_font_size` key (default 12) via `--table-font-size`, since a
+table is its own chat element. `_push_chat_font_vars()` guards `self.window()`
+reachability (top-level widget may not expose chat_panel) — silent no-op falls
+back to the on-load push.
+
+### 86 — Post-fold coverage/tail diagnostic (KEEP — still live)
+Read-only `session_store.coverage_diagnostics(session_id)` + a log call in
+`compact_messages`. Logs each fold's range, the full active-summary coverage
+map, OVERLAP/GAP/ACCRETION/THIN-TAIL warnings, and the remaining raw tail.
+Surfaced the real bug: 7 stacked level-1 summaries all `in_context=1` (never
+superseded into level-2 → context accretes each fold) plus an overlapping range
+(123–135 AND 123–185 both claim 123+). **Left in place for the coverage-map fix
+next session.**
+
+### 87 — Expand-path trace (DEBUG — reverted after use)
+Instrumented the folded-expand chain end to end. Proved the data was fine
+(`data-from/to` populate on reload, bounds resolve, `load_folded_range` returns
+turns, render calls fire) — narrowing the empty-expand bug to the render path.
+Reverted once 88 landed.
+
+### 88 — Fix folded-expand render leak
+`foldedExpandBegin` set `_foldTarget` to the bar's `.folded-area`, but on
+reload-built bars that element could be missing → `_foldTarget` null →
+`appendHtml` fell through to `document.getElementById('chat')`, rendering the
+folded turns detached at the bottom of the main chat (invisible). Hardened
+`foldedExpandBegin` to create `.folded-area` if absent, and guarded `appendHtml`
+to REFUSE leaking into main chat during a fold (logs instead of silent leak).
+Expand now renders inside the bar. **Lesson:** a clean data path + firing render
+calls is not proof of rendering — confirm the render TARGET.
+
+### 89/90/91/92 — Sticky compaction footer (multi-attempt; probe-resolved)
+Roadmap A-polish (c). Took four tries because the bug was DOM structure, not CSS:
+- **89 v1/v2:** flexbox `order` reflow stacked buttons into a column (wrong);
+  v2 wrapped buttons in `.fold-controls` row (right) but still not sticky.
+- **90:** removed v1 zombie CSS, made `.compaction-body` the scroll container
+  (`max-height:70vh; overflow-y:auto; position:relative`), dropped `.folded-area`
+  inner scroll. Still not sticky.
+- **91 (DEBUG, reverted):** `window.debugStickyFooter` probe dumped computed
+  layout. Verdict: `position:sticky` applied, body SCROLLABLE=true, correct
+  scroll ancestor — BUT `fold-controls.parentElement=.folded`. Sticky resolves
+  against the CONTAINING BLOCK; nested in the short `.folded` (~96px), the
+  footer stuck to a box that scrolled away as a unit.
+- **92 (THE fix):** in `endCompaction`, build `.fold-controls` as a direct child
+  of the scrolling `.compaction-body` (sibling of `.folded`), so `bottom:0`
+  resolves against the scroller. Footer now pins to the bar's bottom edge.
+- **trailing trims (sed):** opaque `#0d1117 !important` background + full-width
+  stretch (negative margins cancel body padding) so scrolling text can't show
+  through; `.compaction-body` bottom padding 6px→0 to close the ~6px gap below
+  the footer where content peeked.
+**Lesson:** when valid CSS has no effect, suspect the DOM parent/containing
+block before re-writing the CSS. One probe beat three blind patches.
+
+### Trivial (sed, no patch file)
+- Jump-button glyph corrected to an up arrow (`\u2191`) — jump goes UP to the
+  compaction above.
+
+### State at break
+- A-polish (c) sticky footer DONE; (b) jump button wired + glyph fixed (verify
+  scroll behavior); (a) live-vs-reload placement and (d) sticky batch header
+  still open.
+- Expand-to-view-folded-turns WORKING end to end.
+- **Next real work:** the coverage-map fix (summary accretion + 123/123 overlap,
+  per patch 86's ongoing log), THEN the compaction-navigation feature (persistent
+  top index container with shadow entries + jump, dropdown by the thinking
+  checkbox). Navigation UI must wait until the coverage map is clean, or it will
+  faithfully render the broken overlapping state.
+- Debug patches 87 + 91 reverted; 86 (post-fold diag) intentionally LEFT LIVE.
+- Carry-over debt added: remove dead `settings_dialog.py` (dedicated cleanup).
+
+---
+
+# Session: Token-Counter Unification + Compaction Coverage (patches 93–98)
+
+Follows the 82–92 compaction-polish arc. This session fixed the coverage-map
+gate, unified the token counter, and corrected a design drift. Read alongside
+`roadmap_V3_2_revised.md` (supersedes roadmap v3).
+
+## What landed
+- **93 — coverage-map supersede (SUPERSEDED BY THE MODEL REVISION, see below).**
+  Added `active_summary_event_ids`, `supersede_summaries`, and
+  `save_compaction_summary(supersedes=...)`. Fixed the overlap/accretion symptom
+  by unioning ranges + folding prior summaries out. NOTE: the *union + supersede*
+  half was correct; the *re-summarize prior summary text each fold* half was a
+  design mistake (cumulative re-summarization = lossy telephone game). The
+  segmented-model revision (next session) keeps the supersession plumbing,
+  removes the cumulative re-summarize. `supersedes_json` is RETAINED — it's the
+  level-2 roll-up substrate.
+- **94 — live summary stream + markdown toggle.** `compaction_progress` now
+  forwards the streamed `delta`; the open bar shows the summary building live
+  (raw during stream, snaps to markdown at `endCompaction`). Summaries tagged
+  `data-summary-md` so the render-markdown toggle reverts/re-renders them
+  (was assistant-bubbles-only). Confirmed clean — did NOT cause the footer/leak
+  regression later blamed on it.
+- **95 — idle-compaction counter fix. NOT SHIPPED STANDALONE; folded into 97.**
+- **96 — token-counter diagnostic. REVERTED.** Did its job: captured
+  `set_total_tokens(5226) via=_on_idle_compaction_done` — proved the bypass.
+  Also taught a lesson (below): the diag itself crashed via a local-variable
+  shadow of `global_logs`, breaking the counter it measured.
+- **97 — TOKEN COUNTER UNIFICATION (the arc-ender).** Root cause of 30 patches of
+  brittleness: TWO independent token computations — `AgentLoop.run`'s compaction
+  check (`sum(estimate_tokens)+len(system_prompt)//4`, correct + live, emitted
+  nothing) vs the UI label (`compute_context_tokens` + 3 bypass writers, only
+  fired on usage/turn_end/replay/idle-done). Display and trigger never agreed.
+  Fix: the loop check now calls `compute_context_tokens` (the SAME fn the UI uses)
+  and emits a `context_tokens` event every pre-call check; the controller mirrors
+  it to label + status bar. Counter is now a pure function of (messages +
+  system/skills + optional server-exact) — cannot drift by which button is
+  pressed, updates on file reads, tooltip rides every checkpoint. Folds in 95.
+- **98 — fold-redirect tool/batch leak.** Expanding a bar whose folded range
+  contained tool calls / parallel batches rendered them at the bottom of `#chat`
+  outside the bar (and collapse couldn't remove them). Long-standing patch-88
+  gap: the redirect only covered `appendHtml`; `startTool`/`startBatch` appended
+  to `#chat` directly. Fix: one `window._foldHost()` rule all three append paths
+  obey. Folded tools/batches now render inside the bar.
+
+## Confirmed correct / NOT bugs (stop re-investigating)
+- **One summary on reload is BY DESIGN** (supersede-in-place). `summaries=1
+  [1-221(L1)]` is the fix working, not a merge bug. DB dump confirmed all 211
+  folded turns survive at `in_context=0`. Zero data loss.
+- **Sticky footer + sub-header** are nested-scroll-context artifacts, not
+  breakage. `.fold-controls` IS sticky (`position=sticky bottom=0px` confirmed by
+  the layout probe). The `.fold-subhead` sticks within `.compaction-body` but not
+  the outer page scroll — two nested scroll containers, sticky binds to one.
+  DEFER — solve by layout decision in the render-layer cleanup, not more CSS.
+
+## DB state at session end (dump-verified, healthy)
+summaries: 9 superseded (in_context=0) + 1 standing (1-221, L1, in_context=1).
+chat_turns: 211 folded (active,in_context=0) + a few live raw (active,in_context=1).
+seq span clean 1–220+. The pre-existing 123-135/123-185 overlap is now harmless
+history (both in_context=0). Append-only held throughout.
+
+## Lessons codified this session
+- **TWO computations of the same quantity will always drift.** The counter wasn't
+  "N writers" — it was two *independent algorithms* for context size that never
+  shared code. Cure: one function, called from both the decision site and the
+  display site. (Roadmap §8 "one source of truth" applies to ALGORITHMS, not just
+  call sites.)
+- **A diagnostic must not perturb what it measures.** Patch 96 put
+  `global_logs.append` inside `_refresh_token_counter`, where `global_logs` is
+  imported locally in an except block → Python treated it as a function-local →
+  reference-before-assignment crashed the counter on every call. Instrument at a
+  point where deps are already in scope; never add a local import that shadows a
+  name used earlier in the function.
+- **Verify the bytes before diagnosing.** Blamed patch 94 for the footer/leak
+  regression on reflex; reading the live `endCompaction`/`foldedExpandBegin`
+  showed 94 was clean and the bug was an 88-era redirect gap. Confirm-the-
+  mechanism applies to assigning blame, not just to fixing.
+- **"It's broken!" was, every time this session, either correct-by-design or a
+  localized render-layer coupling issue. The backend never broke.** The fragility
+  is concentrated in one file (`index.html`): ~1000 lines of vanilla JS with
+  global mutable render state and three append paths that didn't share one rule.
+- **Design drift hides inside a correct-looking fix.** Patch 93 "supersede-in-
+  place" silently became "re-summarize summaries each fold" — the lossy telephone
+  game the user had explicitly rejected. The union/supersede was right; the
+  re-summarize was not. Separate the correctness fix from the model choice.
+
+## Carry-over debt added
+- **Segmented-model revision is OWED** (next session item 1): remove cumulative
+  re-summarization from the fold; summarize only NEW raw turns into a per-segment
+  summary covering only its range; prior summaries stand, non-overlapping. Keep
+  93's supersession plumbing for level-2 roll-up.
+- **`index.html` render-layer extraction** — the single highest-value cleanup
+  remaining; the source of this session's churn. Dedicated session.
+- Remove dead `settings_dialog.py` (from 82–92 handover, still owed).
+- `web channel attached` fires 4–5×/load (patches 48/49 both wire loadFinished +
+  immediate + 400ms). Idempotent, harmless, noisy. Log-only.
+
+
+## Session: Knowledge Loop — eviction, findings, Workshop (patches 99–108)
+
+The arc that turned context-management into knowledge-accumulation. Each "removal"
+is an append-only overlay; nothing destroyed.
+
+- **99_segmented_summaries** — fold summarizes only NEW raw turns into a per-range
+  level-1; prior summaries stand, non-overlapping. Undid the cumulative
+  re-summarize. Kept 93's supersession plumbing for level-2. ✓ test_segmented_coverage
+- **100_evict_backend** — in_context=2 (evicted): bytes reclaimed, nothing covers
+  it. evict_stub column; evict_turns/restore_evicted/evicted_turn_ids; pairing
+  preserved; recoverable. ✓ test_evict_backend
+- **101_finding_capture** — kb_notes.skill; save_finding (supersede-in-place),
+  active_finding_for_path (fs-SHA staleness gate), render_eviction_stub. tags=subsystems.
+  ✓ test_finding_capture
+- **102_evict_context_tool** — agent tool: finding (fact->kb) + evict + stub. CAR
+  rating+reason transient (never kb). Store-first; loop refresh via _evict_refresh.
+  No auto policy. ✓ test_evict_context_tool
+- **103_inject_on_read** — read_file prepends a fresh finding; stale suppressed by
+  the SHA gate; default note+bytes. ✓ test_inject_on_read
+- **104 / 104b_workshop_shell** — Workshop central tab; WorkshopPanel.add_section;
+  ActivityPanel moved in. 104 emoji-anchor fail -> 104b ASCII anchors.
+- **104c (one-liners)** — removeDockWidget(dock_activity) + drop from titlebar/feature
+  loops + clear layout.ini (restoreState was resurrecting the dock).
+- **105_loaded_files_helper** — loaded_files_in_context. ✓ test_loaded_files
+- **106_active_files_panel** — ActiveFilesPanel + controller evict/restore/refresh/
+  car-stash.
+- **107a_context_files_fix** — BUG FIX: panel counted folded history as live
+  (232k vs 22k). Classify active/folded/evicted; active-only token sum. Panel:
+  status col, "tokens", "kb finding", copy, sortable. Renamed "Context files".
+  ✓ test_loaded_files (updated)
+- **108_evict_counter_and_infobar** — manual evict refreshes chat counter; info bar
+  "N files · M active (green) · T tokens".
+
+NOT YET SHIPPED (next): Workshop resizable (QSplitter); then index.html render-layer
+extraction (the gate); then level-2 roll-up; then auto-evict policy.
+
+LESSON: restoreState/layout.ini resurrects docks by objectName — remove construction
++ loop refs + saved state, not just code. LESSON: the export drifts from disk —
+confirm bytes with `sed | cat -A`, prefer ASCII anchors.
+
+---
+
+## Explorer preset-selection paint bug (patches 109-115)
+
+**Symptom (two faces, one root):** (1) the last context preset's files are
+selected internally on startup but the folder's orange partial-check (tri-state)
+glyph never shows; (2) a manual Refresh re-selects the data but the checkbox
+glyphs clear. In both the folder `(N)` selected-count text was CORRECT while the
+checkbox glyph was BLANK.
+
+**Investigation arc (do not repeat these dead ends):**
+- **110 (REVERTED):** added a proxy `setData` repaint at the end of
+  `_apply_selection`. Marks painted then vanished -> not the (only) site.
+- **111 (KEPT):** moved the proxy repaint into `_reapply_checks` (the shared
+  reload path used by both startup watcher-reload and manual Refresh). Correct
+  LOCATION, but still didn't paint.
+- **113 (SKIPPED):** would have stopped the startup file-system-watcher reload by
+  excluding `.dev_center/` from the watcher. REJECTED by design: `.dev_center/`
+  is a visible, first-class dev directory (READMEs, knowledge base, roadmaps) and
+  the user must see writes to it. The reload is wanted; only its paint was broken.
+- **114 (REVERTED):** deferred `_reapply_checks` via `QTimer.singleShot(0,...)`
+  on a proxy-not-yet-mapped race theory. SEL-TRACE disproved it:
+  `sync-after-load proxy_top_rows=15` == `deferred ... proxy_top_rows=15`. No
+  race. Harmless but unnecessary; reverted.
+- **112 (DEBUG, REVERTED):** `[SEL-TRACE]` instrumentation across
+  `_apply_selection`, `_reapply_checks`, `_do_fs_refresh`,
+  `FileTreeModel.load`, `check_presets_by_paths`. This is what cracked it:
+  the data count was right at every step; the glyph was the only thing wrong.
+
+**ROOT CAUSE (115, THE FIX):** patch 111's proxy `setData(Checked,
+CheckStateRole)` loop ran INSIDE the block where
+`FileTreeModel._is_updating = True`. `proxy.setData` routes to the source
+`setCheckState`, which fires `itemChanged -> on_item_changed` — and
+`on_item_changed` EARLY-RETURNS while `_is_updating` is True.
+`on_item_changed` is the handler that paints the checkbox glyph + leaf colour.
+Suppressed -> data written (count correct), glyph never repainted (blank).
+
+**FIX:** split the suppression in `_reapply_checks`. The source-side folder
+tri-state recompute (`_update_parents_upward`) still runs under
+`_is_updating=True` (prevents re-entrancy), but `_is_updating` is reset to
+False BEFORE the proxy `setData` repaint pass, so `on_item_changed` fires and
+paints the glyph. One line moved. Confirmed: marks persist on startup AND
+manual Refresh.
+
+**Net change shipped:** 111 (proxy repaint in `_reapply_checks`) + 115
+(`_is_updating=False` before that repaint). All debug/scaffolding (110, 112,
+113, 114) reverted or skipped.
+
+**Lessons codified:**
+- **Data-correct + paint-wrong points at the change handler, not the data
+  path.** The `(N)` count (from data) being right while the glyph (from
+  `on_item_changed`) was blank localized the bug to the suppressed handler in
+  one step — once instrumented. Instrument the divergence, don't theorize it.
+- **`_is_updating` suppression has a blast radius.** A flag that silences the
+  model's change handler will ALSO silence the repaint that handler performs.
+  Programmatic `setData` meant to be VISIBLE must run with the handler live;
+  only the re-entrancy-prone bulk mutation belongs under suppression.
+- **Confirm the mechanism before the fix AND before assigning the layer.** The
+  race theory (114) was plausible and wrong; one trace line (sync==deferred)
+  killed it before more patches piled on. (Reaffirms the v3.2 lesson: one
+  symptom hides N bugs; diagnose, don't guess.)
+- **Watcher visibility is a product decision, not a perf knob.** Excluding
+  `.dev_center/` (113) would have "fixed" the reload by blinding the user to
+  their own knowledge-base writes. The reload was correct; the paint was the
+  bug. Don't suppress a wanted signal to dodge a downstream rendering defect.
+
+---
+
+## Export panel: collapsible options container + right-click layout (patch 109)
+
+**Goal (user request):** the export panel's controls (the include checkboxes,
+apply-excludes, select-export-folder, open-excludes) were always-on and ate
+vertical space the user rarely needs. Wanted: hide them in a collapsible
+container, AND choose per-control which ones stay outside (always visible) vs.
+tucked inside — with the EXPORT BUTTONS always visible regardless.
+
+**Design (settled over a couple of clarifying rounds):**
+- An arrow toggle (`>`/`v` "options", a `QToolButton`) opens/closes a
+  collapsible container. Default COLLAPSED on first launch.
+- Four control GROUPS, each a reparentable `QWidget`: `includes` (the three
+  include checkboxes as one group), `apply_excludes`, `select_folder`,
+  `open_excludes`. By default all live INSIDE the container.
+- **Right-click anywhere on the panel** -> a checkable menu ("show outside the
+  panel:"). Checking a group REPARENTS it OUT of the container into an
+  always-visible row above the arrow; unchecking moves it back in. Everything
+  can be hidden; nothing is mandatory outside.
+- The `... right-click for options` hint lives INSIDE the container (visible
+  when expanded) so the menu is discoverable without a permanent label.
+- Export buttons (`.txt` / `struct` / `folder` / `zip`) are ALWAYS visible.
+- The token counter sits on its own always-visible row; a follow-up one-liner
+  merged the arrow toggle onto that same row (toggle left, counter right) to
+  kill a wasted blank row.
+
+**Mechanism:** "inside vs outside" is implemented by REPARENTING the group
+widget between `_outside_layout` and the container layout via `addWidget`
+(which reparents) — one widget per group, two possible homes, no duplicate
+construction. State persists in two settings keys: `export_container_open`
+(arrow state) and `export_groups_outside` (list of group keys pulled out).
+
+**Delivery note (lesson):** the first cut of 109 shipped as a flat
+visibility-menu (hide groups in place) before the user clarified they wanted a
+COLLAPSIBLE CONTAINER plus a right-click "which controls stay outside" picker.
+The v1 was reverted (its `.pre109.bak`) and replaced by the collapsible version.
+A subsequent dry-run also failed `0x anchor` because the live `export.py` had
+already drifted from the in-context snapshot (the recurring
+"export-snapshot-drifts-from-disk" lesson) — re-anchoring against `cat -A`
+bytes resolved it.
+
+**Status:** shipped and live (collapsible container + reparenting right-click
+menu + counter/toggle on one row). Unrelated to the 110-115 selection-paint
+work that followed in the same session.
+
+
+# Dev-Center — Roadmap v3.5 Session Handoff (patches 116–118): index.html render-layer extraction
+
+Additive to v3.4 (patches 99–108). Records the index.html render-layer
+extraction — debt §5.1, the highest-leverage frontend cleanup, the source of
+nearly all recent churn. Read alongside v3.2 (principles, three streams,
+schema), v3.3 (level-3 + tasks), v3.4 (knowledge loop), and README_patches.md.
+
+## WHAT THIS SESSION DID (the major refactor)
+The chat render layer — ~1030 lines of vanilla JS that lived INLINE in
+index.html's single <script> block — was extracted into a dedicated module
+`src/dev_center/ui_qt/assets/chat_render.js`. This was the "Path B / strangler"
+approach: write a clean new file (drift-immune full-file `cat >`), then swap the
+inline block for one `<script src>` line, rather than splice the emoji-laden
+1172-line index.html (the export-drift / variation-selector trap from v3.4).
+
+# Patches
+
+- **116 (chat_render.js, Slice 0):** new module. The full render layer migrated
+  with FOUR structural changes, all behavior-preserving:
+  1. **Fold/render state is MODULE-CLOSURE-LOCAL** in one `S` object
+     (`S.assistantDiv`, `S.thinkDiv/thinkBody`, `S.batchDiv`, `S.compactionDiv`,
+     `S.foldTarget`, `S.foldRedirect`, `S.content`, `S.outPrev`, etc.) +
+     `toolData{}` + `_instr{}`. Was scattered `window.*` globals — THE coupling
+     that caused a render fn to silently break a sibling.
+  2. **ONE `_foldHost()` rule** decides where every new top-level container
+     goes (appendHtml, startTool, startBatch all obey it). Promoted from patch
+     98's down payment to the single rule.
+  3. **Structural sticky fix** (retires 89–92 CSS churn): `_ensureFoldScaffold()`
+     builds `.folded-area` + `.fold-controls` with `.fold-controls` as a DIRECT
+     child of the single scroll container `.compaction-body` from creation, so
+     `position:sticky;bottom:0` binds correctly by STRUCTURE, not CSS patching.
+  4. **`renderEvent(type, data)` dispatch seam** (Option-B groundwork): one
+     documented entry point with a DISPATCH table. The legacy `window.*` hooks
+     ALL still exist (Python calls them unchanged) but are thin delegates. INERT
+     this session — it's the seam next session's self-check/trace hang off.
+  Removed dead debug: `debugStickyFooter` (its job is done) and the
+  `[expand-trace]`/`[SEL-TRACE]`-style console noise in the render layer.
+  The patch's own dry-run gate uses `node --check` (the ONLY reliable JS
+  validator — a Python brace counter mis-tokenizes regex/template literals; see
+  lesson below). Python side (agent_controller.py, chat.py) needs ZERO changes —
+  the window.* contract is preserved verbatim.
+
+- **117 (wire index.html, Slice 1, goes LIVE):** replaced the inline
+  <script>…</script> block with `<script src="chat_render.js"></script>`. Reads
+  the REAL disk file, matches the bare `<script>` opener + final `</script>`
+  exactly once, preserves head (lines 1–141) + tail byte-for-byte, diffs vs
+  .bak. index.html went 1172 → 143 lines.
+
+- **118 (restore libs/bridge/scroll, Slice 1b — THE FIX for a 117 regression):**
+  Slice 1 was TOO aggressive — deleting "the inline block" also deleted three
+  subsystems that were meant to stay resident (they shared the one <script>):
+    * lib-detection (`window._hasMarked` / `_hasHljs`) → markdown gate,
+    * QWebChannel bridge (`_bridgeCall` / `initChannel`) → compact-now + ALL
+      JS→Python + system-log feedback,
+    * scroll/autofollow (`forceScrollBottom`, `setAutoExpand`, observer).
+  Symptom: markdown stopped rendering (everything fell back to raw `<pre>`),
+  compact-now did nothing with no log. Fix: PREPEND all three into
+  chat_render.js's IIFE (after `"use strict";`) so the window.* globals the
+  render body already references are defined before anything reads them.
+  index.html NOT touched (its single include is correct). Decision: folding them
+  into the module (vs back into index.html) keeps index.html a pure shell —
+  nothing to drift. node-check-gated, sentinel-guarded idempotent.
+
+## CURRENT STATE — VERIFIED WORKING (confirmed via System Log)
+- Reload replay: `replay emitting NN JS call(s)` → turns restored. ✓
+- Markdown rendering: restored by 118. ✓
+- Bridge: `[bridge] BOUND; devcenter=present`. ✓
+- compact-now (idle thread): `manual compaction done: folded N turns`. ✓
+- Token counter (patch 97 unified): `startup context ~N tokens`, `[COMPACT]
+  check:` fires. ✓
+- Live tool calls + token growth tracked. ✓
+
+## THE COMPACTION-BAR EXPAND BEHAVIOR (assumption — read before "fixing")
+Reported symptom mid-session: "the new compaction container refuses to expand
+DURING compaction; expandable right after." A click probe at the guard
+(`if (S.compactionDiv && c === S.compactionDiv) return;`) produced:
+  - reload-built bar, no fold running: `S.compactionDiv=null guarded=false` → expands.
+  - clicks DURING the fold: `guarded=true` → blocked.
+  - click AFTER `compaction done`: `S.compactionDiv=null guarded=false` → expands.
+
+**ASSUMPTION / CONCLUSION: this is CORRECT BEHAVIOR, not a bug.** The guard
+deliberately refuses to expand the bar whose summary is still STREAMING (so the
+user can't peek a half-rendered fold). `endCompaction` nulls `S.compactionDiv`,
+releasing the guard the instant the fold completes. This matches the original
+inline code's intent (it read `window.currentCompactionDiv`; the module reads
+`S.compactionDiv` + keeps a `window.currentCompactionDiv` mirror via
+`_syncMirror()` for any external reader). The earlier "only expandable after
+clicking OTHER containers" report was the PRE-118 state (missing bridge)
+confounding the picture; once the bridge was restored the behavior is clean and
+expected. **Do NOT remove the streaming guard.** If a future change wants
+expand-during-stream, that's a feature decision, not a regression to fix.
+
+## KNOWN DEBT / FOLLOW-UPS (none block the app)
+- **NEXT SESSION = Option B (render self-check + trace), on the seam built here.**
+  `renderEvent()` dispatch table is in place + inert. Add:
+    (1) `window._renderSelfCheck()` — assert invariants (no orphaned _foldTarget;
+        no `.tool` leaked into #chat during a fold; S.compactionDiv cleared after
+        endCompaction; every startTool id has a container). Fire after each turn
+        + each expand; route violations to global_logs via the existing
+        `javaScriptConsoleMessage` → System Log path (the test oracle, since
+        pytest can't assert DOM paint).
+    (2) `window._renderTrace` — permanent, default-OFF flag; when on, the single
+        dispatch point logs every event + data shape. Retires the
+        ship-then-revert debug-patch cycle (109–115, expand-trace, sticky-dbg).
+- **Duplicate `window.setAutoExpand`** — defined in the 118 scroll block AND as a
+  leftover export at the module bottom. Identical effect, last-wins, harmless.
+  Collapse to one in the Option-B cleanup.
+- **`_syncMirror()` / `window.currentCompactionDiv` mirror** — kept for safety;
+  grep shows nothing external reads it now. Candidate for deletion (single source
+  of truth, §8) in Option B — but VERIFY no external reader first, don't assume.
+- **Stray `[SEL-TRACE]` / `[DIFF-DEBUG]` console spam** — leftover from the
+  109–115 explorer-paint arc and the diff panel; still firing every fs refresh.
+  One-liner sweep when convenient (not in chat_render.js — those are Python-side
+  in panel_base.py / diff component).
+- **`.preNN.bak` files** present: index.html.pre117.bak, chat_render.js.pre118.bak.
+  Keep until the next session confirms stability, then clear.
+
+## SEGMENTED-MODEL DEBT IS STILL OWED (unchanged — NOT this session's scope)
+The fold log this session showed `GAP [(234,236)]` and `ACCRETION: 4 level-1
+summaries stacked (none superseded)`. This is the SAME cumulative-re-summarize
+drift flagged owed in v3.2 §6 / v3.4 forward-order #1 — NOT caused by the render
+extraction (it's backend compaction-model work). The GAP (234,236) is a manual
+keep-tail boundary artifact. Address with the segmented-model revision as
+originally planned; the render extraction does not touch it.
+
+## REVISED FORWARD ORDER (supersedes v3.4's where it overlaps)
+1. **Render self-check + trace (Option B)** — on the seam built this session.
+   Cheap, high-leverage debuggability. Do FIRST now that the surface is clean.
+2. **Workshop resizable** (deferred from this session by user) — QVBoxLayout →
+   QSplitter(Vertical) in WorkshopPanel. Small, UI-only.
+3. **Level-2 selective roll-up** — checkboxes + "compact selected" → one level-2,
+   supersede selected level-1s. NOW LANDS ON A CLEAN RENDER SURFACE (the whole
+   point of doing the extraction first). Needs the segmented model too (see #5).
+4. **Agent auto-evict policy + manifest** (deferred autonomy; CAR-driven).
+5. **Segmented-model revision (STILL OWED, backend)** — undo cumulative
+   re-summarize; summarize each region once; keep 93 supersession plumbing for
+   level-2. Independent of the render work; can be done anytime. The GAP/ACCRETION
+   warnings persist until this ships.
+6. B3 Project Hub, B5 KB + level-3 meta-summary, B6 workflow + tasks table, then
+   B1/B2/B4/B7 per v3.4.
+
+## LESSONS CODIFIED THIS SESSION
+- **Extract by writing a NEW file, not splicing the minefield.** Full-file
+  `cat >` is drift-IMMUNE (no anchors to mismatch against export-drift /
+  variation selectors). The risk concentrates into ONE tiny index.html edit
+  (the include swap), each individually revertible. Path B beat Path A (big-bang
+  rewrite) precisely because there were no anchors in the new file.
+- **`node --check` is the only honest JS validator.** A hand-rolled Python brace
+  counter ABORTed patch 116 with "depth=3" — a FALSE alarm: it mis-tokenized
+  regex literals (`/```/g`, `/\d/`, `/[<>&]/`) and template strings. ()```) node v26 was
+  present and returned exit 0 on the real file. Lesson: never gate JS on a
+  language-naive counter; shell out to node when available, else don't gate
+  (browser parses it). The patch's gate was rewritten to do exactly this.
+- **"Delete the block" can delete more than the block's PURPOSE.** Slice 1
+  removed the inline <script> wholesale — taking the bridge + lib-detection +
+  scroll with the render layer, because they shared ONE <script> tag. I had
+  EXPLICITLY said those three would stay resident, yet the mechanical "replace
+  the block" took them. When a block mixes concerns, enumerate what leaves before
+  deleting; a single <script> is not a single concern.
+- **Confirm the mechanism before calling it a bug (again).** The "won't expand"
+  symptom LOOKED like a regression; a one-line click probe at the guard proved it
+  was the streaming-guard working as designed. Same lesson as 109–115 (data vs
+  paint) and the token-counter arc: instrument the divergence, don't theorize it.
+  The probe paid for itself in one restart.
+- **The window.* contract is the seam that let the harness stay untouched.**
+  Because the module preserves every window.* function name + signature, NO
+  Python changed. The render layer is a pure projection behind a stable name
+  contract — that boundary (not the language) is what makes it swappable. (Ties
+  to the "PySide is fine, don't port to TS" judgment: harness in Python, render a
+  thin JS projection behind window.* — the boundary is clean, language is moot.)
+  
+
+  
+
+### README_patches — session 119–131 (Context-files engine, compaction-bar UX,
+# token-counter & presets fixes)
+
+Backward, per-patch detail. Companion to roadmap_V4.md (forward) and
+read_first.md (delivery rules). NOT normally handed to the working agent —
+consult only when a specific patch's mechanics are needed.
+
+Delivery for all below: single heredoc to patches/NN_*.py, --dry-run in the
+same block, Apply + Revert blocks after. .py gated by ast.parse; .js gated by
+`node --check` (Python brace-counters mis-tokenize JS — codified lesson). Each
+writes .preNN.bak; --revert restores and removes it.
+
+---
+
+## 119 — render self-check + trace  (chat_render.js)
+WHAT: Two diagnostics on the renderEvent() dispatch seam built inert in 116.
+  * window._renderSelfCheck(phase): asserts render invariants, logs each
+    violation via console.error → ChatPage.javaScriptConsoleMessage → System
+    Log (the §5.1 test oracle; pytest can't see DOM paint). Returns the
+    violations array. Invariants: (1) foldRedirect set w/o foldTarget; (2) a
+    .tool leaked into #chat during a fold; (3) compactionDiv non-null post-turn;
+    (4) every .tool[id] has a toolData record; (5) foldTarget detached from DOM;
+    (6) a STILL-STREAMING bar has no active fold-expand button (§6 pairing).
+  * window._renderTrace / _setRenderTrace(bool): permanent default-OFF trace;
+    when on, the single renderEvent point logs type + a shallow data shape.
+WHY: Retires the ship-then-revert debug-patch cycle (109–115). The seam existed
+  but had no consumer; this is it.
+FIRES: tail of finishThinking (phase 'post-turn'), endCompaction
+  ('end-compaction'), foldedExpandEnd ('fold-expand'). finishThinking is what
+  message_end calls, so 'post-turn' covers end-of-turn without a Python edit.
+ANCHORS (6): _instr decl line (state insert); the renderEvent body; finishThinking
+  tail (S.thinkBody=null); endCompaction tail (auto_collapse line); foldedExpandEnd
+  tail (data-shown='1' block); window.renderEvent export line.
+GOTCHA: node v26 routes --check through the ESM loader and REJECTS a staged file
+  with an unknown extension. The staged temp MUST end in .js (we shipped a fix:
+  `.pre119.staged` → `.pre119.staged.js`). Same fix pattern used for 120.
+
+## 120 — compaction-bar expand-during-stream  (chat_render.js) — roadmap §6
+WHAT: Split the one Router-1 header guard into two affordances.
+  * header-toggle: REMOVED the guard `if (S.compactionDiv && c===S.compactionDiv)
+    return;` so the bar expands while its summary streams (read it build live —
+    patch 94's intent).
+  * fold-expand BUTTON (.act-show-folded): created DISABLED (data-streaming="1")
+    while the bar is the live S.compactionDiv; the click handler early-returns on
+    disabled/streaming; endCompaction enables it (folds now exist on the spine).
+WHY: 94 streams the summary into .summary to be watched; the old guard blocked
+  watching it. The folded raw turns the BUTTON fetches genuinely don't exist
+  until endCompaction+mark_out_of_context, so only the button stays guarded.
+  Polices 119 invariant #6.
+ANCHORS (4): header-toggle guard block; act-show-folded handler head;
+  _ensureFoldScaffold show-button scaffold; endCompaction _ensureFoldScaffold call.
+
+## 121 — compact-now enable gate  (agent_controller.py, chat.py)
+WHAT: Grey "compact now" when nothing is foldable. Manual fold floor is
+  manual_compact_keep_tokens (default 8000), NOT the soft auto-trigger — so the
+  honest gate is "context exceeds the manual keep-tail." Controller threads
+  manual_keep_tail into the pushed status dict; ChatPanel.set_compaction_status
+  toggles btn_compact_now.setEnabled(cur > _keep).
+ANCHORS: _push_idle_compaction_status status-dict close; set_compaction_status
+  over_soft line.
+
+## 122 — context-presets table: Size + Date + numeric sort  (context.py)
+WHAT: (1) populate cols 1/2 (Size, Date Modified) from json_path.stat() — display
+  string + raw bytes/epoch at _SORT_ROLE for sorting; (2) ContextTreeItem.__lt__
+  compares _SORT_ROLE numerically when both rows have a key, else case-insensitive
+  text; folder-first branch untouched.
+ANCHORS (3): pathlib import (helpers + _SORT_ROLE); __lt__ text-compare return;
+  preset-row setData line.
+GOTCHA (post-apply hand-fix): _SORT_ROLE was emitted as
+  `Qt.ItemDataRole.UserRole + 1` at module top, but Qt is imported LOWER in the
+  file → NameError at import. Fixed by hand to the LITERAL `256 + 1` (== 257).
+  LESSON: module-level code referencing an imported name must anchor AFTER that
+  import, or avoid the name. ast.parse can't catch import-order NameErrors.
+
+## 123 — token counter drops after MANUAL fold  (agent_controller.py)
+WHAT: _on_idle_compaction_done sets self.service = None before refreshing.
+WHY (CONFIRMED via the log, not theorized): _refresh_token_counter prefers
+  self.service.messages when a service exists. Idle/manual compaction folds a
+  COPY of chat_history and writes the folded result to self.chat_history, never
+  to service.messages. Between runs self.service is the PRIOR run's service with
+  the UN-folded list (~25k) — so the counter re-summed stale messages and never
+  dropped. Nulling the (now-stale) service makes the refresher read the folded
+  chat_history; next send_message rebuilds the service.
+ANCHOR: the patch97 try-block + _refresh_token_counter(use_server_exact=False)
+  inside _on_idle_compaction_done.
+
+## 124 — compact-now: correct at startup + honest margin  (chat.py, agent_controller.py)
+WHAT: (1) MARGIN: gate becomes cur > _keep + 2000 — find_cut_point keeps the
+  tail AND snaps to turn/head boundaries, so a fold no-ops when only a few
+  hundred tokens sit above the tail (observed: cur=8365 > 8000 but "nothing to
+  fold"). (2) STARTUP: push a compaction status at end of replay so the button
+  is correct from launch, not only after the first runtime status event.
+DEPENDS ON 121 (edits 121's gate line). ANCHORS: 121 gate line (chat.py);
+  startup-context log line (agent_controller.py).
+
+## 125 — Context-files: full-path toggle + draggable columns  (active_files.py)
+WHAT: (1) "full path" checkbox in the top row (default OFF → col 0 shows
+  Path(path).name; tooltip ALWAYS the full path); persisted ctxfiles_full_path
+  via the controller's window.app_config (passed-in dep, guarded getattr,
+  instance-attr fallback — NOT a window() climb). (2) cols 0 + data cols →
+  Interactive (user-draggable); trailing action col ResizeToContents; col 0
+  initial width 320.
+ANCHORS (6): QtWidgets import (add QCheckBox); top-row add block; header-resize
+  block; col-0 name item; Qt import (add `from pathlib import Path`); refresh()
+  def (insert _cfg_store + _on_fullpath_toggled helpers).
+
+## 128 — Context-files: stage/load + unload/reload + dblclick + widths
+        (agent_controller.py, active_files.py)
+WHAT (controller):
+  * stage_file_from_path(path, load): read real bytes (max_read_chars, jailed)
+    → session_store.stage_or_load_file; rebuild history; refresh; recount.
+  * unload_file_manual(path): GENTLE user unload — mark_out_of_context (fold→0),
+    NO stub/finding. Distinct from evict_file_manual (agent→2 w/ stub).
+  * reload_file_manual(path): restore results from EITHER folded(0) OR
+    evicted(2) → 1. Generalizes restore_file_manual (which only handled =2, so
+    it could not reload a STAGED file at 0 — the gap).
+  * open_file_in_editor(path): workspace.load_script(Path) + switch to that tab.
+WHAT (panel): status-driven action button (active→unload/_unload, else→reload/
+  _reload); double-click row → open_file_in_editor (reads full path from the
+  tooltip, falls back to cell text); column widths persisted ctxfiles_col_widths
+  on sectionResized, restored on build.
+ANCHORS: evict_file_manual def (controller insert); width line (af);
+  table-add line; restore-button connect; evict-button connect; _evict def
+  (handlers insert).
+DEPENDS ON 125 (width anchor is 125's initial-width line).
+KNOWN BUG (surfaced in log, deferred): open_file_in_editor produced
+  ui_qt/active_files.py (wrong) instead of ui_qt/components/active_files.py —
+  path resolution prepends project_root to an already-relative-from-wrong-base
+  path, or the stored row path was a stale leftover. Fix next session.
+
+## 127 — stage_or_load_file  (session_store.py)  [LANDED BEFORE 128; listed
+##       here for the synth-read foundation it provides]
+WHAT: synthesize a read_file turn PAIR so a file enters the Context-files panel
+  as if the agent read it. Appends, via save_turns, an
+  AssistantMessage(tool_calls=[ToolCall('read_file', {'path':path})]) +
+  ToolResultMessage(tool_call_id=<same>, content=bytes), sharing one id (keeps
+  convert_to_llm from orphaning the tool message — the correctness crux).
+  load=True → both in_context=1 (agent sees bytes); load=False → mark_out_of_context
+  the pair (folded/staged, silent) + when notify, append ONE in-context UserMessage
+  availability note. NO inject-on-read banner synthesized (a fabricated finding
+  would violate the KB-stores-real-findings rule). Returns {assistant_id,
+  result_id, note_id}.
+ANCHOR: evict_turns def (insert before).
+NOTE: name 'read_file' + arg 'path' match exactly what extract_file_ops /
+  tool_result_ids_for_path / loaded_files_in_context key on, so the row appears
+  and evict/restore resolve it with NO special-casing.
+
+## 129 — Context-files per-row REFRESH (re-read)  (agent_controller.py, active_files.py)
+WHAT: refresh_file_manual(path) — fold the file's current in-context result(s)
+  (mark_out_of_context) then stage fresh bytes as a live load (reuses
+  stage_file_from_path). One current copy, not two. Panel gets _refresh_file
+  handler. Manual half; the auto layer will call this from a post-compaction policy.
+ANCHORS: stage_file_from_path def (controller insert); _unload handler (af insert).
+GOTCHA: the refresh BUTTON itself was NOT wired here (action cell not in view) —
+  done in 130.
+
+## 130 — Context-files: the refresh BUTTON  (active_files.py)
+WHAT: the action cell was a single QPushButton via setCellWidget(r,6,btn). Wrap
+  a new "↻" refresh button (→ _refresh_file) + the existing action button in one
+  QWidget/QHBoxLayout in that cell. QWidget/QHBoxLayout already imported.
+ANCHOR: setCellWidget(r, 6, btn) line.
+
+## 131 — persist & restore the active central tab  (main_window.py)
+WHAT: restore_layout restores DOCKS (restoreState) but never the central
+  QTabWidget index, so it always reset to tab 0 (editor). Save
+  central_tabs.currentIndex() to app_config['active_central_tab'] on
+  currentChanged; restore_active_tab() called after restore_layout in __init__
+  (range-guarded). WORKING — tab sticks across restart.
+ANCHORS (3): setCentralWidget line (connect currentChanged); save_layout
+  delegate (insert _on_central_tab_changed + restore_active_tab); setup_ui/
+  restore_layout/apply_global_styles block (call restore_active_tab).
+
+---
+
+## Cross-cutting lessons added this session
+- **node v26 --check needs a real .js extension on the staged temp** — the ESM
+  loader rejects unknown extensions (ERR_UNKNOWN_FILE_EXTENSION). Stage as
+  *.staged.js, not *.staged. (119, 120.)
+- **Module-level code must not reference a name imported lower in the file.**
+  `_SORT_ROLE = Qt...UserRole+1` at the top NameError'd because Qt imports
+  below it; ast.parse passes (it's a runtime resolution error). Use a literal or
+  anchor after the import. (122.)
+- **Counter source-of-truth: stale self.service shadowed the folded
+  chat_history.** A counter that "reads the messages" must read the RIGHT list
+  after an off-thread mutation; null the stale producer rather than add a branch.
+  Confirmed from the log (no lower [COMPACT] check after the fold), not guessed.
+  (123.)
+- **Synthesize the PAIR, not the orphan.** A fabricated tool_result needs its
+  matching assistant tool_call (same id) or convert_to_llm orphans it and the
+  next real LLM call 400s. Matching the real tool name/arg means zero
+  special-casing downstream. (127.)
+- **Two unload lifetimes:** user "unload" = gentle fold (in_context=0, no
+  stub/finding); agent "evict" = in_context=2 + stub + CAR. Don't conflate —
+  two methods. (128.)
+- **fs_commits is EMPTY (commit-on-edit silently broken)** — surfaced while
+  probing the auto-reload foundation. record_edit/commit_edit are wired into
+  file_tools but nothing lands; no shadow branch. Blocks B1/B4 + auto-reload.
+  DIAGNOSE BEFORE REPAIR next session. The real bug under the "auto-reload"
+  request: edits aren't being version-tracked at all.
+- **Refresh has no VRAM swap and no server log — by design.** Model is stateless
+  between requests; refresh edits stored messages, realized lazily next turn.
+
+## Design decision recorded (Context-files ↔ Presets)
+Table = LIVE session working set (append-only view; bytes survive restart, lost
+only on clear-chat). Presets = DURABLE named set (cross-session). Bridge both
+ways: "save table as preset" (live→durable) + "load preset into context"
+(durable→live, patch 132). KEY GAP: checking a preset today only SELECTS files
+(explorer checkboxes, feeds EXPORT) — it does NOT load bytes into context. 132
+closes that via stage_or_load_file. Add "remove from list" =
+set_turn_status(id,'hidden'). This makes the "Context Presets" name exactly right.
+
+---
+
+# Session 134–138 — Persistence foundation repair + rldeck legacy sweep
+
+## 134 — ensure_session bootstrap (THE foundation fix)
+**Symptom:** `fs_commits` empty, no shadow branch, commit-on-edit silently dead.
+**Diagnosis (probe-first, three layers, never declared closed on theory):**
+- Probe: `sessions=0`, `edit events=0`, but `chat_turns=289`. The chat spine
+  was alive but `new_session()` is DEAD CODE — nothing in src/ calls it. The
+  controller hardcodes `session_id="qt_session"` and persists turns under it,
+  but the `sessions` row was never inserted and `ensure_repo`/
+  `ensure_shadow_branch` never ran.
+**Fix:** added idempotent `ensure_session(session_id)` to session_store.py
+(INSERT OR IGNORE the sessions row + git groundwork), called from
+`AgentController.__init__`. Backfills the 289 orphan turns' parent.
+**Hotfix (same patch):** the controller call used a bare `_store` not in scope
+at __init__ (NameError, swallowed) — the dry-run "_store present" check verified
+presence, not SCOPE. Fixed with a local `from ... import session_store as _store134`.
+**LESSON:** an anchor/guard that checks presence is not the same as checking the
+binding is valid at the call site.
+
+## 134b — git identity unconditional (the SECOND layer)
+**Symptom after 134:** `fs_commits: 1 | with sha: 0` — row landed, but
+`commit_edit` produced no SHA, no branch.
+**Diagnosis:** replayed `commit_edit`'s exact git sequence by hand. Repo correct,
+branch created, `.gitignore` staged — `commit` failed rc 128 "Author identity
+unknown". `user.email`/`user.name` UNSET.
+**Root cause:** `ensure_repo` gated identity-setting behind `if not is_git_repo`.
+A pre-existing `.git` with an UNBORN HEAD (no commits, no identity) skipped it.
+**Fix:** set identity UNCONDITIONALLY in `ensure_repo` (idempotent, local scope).
+**VERIFIED:** next agent edit landed `('export_test.py','ae048976','dev-center/session-qt_session')`.
+**LESSON:** one symptom hid three bugs; confirm the mechanism at each layer
+before declaring closed. Replaying the failing sequence by hand localized it
+in one shot vs theorizing.
+
+## 135 / 135b — rldeck → dev_center env + settings rename
+- 135: `RLDECK_PROJECT_ROOT` → `DEV_CENTER_PROJECT_ROOT` across 11 src readers +
+  the setter (writes both during transition); project-local `rldeck_settings.json`
+  → `dev_center_settings.json` (copy-on-first-run migrate); `conda_env` stale
+  default `"rldeck-gpu"` → `""`. Each reader keeps a one-release legacy fallback.
+- 135b: same env rename across 11 test files (separate so a test miss can't mask
+  src). Token-replace, ast-checked.
+- NOT touched: `apps.rldeck.api.main` (service-launcher feature, not legacy),
+  `-rldeck` flag (137), `~/.config/` (138).
+
+## 137 — dead-code sweep
+- Removed dead `-rldeck` flag + hardcoded-path block (patch132's --project/
+  --dev-center replace it).
+- Deleted `settings_dialog.py` (zero live imports confirmed; live UI is
+  SettingsPanel) + stripped it from 3 context-preset JSONs.
+- Gated `[SEL-TRACE]` spam behind `LogManager.TRACE_SELECTION=False` + a
+  no-op-when-off `trace()` method (7 call sites `.append`→`.trace`).
+- VERIFIED-NOT-NEEDED (dropped from scope): `setAutoExpand` (only ONE def, not
+  duplicated); `[DIFF-DEBUG]` (already gated by settings['debug_monaco']).
+- `_syncMirror`/`currentCompactionDiv`: confirmed zero external readers but
+  DEFERRED to the Option-B render work so the self-check can assert the invariant.
+
+## 137b — NOT WRITTEN: debt #10 (dock_activity) already resolved
+Probe: zero `dock_activity` refs in main_window.py. 104c finished the removal;
+the roadmap entry described the stale 104b mid-state. Layout-resurrection guarded
+by the saveState-version check (main_window.py, format!=4 → stale).
+
+## 138 — global-config migration ~/.config/rldeck → ~/.config/dev_center
+**Finding:** `GlobalConfig.CONFIG_DIR = ~/.config/rldeck/` — Dev-Center wrote its
+OWN global prefs there (settings.json today-mtime), while picker/layout used
+`~/.config/dev_center/`. Two dirs split by accident. Confirmed by FILE CONTENTS
+(llm_model, sash_*, architect_* — all Dev-Center's schema) that it's Dev-Center's
+misnamed file, NOT the rldeck project's config.
+**Fix:** `CONFIG_DIR` → `~/.config/dev_center/`; one-time copy from the legacy dir
+on first run; old dir left as backup. main.py GPU-flag reader reordered to prefer
+dev_center. VERIFIED: settings.json migrated (1828 bytes, values intact).
+
+## 136 — read-cap key consolidation
+**The tangle:** THREE historical codenames for Dev-Center's own agent —
+`architect_*` (UI writes), `autopilot_*` (tool layer reads; AutopilotTool base
+class), `max_read_chars` (intended honest name). agent_controller fanned one
+value into all three keys. Defaults disagreed (config.py 80000 vs fallbacks 8000).
+**Fix:** canonical `max_read_chars` (default 80000); UI + consumer both read it;
+GlobalConfig migrates a stored `architect_max_read_chars` → `max_read_chars` on
+load; one-release fallback through both legacy keys; dropped the triple-fan.
+**VERIFIED:** stored 30000 migrated, app working.
+
+
+## CODENAME RENAME DONE (patches 139–144) — architect/autopilot retired
+- 139: AutopilotTool -> Tool. 23 occ, tool_registry.py only (handoff's "21
+  subclasses" was a miscount; real surface = 1 base + 3 hints + 19 subclasses).
+- 140: ArchitectService -> AgentService + module file architect_service.py ->
+  agent_service.py. 5 referrers + tests/fakes + test_agent_events.
+- 141: architect_* settings keys -> agent_* (auto_open, auto_expand,
+  tool_call_limit, backup) + one-time migration fold in GlobalConfig._load.
+  architect_max_read_chars LEFT (already a 136 legacy fallback; renaming = churn).
+- 142: architect_instructions.md -> agent_instructions.md (Python). ONE resolver
+  in config.py (INSTRUCTIONS_FILENAME + resolve_instructions_path); new projects
+  write new name, old projects fall back. Edited BOTH _is_unonboarded dups in
+  project_picker.py. This project's file git-mv'd on disk.
+- 143: same rename in agent-facing docs (core.md + 4 onboard skills, 20 strings).
+- 144: cosmetic UI method names (_make_agent_titlebar, make_agent_titlebar,
+  build_agent_section). sed one-liner, .pre144.bak.
+
+## INTENTIONALLY KEPT (NOT debt)
+- "Architect" as PRODUCT/PERSONA name: dock label "✨ architect", "You are the
+  Dev-Center Architect" prompt, chat-panel docstrings. User-facing branding.
+- architect_max_read_chars: legacy fallback key (canonical = max_read_chars).
+- _LEGACY_INSTRUCTIONS_FILENAME + fallback machinery: required for old projects.
+- [ARCHITECT] log-tag regex in logs.py: matches historical log lines.
+
+## NOT DONE / next
+- .bak sweep now larger (.pre139–144 added). Trivial, low risk.
+- Back to frontier (roadmap_V4 §9): Level-2 selective roll-up (clears ACCRETION).
+
+---
+
+## Session: Level-2 selective roll-up + agent automation (patches 145–148)
+
+Frontier work after the foundation repair (134) and codename rename (139–144).
+Built the §3.3 level-2 roll-up — manual first, then the agent-driven layer over
+the same mechanism — plus the §6 owed expand-during-stream correctness fix.
+Clears the standing ACCRETION warning (stacked level-1 summaries).
+
+### 145 — Level-2 selective roll-up (manual)
+Per-level-1-summary-bar checkbox (`.l2-pick`) + a floating "compact N selected
+summaries" control that appears when >=2 are checked. Rolls selected level-1s
+into ONE level-2 covering their unioned seq range, superseding them
+(`in_context=0`, recoverable). Append-only; reuses the 93 supersession plumbing
+and the 99 segmented model.
+- **session_store.py:** `summaries_by_ranges(pairs, session_id)` — resolves the
+  bars' `data-from`/`data-to` seq pairs back to event_ids server-side (no new
+  DOM id contract; survives reload). Only `in_context=1`, `level=1` eligible.
+- **agent_controller.py:** `rollup_selected(ranges_json)` + `_on_l2_rollup_done`
+  (same post-fold teardown as 123: null `self.service`, refresh counter);
+  `_L2RollupThread` (clones `_IdleCompactionThread`'s signal shape but does NOT
+  call `compact_messages` — it summarizes already-built L1 bodies); `_Slot41b(str)`
+  bridge slot; `level` now forwarded in BOTH the live `endCompaction` payload and
+  the replay payload (so reloaded L2 bars are distinguishable).
+- **chat_render.js:** checkbox gated to `data-level==1` bars; floating control;
+  `data-level` stamped on every bar.
+- DECISIONS: non-contiguous selection ALLOWED (unioned range; resulting
+  `coverage_diagnostics` OVERLAP is benign, documented like GAP/ACCRETION);
+  event_id resolution server-side, not via DOM ids; ranges passed as a JSON
+  string (QWebChannel can't take a list cleanly).
+- No schema change (`summaries.level` + `supersedes_json` already existed).
+
+### 146 — Agent-driven roll-up automation
+The §3.3 layer on top: the agent reads a cheap manifest and "clicks the
+checkboxes itself" by calling the SAME core.
+- **session_store.py:** `rollup_summaries(event_ids, model_config, session_id,
+  on_delta=None)` — THE synchronous roll-up CORE, extracted so both the UI
+  thread and the agent tool call it (one ALGORITHM, two callers, §8).
+  `summary_manifest(session_id)` — cheap read: `{index, event_id, from, to,
+  level, tokens, peek}`, peek ~120 chars, NO full bodies.
+- **agent_controller.py:** `_L2RollupThread.run()` refactored to delegate to the
+  core (owns only the start/progress/end render events now).
+- **agent_service.py:** added `"model_config": self.model_config` to the tool
+  context dict (was absent — tools couldn't reach the summarizer config).
+- **tool_registry.py:** `list_summaries` (manifest) + `rollup_summaries` (by
+  manifest INDEX, not event_id — copying uuids invites transcription errors);
+  both `execution_mode="sequential"` (touch summary state).
+
+### 147 — Level-2 bar visual distinction
+A level-2 bar was identical to a level-1. Now labelled "⟐⟐ Level-2 · rolled up N
+summaries" with a violet accent (`#a371f7`, `.compaction-l2`). JS-only; uses the
+`level` already flowing through live + replay payloads (145), so reloaded L2 bars
+get it too with no controller change.
+
+### 148 — §6 owed fix: expand-during-stream + L2 self-check invariant
+The single Router-1 header guard (`if (S.compactionDiv && c === S.compactionDiv)
+return;`) was still blocking ALL expansion of a streaming bar — the §6 owed fix
+(supposedly patch 120 in a prior handoff) was NOT actually present. Split into
+two affordances:
+- header-toggle ALLOWED while the summary streams (read it building live — the
+  point of patch 94's live stream);
+- the `act-show-folded` BUTTON stays guarded while THIS bar streams (its folded
+  raw turns don't exist until `endCompaction` runs `mark_out_of_context`).
+Also added self-check invariant (7): a `level>=2` bar must NOT carry an `.l2-pick`
+checkbox (can't roll a roll-up into itself). The self-check was already firing at
+post-turn / end-compaction / fold-expand; this is one more assertion.
+
+### Render self-check status (Option B, §5.1 #1) — effectively COMPLETE
+Confirmed this session: `_renderSelfCheck` is defined AND called at all three
+phases; `_setRenderTrace`/`_renderTrace` live; the console→System Log bridge
+exists (`javaScriptConsoleMessage`, chat.py:46). 148 added the L2 invariant. The
+debt item is closed bar any future invariants.
+
+### Carried to next session (NEW debt logged)
+- **Undo-rollup (NOT built).** The data supports it: superseded level-1s sit at
+  `in_context=0` with the level-2's `supersedes_json` recording exactly which
+  ones it absorbed — flip them back to `in_context=1` + drop the level-2 to
+  restore, append-only-clean. No UI/tool yet. Belongs WITH A3 context-restore
+  (same pinned/recover family). B1 snapshots will also expose pre-rollup state
+  for free via seq-pointer time-travel.
+- Level-2 bars are intentionally NOT rollable (no checkbox) — rolling L2s into an
+  L3 is the §3.5 meta-summary work (KB-homed, B5/B6), a different mechanism.
+
+### Frontier after this session (roadmap V4 §9)
+Manual + agent-driven roll-up DONE. Next: undo-rollup (with A3 context-restore),
+then B1 snapshots (now unblocked — commit-on-edit repaired in 134).
+
+---
+## Session 149–155 — Legacy Sweep (§8 Phase 1) + service de-rldeck + rebrand
+
+- **149** — migrate live settings.json forward (architect_*/autopilot_* -> canonical), .bak. Ran clean: 5 stale legacy duplicates dropped (canonical twins already present).
+- **150** — strip RLDECK_PROJECT_ROOT fallbacks (8 files) + read-cap legacy keys; 3 identical tool_registry resolver expressions collapsed (count==3); main_window env-mirror WRITE deleted; agent_controller fans collapsed via regex (.pre150b.bak).
+- **151** — config.py surgery: removed _LEGACY_DIR (138 migrate), architect_* fold (141), read-cap fold (136), dev_center/user + rldeck_settings.json migrations, GLOBAL_KEYS legacy entry; resolver collapsed to agent_instructions.md-only.
+- **152** — main.py ~/.config/rldeck settings fallback removed; stale rldeck/architect path strings fixed in comments/docstrings (config.py, projects.py, project_picker.py, ai_client.py header).
+- **153** — deleted DEAD core/processes.py (zero importers; live managers are shared/processes.py) (.pre153.deleted); status.py both _load_services methods now return [] when no valid services.json -> existing "(no services configured)" disabled state.
+- **154/155** — Architect -> Agent DISPLAY strings (dock label, settings header, prompt persona core.md, chat/skills docstrings, ai_client fallback).
+
+### INTENTIONALLY KEPT (do NOT "fix")
+- `[ARCHITECT]` log-regex (logs.py:18) — matches historical log lines on disk.
+- `architect_instructions` resolver name + `self.architect_instructions` attr (config.py) — internal var, rename is optional churn; resolver now agent-only.
+
+## 2026-06-02 — patch 156 (agent identity, per-project)
+- **156** Agent persona name is now per-project DATA at `.dev_center/agent.json`
+  (`{"agent_name": "Agent"}`), not hardcoded. `config.resolve_agent_name(dc_dir)`
+  is the ONE reader (default "Agent", mirrors `resolve_instructions_path`).
+  `scaffold_dev_center(project_path, agent_name="Agent")` seeds it at creation.
+  Project picker captures it via a 2nd QInputDialog after the project-name prompt
+  in BOTH add_existing + create_empty (blank/cancel -> "Agent"). `_build_system`
+  injects it every turn: placeholder `{agent_name}` if core.md has it, else appends
+  "Your name is <N>." — so a future rename propagates next turn for free.
+- KEPT intentionally: the ~6 *other* hardcoded "Dev-Center Agent" strings
+  (session_store git user.name, skills.py docstring, ai_client empty-root fallback,
+  core.md persona line). Those are display/provenance, not the injected identity;
+  fold them into the placeholder only if/when core.md gains `{agent_name}`.
+- DEFERRED (next): mid-session rename notice — emit an append-only chat event
+  ("From now on your name is <N>.") when agent.json changes between turns. Controller-
+  scoped; kept OUT of this picker patch per §9 scope containment.
+
+## 2026-05-31 — patch 157 (mid-session rename notice)
+- 157: mid-session rename notice (Handoff #2 owed #1). When agent.json's name
+  changes between turns, _maybe_emit_rename_notice() emits a LIVE appendSystem
+  line ("From now on your name is <N>.") before turn assembly in send_message.
+  Detection seeded by self._last_agent_name (None at init; first resolution is
+  not a rename). _current_agent_name() reuses config.resolve_agent_name — one
+  reader, mirrors ai_client._build_system (§8).
+- INTENTIONALLY KEPT / design note: NO new turn dataclass or role. _chat_history_to_js
+  renders only user/assistant/tool_result/compaction; a new role would persist
+  but replay to nothing. The notice is LIVE-RENDER ONLY (not persisted) — it does
+  NOT survive a chat reload, by design. The durable fact (the name) lives in
+  agent.json and re-injects every turn via _build_system. Do NOT "fix" the
+  non-persistence — a 'from now on' marker is a transition cue, not history.
+
+## 2026-05-31 — patches 158–162 (Explorer delete/duplicate + terminal guard)
+- 158: Explorer delete bug (§8 Phase-2 #8) — wired lbl_del_count + Delete QAction
+  in show_item_menu; QMessageBox.question confirm; shutil.rmtree/unlink; per-item
+  try/except; _do_fs_refresh after.
+- 159: Explorer duplicate — same bug class (btn_dup unwired, no menu entry). Wired
+  + Duplicate QAction; collision-safe "<stem> copy[ N]" via _dup_target; copy2/copytree.
+- 160: context-menu Delete/Duplicate made POINTER-SCOPED (act on clicked row only,
+  not the checkbox selection); dropped {count_str} from menu labels. Toolbar buttons
+  remain the selection-based (N) bulk path. fallback= renamed only=.
+- 161: fixed only= arriving falsy — normalize path_str (proxy data() can be None,
+  `or ""`); bind value at connect time + absorb triggered(bool) via
+  `lambda _=False, p=path_str`. This is what actually made pointer-scope work.
+- 162: terminal run_command — guard against dead/restarting QProcess (state()!=Running
+  → don't send); clear input ONLY after a successful write. Fixes intermittent
+  paste-into-input / write-to-dead-shell race (autosend-off symptom).
+- DESIGN NOTE (do not "fix"): two scopes are intentional — context menu = clicked row,
+  toolbar buttons = checkbox selection. Don't re-merge them.
+
+## 2026-05-31 — patches 163–166 (Phase-2 UX: presets, settings, explorer search/select)
+- 163: preset file-count badge — context.py preset rows now prefix `[N]` (files-only)
+  or `[N+M]` (files+patterns) left of the name, read from each .json during tree
+  populate (per-row try/except; malformed preset falls through to bare stem). NOTE:
+  the badge lives in context.py refresh() where rows are built, NOT in
+  main_window_presets.py (the loaders) — the V6 handoff named the wrong anchor file.
+- 164: max_read_chars spinbox — live `(~N tokens)` label beside the value (divisor =
+  tokenizer._DEFAULT_CHARS_PER_TOKEN, not a hardcoded 4.0) + a 3-line <br> tooltip on
+  the label. settings.py.
+- 165: explorer search/select (panel_base.py) — (a) stacked "select\nresults" button +
+  grey match-count QLabel docked in a QHBoxLayout next to the search bar; (b) the
+  search-count and select-results logic check ONLY `file` rows whose name matches the
+  active query (recursive-filtering would otherwise grab matched-folder siblings), set
+  check-state on the SOURCE model so _update_parents_upward recomputes counts (one
+  algorithm); (c) _toggle_excludes routed through the SAME singleShot(0) deferred
+  expand-restore _do_fs_refresh uses (patch114), and the unconditional
+  expand(root_idx) that floated .dev_center open-on-top is REMOVED.
+  - import fix: QLabel was missing from panel_base.py QtWidgets import — added.
+  - LESSON: ast.parse gate validates SYNTAX, not NAME RESOLUTION. A new QtWidgets/QtCore
+    name or a method that must exist on ALL subclasses (the _select_visible_results
+    AttributeError on ContextPanel) passes ast.parse but breaks at construction. Grep
+    the import block + the subclass tree as part of dry-run reasoning, not after.
+- 166: "none" button orphan-count fix — _set_children_state now relabels dir children
+  DOWNWARD (strip `(N)` when clearing), mirroring _update_parents_upward's upward
+  relabel. Clearing a selection left orphaned `(N)` on nested folders because the clear
+  path mutated state downward but only relabeled upward. file_tree.py.
+- DESIGN NOTE (do not "fix"): folders show ONLY selection counts. The folder
+  search-MATCH count (`src (3) (1)`, selection bold-blue + matches grey) was DEFERRED —
+  two-color counts in one row need a QStyledItemDelegate (plain item text is
+  single-color). Single-color both-counts was rejected as "half true" per user. See
+  handoff_5 next-task.
+
+
+## Session (167–188) — read-stacking, eviction render, clear-chat, sort persist
+LIVE: 167 preset-badge rename guard · 168 explorer token parity (count_text) ·
+170 reads-count live-only · 173 read-stacking fix (dedup at persist, store-side,
+survives reload — THE fix) · 174 grey class on evicted tool output · 175+182
+in-place grey (markToolEvicted by tool_call_id) · 181 sort persist on active_files
+table (the one WITH status col) · 186 clearChat() JS empties #chat only (not body).
+DIRECT EDITS (no patch file): removed unsettable `service.messages=` in clear_chat
+(was crashing under a bare except, wiping compactions); guarded open_file_in_editor
+against missing paths; action-button fixed-width + trailing stretch (whitespace);
+loaded_files_in_context skips is_error results (failed reads no longer shown).
+REVERTED (do not resurrect): 169/171 wrong-layer dedup · 178/179 sort on WRONG
+table (presets) · 183/184/185 clear attempts · all probes (172/176/177/180/184/187/188).
+KEPT: [CLEAR] rebuild-failed log (anti-silence). 173's [superseded] stub IS shown to
+the model — see handoff #1 next-task (possible tool-call degradation, unconfirmed).
+NOTE: read_first.md rewritten this session — new §4a Probe-First, §12 postmortem.
+MD
+
+
+# 2. Roadmap handoff #6
+mkdir -p ~/Desktop/dev-center_roadmaps
+cat > ~/Desktop/dev-center_roadmaps/ROADMAP_V6_handoff_6.md << 'MD'
+# Dev-Center — Roadmap V6 Handoff #6 (session 167–188)
+
+Companion to ROADMAP_V6 + handoffs #1–#5. Read AFTER them. A handoff is a CLAIM —
+RUN THE GREP BLOCK AT THE END before trusting any line.
+
+## Cleared (all verified working)
+- Read-stacking into context (173): re-reads of a file no longer stack bytes;
+  dedup at persist (store-side, in_context=2 + stub, survives reload). VERIFIED.
+- Evicted/superseded tool containers grey out — in-place on re-read (175+182, by
+  tool_call_id) and on reload (174). VERIFIED.
+- clear_chat: KEEPS compactions (they still count to context), updates counter,
+  removes active files from the table. Root bug was an unsettable `service.messages=`
+  assignment crashing under a bare except → wiped the rebuilt history. VERIFIED.
+- Active-files table sort persistence (181) on the CORRECT table (active_files.py).
+- Explorer token parity (168), preset-badge rename guard (167), reads-count
+  live-only (170), button whitespace, editor-open guard, failed-read filter.
+
+## Newly owed (priority order)
+1. **Supersede-stub vs model tool-calling (INVESTIGATE FIRST).** load_active_context
+   feeds the model the [superseded...] stub text. In a heavily re-tested chat the
+   model began replying "Read." with NO tool_call (suspected in-context
+   self-poisoning); fresh chats fine. DECIDE: hide superseded reads from the MODEL's
+   assembled context (not just grey in UI)? §3.4. Reproduce before fixing.
+2. **`.bak` stack git-clean recovery.** This session layered many patches + reverts +
+   2 direct edits on agent_controller.py / active_files.py. The .preNN.bak chain is
+   tangled. NEXT SESSION: diff working tree vs git (ae04897), confirm only the LIVE
+   set is present, sweep stale .bak files. Do this before new work on these files.
+3. **THREE-SECTION context panel (user feature).** Split the context-files view into:
+   (a) context files (current, removable), (b) context instructions (agent_instructions
+   + knowledge — visible, READ-ONLY, not removable), (c) context compactions (a summary
+   list of the in_context=1 summaries with their token cost). The ~8.4k baseline tokens
+   the user sees with no file loaded = system+skills+instructions+compactions; this
+   panel makes that itemizable. B3-adjacent (a lens over events/summaries).
+4. **Guarded compaction-delete + backup LOAD.** User wants compactions deletable only
+   via an "are you sure" inside the collapsed container (compaction = their history).
+   Backups exist but there is NO load function — pairs with Phase-3 UNDO-ROLLUP / A3.
+5. **Small:** failed-read tool_results still render in chat (correct) but the stale
+   editor-open on a bad path is now guarded; verify no other consumer counts errors.
+
+## Then resume ROADMAP_V6 §8
+- Phase 2 remaining: Orphan #1 context-files "Remove from list".
+- Phase 3 — UNDO-ROLLUP (top), A3 context-restore.
+- Phase 4 — FileTreeModel; AgentSessionController decomp; git/store split; theming.
+- Phase 5 — Track B (B1 snapshots onward).
+
+---
+
+## Session 2026-06-03 (patches 189–191) — render fix + SKILL GOVERNANCE SPINE
+
+### 189 — replay empty-assistant fix + copy-button QWebEngine fallback (PROVEN LIVE)
+Two render-layer bugs, one patch. (1) `_chat_history_to_js` emitted `startAssistant()`
+for a tool-only assistant turn (content=='' but thinking+tool_calls present) → an empty
+bubble that rendered as the "Read." blank stack. Guarded: only open the bubble when
+content OR thinking exists; tool containers render via startTool() regardless. (2) The
+copy-btn used `navigator.clipboard.writeText` which is undefined on QWebEngine's
+non-secure origin (the .then() threw silently) → added an `execCommand('copy')` fallback.
+Files: agent_controller.py (_chat_history_to_js), assets/chat_render.js. node --check OK.
+NOTE: the blank-bubble half is proven by REPLAY behavior; re-confirmed naturally when
+193 reloads a tool-heavy chat. Copy button confirmed working live.
+
+### THE INVESTIGATION THAT PRODUCED 189 (the method, now a skill — see handoff)
+Symptom: agent looked stuck re-reading export_test.py, replying "Read." each time.
+Handoff #6's CLAIM: superseded-read stubs poison the model's context (§3.4 framing).
+- Rung 3 (assembled context via load_active_context+convert_to_llm): stubs WERE present
+  ([superseded*]=3) — claim looked right. BUT the blank turns followed EVERY kind of
+  tool result, not just stubs. View agreed with claim; symptom didn't fit.
+- Rung 4 (RAW chat_turns rows, pre-assembly): the "blank" turns had content=0 BUT
+  think=255–483 AND calls=[read_file/search_file_content]. THE MODEL WORKED CORRECTLY.
+  Bug was render-only. The lower rung REFUTED the claim the upper rung supported.
+LESSON (the expensive one, codified): the assembled view can agree with a plausible
+claim while the raw rows refute it. Descend to raw pre-assembly rows when the symptom
+doesn't fit the assembled story. This is the forensic skill's core.
+
+### 190 — use_skill / end_skill tools (PROVEN LIVE)
+Skill execution as a governed, bracketed span. use_skill(name): resolves via
+discover_skills, loads body, sets context['active_skill']=Skill (carries
+write_authority), appends a 'skill_start' session spine event, returns the body.
+end_skill: clears the marker, appends 'skill_end'. Both execution_mode='sequential'.
+Template was RollupSummariesTool; spine append mirrors save_finding. Inserted after
+RollupSummariesTool in tool_registry.py.
+
+### 191 — enforce skill write_authority (PROVEN LIVE — defiance test passed)
+THREE lines added to the EXISTING enforcement block in registry.execute (same call
+site + same self.WRITE_TOOLS set as the agent_mode gate — one algorithm, not two).
+If context['active_skill'].write_authority=='read' and name in WRITE_TOOLS → block.
+This turns write_authority from a prompt-promise into a HARD guarantee. Proven both
+ways: agent respects it (sequences end_skill before writing) AND system blocks a
+forced write while skill active.
+
+### Decisions locked this session
+- Skill system = MAIN PILLAR; deliberate refactor underway (folders + references/ +
+  enforcement + chat container + Workshop panel). NOT cargo-culting Cursor: took
+  references/ (progressive disclosure) + folder homes; REJECTED bundled scripts/
+  (anti-pattern — agent has its own tools), paths globbing (no monorepo), GitHub
+  install (not distributing). write_authority enforcement is MORE than Cursor has.
+- Invocation model = explicit use_skill/end_skill (separate path from tools, honest
+  intent signal), skill defines its OWN stop-condition in its body, Workshop panel
+  can force-fold. NOT auto-close heuristics (don't respect skill outcome).
+- The 338-skill alirezarezvani/claude-skills repo: SUPPLEMENT not replacement; its
+  generic skills know nothing of THIS codebase. Worth stealing later: skill-security
+  -auditor (pairs with the no-enforcement gap, now partly closed by 191).
+
+### Render-layer debt for patch 193 (when we next touch chat_render.js)
+- Container inner text is individually selectable → manual drag-select fragments a
+  container; can't cleanly copy a whole container as a unit.
+- BOTH "Copy" and "Copy all" buttons dump the ENTIRE expanded chat (likely both wired
+  to getFullTranscript/buildTranscript(true)). Should be Copy=this block,
+  Copy all=full transcript. Scope into 193.
+- 189's blank-bubble fix gets its live proof here (193 reloads a tool-heavy chat).
+
+### Other notes
+- forensic-context-investigation.md ALREADY on disk as a FLAT file (write_authority:
+  read). Migrates into forensic-context-investigation/SKILL.md when 192 lands. Do not
+  double-create.
+- Stray root files named `json`, `logging`, `re` seen in a dir listing — possible
+  debris from a tool misfire writing a module name as a path. Investigate later; not scoped.
+
+---
+
+## HANDOFF AUTHORITY (read this before opening any handoff)
+
+`~/Desktop/dev-center_roadmaps/ROADMAP_V6_handoff_MERGED_1-7.md` is the SINGLE
+authoritative forward-looking handoff. It SUPERSEDES handoffs #1–#4 (merged),
+#5, #6, and #7 — those files are RETAINED AS HISTORY only; do not resume from
+them. If they disagree with MERGED_1-7, MERGED_1-7 wins. Run its grep block
+before trusting any line. The next session opens MERGED_1-7 + the narrow preset
+Phase_Skill_192_Folders_References.json and resumes at patch 192.
+
+---
+
+## Session 2026-06-03 — patches 192–193 (skill folders + live skill container)
+
+**192 — skill loader folder-only + migration.** `discover_skills` now walks
+`*/SKILL.md` (no flat `*.md` fallback — no back-compat, per mandate). `Skill`
+gained `has_references` (sibling `references/` dir presence; loaded on demand, not
+eager). `name` derives from the FOLDER, not the SKILL.md stem. Migrated 6 default
+skills + 1 project skill (theme-ui-color) into `<name>/SKILL.md` folder homes via
+`shutil.move` — NOT git mv: the skills dirs are untracked (`core/skills/` never
+git-added) and `.dev_center/` is gitignored, so git mv aborts. `core.md` prompt
+convention updated (`<name>.md` → `<name>/SKILL.md`, 2 sites). PROVEN: loader
+discovers all 7 by folder name, `has_references` present, flat files gone.
+
+**193 — first-class skill spans (live, no replay — option C).**
+- `ai_client.py`: after a `use_skill`/`end_skill` tool returns successfully (inside
+  `_run_one`, where the loop owns the emit channel — the TOOL stays emit-free),
+  emit `skill_start{name,write_authority}` / `skill_end{}` AgentEvents. Safe because
+  both tools are execution_mode=sequential → never on a batch thread; the tool's
+  execute() already mutated context['active_skill'] synchronously above.
+- `agent_controller.handle_agent_event`: `skill_start`→`startSkill(name,wa)`,
+  `skill_end`→`endSkill()`; both log to System Log.
+- `chat_render.js`: `startSkill`/`endSkill` container (cloned from startTool,
+  behind window.*); new tool divs route into `S.skillBody` when a span is open
+  (between batchDiv and _foldHost in startTool's placement). `node --check` passed.
+- NO replay reconstruction (skill events are session-stream, _chat_history_to_js
+  reads chat-stream; deferred to follow 194 so the replay shape matches the panel's
+  real needs — don't half-build ahead of the consumer, §3.2).
+
+PROVEN LIVE this session: read-only skill blocked write_file (191 enforcement under
+active span); reads succeeded; FOUR clean skill_start/skill_end pairs on disk in the
+LIVE session_store.db (seqs 626/627, 640/641, 650/651, 658/659) — contiguous, no
+orphans. The spine layer 194 will query is confirmed real.
+
+### OWED out of this session (carry into handoff #8)
+- **193 tool-NESTING is UNVERIFIED in the live DOM.** Text export can't show whether
+  tool rows physically nest in `.skill-body`. NEXT SESSION: eyeball the live panel —
+  are tool containers indented INSIDE the 🧩 skill box? If NOT, it's `S.skillBody`
+  not catching them → PROBE, do not re-patch blind (§4a).
+- **Skill container has NO styling.** Class names emit correctly (`.skill`,
+  `.skill-header`, `.skill-name`, `.skill-auth-read`/`.skill-auth-write`,
+  `.skill-status`, `.skill-done`, `.skill-body`) but no CSS exists → renders flat,
+  not visually distinct from tool containers. DESIGN DECISION (locked): skill is a
+  GOVERNANCE ENVELOPE, not an action — give it a distinct marker that ENCODES
+  AUTHORITY: read-only = calm accent (slate/blue), write_authority = warning accent
+  (amber); keep 🧩 for skill + ⚙️ for nested tools (envelope-contains-actions
+  semantic); green stays tool-only (green = "an action ran"). Build through the
+  theme layer / theme-ui-color skill (debt #15 — NO inline setStyleSheet), as its
+  own patch. Dogfoods the theme skill.
+- **193 copy-bug debt NOT done.** The render-layer debt block above (Copy=this block
+  vs Copy all=full; container-as-unit selection) was SPLIT OUT of 193 deliberately
+  (distinct concern: transcript/clipboard, not skill spans). Becomes its own patch.
+
+### Cleanup done
+- Swept stale .bak: pre189/190/191 (tool_registry, agent_controller, chat_render) +
+  pre192 (skills, core.md) — all confirmed differing from live before rm.
+- Logged debt: `src/dev_center/core/skills/` is UNTRACKED app code that SHOULD be
+  git-added (surfaced by 192's git mv failure). Separate concern, not folded.
+- Stray root debris `json`/`logging`/`re` STILL present — still unscoped.
+
+---
+
+## Session 2026-06-03 — patches 195-196 (skill-container CSS + housekeeping)
+
+### 195 — skill governance-envelope CSS + container authority class (PROVEN ON DISK)
+Two files, one patch. (1) index.html style block: added skill / skill-header /
+skill-name / skill-auth(-read|-write) / skill-status / skill-body / skill-done rules,
+reusing the existing compaction/tool convention (no new vars). border-left ENCODES
+authority: read = slate #1f6feb, write = warning amber #d29922. skill-body gets indent
+plus a dotted left border so 193's already-correct tool-nesting becomes VISIBLE.
+(2) chat_render.js startSkill: the container div now carries skill-auth-write-box from
+the SAME ro boolean that drives the badge — authority lives ON the container, not
+inferred via has() from a child. One source of truth; version-independent; the Workshop
+panel (194) can read the class directly. node --check OK.
+NOTE: landed messy. A Python-string JS anchor with embedded quotes failed to match the
+file's literal bytes, aborting mid-apply; recovered by PROBING actual disk state (grep
++ diff vs .bak) rather than re-patching blind — both edits confirmed present, backups
+clean. LESSON re-learned (read_first 4/4a): run the dry-run; verify anchor bytes with
+cat -A / od -c before anchoring; probe state after a failed apply, do not theorize.
+
+### 196 — housekeeping (DONE, committed)
+- git-add of UNTRACKED app code src/dev_center/core/skills/ (6 skill folders). Surfaced
+  by 192's git-mv failure: core/skills/ had never been git-added — live app source was
+  outside version control.
+- Removed 4 ImageMagick PostScript debris files at repo root: json, logging, re, _os
+  (all confirmed via file/head — %!PS-Adobe output, not source). Closes the #8 "stray
+  root debris, unscoped" loose end.
+- Swept chat_render.js.pre193.bak.
+- Added *.pre*.bak and *.deleted to .gitignore so rollback scratch can't be re-staged.
+- Committed: core/skills + app source now tracked, so git-clean recovery (read_first
+  12) finally works going forward.
+
+### Skill pillar status after this session
+- 192 / 193 / 195 / 196 ALL on disk. The live pillar (folders -> spans -> enforcement
+  -> replay -> CSS) is COMPLETE and committed.
+- 193 OWED #1 (tool-nesting): CLOSED BY INSPECTION. startTool routes div into
+  S.skillBody (chat_render.js ~652) BEFORE the _foldHost fallback; startSkill sets
+  S.skillBody synchronously, endSkill nulls it, replay pairs skill_start/skill_end
+  (agent_controller ~1504/1510). No probe needed; mechanism verifiable in source.
+- 193 OWED #2 (skill CSS): DONE by 195.
+- 193 replay gap: DOES NOT EXIST — replay is complete and paired (the 193 patchlog's
+  own "no replay reconstruction" deferral was itself stale; disk is ahead of it).
+
+### STILL OWED out of the skill pillar (not blocking 194)
+- 193 OWED #3 — copy bugs (Copy=this block vs Copy all=full; container-as-unit
+  selection). Split out of 193 deliberately; its own patch in chat_render.js.
+- #9 scripts/ + frontmatter-validation in skills.py (_load_skill_file): UNBUILT.
+  scripts/ as a PROJECT-LOCAL-only sibling (built-ins get references/ not runnable
+  scripts — mount hazard); fold quick_validate-style checks (angle-bracket reject,
+  1024-char desc, kebab-case name, known-keys) in to fail loud at load.
+- #9 skill-rewrite step UNBUILT: confirmed forensic skill has "## Stop condition"
+  (SKILL.md:106) but it does NOT name end_skill. Owed: pushy-but-write_authority-
+  proportional descriptions + explicit end_skill("<name>") stop-conditions per body.
+- #9 deferred research (NOT scheduled): description optimizer vs ai_client; spine-fork
+  eval runner; .skill import. Track-B+.
+
+### Verified-on-disk facts for the V7 consolidation (do NOT re-derive)
+- schema user_version still 30 (session_store.py:234).
+- tokens_folded does NOT exist — only summary_tokens (ai_client/session_store/
+  tool_registry). V6 Phase-2 #4's claim is FALSE; carry the real fold->store->
+  replay+live->JS build (handoff #8 OWED #5).
+- patch-144 rename IS on disk: build_agent_section (settings.py:583). V6 debt #2 RESOLVED.
+- skill spine events: skill_start/skill_end on the SESSION stream, appended in
+  tool_registry (320/357) AND emitted as AgentEvents in ai_client (523/528).
+- four skill-era tools exist: use_skill, end_skill (190), list_summaries,
+  rollup_summaries (146). write_authority enforced via the shared WRITE_TOOLS set
+  (tool_registry:81/108) — one gate for both agent-mode and active-skill.
+
+### Cleanup done
+- 196 above. .pre195.bak pair (chat_render.js, index.html) intentionally KEPT until 195
+  is eyeballed live; sweep with: rm src/dev_center/ui_qt/assets/ *.pre195.bak
+
+## 2026-06-03 — 194a–203 (skill-log panel + live overlay + validation)
+- **194a** — `skill_spans` detail table + `record_skill_start`; `skill_spans(session_id)`
+  reader pairs starts/ends, attributes files (fs_commits in range) + tools (assistant
+  tool_calls in range) per span. Backfilled 4 historical onboard-preflight spans.
+- **194b** — Workshop "Skill log" panel (`skill_panel.py`, new); controller
+  `skill_spans_rows` + `force_fold_skill`. Mounted in main_window.
+- **194c** — re-arm active_skill from open span at every `AgentService.run` ctx-build
+  (survives turn-rebuild AND restart); fixed `force_fold_skill` to target
+  `service.loop.ctx`; live skill-panel refresh on skill_start/end; reading-overlay
+  (memory-only, synthetic row) on tool_execution_start/end.
+- **196/198** — panel cosmetics: green active span, lowercase, 'end' button styling.
+- **197** — hand skill_panel to controller (refresh_skill_panel was no-op: panel None).
+- **199** — removed 195-probe.
+- **199a** — `Skill.warnings` (soft validation: angle-brackets, >1024 desc, bad
+  kebab name, unknown keys — NEVER skips, records) + `has_scripts` (project-local).
+- **199b** — per-span inspect (injects repair prompt + backup directive) + open-in-editor;
+  warnings surfaced; section renamed "Skill log".
+- **199c** — open-in-editor fix (load_script wants Path, got str); counts→detail col;
+  inspect/open/end button row under head; end permanent (greyed when inactive); tooltips;
+  header "skill / span"→"skill".
+- **201** — `orig_tokens` = max single read, not summed over re-reads (27 reads of a
+  770-tok file showed 20k on folded/evicted rows).
+- **203** — span pairing → LIFO start-stack. Old code orphaned an older start
+  open-ended when a new start arrived (820/825 stuck-open bug). Now ends pop the
+  most-recent open start; surplus ends no-op.
+- Probes 195/200/202: all reverted after proving their mechanism.
+
+## 2026-06-04 — patches 204–214 (debug channel system + active-skill prompt fix)
+
+Theme: built a real, toggleable debug-instrumentation layer (replacing one-shot
+inject/remove probes) to prepare for the Phase-4 God-Class refactors, then used
+it as the first consumer to fix the gamebreaking active-skill confusion bug.
+
+### 204 — PROBE202 sweep + force_fold guard
+Removed the dead PROBE202 debug block in `handle_agent_event`. Guarded
+`force_fold_skill`: only appends a `skill_end` spine event when
+`skill_spans(session_id)` shows an active (open) span — fixes the end-spam
+(seqs 832-834) where force-fold wrote `skill_end` with nothing active. Falls
+through to old behavior if the reader raises (no silent re-break).
+
+### 205 — core/debug.py (the channel system)
+New `core/debug.py`: named channels, each independently on/off. `register_channel`,
+`log(channel, msg)`, `is_enabled`. When a channel is off, `log()` is a cheap no-op.
+When on, routes to TWO sinks: the System Log (tagged `[channel]`, live UI) and a
+per-session file `.dev_center/logs/debug/session_<ts>.log` (line-buffered, last 10
+pruned on startup). `global_logs` imported LAZILY inside `log()` so `core` stays
+headless-safe (no Qt drag-in). Every sink write is crash-safe — a logging failure
+can never raise into the instrumented code.
+
+### 206 — debug enabled-set (decouple from AppConfig)
+There is NO `core`-level config singleton (config is constructed by the UI and
+threaded down). So `debug.py` owns its own module-level `_ENABLED` set rather than
+reading AppConfig. `set_enabled` / `set_all_enabled` / `enabled_snapshot`; the
+Settings panel and the controller-seed write it directly. `_config_enabled` reads
+the local set.
+
+### 207 — Settings wiring + controller seed
+settings.py: a "Debug channels" group (`_build_debug_channels_group`) — one
+checkbox per registered channel, round-trips `app_config['debug_channels']`
+(RoutedDict default-routes unknown keys to global config, like the old
+`debug_monaco`) and mirrors each toggle into `debug.set_enabled` live.
+agent_controller `__init__` (next to `ensure_session`): seeds
+`debug.set_all_enabled` from the persisted dict + `debug.set_project_root`.
+
+### 208 — register channels at import + skill instrumentation
+debug.py: register the core channels at MODULE LOAD (`skill`, `compaction`,
+`render`, `fs_commit`, `bridge`) so SettingsPanel sees them regardless of
+controller-init order. settings.py: added missing `QGroupBox` to the QtWidgets
+import (used by 207, ast-valid but a latent NameError on Settings open — the
+ast.parse-validates-syntax-not-names lesson). tool_registry.py: `skill`-channel
+`debug.log` at the use_skill / end_skill lifecycle sites (first real consumer).
+
+### 209 — fix 207's section-target crash
+`build_debug_section` has no `layout` local — it builds into `sec`
+(`create_section`). Passed `sec` to the helper; helper attaches via
+`sec.addWidget` (matching `cb_dbg_monaco`). Anchor re-cut single-line after a
+hidden blank line between `sec =` and the call broke the two-line anchor (cat -A
+caught it).
+
+### 210 — migrate legacy debug spam into channels + retire debug_monaco
+`[DIFF-DEBUG]` (diff.py) → `debug.log("monaco", ...)`; `[CHAT] web channel
+attached` → `"bridge"`; replay invocation / emitting → `"render"`. Registered a
+`monaco` channel. Deleted the standalone `cb_dbg_monaco` checkbox + `debug_monaco`
+key reads (one system, not two). PROVEN: with all boxes off, startup log is
+near-silent; ticking render/bridge/monaco returns the lines, now tagged.
+
+### 211 — route trace() through the selection channel
+`LogManager.trace()` now routes through `debug.log("selection", ...)` instead of
+the bespoke `TRACE_SELECTION` bool (kept as a legacy force-on override). ONE edit
+retires the gate — all 6 `.trace()` call sites keep working, now toggled by the
+`selection` channel (one chokepoint, not 6 call-site edits). Registered the channel.
+
+### 212 — use_skill description: always call
+Appended to the `use_skill` description: ALWAYS call the tool when asked to start/
+use a skill, even if you believe it is already active — your belief from prior
+conversation is NOT authoritative; only the tool call activates a skill. Prompt-
+only. (Necessary but not sufficient — see 213.)
+
+### 213 — authoritative active-skill state in the system prompt (THE fix)
+The gamebreaker: the model claimed a skill was "already active" and refused to
+call `use_skill`, leaving the panel/spine with no real span — root cause a
+compaction folding `skill_start` away while the model's stale "active" narration
+survived. Fix: the caller stuffs the live `context['active_skill']` name into
+`options`; `_build_system` appends one line — `## ACTIVE SKILL` with the active
+name, or `NONE` (with an explicit "you MUST call use_skill" instruction). Spine-
+sourced (194c rebuilds the marker from the open span each turn), recomputed per
+turn, single line — immune to compaction, never accumulates. PROVEN across a
+compact + restart: the model quoted the injected line back as its source of truth
+and tool-called correctly.
+
+### 214 — three-dot hover-menu dots visibility
+CSS-only: `.msg-tools .dots` got a subtle base background (`#2d333b`) so the menu
+is discernible over message text (was invisible until :hover), brighter on hover
+(`#3d444d`) to signal clickability.
+
+### Committed
+All 204-214 committed (`debug channel system + active-skill prompt injection +
+force_fold guard + dots visibility`). `.pre*.bak` (204-214) swept. `debug.py` and
+the earlier-untracked `skill_panel.py` now tracked. NOTE: commit landed on the
+shadow branch `dev-center/session-qt_session` — verify reachability from the main
+dev branch next session before trusting it as durable history.
+
+### Deferred out of this session (carry to V7 owed)
+- Thinking-container hover-menu (hide thinking from context) + hidden-turn render
+  as greyed/amber "folded · free to view" instead of vanishing (overlay-not-destroy,
+  §0). Real chat-render-router patch — deferred per read_first §12 (don't tail-splice
+  the render router); first patch of a fresh session.
+- Skill log panel: sort newest-first + persist column states/sizes ("jumping around").
+- `selection`/`render` raw `[CHAT] Restored N turns` / `startup context` lines: still
+  raw appends, not yet channeled (arguably operational INFO, not debug).
+- `debug-instrumentation` skill (author once the system's proven — it is now): encodes
+  the channel conventions (register in debug.py, debug.log not raw append, one channel
+  per independently-toggleable thing, crash-safe wrapping).
+- Branch hygiene: session work committed on the shadow branch (see above).
+
+## 2026-06-04 — Phase A complete + B2 partial
+- **215** skills.py: `script_paths` on Skill (project-local scripts/ surfaced as
+  relative paths); non-kebab name HARD-fails at load (was soft warning). Other soft
+  warnings (angle-brackets, over-length, unknown-key) unchanged.
+- **216** tool_registry.py: `use_skill` body output now lists runnable script paths
+  (consumer of 215; was producing data nobody read).
+- **A2 (content, no patch)** 6 default skills now name `end_skill("<name>")` in their
+  stop-conditions; forensic skill gained a tool-calling example; onboard-presets/
+  -knowledge/-map got write_authority-proportional release notes.
+- **A3 (content, no patch)** NEW `debug-instrumentation` skill (folder home, kebab,
+  write authority) — dogfoods both pillars, encodes §2.5/§3B channel conventions.
+  git-add'd (196 precedent: core/skills/ tracked).
+- **B2 partial** skill_panel.py: refresh() sorts newest-first (`reversed(spans)`) —
+  fixes the refresh 'jumping'. Column-width persist DEFERRED (needs app_config in
+  SkillPanel.__init__ + the WorkshopPanel mount site — out of scope for polish).
+
+## 2026-06-04 — Phase A close + B2
+- **re-import fix** (skills.py): added module-level `import re`; patch210 hard-fail
+  was calling bare `re.fullmatch` with no `re` in scope — NameError on every skill
+  load. ast.parse passed (syntax, not name-res — §7 lesson). Dropped redundant
+  `_re199` local import.
+- **217** (skill_panel.py): persist column widths via app_config.settings
+  ["skill_panel_columns"] + save(), coalesced behind 400ms single-shot QTimer on
+  sectionResized. Gotcha: patch is NOT idempotent (restore-block re-emits its own
+  anchor) — applied twice in dev, recovered via git checkout HEAD. Apply once.
+
+## 2026-06-04 — B1 hide/restore (patches 218–220) — PARTIAL, BUGGY
+- **218** (chat_render.js): stamp `data-turn-id` on every container (think/tool/skill via `S.activeTurnId`); hide greys the whole sibling-group + amber note instead of `bubble.remove()`. node --check OK.
+- **219** (session_store.py + agent_controller.py): `set_agent_turn_status(event_id,status,session_id)` — hides whole AGENT turn by seq-range (clicked row → next user row, exclusive; user prompt never swept). `_on_turn_action` routes through it. Fixed the one-row-only hide that let turns reappear active on reload.
+- **220** (session_store + agent_controller + chat_render.js): (a) hide range snaps OUTWARD around overlapping skill spans (`skill_spans()`); (b) Restore menu item → `show` verb → status='active' + `_ungreyTurn`. node --check OK.
+
+### KNOWN BROKEN (next session — verify on disk, do not trust):
+1. **Skill-span orphan NOT fixed.** Still shows "⟵ (orphaned result) Ended skill 'onboard-preflight'…" on reload. 220's outward-snap either isn't catching the span (check `skill_spans()` returns dicts with `from_seq`/`to_seq` keys as assumed) or the orphan is a tool_result whose parent assistant row is hidden but the result row stays active. PROBE the actual seqs vs span range before re-patching (§4a).
+2. **Pre-existing orphans have no button + no "folded" note** — they predate 218's greying; only NEW live-hidden turns get `.turn-hidden`. Replay does not re-apply grey/notes to already-hidden rows (they're excluded by the assembler, so they don't render at all — the orphan is the leftover end_skill result, not a greyed turn).
+3. **"folded · not in context · free to view" not visible** — note text also wrong per user (should be "hidden · not in context", drop "free to view"). Check `_ensureHiddenStyle` injected + `.hidden-note` CSS not overridden.
+4. **Restore works live but newly-hidden turns revert to active on reload.** Hide writes status to the seq-range rows, but reload shows them active again → the 219 seq-range UPDATE may not be hitting all rows, OR a later in-memory `save_turns` (agent_controller line ~833) overwrites status back to active. PROBE: after hide+restart, `sqlite3 … SELECT status` on the exact range — confirm rows are 'hidden' on disk before blaming render.
+
+### ROOT-CAUSE HYPOTHESIS (unverified): 
+Hiding the assistant rows but leaving interleaved `tool_result` rows 'active' (seen in the status dump — tool_results inside hidden ranges were still 'active') = the orphan source AND the reappear source. The `role!='user'` filter hides assistant rows; verify tool_result rows are actually in the same seq-range and getting flipped.
+
+### Patches 221-222: Hidden State UI Polish
+**Files touched:** `ui_qt/assets/index.html`, `ui_qt/assets/chat_render.js`
+
+Addressed visual bugs introduced with the B1 hide/restore feature. 
+- **Z-Index & Opacity fix:** Fixed an issue where `.think` containers overlapped the `.msg-tools` context menu. The `.turn-hidden` class was creating new stacking contexts due to its `opacity` property. The CSS was updated so opacity and grayscale filters target only message content, keeping the context menu fully opaque and properly elevated.
+- **Label Redesign:** Removed the boxy amber warning label (`folded · not in context · free to view`) in favor of a clean, bold, muted grey (`#8b949e`) label that simply reads "hidden", complete with proper right-margin spacing to separate it from the message text.
+
+
+## 2026-06-04 — B1 hide/restore COMPLETE (patches 218–220) — Steps 1+2
+
+Whole-turn hide that persists + greys in-place + lives restore. Committed in
+verified increments (probe-first, after a long mis-diagnosis — see quirks).
+
+- **218** (session_store + agent_controller): `set_turn_status_range(event_id,
+  status, session_id)` hides a WHOLE turn as a unit — resolves the clicked row
+  to its OWNING user prompt (walks back if mid-turn), hides `[user .. next-user)`
+  with a STRICT `< hi` bound (protects the neighbour + the trailing-lone-user
+  edge). `_on_turn_action` calls it then rebuilds `self.chat_history` from
+  `load_active_context` so the render list matches disk. Replaced the old
+  single-row `set_turn_status` + single-msg in-memory filter.
+- **218b** (session_store): hide snaps OUTWARD around skill spans — extends
+  `[lo,hi)` to swallow any overlapping `skill_start..skill_end` so a hide can't
+  split a span / orphan an `end_skill` result on reload. Verified on disk: the
+  skill_start/skill_end seqs fall inside a contiguous hidden block, no active
+  row sandwiched.
+- **219** (session_store + agent_controller + chat_render.js): greyed-in-place,
+  surviving reload. `load_active_context(session_id, include_hidden=False)` —
+  the flag flips ONLY the Source-1 status filter (`'active'` ->
+  `IN ('active','hidden')`) and returns `(msgs, hidden_ids)` when set; EVERY
+  other caller omits the flag and gets the byte-identical active-only list, so
+  context/tokens/LLM never see hidden turns (orthogonal axes §3A). Replay pulls
+  the hidden-aware list via the existing chat_history-swap pattern (no second
+  renderer) and emits `_greyTurn(id)` per hidden id. JS: `_greyTurn`/
+  `_ungreyTurn` + amber "hidden" note; hide handler greys instead of
+  `bubble.remove()`; `act-hide` suppressed inside `.folded-area`.
+- **220** (session_store + agent_controller): live grey/restore the WHOLE turn,
+  not just the clicked bubble. `set_turn_status_range` now returns
+  `(rowcount, affected_ids)`; `_on_turn_action` pushes `_greyTurn`/`_ungreyTurn`
+  per affected id via `runJavaScript`, so the live DOM matches reload. Also
+  FIXED the `show` verb (was mapping to `dropped`; now `active`).
+
+### QUIRKS / hard-won mechanism (read before touching hide)
+- **`status` (user axis) ⟂ `in_context` (compaction axis).** A turn can be
+  hidden AND folded; both are independent recoverable flags. Hide NEVER deletes
+  (§0). Compaction already skips hidden (its range query filters `status=
+  'active'`), so hidden turns are never folded — no special case, fully
+  recoverable.
+- **Render reads hidden; context does NOT.** Only the replay path passes
+  `include_hidden=True`. If you add a new consumer of `load_active_context`,
+  DO NOT pass the flag unless it is a render path — else hidden turns leak into
+  tokens/LLM.
+- **A turn = multiple bubbles with DIFFERENT `data-turn-id`s** (user vs
+  assistant vs tool_result). Live grey/ungrey MUST iterate the affected-id list
+  from the store (patch220), not the single clicked id — clicking greyed only
+  one bubble and left the prompt visible (the "user still visible" bug).
+- **Hidden turns shown INSIDE a compaction unfold = NOT YET DONE** (Step 3).
+  `load_folded_range` (the unfold loader) is unchanged; greying hidden folded
+  turns + the collapsible hidden-CONTAINER are the next feature.
+
+### THE DEBUGGING LESSON (this session cost ~12 rounds — do not repeat)
+- The bug was NEVER persistence drift / a service.messages stomp / a load
+  filter. It was simpler: the OLD hide wrote ONE row + dropped ONE in-memory
+  msg; replay renders `self.chat_history`, so the rest of the turn re-appeared
+  until a later reload refiltered (the "second restart makes it vanish"
+  two-state behaviour). Multiple fix-on-theory rounds stacked 218–223 + probes
+  onto one region and tripped the REPLAY GUARD. Recovery was `git stash` to a
+  clean HEAD, then rebuild in TWO verifiable commits.
+- **§4a holds: one failed fix -> PROBE, not another theory.** The decisive
+  probe was always the same one-liner — dump the exact seq-range status off
+  disk: `sqlite3 .dev_center/session_store.db "SELECT substr(t.event_id,1,6),
+  t.role, t.status, e.seq FROM chat_turns t JOIN events e ON e.id=t.event_id
+  WHERE e.session_id='qt_session' ORDER BY e.seq DESC LIMIT 20;"` — and the
+  skill-span seqs: `... WHERE type IN ('skill_start','skill_end') ...`.
+- **TERMINAL quirk:** a stray `</parameter>` tag pasted into a command triggers
+  `[TERMINAL] shell not ready — command not sent` and the command is silently
+  dropped — re-issue clean.
+
+## 2026-06-04 — patches 224–234 (hide/restore polish + chat-menu UX + THE OOM FIX)
+
+Session theme: finished the B1 hide/restore behavior thread, polished the
+three-dot chat menu, then probe-hunted and fixed the gamebreaking renderer OOM.
+Probe-first throughout (§4a) — two wrong hypotheses killed by measurement before
+any fix. ONE failed fix (233) reverted cleanly, root-caused, replaced (234).
+
+### 224 — hide/restore: token counter + state-aware menu
+- agent_controller `_on_turn_action`: added `_refresh_token_counter(False)` after
+  the chat_history rebuild — hide/restore now updates the displayed context total
+  (was writing status + rebuilding the list but never re-summing; counter stayed
+  stale). use_server_exact=False (server count predates the edit).
+- chat_render.js: the .dots open handler now reads the turn's `.turn-hidden` state
+  and toggles `.disabled` on the inapplicable item (hidden turn → grey "Hide";
+  active → grey "Restore"). Both act-hide/act-show handlers bail on `.disabled`.
+  CSS `.msg-menu .item.disabled { opacity .4; pointer-events:none }`.
+
+### 225 — no menu inside a fold
+chat_render.js: the `.dots` open handler returns early when `e.target.closest(
+'.folded-area')` — the whole three-dot menu is suppressed inside an unfolded
+compaction (folded turns are out of context; hide/restore there is meaningless).
+Supersedes the per-item folded guard (kept as defensive dead code).
+
+### 226 → 228 — menu flip-up (clipped-at-bottom fix)
+- 226: at menu-open, measure menu rect vs #chat rect; add `.flip-up`
+  (top:auto;bottom:18px) when it would spill below. WRONG boundary — #chat is the
+  inner CONTENT element (its .bottom = bottom of the whole transcript), so the
+  check never fired mid-scroll. Probe 227 (rect dump) proved it: chat.bottom was
+  ~1126 while the real viewport was ~706.
+- 228: measure against `window.innerHeight` tightened by the scroll-parent's
+  visible bottom (#chat has no overflow; its parent is the scroller). Flips
+  whenever the menu would draw below the VISIBLE viewport. Correct both at the
+  very bottom and mid-scroll-with-content-below.
+
+### 229 → 230 — sticky hover dots on tall messages
+- 229: while a `.msg` is hovered, if its top scrolled above the viewport, ride
+  `.msg-tools` down so the dots stay visible. IIFE appended at EOF (order-
+  independent), scoped to the hovered bubble, rAF-throttled, torn down on leave.
+- 230: fixes — (1) reposition tracked via a SINGLE `window` scroll listener with
+  capture:true (catches whatever the real scroller is; early-returns when nothing
+  hovered, so idle is free) instead of guessing the scroll-parent per-hover, so it
+  updates while the cursor is held still; (2) `z-index:5` on the floated tools so
+  it stays clickable over message text below; (3) +1px gap below the visible top
+  edge. `_vpTop()` reads #chat.parent's top.
+
+### 231 → 232 — leak probes (reverted after diagnosis)
+- 231: `window.__leakStat()` (manual). No JS console in QtWebEngine → unusable.
+- 232: auto-log every 30s to System Log (`[leak-probe] liveTimers=… detachedSpins=…
+  oldestTimerSec=… nodes=… tools=…`). DECISIVE. Both reverted post-fix (§4a).
+
+### THE OOM DIAGNOSIS (probe 232 data, two wrong theories killed)
+Symptom: V8/Oilpan "ran out of reservation" OOM after ~1.3M ms uptime; chat froze.
+- Hypothesis 1 (leaked instr setInterval timers pinning detached nodes): REFUTED.
+  `detachedSpins` flat at 0 across the whole session. Timers attached, not leaking.
+- `oldestTimerSec` climbed monotonically (one timer ran 13+ min): the stuck
+  `read_file` spinner — a cosmetic missed `instrStop` on the reread/superseded
+  path, NOT the OOM.
+- Hypothesis 2 (replay over-renders folded turns): REFUTED on disk. `_chat_history_
+  to_js` explicitly does NOT call load_folded_range (line ~1098); reload renders a
+  collapsed empty bar. Replay was already correct.
+- REAL CAUSE (measured): `nodes` climbed monotonically and a live `compact_now`
+  did NOT drop it (14801 → 14848 after folding 83 turns — went UP, +the bar).
+  Compaction is a CONTEXT op, not a DOM op: folded turns' nodes stayed in #chat
+  forever. Live-session DOM grew unbounded (every tool's file-content <pre> kept)
+  → Oilpan OOM. Reload was fine (replay omits folded); only the LIVE path leaked.
+
+### 233 — OOM fix attempt #1 (WHITELIST) — FAILED, reverted
+After fold, push survivor turn-ids (post-fold chat_history); JS removes top-level
+#chat nodes whose data-turn-id isn't a survivor. REMOVED 495 NODES → 14, BLACK
+PANEL. Root cause: #chat is FLAT — tool/think/skill containers are siblings of
+`.msg` bubbles, and many carry NO data-turn-id. "Remove everything not a survivor"
+nuked every unstamped node incl survivors' own tool containers + the bars.
+Reverted immediately (no stacking, §12). The whitelist discriminator was wrong:
+the DOM can't tell "belongs to surviving turn X" by structure.
+
+### 234 — OOM fix #2 (BLACKLIST) — WORKS, committed
+Invariant: after a fold the DOM holds NO in_context=0 turn. Resolve from the STORE,
+not DOM structure (the proven `_push_evicted_to_view` pattern).
+- session_store `folded_turn_dom_ids(session_id)`: returns {event_ids (match
+  data-turn-id), tool_call_ids (match tool container #id)} for EVERY in_context=0
+  chat_turn. One query, mirrors load_folded_range's join.
+- agent_controller `_on_idle_compaction_done`: after the fold, push that id set to
+  `pruneFoldedTurns(removeIds)`.
+- chat_render.js `pruneFoldedTurns`: removes ONLY explicitly-named ids
+  (querySelectorAll on data-turn-id|#id). An id not in the DOM = no-op → CANNOT
+  over-remove (the structural safety 233 lacked). Skips `.compaction` bars and
+  anything inside `.folded-area`. instrStop on removed subtrees (also clears the
+  stuck-timer symptom for folded tools).
+VERIFIED: folded 27 turns → `removed 24 folded node(s)`, nodes 12758→12422,
+tools 130→108, liveTimers→0, panel intact. Stable across repeated folds (13038
+nodes / 114 tools steady).
+
+### Notes / carried
+- Token counter post-fold shows estimate (~12k) then reconciles to server-exact
+  (~6500) after the next turn (use_server_exact=False in the fold path; by design,
+  log warns of it). OPEN QUESTION (parked, needs probe): does the post-fold
+  ESTIMATE count in_context=0 content? If so the estimate is structurally high.
+  Not an OOM issue, not 234-caused.
+- §10 branch hygiene STILL UNRESOLVED: this commit lands on shadow branch
+  dev-center/session-qt_session; no main branch. Confirm reachability.
+- `.tool leaked into #chat during fold` self-check still fires on expand_folded_
+  range (pre-existing render-router issue; not the OOM, separate from 234).
+
+## 2026-06-05 — patch235 (OOM fix completion) + infra reconcile + cleanup-feature design
+
+Session theme: reconcile-first session that found patch234's OOM fix was only
+HALF on disk, completed it, resolved long-standing branch hygiene, then a long
+design conversation that produced the "context as curated memory" feature spec.
+Probe-first throughout (§4a) — killed two of my own wrong theories by measurement.
+
+### 235 — window.pruneFoldedTurns (the missing 234 JS half) — VERIFIED, committed
+234 claimed VERIFIED ("removed 24 folded node(s)") but on disk only the STORE
+half (`folded_turn_dom_ids`) + the CONTROLLER push existed; the JS consumer
+`window.pruneFoldedTurns` was ABSENT — the guarded call `if(window.pruneFoldedTurns)`
+silently no-op'd, so the live-fold DOM leak (the actual OOM) was never fixed.
+Either lost in a recovery shuffle or 234's claim never hit disk. Rebuilt per the
+234 spec: BLACKLIST remover (removes ONLY store-named ids; absent id = no-op, the
+structural safety the 233 whitelist lacked); skips `.compaction` bars + anything
+in `.folded-area`; `instrStop` on removed `.tool[id]` subtrees. Log via
+`console.log` (reaches System Log via ChatPage.javaScriptConsoleMessage, line
+~154 — NOT the nonexistent `window.bridgeLog` I first wrote; fixed before apply).
+VERIFIED LIVE: manual compact folded 72 turns seq 290-1066 → `[prune] removed 58
+folded node(s)`, nodes 13763→12715, tools 137→105, stayed bounded across the
+session. Committed (with the 236 probe — see below) as 799a98e.
+Anchor: after `instrStop`'s closing brace, chat_render.js ~382.
+
+### 236 — leak-probe re-added (was 232, reverted post-234) — DELIBERATELY IN TREE
+Periodic DOM census to System Log: `[leak-probe] nodes=N tools=N liveTimers=N`,
+fires 1.5s then every 20s, via console.log. Was needed to VERIFY 235 (decisive:
+showed the node drop). KEPT IN TREE deliberately for next session (Token Inspector
+work + the idle-oscillation anomaly below both need it). NOTE: accidentally
+committed into 799a98e alongside 235 — left in by intent, not swept. Revert with
+`python3 patches/236_leak_probe.py --revert` when done.
+
+### Branch hygiene — RESOLVED (open since handoff 04b)
+`main` existed at bd350c5 (patch 217); all 218–234 work sat ahead on shadow branch
+`dev-center/session-qt_session` with main as a clean ancestor (verified via
+`merge-base --is-ancestor`). Fast-forwarded main → cce5b6c → then 799a98e. Durable
+history confirmed. The multi-handoff "confirm reachability" flag is now CLEARED.
+
+### .bak sweep — DONE
+All `*.pre*.bak` + `*.deleted` removed (git status clean, all committed to main
+first). ~40 files. Gitignored since 196 so none were tracked.
+
+### Token counter "19k vs 7k" — INVESTIGATED, NOT A BUG (phantom)
+Restart showed ~19k, live post-fold ~7k; suspected the startup load counted
+folded (in_context=0) turns. PROBED `load_active_context` + `compute_context_tokens`
+directly: load_active_context correctly skips `in_ctx==0 and not pinned` (the
+filter is right); the two paths just reflect DIFFERENT STATES (live = post-fold
+72 turns gone; restart = onboard skill re-ran + re-read files, adding turns back).
+Real breakdown at restart: messages 13564 (incl thinking + tool_calls — my first
+len(content)-only probe of 6.7k was wrong) + system/skills baseline 6055 = 19619,
+which is EXACTLY the chat-panel number. Counter is CORRECT. §4a saved a "fix" of a
+right number. (Two wrong theories of mine — two-loader drift and filter-leak — both
+refuted on disk: load_turns already delegates to load_active_context; the filter
+is present.)
+
+### Duplicate skill-body accumulation — CONFIRMED pattern (testing + design gap)
+Manifest probe: 32 copies of the onboard-preflight body in context/store —
+20× the 3019-char v1 (seq 631-936), 12× the 3086-char v2 (seq 966-1168, body
+edited mid-session), + 1× forensic body 8356 char (seq 828). Byte-identical within
+each cluster (length+prefix hash clusters cleanly → dedup has STRONG algorithmic
+signal). Cause: BOTH heavy testing (user invoked use_skill ~30× over a 10h session)
+AND a real gap — use_skill re-injects the full body every call with NO supersession
+of the prior identical body (unlike file reads, which DO supersede via [REREAD]).
+~98k tokens of identical text. NOT a crash bug; the motivating case for the cleanup
+feature (see roadmap handoff). Do NOT hot-fix reactively (§9) — it folds into the
+cleanup design.
+
+### §10 ANOMALY (NEW, probe next session) — idle DOM tools oscillation
+Leak-probe showed `tools` oscillating 106↔115 on a recurring ~60s cycle with NO
+user action for 20+ min (nodes stay bounded — 235 is fine; this is separate).
+Something adds ~9 tool nodes then removes them periodically while idle — suspects:
+skill-panel live refresh, the 194c reading-overlay synthetic row, or a replay/
+self-check re-run. Harmless-looking but unexplained churn. The kept 236 probe is
+the tool to chase it. NOT chased this session (scope containment).
+
+### Carried to roadmap handoff (design, not built this session)
+The "context as curated short-term memory" feature: 3-level removal (L1 drop /
+L2 collect / L3 delete), the `context_manifest()` keystone shared by Token
+Inspector + an agent cleanup skill, algorithm(dedup)-vs-heuristic(staleness) split,
+cheap-vs-deep(evaluate-dropped) cleanup modes, three cleanup targets (context
+flags / DB delete+VACUUM / KB supersession), the §0 user-deletion carve-out, and
+the hidden→dropped naming-debt. Full spec in the V7 roadmap handoff.
+
+## 2026-06-05 — patch235 (OOM fix completion) + infra reconcile + cleanup-feature design
+
+Session theme: reconcile-first session that found patch234's OOM fix was only
+HALF on disk, completed it, resolved long-standing branch hygiene, then a long
+design conversation that produced the "context as curated memory" feature spec.
+Probe-first throughout (§4a) — killed two of my own wrong theories by measurement.
+
+### 235 — window.pruneFoldedTurns (the missing 234 JS half) — VERIFIED, committed
+234 claimed VERIFIED ("removed 24 folded node(s)") but on disk only the STORE
+half (`folded_turn_dom_ids`) + the CONTROLLER push existed; the JS consumer
+`window.pruneFoldedTurns` was ABSENT — the guarded call `if(window.pruneFoldedTurns)`
+silently no-op'd, so the live-fold DOM leak (the actual OOM) was never fixed.
+Either lost in a recovery shuffle or 234's claim never hit disk. Rebuilt per the
+234 spec: BLACKLIST remover (removes ONLY store-named ids; absent id = no-op, the
+structural safety the 233 whitelist lacked); skips `.compaction` bars + anything
+in `.folded-area`; `instrStop` on removed `.tool[id]` subtrees. Log via
+`console.log` (reaches System Log via ChatPage.javaScriptConsoleMessage, line
+~154 — NOT the nonexistent `window.bridgeLog` I first wrote; fixed before apply).
+VERIFIED LIVE: manual compact folded 72 turns seq 290-1066 → `[prune] removed 58
+folded node(s)`, nodes 13763→12715, tools 137→105, stayed bounded across the
+session. Committed (with the 236 probe — see below) as 799a98e.
+Anchor: after `instrStop`'s closing brace, chat_render.js ~382.
+
+### 236 — leak-probe re-added (was 232, reverted post-234) — DELIBERATELY IN TREE
+Periodic DOM census to System Log: `[leak-probe] nodes=N tools=N liveTimers=N`,
+fires 1.5s then every 20s, via console.log. Was needed to VERIFY 235 (decisive:
+showed the node drop). KEPT IN TREE deliberately for next session (Token Inspector
+work + the idle-oscillation anomaly below both need it). NOTE: accidentally
+committed into 799a98e alongside 235 — left in by intent, not swept. Revert with
+`python3 patches/236_leak_probe.py --revert` when done.
+
+### Branch hygiene — RESOLVED (open since handoff 04b)
+`main` existed at bd350c5 (patch 217); all 218–234 work sat ahead on shadow branch
+`dev-center/session-qt_session` with main as a clean ancestor (verified via
+`merge-base --is-ancestor`). Fast-forwarded main → cce5b6c → then 799a98e. Durable
+history confirmed. The multi-handoff "confirm reachability" flag is now CLEARED.
+
+### .bak sweep — DONE
+All `*.pre*.bak` + `*.deleted` removed (git status clean, all committed to main
+first). ~40 files. Gitignored since 196 so none were tracked.
+
+### Token counter "19k vs 7k" — INVESTIGATED, NOT A BUG (phantom)
+Restart showed ~19k, live post-fold ~7k; suspected the startup load counted
+folded (in_context=0) turns. PROBED `load_active_context` + `compute_context_tokens`
+directly: load_active_context correctly skips `in_ctx==0 and not pinned` (the
+filter is right); the two paths just reflect DIFFERENT STATES (live = post-fold
+72 turns gone; restart = onboard skill re-ran + re-read files, adding turns back).
+Real breakdown at restart: messages 13564 (incl thinking + tool_calls — my first
+len(content)-only probe of 6.7k was wrong) + system/skills baseline 6055 = 19619,
+which is EXACTLY the chat-panel number. Counter is CORRECT. §4a saved a "fix" of a
+right number. (Two wrong theories of mine — two-loader drift and filter-leak — both
+refuted on disk: load_turns already delegates to load_active_context; the filter
+is present.)
+
+### Duplicate skill-body accumulation — CONFIRMED pattern (testing + design gap)
+Manifest probe: 32 copies of the onboard-preflight body in context/store —
+20× the 3019-char v1 (seq 631-936), 12× the 3086-char v2 (seq 966-1168, body
+edited mid-session), + 1× forensic body 8356 char (seq 828). Byte-identical within
+each cluster (length+prefix hash clusters cleanly → dedup has STRONG algorithmic
+signal). Cause: BOTH heavy testing (user invoked use_skill ~30× over a 10h session)
+AND a real gap — use_skill re-injects the full body every call with NO supersession
+of the prior identical body (unlike file reads, which DO supersede via [REREAD]).
+~98k tokens of identical text. NOT a crash bug; the motivating case for the cleanup
+feature (see roadmap handoff). Do NOT hot-fix reactively (§9) — it folds into the
+cleanup design.
+
+### §10 ANOMALY (NEW, probe next session) — idle DOM tools oscillation
+Leak-probe showed `tools` oscillating 106↔115 on a recurring ~60s cycle with NO
+user action for 20+ min (nodes stay bounded — 235 is fine; this is separate).
+Something adds ~9 tool nodes then removes them periodically while idle — suspects:
+skill-panel live refresh, the 194c reading-overlay synthetic row, or a replay/
+self-check re-run. Harmless-looking but unexplained churn. The kept 236 probe is
+the tool to chase it. NOT chased this session (scope containment).
+
+### Carried to roadmap handoff (design, not built this session)
+The "context as curated short-term memory" feature: 3-level removal (L1 drop /
+L2 collect / L3 delete), the `context_manifest()` keystone shared by Token
+Inspector + an agent cleanup skill, algorithm(dedup)-vs-heuristic(staleness) split,
+cheap-vs-deep(evaluate-dropped) cleanup modes, three cleanup targets (context
+flags / DB delete+VACUUM / KB supersession), the §0 user-deletion carve-out, and
+the hidden→dropped naming-debt. Full spec in the V7 roadmap handoff.
+
+## 2026-06-05 — patch 237 / 237b (A1: context_manifest keystone) — Phase A begins
+
+Built the §8-Phase-A keystone: context_manifest() — the single shared read the
+Token Inspector (UI) and the agent cleanup skill both consume (§6 one-algorithm-
+before-second-consumer). Reconcile-first (schema 30; 235 bounded-DOM pair present;
+context_manifest confirmed ABSENT pre-patch). Verified vs the assembler at delta 0.
+
+### 237 — context_manifest(session_id) (session_store.py, before folded_turn_dom_ids)
+Pure read, NEVER raises. Inserted via anchor `def folded_turn_dom_ids(session_id):`.
+Turn item: kind, seq, event_id, role, agent_mode(None until Phase-F), status,
+in_context, pinned, in_assembler, tokens, preview(~60ch), skill_span(LIFO-paired),
+is_duplicate_of(seq|null), tool_call_id, staleness_score.
+Summary item: kind, seq, event_id, level, covers_from/to_seq, in_context,
+in_assembler, tokens, preview, turns_folded, original_tokens, compression_ratio,
+folded_duplicates.
+- TOKENS: chat_turns.token_count is NULL for all 1074 rows — manifest computes live
+  via compaction.estimate_tokens over the SAME _message_from_row the assembler uses
+  (one algorithm, §6). estimate_tokens import is LAZY-in-function (known session_store
+  ↔compaction cycle; mirrors existing 1121/1149).
+- DEDUP = ALGORITHM (exact (len, sha1) → lowest-seq origin). STALENESS = HEURISTIC
+  (0.4 age + 0.4 exact-dup + 0.2 folded; RANK only, never a delete trigger, §2.6).
+- in_assembler = does load_active_context COUNT it (the §8-A2 reconcile guarantee).
+- Session scope via events join (chat_turns has NO session_id; §5 omitted that).
+
+### 237b — manifest evict-token fix (the §6 drift the reconcile caught)
+Reconcile: manifest in_assembler 15680 vs assembler-direct 13672 → delta 2008.
+PROBED (§4a, not theorized): exactly 4 evicted (in_context==2) turns counted at FULL
+body (2060) while the assembler emits only the stub (52). 2060−52 = 2008, the whole
+delta. FIX: when in_context==2 and not pinned, count `tokens` from evict_stub
+(mirrors load_active_context); keep full-body cost as NEW field `full_tokens`
+(restore-cost UI). Post-fix delta 0. Anchors: the _message_from_row token-build
+block + the turn-dict `"in_assembler": bool(in_asm), "tokens": tk,` line.
+
+### VERIFIED (qt_session, on disk)
+1107 items (1074 turns + ~33 summaries). 368 exact-duplicate turns flagged
+(deterministic; the 235 onboard-preflight ~32-body cluster is a subset). 4 evicted;
+assembler reconcile delta 0 after 237b. Chat counter UNAFFECTED throughout — bug
+lived only in the new unwired manifest; the counter reads the assembler (stub-correct).
+
+### OPEN DESIGN QUESTION (carried to A5 cleanup-skill design — do NOT hot-fix)
+Eviction & cleanup. An evicted turn is one the SYSTEM already judged low-value.
+ 1. Staleness does NOT yet weight in_context==2; an evicted turn is arguably a
+    stronger stale/disk-cleanup candidate. Candidate nudge — defer to A5.
+ 2. Agent CANNOT rate evicted CONTENT cheaply (sees only the stub); re-rating
+    REQUIRES the deep/evaluate mode (§2.6/§8-A5). By design — document it.
+ 3. "Rating on the eviction container?" COLLIDES with §2.2 (KB stores FINDINGS not
+    VERDICTS; CAR never persisted). Safe A5 alternative: a finding-POINTER / one-line
+    "why evicted" breadcrumb (provenance, not a verdict). No system today; save_finding
+    is the durable layer, deep-mode the re-rating path. Decide in A5.
+
+### NEXT
+A2 Token Inspector (Workshop panel, read-only manifest projection; foldable
+Instructions/Chat/Compactions/Files; total==counter, proven). Recon of the Workshop
+panel idiom (Skill-log 194b/217 precedent) is the first step next session.
+
+## 2026-06-05 — patch 237 / 237b (A1: context_manifest keystone) — Phase A begins
+
+Built the §8-Phase-A keystone: context_manifest() — the single shared read the
+Token Inspector (UI) + agent cleanup skill both consume (§6 one-algorithm-before-
+second-consumer). Reconcile-first (schema 30; 235 bounded-DOM pair present;
+context_manifest confirmed ABSENT pre-patch). Verified vs assembler at delta 0.
+
+### 237 — context_manifest(session_id) (session_store.py, before folded_turn_dom_ids)
+Pure read, NEVER raises. Anchor `def folded_turn_dom_ids(session_id):`.
+Turn item: kind, seq, event_id, role, agent_mode(None until Phase-F), status,
+in_context, pinned, in_assembler, tokens, full_tokens, preview(~60ch), skill_span
+(LIFO-paired), is_duplicate_of(seq|null), tool_call_id, staleness_score.
+Summary item: kind, seq, event_id, level, covers_from/to_seq, in_context,
+in_assembler, tokens, preview, turns_folded, original_tokens, compression_ratio,
+folded_duplicates.
+- TOKENS: chat_turns.token_count NULL for all 1074 rows — manifest computes live via
+  compaction.estimate_tokens over the SAME _message_from_row the assembler uses (one
+  algorithm §6). estimate_tokens import LAZY-in-function (session_store↔compaction
+  cycle; mirrors 1121/1149).
+- DEDUP = ALGORITHM (exact (len,sha1) → lowest-seq origin). STALENESS = HEURISTIC
+  (0.4 age + 0.4 exact-dup + 0.2 folded; RANK only, never a delete trigger §2.6).
+- in_assembler = does load_active_context COUNT it (§8-A2 reconcile guarantee).
+- Session scope via events join (chat_turns has NO session_id; §5 omitted that).
+
+### 237b — manifest evict-token fix (the §6 drift the reconcile caught)
+Reconcile: manifest in_assembler 15680 vs assembler-direct 13672 → delta 2008.
+PROBED (§4a): exactly 4 evicted (in_context==2) turns counted at FULL body (2060)
+while assembler emits only the stub (52). 2060−52 = 2008, the whole delta. FIX: when
+in_context==2 and not pinned, count `tokens` from evict_stub (mirrors assembler);
+keep full-body cost as NEW field `full_tokens` (restore-cost UI). Post-fix delta 0.
+Anchors: the _message_from_row token-build block + the turn-dict in_assembler/tokens
+line. Both unique.
+
+### VERIFIED (qt_session, disk): 1107 items (1074 turns + ~33 summaries); 368 exact-
+duplicate turns flagged (the 235 onboard-preflight ~32 cluster is a subset); 4 evicted;
+reconcile delta 0 after 237b. Chat counter UNAFFECTED (bug lived only in the new
+unwired manifest; counter reads the assembler, stub-correct).
+
+### NEXT: A2 Token Inspector. First step = Workshop-panel recon (Skill-log 194b/217
+precedent). Deeper context-mgmt design now lives in CONTEXT_MANAGEMENT.md (see roadmap
+§0.5 pointer) — agent pulls that for detail; roadmap keeps the build-level facts.
+
+## 2026-06-06 — patches 238–247 (A2: Token Inspector) + 239/241 (skill-body lifecycle)
+
+Phase-A A2 built: the Token Inspector Workshop panel (read-only manifest projection,
+reconciles to the chat counter at delta 0). The session's expensive lesson was the
+file/skill token classification — three reverts before the right model emerged
+(§4a: probe, don't re-theorize). The winning principle: **the manifest is the ONE
+token source (delta-0 to the assembler); loaded_files_in_context is for file STATE
+only, never token math** — every divergence this session came from dual-sourcing a
+quantity (§6).
+
+### 238 — TokenInspectorPanel + context_inspector_data + mount (APPLIED)
+New `ui_qt/components/token_inspector.py` mirroring SkillSpanPanel. Controller
+`context_inspector_data()` returns manifest + baseline (system_skills_tokens via the
+SAME _context_opts/_project_root the counter uses) + total. `refresh_token_inspector()`
+called from `_refresh_token_counter` (the single token-update chokepoint, 14 sites).
+Mounted in main_window after Skill log. Total reconciles to the counter by construction.
+
+### 238b/238c/238d — REVERTED/SUPERSEDED (the classification churn)
+238b added a manifest `path` field (tcid→path); 238c dropped it for a loaded_files
+source; 238d added file_result_ids_in_context. All chased the same bug — files showing
+0 or double-counting. Root cause found by probe: file bodies live in tool_result turns
+but skill bodies ALSO live in tool_result turns (use_skill results carry role=tool_result
++ skill_span). And loaded_files_in_context.tokens ≠ manifest in_assembler tokens (it
+sums differently) → dual-source drift → total desync (20.6k vs 27.2k).
+
+### 238e — REVERTED (the truncation bug, §12 bare-except lesson)
+Re-added the tcid→path map as a PRE-LOOP block; it raised inside the manifest's
+per-turn `try/except: continue`, silently DROPPING every tool_result turn (manifest
+delta went 0 → −13221, in_asm tool_results 32 → 0). The append-only "never raises"
+guard hid it. Reverted; manifest healed to delta 0.
+
+### 238e2 — single-source (APPLIED, the correct version)
+tcid→path built INCREMENTALLY inside the existing loop (assistant precedes its
+tool_result in seq order; guarded .get, cannot drop a turn). Manifest carries `path`
+on file-read tool_results (label + classification only — TOKENS ALWAYS FROM MANIFEST).
+Panel partitions by manifest fields ONLY: Skills(skill_span) / Files(non-skill
+file-read w/ path) / Chat(rest) / Compactions(summaries) / Instructions(baseline).
+Every bucket a manifest sum → reconciles to total by construction. Verified delta 0
+(skills 2461 + files 7573 + chat 4977 + comp 6170 = 21181 = assembler). loaded_files
+used for STATE only. Inspector also refreshes on tool_execution_end (agent read path).
+Dropped 238d's file_ids. NOTE: 238d's `file_result_ids_in_context` left as dead code
+(used briefly by 239 then orphaned — see §9 sweep).
+
+### 238f — polish (APPLIED)
+Files header "(active / inactive)"; preserve section expand-state across refresh
+(snapshot expanded top-level labels before clear(), restore after); header split
+renamed "instructions · context · compactions"; Instructions section label →
+"Instructions". Header total = ESTIMATE sum (baseline+chat+comp) so the split
+reconciles to it; server-exact shown as "(server N)" note when it differs >50.
+
+### 239 — skill-body lifecycle (APPLIED) — A4 + evict-on-end_skill
+`end_skill` now evicts the just-ended span's tool_result bodies (append-only
+in_context=2 + stub; container stays, body recoverable, SKILL.md on disk →
+reconstructible, loses nothing). `use_skill` folds prior in-context tool_results of
+the SAME skill (dedup-on-reinject, mirrors the file [REREAD] path). New
+`session_store.tool_result_ids_in_span(session_id, from_seq, to_seq)`. The 2.5k Skills
+section (proven by probe: 2304 of 2461 tok were re-injected skill bodies) was the
+motivating evidence — the Inspector made the bloat visible, then justified the fix.
+
+### 241 — one-time skill-body sweep (DATA MAINTENANCE, no .bak)
+239 only evicts on NEW end_skill; this retroactively evicted tool_results in ALL
+already-ended spans (10 results across 6 spans). Skills 2461 → 201 tok, delta stayed 0
+(append-only). Reversible via restore_evicted.
+
+### 240 — green-probe (IN TREE, revert when A2 visuals signed off)
+Logs per-file-row state/active/col0 to System Log. Confirmed active file ROWS were
+already green (#3fb950) in the model — the ask was the active COUNT in the Files
+header, not the rows. Kept per §4a (probe stays until fix proven).
+
+### 243–247 — Files-header active-count green + delegate (APPLIED)
+243 colored the whole header green (wrong — user wanted only the count). 244 installed
+an HTML col-0 delegate (`_HtmlCol0Delegate`, `_HTML_ROLE`) so only the active number
+renders green via a span. 245 fixed the delegate inheriting document-default font/color
+(was bigger + whitish) — setDefaultFont(opt.font) + #c9d1d9 default. 246 aligned via
+SE_ItemViewItemText rect + zeroed doc margin. 247 nudged +4px to match arrowed headers.
+
+### Anchors / gotchas
+- Manifest insertion: build incremental maps INSIDE the loop, never a pre-loop block
+  whose failure hits the per-turn `except: continue` (the 238e truncation).
+- The manifest is the one token source; loaded_files_in_context = state only.
+- use_skill results are role=tool_result + skill_span → classified as Skills, not Files.
+- HTML delegate must setDefaultFont + default color or it renders off-theme.
+
+
+## 2026-06-06 — patches 238–249 (A2: Token Inspector) + 239/241/248 (skill-body, REVERTED)
+
+A2 built: the Token Inspector Workshop panel — read-only context_manifest projection,
+reconciles to the chat counter at delta 0. Expensive lesson (3 reverts): file/skill
+token classification. WINNING PRINCIPLE — the manifest is the ONE token source
+(delta-0 to the assembler); loaded_files_in_context is for file STATE only, never
+token math. Every divergence this session came from dual-sourcing a quantity (§6).
+
+### 238 / 238e2 / 238f — Token Inspector (APPLIED)
+238: TokenInspectorPanel (mirrors SkillSpanPanel) + controller context_inspector_data()
+(manifest + baseline via the SAME _context_opts/_project_root the counter uses) +
+main_window mount + refresh from _refresh_token_counter (the single token chokepoint).
+238b/c/d: file-classification churn, superseded. 238e: REVERTED — re-added a tcid->path
+map as a PRE-LOOP block; it raised inside the manifest's per-turn except:continue,
+silently DROPPING every tool_result (delta 0→-13221). The append-only "never raises"
+guard hid it (§12 bare-except). 238e2 (correct): tcid->path built INCREMENTALLY inside
+the loop (assistant precedes its tool_result in seq order; guarded .get, cannot drop a
+turn). Manifest carries `path` on file-read tool_results (label/classification only —
+TOKENS ALWAYS FROM MANIFEST). Panel partitions by manifest fields ONLY:
+Skills(skill_span)/Files(non-skill file-read w/path)/Chat/Compactions/Instructions.
+Verified delta 0 (skills+files+chat+comp = assembler). Refreshes on tool_execution_end
+too (main-thread via the queued event_emitted Signal, line 237 — safe). 238f: Files
+header "(active/inactive)"; preserve expand-state across refresh; header total =
+ESTIMATE sum so the split reconciles, server-exact shown as note; expand-state restore.
+
+### 239 / 241 / 248 — skill-body lifecycle: BUILT, then REVERTED (the §6/§7 lesson)
+239 evict-on-end_skill + dedup-on-use_skill; 241 one-time sweep (skills 2461→201 tok).
+BUT 239 evicted BARE tool_results, not whole turn-groups → orphaned them → Workshop
+FREEZE on a start/end skill cycle + black chat on soft-restart (render replay +
+load_active_context choked mid-span). 248: un-evicted all 14 (append-only restore →
+delta 0) + stripped 239's two blocks. Threading was NOT the cause. LESSON: skill-body
+unload MUST use the WHOLE-TURN machinery (218–224 set_turn_status_range, snaps outward
+around skill spans, never orphans a result), NOT bare tool_result eviction. The 2.5–3.3k
+skill-body bloat is REAL and UNSOLVED — back on the roadmap, its own session.
+`tool_result_ids_in_span` (239) left in session_store, reusable for the redo.
+
+### 243–247 — active-count green + HTML delegate: REVERTED
+Attempted coloring only the Files active count green via an _HtmlCol0Delegate. Caused
+font/color/alignment regressions; reverted. Green-count is a deferred cosmetic.
+
+### 249 — strip the 240 green-probe (APPLIED). Panel clean.
+
+### Anchors / gotchas
+- Build incremental maps INSIDE the manifest loop, never a pre-loop block whose
+  failure hits the per-turn except:continue (the 238e truncation).
+- Manifest = the one token source; loaded_files_in_context = state only.
+- use_skill results are role=tool_result + skill_span → Skills, not Files.
+- handle_agent_event is main-thread (queued event_emitted, line 237) → panel refresh
+  on tool_execution_end is safe.
+
+## 2026-06-06 — patches 250–263 (Token Inspector: span identity, instructions itemization, sorting, restore total)
+
+A2 follow-up session. Skills↔Skill-log label honesty (250/251), Instructions
+itemization (252–255), maintenance-free column sorting after THREE crashed Qt-sort
+attempts (256–259), the 1.2s sort-freeze fix (260 probe / 261 cache), sort polish
+(262), restore total + expand persistence (263). No reconcile regression — all
+display-layer; the manifest token math is untouched throughout.
+
+### 250 / 251 — skill_span_id + Inspector regroup (APPLIED)
+Manifest `_span_for(seq)` now returns `(name, start_seq)`; turn items carry
+`skill_span_id` (the skill_start seq, same identity skill_spans() exposes) +
+`skill_span_active` (seq left open in the LIFO `_open` stack after pairing). Inspector
+Skills groups by `skill_span_id` not name → one row PER SPAN with `seq lo→hi (N turns)`
++ `· ACTIVE` marker. Killed the false aggregate "(18 turns) active" label (was the SUM
+across many closed spans, §9 discrepancy). 250 referenced undefined `_open` in the
+panel → NameError; 251 sourced active from the new `skill_span_active` manifest field.
+LESSON: dry-run validates syntax, not that a referenced name exists in THAT scope.
+
+### 252–255 — Instructions itemization (APPLIED)
+252: `_build_system(itemize=False)` → when True returns `[(label,text,path|None)]`
+whose texts join BYTE-IDENTICAL to the legacy string (verified len 24221==24221). 6
+segments: Core+project / preset list / sandbox / thinking / mode / skills. 253: panel
+makes Instructions a parent + per-segment child rows, file-backed double-clickable;
+parent shows baseline (authoritative, reconcile holds), children informational.
+254/255: tokenization bug chain — `estimate_tokens` needs an AgentMessage, not a bare
+string (SystemMessage doesn't exist in ai_client; a string fell to _heuristic_tokens →
+constant 50 for every row). Fixed by wrapping each segment in
+`AssistantMessage(content=text)` (agent_types). LESSON (codified §4b): do NOT ship a
+patch whose correctness depends on a probe the user runs after — resolve name
+resolution by grep BEFORE writing; a bare-except fallback HID the wrong-type failure.
+
+### 256–259 — column sorting: THREE crashes then the maintenance-free fix
+256: `_NumItem(QTreeWidgetItem).__lt__` + `setSortingEnabled(True)` → SEGFAULT in
+`QTreeWidgetItem::sortChildren` (faulthandler-confirmed; `__lt__` calling
+`treeWidget().sortColumn()` mid-sort). 256's revert ALSO failed — the revert branch ran
+AFTER the forward anchor logic, hit a missing anchor, aborted without restoring the
+.bak (left 256 applied). 257: toggle sorting off-during-populate — STILL segfaulted
+(`setSortingEnabled(True)` itself re-sorts → into `__lt__`). 258: `setSortRole(UserRole)`
+→ AttributeError, QTreeWidget has no setSortRole (it's on QSortFilterProxyModel;
+QTreeWidget.model() exposes no setter, setModel is private — confirmed via Qt forum).
+259 (the keeper): ABANDON Qts sort engine entirely. `_sorted(rows, label_fn, tok_fn,
+restore_fn)` orders plain PYTHON lists; header `sectionClicked` → set sort state →
+repopulate. No __lt__, no sort role, no setSortingEnabled — zero crash surface, version-
+proof, matches the project's "view = dumb projection of sorted data" principle.
+Sections stay fixed (code controls order); rows sort within. Also added col 4 "restore".
+LESSON: QTreeWidget is the wrong tool for numeric/role sorting; sort the data, not the
+widget. Revert branch MUST run before forward anchor logic (the 256 stuck-applied bug).
+
+### 260 / 261 — the 1.2s sort-freeze (probe → cache)
+Header click froze the app ~1.2s. 260 timing probe: `context_inspector_data()` fetch =
+1200–1500ms EVERY click (it rebuilds the manifest + re-tokenizes the whole system
+prompt). The sort was innocent. 261: cache the fetched data on `self._data`;
+`refresh(_resort_only=True)` reuses the cache, skips the fetch — header sort is now
+instant. Normal refresh (token-counter event, tool-end) still fetches fresh. Also added
+sort-indicator arrows + restore-cell-blank-when-==tokens.
+
+### 262 — sort polish (APPLIED)
+Instructions children routed through `_sorted` (now sortable); arrow direction flipped
+to match (Asc/Desc mapping swapped per observed convention); sort state
+(`token_inspector_sort` = [col, desc]) persisted + restored on launch with the indicator
+set. Reused the existing column-width save path (`_save_timer`/`_persist_columns`).
+
+### 263 — restore total (B) + expand persistence (APPLIED)
+Header gains a small bold-white `· {N} full` = baseline + Σ full_tokens over ALL
+manifest items (in-context + folded + evicted) — the full-restore footprint, showing
+what compaction saved (observed 662.7k full vs ~31.8k in-context). Folded/evicted turns
+now surfaced in Chat (greyed, restore populated). Expand state persisted
+(`token_inspector_expanded`, saved on itemExpanded/itemCollapsed, restored on launch).
+Section sums + main total unchanged → reconcile invariant intact (full total is a
+separate number, NOT part of reconcile).
+KNOWN GAP: restore COLUMN still shows blank — folded/evicted rows aren't carrying the
+value through, OR inactive turns are skill-span items routed to Skills not Chat. Probe
+next session: `[i for i in manifest if not i.get('in_assembler') and i.get('kind')=='turn']`
+— check count + whether they have skill_span (→ would skip Chat).
+
+### Anchors / gotchas
+- estimate_tokens takes an AgentMessage (agent_types.AssistantMessage(content=…)), never
+  a bare string (→ heuristic constant 50). No SystemMessage in ai_client.
+- QTreeWidget cannot role-sort or __lt__-sort safely in PySide6 → sort the data in Python.
+- Revert branch FIRST in every patch, before forward anchor checks (256 stuck-applied).
+- _build_system(itemize=True) segments join byte-identical to the string return.
+
+## 2026-06-06 — patches 264 / 268 (A3: L1/L2/L3 cleanup primitives + agent tools)
+
+A3 built end-to-end + verified on disk (destructive round-trip on a /tmp copy).
+The §8-Phase-A cleanup primitives the manifest feeds; L1/L2 agent-exposable,
+L3 UI-only (§2.6).
+
+### 264 — drop_turns / collect_dropped / delete_turns / _delete_eligible (session_store.py)
+Anchor: inserted before `def context_manifest(session_id):` (unique).
+- drop_turns(event_id, sid) = L1: thin wrapper over set_turn_status_range
+  (status='dropped') — reuses its whole-turn + skill-outward-snap grouping, so a
+  drop is byte-identical to the B1 hide. Recoverable. Returns (rowcount, aff_ids).
+- collect_dropped(sid) = L2 enumeration: dropped turns in seq order as
+  (event_id, seq, role, preview). The collapsed-container UI is blocked on
+  per-container IDs (§8-B2); this is the core list only.
+- delete_turns(event_id, sid) = L3 (§0.1 carve-out): HARD DELETE+VACUUM,
+  unrecoverable. Resolves the SAME [lo,hi) whole-turn group as
+  set_turn_status_range, gates EVERY member through _delete_eligible, aborts
+  atomically if any is ineligible (never half a turn). DELETEs chat_turns rows;
+  KEEPS events spine rows (seq stays monotonic — §0). Returns (deleted, reason).
+  VACUUM GOTCHA: default isolation_level opens a deferred txn → VACUUM cannot run
+  inside one. So delete commits+closes, THEN VACUUMs on a FRESH connect() handle.
+  SSD honesty: VACUUM shrinks the DB, NOT secure-erase (§0.1).
+- _delete_eligible(c, event_id, sid): checks 3 surviving-pointer classes —
+  (1) summaries.supersedes_json membership, (2) fs_commits.chat_seq==seq,
+  (3) snapshots.chat_until_seq>=seq (defensive; B1 unbuilt → empty today).
+  KEY FINDING (probe 266, do NOT "fix"): supersedes_json lists SUMMARY event_ids,
+  never chat_turn event_ids (rollup_summaries passes the L1-summary ids). So the
+  supersedes_json branch can never match a chat_turn candidate — it is INTENTIONAL
+  dead code for delete_turns (correct, just unreachable), meaningful only if L3 is
+  ever extended to delete summaries. The load-bearing guards for a TURN are
+  fs_commits + snapshots. On qt_session both are empty (0 commits, no snapshots) →
+  every turn genuinely eligible; that is the real session state, not a gate bug.
+
+### 268 — DropTurnsTool / CollectDroppedTool (tool_registry.py)
+Anchor: inserted before the `# ── patch190: skill execution …` banner (the box
+char is U+2500; encoded \u2500 in the patch).
+- DropTurnsTool: args seqs:list[int] (agent reads seqs from context_manifest);
+  maps seq->event_id via the events join (chat_turns has no seq); dedupes
+  overlapping seqs to distinct groups via the affected-id set so a group is never
+  dropped twice; sets context['_evict_refresh']. NOT in WRITE_TOOLS (context
+  curation, not fs/code). execution_mode=sequential, requires_confirmation=True
+  (confirmation_message handles args as dict OR model).
+- CollectDroppedTool: args_schema=None (arg-less, like end_skill); formats
+  collect_dropped output. to_schema()'s `if cls.args_schema` guard handles None.
+- NO delete_turns tool — L3 UI-only (§2.6).
+- VERIFIED: registry.get_tool resolves both; collect_dropped executes live
+  (12 dropped on qt_session); manifest dup candidates resolve (seq 23->21 etc.).
+
+## 2026-06-07 — patches 270 / 271 / 270b (A4: skill-body whole-turn dedup)
+
+A4 built. use_skill re-injected the full SKILL.md body every call with NO
+supersession (unlike file reads' [REREAD]) -> identical bodies stacked (~98k
+confirmed). Mirrors patch173 read-dedup at the SAME post-persist seam.
+
+### 270 — stale_skill_body_spans (session_store.py)
+Anchor: before `def set_turn_status_range`. Pure read. Groups skill_spans() by
+name + sha1(body), keeps the NEWEST span per distinct hash, returns the
+skill_start event_ids of older identical spans. Body = the tool_result turn in
+[from_seq,to_seq] whose content carries '--- skill body ---'. Match by name+hash
+so a CHANGED SKILL.md is NOT deduped (new content). Active (to_seq=None) span is
+newest -> never returned. -> [] on error.
+
+### 271 — _dedup_skill_bodies_in_store (agent_controller.py)
+Anchor: call wired after `_dedup_reread_in_store()  # patch173` (line 243 seam);
+method inserted before `_dedup_reread_in_store`'s def. For each stale start_eid,
+set_turn_status_range(status='dropped') so the WHOLE span snaps out (218b
+outward-snap) — never a bare result (the 239 orphan -> Workshop freeze). Greys in
+view via `_greyTurn` per affected event_id (aff list from set_turn_status_range),
+reloads active context, re-sums counter. Lossless + recoverable, §0.
+
+### 270b — role-filter fix (session_store.py)
+The body query filtered `t.role='tool'`; the schema role is `tool_result` (line
+125; sites 536/570). The query matched zero turns -> dedup was INERT. One-char
+fix 'tool'->'tool_result'. LESSON: confirm the schema enum before a role filter;
+a silent-no-op LIKE query hides itself (no error, just does nothing).
+
+### Anchors / gotchas
+- skill_spans() returns {event_id(=skill_start), name, from_seq, to_seq|None,
+  active}. event_id is the drop handle for set_turn_status_range.
+- set_turn_status_range returns (rowcount, affected_event_ids); _greyTurn takes
+  the event_id directly (same as the patch219 replay grey path).
+- Role enum is 'tool_result', not 'tool' (270b).
+
+## 2026-06-07 — patches 270c / 272 (A4 fix: dedup was INERT until 270c)
+
+The 270/271/270b block above claimed A4 worked. It did NOT — the probe
+(patches/probe_a4_dedup.py) caught two bugs static reconcile missed.
+
+### 270c — import hashlib (the real fix)
+stale_skill_body_spans used hashlib.sha1 at line ~696 but only imported
+`json as _j270` in scope. hashlib was never imported -> NameError -> the bare
+`except: return []` swallowed it -> returned [] every call -> dedup INERT despite
+270b. One-line fix: `import hashlib` in the function. AFTER 270c the probe shows
+[3] returns 10 event_ids matching [2]'s computed drops; re-run returns [] (durable
++ idempotent). LESSON (read_first §6): a bare except that swallows the real error
+hid this for two commits; the PROBE (not ast.parse, not reconcile) found it.
+
+### 272 — batch the drops (large-N polish, NOT the freeze fix)
+New store fn drop_skill_spans(event_ids, sid): loops set_turn_status_range in ONE
+connection (was N connects). Controller greys via ONE batched runJavaScript (was N
+calls). Removes the per-span burst on a large first dedup. Harmless when stale=[].
+
+### NOT FIXED — turn-finish freeze (logged §9, NEXT SESSION)
+App stalls+recovers at the END of every tool-running turn. PROVEN not A4: dedup
+returned [] (zero work) and it still froze. Isolated to _on_finish after the
+REREAD/dedup steps; last call is self.refresh_active_files() — suspect a sync store
+scan on the GUI thread (§8). Pre-existing; A4 just surfaced it. Probe + move
+off-thread next session.
+
+### Probe (keep in tree)
+python patches/probe_a4_dedup.py [session] — read-only; prints every skill span,
+its body hash, and stale_skill_body_spans's return. [3] must match [2]. git rm
+once the freeze is chased.
+
+## 2026-06-07 — patches 280 / 281 (turn-finish freeze: partial fix + root diagnosed)
+
+The UI froze ~2.85s at the end of every tool-running turn (logged §9, blamed on
+refresh_active_files). PROBED step-by-step (§4a) — the §9 guess was a third of it.
+Real breakdown per _on_finish, measured: _persist_chat 50 · _dedup_reread 2200
+(loaded_files 606 + dedup_loop 270 + load_active_context 40 + refresh_token_counter
+1280) · _dedup_skill 75 · refresh_active_files 640. THREE independent GUI-thread
+costs, all scaling with history.
+
+ROOT (the §6 violation): refresh_token_counter's 1280ms was NOT tokenizing — it was
+refresh_token_inspector() riding inside it (the 260/261 full-manifest + double
+system-prompt re-tokenize), firing 7x/turn. And loaded_files_in_context (a full-history
+JSON re-parse walk) ran 3x/turn (dedup + active-files + inspector each called it).
+
+### 280 — Token Inspector visibility gate (token_inspector.py)
+refresh() early-returns if not self.isVisible() (wrong tab/collapsed), sets
+_pending_refresh; showEvent runs the deferred refresh on becoming visible. A hidden
+read-only projection has no reason to compute. RESULT: refresh_inspector 1250ms->0ms
+when the panel is closed (the common case); refresh_token_counter 1275->33ms.
+
+### 281 — loaded_files_in_context per-turn memo (session_store.py)
+Renamed body to _loaded_files_in_context_compute; front door memoizes on the
+seq_counter value (O(1) read). Pure read over append-only history -> result valid
+until a new turn advances seq, so the memo self-invalidates with NO staleness window.
+Returns deepcopy (active_files_rows mutates rows with the CAR overlay — must not
+poison the cache). Zero caller changes; all 4 sites get it free. RESULT:
+refresh_active_files 640->43ms (memo hit); the 2nd/3rd walk per turn -> 0.
+
+### STILL OWED (next session — the real completion, NO compromise):
+Per-turn freeze now ~1s, all in the FIRST loaded_files_in_context call (646ms, which
+computes+populates the memo) + dedup_loop 270ms, still SYNC on the GUI thread.
+Two fixes, both deferred to a focused session:
+1. **Persist `path` on the tool_result row AT WRITE TIME** (schema 30->31) so
+   loaded_files_in_context becomes an indexed SELECT, not a full-history JSON re-parse.
+   Turns the walk from O(history) to O(rows-indexed). This is the root cause of the
+   freeze GROWING over a session.
+2. **Thread the _on_finish tail** (§7: mirror _L2RollupThread/_IdleCompactionThread,
+   marshal the final UI touch via queued signal; validate test_agent_review.py
+   BEFORE+AFTER — thread-affinity). Guarantees the UI never blocks regardless of size.
+Do #1 first, re-measure, then #2 for the residual + future-proofing.
+
+### Anchors / gotchas
+- refresh_token_counter's cost was the inspector refresh inside it, NOT tokenization
+  (compute_context_tokens = 30ms; the inspector rebuild = 1250ms). Split before blaming.
+- loaded_files_in_context memo MUST deepcopy — active_files_rows overlays rec["car"].
+- seq_counter (id=0,value) is the O(1) memo key; advances on every append -> auto-invalidate.
+
+## 2026-06-07 — patches 282 / 283 / 285 (+ 284 reverted, 286 inconclusive) — FREEZE STILL OPEN
+
+Session goal: kill the periodic UI freeze. Outcome: real perf debt fixed (282/283/285),
+but the freeze the user actually feels — UI locks DURING a skill's tool-call burst,
+unlocks when tools stop — is NOT fixed. Root not yet found. Strong lead below.
+
+### 282 — persist tool_result path (schema 30->31) (session_store.py) — VERIFIED
+loaded_files_in_context re-parsed all assistant tool_calls_json every call
+(O(history), 646ms, grew per session). New chat_turns.path column, filled at write
+time + backfilled in _migrate, BOTH via one shared _derive_path_for_result(conn,
+tool_call_id, sid). compute fn -> indexed SELECT (AND t.path IS NOT NULL). Main SELECT
+646ms -> 3ms. Backfill 218/461 tool_results carry a path (rest non-file, correct).
+write-time derive = 5ms even at 568-turn history (NOT a relocated freeze).
+
+### 283 — batch active_finding_for_path fan-out (session_store.py) — VERIFIED
+After 282 compute was STILL 618ms. Probe: main SELECT 3ms, active_finding_for_path
+x30 = 622ms — each did its OWN connect()+full kb_notes scan. _active_findings_for_paths(
+c, paths, sid): ONE kb_notes read on the open connection + per-path indexed staleness.
+618ms -> 41ms. Single fn untouched (other callers). Equivalence: 0 active notes on
+qt_session -> all-False both ways; spot-checked vs single fn.
+
+### 285 — bound chat replay (agent_controller.py) — REAL WIN, NOT THE FREEZE
+_replay_chat_into_view rebuilt ALL history into #chat (113 turns -> ~21k live DOM
+nodes). _N285=25: slice _render_msgs to the last 25 raw turns before _chat_history_to_js,
+KEEP every compaction entry (slicing across one corrupts the pyramid), prepend one
+appendSystem marker. JS router UNCHANGED (receives a shorter calls list). nodes 21190
+-> 2249. BUT the stutter REMAINS at ~2.2k nodes -> DOM SIZE WAS NOT THE TRIGGER.
+Keep 285 (good bound) but it is a perf fix, not the freeze fix.
+
+### 284 — logbuffer list (logs.py) — REVERTED, WRONG TURN
+Theory: LogManager.append did `str += text` (O(n)) drained by poll_logs 5x/sec.
+Real but NOT the freeze. The list change broke a buffer reader -> blank log panels.
+Fully reverted (both files), no lasting damage. DEAD — do not revisit.
+
+### 286 — coalesce auto-scroll MutationObserver (chat_render.js) — INCONCLUSIVE
+The #chat MutationObserver (childList+subtree+characterData) fired _scrollToBottom on
+EVERY mutation. Coalesced to one rAF-debounced scroll/frame. Sound improvement but the
+stutter REMAINS -> the observer was not the (sole) cause. Harmless; keep or revert.
+
+### THE FREEZE — what we PROVED, and the live lead
+- It is NOT: Python GUI-thread timers (poll_logs / status._check_all probed, SILENT
+  during a freeze); DOM size (21k->2.2k, still stutters); the scroll handler; the
+  MutationObserver; the log buffer; loaded_files / refresh_active_files (282/283 fixed
+  that cost, freeze persists). The §9/§280 attribution to refresh_active_files was WRONG.
+- It IS, per the user (stated repeatedly): the UI locks DURING the tool-call burst of a
+  running skill (use_skill -> list_directory -> read_file x2 -> ... -> end_skill),
+  releasing when tools stop. Scroll-lock is the SYMPTOM, not the trigger.
+- LIVE LEAD (next session, START HERE): handle_agent_event (GUI thread) calls
+  _refresh_token_counter on usage/turn_end/many events; _refresh_token_counter (line
+  ~1698) runs compute_context_tokens AND refresh_token_inspector() (line ~1713). A tool
+  burst fires these events rapidly -> repeated full token recompute + inspector rebuild
+  ON THE GUI THREAD, per event. SAME shape as the 280 bug (inspector riding inside the
+  counter) but on the PER-EVENT path. PROBE _refresh_token_counter duration when called
+  from handle_agent_event during a burst BEFORE patching. Do not theorize — probe (§4a).
+
+### Probes / cleanup
+- probe_js_freeze.py, probe_freeze.py: REVERT/remove if still applied.
+- leak-probe (236): keep — it proved the DOM bound; the node count is the bound check.
+- LESSON (the cost of this session): I called fixes "done" before user confirmation
+  (284, 285) and chased layers on theory. §4a/§5: probe the ACTUAL symptom event, do
+  not declare a fix the user has not felt. Confirm-then-claim.
+
+## 2026-06-07 — patches 290–298 (TOOL-BURST FREEZE: ROOT-CAUSED + fixed; watchdog channel)
+
+The freeze logged §9 across 280/281/282/283/285 — none of which fixed it — is
+ROOT-CAUSED and largely fixed. The prior "live lead" (token-counter recompute)
+was WRONG, as were the panel/DOM/MutationObserver theories. A GUI-thread STALL
+WATCHDOG (bg sampler dumping the LIVE main-thread stack) named the real frames in
+one run. LESSON (§4a, hard): we burned ~6 sessions theorizing; the instrument that
+measures the symptom directly (live main-thread stack at the moment of block) found
+it immediately. Build the instrument FIRST.
+
+### Root causes (watchdog-named, not theorized)
+1. **export.update_token_count disk-read storm.** `_reapply_checks` (panel_base)
+   drove `proxy.setData(CheckStateRole)` per checked leaf -> `on_item_changed` ->
+   `selectionChanged.emit` per node -> `export.update_token_count` disk-read +
+   tokenize of ALL selected files, PER NODE. A tree reload mid-skill = N x full
+   read. 160ms+ stalls.
+2. **token_inspector ~700ms per call.** `context_inspector_data()` rebuilds the
+   manifest + re-tokenizes the whole system prompt. Rode `tool_execution_end`
+   (direct) AND inside `_refresh_token_counter` (usage/turn_end). A 5-tool burst =
+   7-10 x 700ms = 5-7s GUI lock. The 280 isVisible() gate did NOT help because the
+   freeze is reproduced with Workshop OPEN (gate passes).
+3. **skill_panel ~130ms per call.** `skill_spans()` = 2 SQL/historical span, fired
+   on `tool_execution_end` + skill_start + skill_end.
+4. **_has_fts5 CREATE+DROP VIRTUAL TABLE on EVERY connect()** — app-wide tax, hit
+   hard in `_on_finish`'s per-path connect loop.
+5. **_on_finish synchronous tail ~900ms** — `_dedup_reread_in_store` +
+   `_dedup_skill_bodies_in_store` (skill_spans scan) + skill_panel(106) +
+   token_inspector(627), all GUI-thread, back-to-back at run end.
+6. **estimate_tokens on the GUI thread (NEW, watchdog-caught at checkout, 163ms).**
+   `compute_context_tokens` falls to per-message exact tokenization when no
+   server-exact shortcut; `tokenizer.count_text` over full history = 163ms on the
+   counter path (usage/turn_end). NOT FIXED — next session.
+
+### Fixes landed (290–298)
+- **290** (agent_controller): drop `refresh_token_inspector` from `tool_execution_end`; run once in `_on_finish`.
+- **291** (agent_controller): cut `refresh_token_inspector` out of `_refresh_token_counter` (it rode every usage/turn_end). Chat counter stays live (~28ms); inspector only via _on_finish + showEvent.
+- **292** (agent_controller): drop `refresh_skill_panel` from `tool_execution_end`; run once in `_on_finish`.
+- **293** (agent_controller): drop `refresh_skill_panel` from skill_start/skill_end (kept the JS render calls). Deferred to _on_finish.
+- **294** (panel_base): guard `_reapply_checks`'s repaint loop with `file_model._is_updating=True` so `on_item_changed` early-returns (no per-node selectionChanged -> no per-node export read); the existing post-loop emit (367-369) fires the single recompute.
+- **295** (session_store): `_has_fts5` caches its result module-level (`_FTS5_CACHE`); probe ONCE, not per connect().
+- **296** (export): `update_token_count` caches per-file tokens by (path, mtime_ns, cap); re-reads only changed files.
+- **297** (agent_controller + debug): GUI-thread stall WATCHDOG as a permanent debug channel. Bg daemon thread; GUI 20ms heartbeat; gap>150ms => dump live main-thread stack trimmed to dev_center frames via `debug.log("watchdog",...)`. Off by default. THE keeper instrument — promoted probe->channel (§2.5).
+- **298** (agent_controller): watchdog also mirrors to stderr (konsole) + one-shot `[WD-GATE]` enabled-state print. (Debug aid; can fold into 297 or strip later.)
+
+### State at checkout
+- Burst is CLEAN (only active_files ~16-50ms during tool runs).
+- RESIDUAL FREEZE: the `_on_finish` tail (~900ms, run-end) + the estimate_tokens
+  counter path (163ms). Both are GUI-thread compute -> NEXT SESSION (structural).
+- Watchdog VERIFIED firing: `[watchdog] BLOCKED 163ms @ tokenizer.py:198 count_text
+  <- count_message <- compaction.py:50 estimate_tokens`.
+- Debug session-file sink writes to `.dev_center/logs/debug/` only if
+  `set_project_root` got a real root; dir was absent this session (file sink silent;
+  System Log + stderr sinks work). Minor, noted.
+
+### §12 LESSON (cost us a clobber this session)
+Reverting the 4 spent probes rolled `agent_controller.py` BACK PAST 290/291/292/293
+(stacked-.bak: a probe's .bak predated the fixes). Re-applied 290-293 fresh against
+disk, then COMMITTED IMMEDIATELY (68179df). RULE: commit working fixes BEFORE any
+probe revert against the same file. Cleanup (spent probes + dead `freeze` channel)
+committed 315b1fd.
+
+### Anchors / gotchas
+- The freeze reproduces ONLY with Workshop OPEN -> visibility gates (280 pattern)
+  are necessary but NOT sufficient; the work must come OFF the GUI thread.
+- `_on_finish` dedups INTERLEAVE store work with GUI work (runJavaScript,
+  chat_history=, _refresh_token_counter) -> NOT threadable whole; must split
+  store-scan (thread) from GUI-repaint (main-thread callback). See next-session plan.
+- watchdog stack is captured live (bg sampler), trimmed to last 3 dev_center frames.
+
+## 2026-06-07 — patches 299–306 (A.5 structural: freezes off the GUI thread + explorer flicker)
+
+The §9 residual freezes (Phase A.5) ROOT-FIXED by moving every GUI-thread store/
+tokenize/scan compute onto workers, via ONE reusable primitive. Watchdog clean
+after; only bare main.py:289 (Qt event-loop churn, no app frame) remains.
+
+### 299 — token counter off the GUI thread (agent_controller.py)
+_refresh_token_counter ran compute_context_tokens sync on every usage/turn_end
+(163ms watchdog: tokenizer count_text <- estimate_tokens). New _TokenCountThread:
+compute on a worker, render on the queued _apply_token_total slot. Server-exact
+path stays inline (cheap int). Latest-wins via _tok_seq (stale worker result
+dropped). NOTE: the estimate path now returns None (async) — see 304/305 startup
+guard. test_agent_review.py PASSED.
+
+### 300 — _StoreScanThread primitive + thread the _on_finish tail (agent_controller.py)
+THE generic off-GUI seam: scan_fn[worker] -> .scanned signal -> apply_fn[main].
+No business logic inside — the marshalling boundary every future module reuses
+(§6 one-algorithm; Phase D2 will reuse it). _on_finish tail (192ms skill_spans +
+270ms reread, watchdog-named) split into an ORDERED chain: reread-scan ->
+reread-apply -> skill-scan -> skill-apply -> final panel refreshes. GUI mutation
+(grey/counter/refresh) only on the main-thread callbacks; the two store scans run
+off-thread. Ordering preserved (refreshes read post-dedup state) -> no race, no
+half-state refresh. Old _dedup_*_in_store methods left in place (dead, revert-safe).
+test_agent_review.py PASSED.
+
+### 301 — Token Inspector off-thread + warm tokenizer (agent_controller.py + token_inspector.py)
+Workshop-open freeze (158ms context_manifest <- context_inspector_data <- refresh)
++ 263ms tokenizer.py:115 _ensure_resolved lazy load. FIX: refresh_token_inspector
+computes context_inspector_data via _StoreScanThread, renders on _apply_inspector_data
+-> panel.render_data(data); render_data stashes self._prefetched, refresh() reads
+_prefetched instead of recomputing (line ~278 self._c.context_inspector_data()).
+Latest-wins via _insp_seq. _warm_tokenizer fires once at controller init on a worker
+(forces _ensure_resolved off the GUI thread). GOTCHA: panel refresh sig is
+refresh(self, _resort_only=False), not refresh(self) — anchor fixed via sed.
+
+### 302 — scan_files off the GUI thread (scanner.py + file_tree.py + panel_base.py)
+194ms freeze (scanner.is_excluded <- scan_files <- file_tree.load). 3 moves:
+(1) scan_files(root=None) — explicit root, drop Path('.')+os.walk cwd-dependency
+    -> pure + thread-safe (no process-global os.chdir).
+(2) FileTreeModel.load split: load() fires _StoreScanThread scan; _build_tree(files)
+    is the QStandardItem node loop (MAIN thread — Qt items can't build off-thread).
+(3) panel_base._load_tree drops the os.chdir dance; the proxy sort moved to
+    _on_model_loaded (the inline sort returned before the async build finished).
+Proxy/tri-state untouched -> the 109–115 reload race cannot recur. test PASSED.
+
+### 303 — _refresh_watcher_paths walk off-thread (panel_base.py)
+199ms freeze (rglob <- _do_fs_refresh). project_path.rglob('*') walk to collect
+watch dirs ran sync on every fs change. _walk on _StoreScanThread; only
+_watcher.add/removePaths (Qt) stays main-thread in _apply_watcher_paths.
+Latest-wins via _wp_seq.
+
+### 304 — WRONG (reverted): blanket .dev_center watcher skip
+Skipped ALL of .dev_center from the explorer watcher to kill the store-WAL reload
+loop. WRONG — .dev_center is a real working dir (skills/KB/presets); the user lost
+legit refresh. Reverted. LESSON: suppress the CHURNING FILES, not the directory.
+
+### 305 — narrow store-DB watcher skip (panel_base.py + agent_controller.py)
+Replaces 304. _on_fs_change ignores ONLY session_store.db* (the WAL files that
+churn on every store write -> the reload loop). All other .dev_center content +
+all project files still refresh. Also (re)applies the 299 startup-None guard
+(_tot = _tot if _tot is not None else 0 in _replay_chat_into_view).
+
+### 306 — explorer flicker fix (file_tree.py)
+302 made the build async, but load() still wiped (removeRows) immediately, then the
+scan repopulated ~ms later -> the view painted an EMPTY tree between = flicker. FIX:
+move the wipe OUT of load() INTO _build_tree, right before the repopulate loop, so
+wipe+fill run in ONE event-loop turn (main thread) -> no empty-state paint.
+
+### State at checkout
+Freezes GONE (all named watchdog blocks resolved; only bare main.py:289 remains =
+Qt event-loop churn, not app code). Explorer refreshes correctly + no flicker.
+_StoreScanThread is the reusable seam for Phase D2. RESIDUAL/NEXT: the
+_dedup_*_in_store dead methods (300 left them) — sweep next checkout. _StoreScanThread
+lives in agent_controller; file_tree.py + panel_base.py import it from there (works,
+but the better long-term home is ui_qt/shared/ — relocate in Phase D2). The
+SEL-TRACE/patch114 debug lines in _do_fs_refresh are now noise — strip when D1
+FileTreeModel proper-refactor lands.
+
+### Anchors / gotchas
+- _StoreScanThread: scan_fn must be PURE (no Qt). Caller owns latest-wins (pass a seq).
+- token_inspector.refresh(self, _resort_only=False) reads self._prefetched (301).
+- scan_files now takes root=; callers must pass it (no more os.chdir).
+- file_tree._build_tree does the removeRows wipe (306), NOT load().
+
+## 2026-06-07 — patch 307 (A.5 follow-on: Inspector row-fill batched)
+After 301 threaded the inspector COMPUTE, a residual 160ms remained (watchdog:
+_row <- refresh <- render_data) — the per-row QTreeWidgetItem build repainting on
+every addChild (N rows). 307 wraps the fill (clear()..the expand-restore try/except)
+in self._tree.setUpdatesEnabled(False/True) -> ONE repaint, not N. Pure render
+batching; no data change. GOTCHA: the re-enable goes AFTER the existing
+expand-restore try/except block (setExpanded sits inside that try) — inserting it
+mid-block orphans the try. Freezes now fully clear (only bare main.py:289 left =
+Qt event-loop churn, no app frame).
+
+
+## 2026-06-07 — patches 308-312 (Phase D: God-Class decomposition)
+
+Five extraction patches off the now-stable post-freeze pillar. D3 + D2(a/b/c) +
+D1a. All move-verbatim or additive; each ast.parse-gated, smoke-tested on import,
+the thread-affinity ones (test_agent_review.py) green before+after. Committed in
+two batches (308-310: 9ab5404; 311: f3221c1; 312: 6da39c2).
+DELTAS: agent_controller 2407->2179 (-228); session_store 2483->2345 (-138).
+
+### 308 (D3) — git layer -> core/git_tools.py
+Byte-identical move of git_available/_git/is_git_repo/ensure_repo/
+shadow_branch_name/ensure_shadow_branch/_git_commit_file/commit_edit (+ the
+shutil/subprocess imports above them). session_store keeps re-export SHIMS so
+_migrate (internal) + backup.py (_store.ensure_repo) + file_tools.py (commit_edit)
+work unedited. git_tools imports _project_root/connect BACK from session_store —
+one-way dep, no cycle (those defs are above the shim line, load order safe).
+ANCHOR: START="import shutil as _shutil\nimport subprocess", END="# --- patch29:chat_store ---".
+SMOKE: PYTHONPATH=src import both; commit_edit + ensure_repo resolve.
+
+### 309 (D2a) — _StoreScanThread -> ui_qt/shared/threads.py
+Relocated the patch300 primitive out of agent_controller into a new shared module
+(own QThread/Signal import). Rewired 3 importers (file_tree top-level, panel_base
+late-import, controller self). KILLS the latent circular import (components had
+imported the thread FROM the controller). ANCHOR: class span class _StoreScanThread
+.. class _CompactionBridge; import-add after the QThread78/Signal78 alias.
+SMOKE: components import without reaching agent_controller (inspect.getsource assert).
+
+### 310 (D2b) — chat_history_to_js -> ui_qt/chat_replay_manager.py (PURE)
+The replay builder was pure but for self.chat_history (audited: only 2 refs, both
+`for m in self.chat_history`). Extracted as chat_history_to_js(chat_history); the
+controller method is a thin wrapper; _messages_to_js unchanged (still swaps
+self.chat_history then calls the wrapper). Dedent loop strips one 4-space level;
+ast.parse is the catch. ANCHOR: def line + first "return calls". PAYOFF: replay
+rendering now UNIT-TESTABLE without a QApplication (user/assistant/thinking/orphan
+paths asserted on fake messages; empty+None safe).
+
+### 311 (D2c) — _CompactionBridge -> ui_qt/bridge.py
+The QWebChannel bridge (6 @Slots, pure delegation to self._c.<method>) runs to EOF
+in the controller -> clean tail-cut. Moved verbatim with its own QObject/Slot
+import; _register_web_channel stays controller-side (owns page+channel), constructs
+the imported class. Thread-affinity-sensitive (QObject + Slots crossing JS) ->
+test_agent_review PASSED before+after. SMOKE: QObject base + 6 slots + delegation
+intact (fake controller). D2 COMPLETE.
+
+### 312 (D1a) — pure tri-state/selection math -> core/file_tree_state.py
+ADDITIVE (model NOT yet rewired — that is D1b). Pure functions over a checked
+relative-path set + the scan_files list: dir_state (CHECKED iff all immediate
+children checked; PARTIAL iff any checked/partial; else UNCHECKED — child dirs
+resolved recursively to one fixpoint), checked_leaf_count (recursive leaf count =
+the (N) label), immediate_children, files_under, toggle_dir, selected_files.
+Byte-faithful to FileTreeModel._update_parents_upward + _count_checked_files +
+_set_children_state. Unit test asserts every rule on a 5-file sample tree.
+
+### NOTE for D1b (next session, RISKY — own runway)
+D1a is the algorithm; D1b rewires FileTreeModel to hold the checked set as source
+of truth + project tri-state/labels via file_tree_state, removing the
+QTimer.singleShot(10/0) settle hack (file_tree.py rename path + panel_base
+_deferred_restore) that is the root of the 109-115 reload race. NOT verbatim —
+behavioral. Run test_agent_review before+after + a LIVE app smoke (check/uncheck a
+folder, restart-restore selection, mid-skill fs refresh). Probe after ONE failed
+fix (4a).
+
+## 2026-06-07 — patches 313–319 (D1b: FileTreeModel checked-set source of truth)
+
+D1b functionally COMPLETE. FileTreeModel now holds a checked-path set as source
+of truth; fs-refresh selection restore survives via modelLoaded + an unguarded
+proxy re-drive; the 109-115 singleShot settle is gone. The paint/storm saga cost
+five patches — the lesson is logged.
+
+### 313 — additive checked set (file_tree.py)
+self.checked mirrors checked file paths, synced in on_item_changed /
+_set_children_state / set_selected_by_paths. Nothing reads it yet. Smoke: set ==
+get_selected_files (577); fts.checked_leaf_count + selected_files match live walks.
+
+### 314 — set authoritative + modelLoaded restore (file_tree.py + panel_base.py)
+get_selected_files returns sorted(self.checked). _do_fs_refresh restore moved off
+singleShot(0,_deferred_restore) (the async-build race) onto a one-shot
+modelLoaded.connect(_restore_on_loaded) → set_selected_by_paths. The build is
+async (302) so the timer fired before rows existed; the signal fires when the
+build is actually done. KEY: data restored fine but glyphs stayed BLANK —
+set_selected_by_paths writes the SOURCE under _is_updating (no on_item_changed →
+no paint). The remaining 315–319 are all about that glyph paint.
+
+### 315 — proxy re-drive GUARDED (panel_base.py) — WRONG, superseded
+Re-drove checked leaves through the proxy but guarded _is_updating=True →
+on_item_changed early-returned → glyph never painted (the patch115 bug, exactly).
+Reverted before commit.
+
+### 316 — proxy re-drive UNGUARDED (panel_base.py)
+Same drive, no guard → on_item_changed runs → glyph paints + sticks (probe v4:
+hit=stuck=92). Marks survive. BUT unguarded = per-node selectionChanged →
+export.update_token_count disk-read storm (watchdog: 200ms+ @ export.py:220 ×N).
+
+### 317 — blockSignals during drive (panel_base.py) — WRONG mechanism, superseded
+Wrapped the drive in _fm.blockSignals(True) to kill the storm. This ALSO blocks
+itemChanged → on_item_changed never runs → glyph never paints. Same blank bug as
+315 by a different route. The "working" read after 317 was glyphs left painted
+from a prior interaction.
+
+### 319 — disconnect ONLY the export consumer (panel_base.py)
+The fix. Model signals stay LIVE (itemChanged paints), but the ONE export
+consumer (export.py:30 file_model.selectionChanged → update_token_count) is
+disconnected for the drive, reconnected + fired once in finally. Defensive: only
+the explorer panel has an export consumer (guarded on window().explorer_panel
+is _fm). Paint lives, storm dies. RESIDUAL: a ~208ms _drive paint cost on
+fs-refresh (92 proxy glyph repaints, live signals) — inherent to N-glyph repaint;
+needs the deeper FileTreeModel data/view split to batch. Acceptable one-shot.
+
+### 318 — dead-code sweep — APPLIED then REVERTED (re-cut owed)
+Removed the now-dead _reapply_checks (zero live callers; modelLoaded restore
+replaced it) + the SEL-TRACE/patch114 trace blocks. Selection broke after apply;
+reverted. The trace-block removal has a try/except boundary risk (the blocks wrap
+live statements in _do_fs_refresh). RE-CUT surgically: trace LINES only, leave
+every try:/live statement intact. _reapply_checks removal is safe (confirmed zero
+live callers) — separate it from the trace sweep.
+
+### Anchors / gotchas
+- set_selected_by_paths writes the SOURCE under _is_updating → NO glyph paint;
+  the proxy must be re-driven UNGUARDED (on_item_changed paints).
+- blockSignals on the model blocks itemChanged too → blocks paint. To kill an
+  emit storm, disconnect the specific CONSUMER, never blockSignals the source.
+- modelLoaded restore (not a timer) is correct now the build is async (302).
+- test cruft (test2.txt/text2.txt/tmp_test.txt) is getting committed — gitignore.
+
+
+## 2026-06-07 — patches 322-326 + session_store diet (store decomposition)
+
+session_store.py God-Class split into spine-core + 5 sibling family modules,
+each verbatim-move behind re-export shims (git_tools D3 pattern). Then a
+comment-diet on the spine core. session_store 2483(pre-322) -> ~570.
+
+### 322 — store_cleanup.py (the §0.1 destructive carve-out)
+drop_turns/_delete_eligible/delete_turns/collect_dropped/context_manifest
+moved verbatim (contiguous 1024-1419). Family depends only on connect (the
+mutators flip status / DELETE+VACUUM directly — NO spine event, correct per
+§0.1). BIRTHED the `cleanup` debug channel (off by default); instrumented
+drop (id-range), delete (each eligibility verdict — the ok/why was computed
+and thrown away), and the formerly-silent VACUUM-fail (was bare `pass`, now
+logs traceback). Channel kept separate from `compaction` (reversible pyramid)
+on purpose — §0 vs §0.1. Shim covers _store.* + direct name-imports.
+
+### 323 — store_compaction.py
+save/load_active_context/rollup/supersede/manifest (contiguous 818-1245).
+import-back: connect next_seq append_event _now _message_from_row
+_serialize_tool_calls. coverage_diagnostics + skill_spans NOT moved
+(non-contiguous; skill_spans is skill-family). Shim covers _store.* handle +
+the _storeNN module aliases (ai_client 826, agent_controller 1012/1233) +
+tool_registry. -228/-138 deltas measured.
+
+### 324 — consolidate skill defs (no-op reorder)
+Skill family was SCATTERED (5 defs at 579/597/1330/1430/1512 with
+coverage_diagnostics wedged between). A 5-span splice in one extract = the
+269 anchor-fight risk. So: gather the 5 verbatim into one contiguous block at
+EOF first, prove name-resolution + test_agent_review green, THEN extract. The
+gather-before-cut discipline for scattered families.
+
+### 325 — store_skills.py
+The now-contiguous 324 block extracted. drop/stale/spans/record +
+tool_result_ids_in_span. Shim covers agent_controller/_ss194/tool_registry.
+
+### 326 — store_files.py
+File/eviction/findings (stage/evict/restore/save_finding/loaded_files), two
+source spans split by _current_seq_value (stays — spine). DROPPED the dead
+file_result_ids_in_context (orphaned 238d, zero live callers — confirmed by
+grep). Shim covers _store.* callers.
+
+### diet — session_store.py spine core
+859 -> ~570. REMOVED: 3 orphaned section banners (GIT FOUNDATION / patch35
+compaction / patch194a SKILL — all now describe extracted code above shims),
+narration restating the next line, dead `import json as _json194`. KEPT:
+schema column contracts (the data contract, not narration), the `# ---` shim
+markers + patch refs (merge-patch anchors, §9 load-bearing), the WHY-comments
+(FTS5 probe-once, save_turns patch57 hardenings, skill-span outward-snap,
+migrate per-column audit trail). VERIFIED code-unchanged: def-set diff = only
+timeline's signature unwrapped; drop_turns resolves; test green.
+
+### NOT done (deliberate)
+- agent_controller.py (2179) still big — the threads cut + _finish_tail +
+  inspector-orchestrator extractions are the NEXT structural work (the
+  addendum's point: it's the file where size correlates with real pain).
+- Comment patch-NUMBER strip: deferred to the open-source boundary. The WHY
+  stays; the internal patch refs go ONCE, at ship time, not during dev (the
+  merge-patch system still greps them).
+
+### State
+5 store_* modules import clean, no cycles, shims byte-identical, test green.
+session_store is DONE decomposing — what remains is the cohesive spine.
+
+
+## 2026-06-07 — patches 327-328 (agent_controller structural: threads extract + dead sweep)
+
+Two cuts off the post-store-decomp controller. 327 verbatim+shim (D2a pattern);
+328 pure dead-code sweep. test_agent_review green before+after both.
+agent_controller 2179 -> ~1975. Committed: 327 d52f11b, 328 630728d.
+
+### 327 (D2a-followon) — 3 thread classes -> ui_qt/shared/threads.py
+_IdleCompactionThread/_L2RollupThread/_TokenCountThread moved verbatim to the
+existing D2a home (which already held _StoreScanThread + _QThread78/_Signal78).
+All three are self-contained: run() imports (compact_messages / session_store /
+AgentEvent / compute_context_tokens) are FUNCTION-LOCAL, so threads.py needed NO
+new imports. session_store-style re-export shim in agent_controller covers the 3
+construction sites (1541/1629/1808) + the 2114 comment ref. ANCHOR:
+START="class _IdleCompactionThread(_QThread78):" END="# _StoreScanThread moved to
+ui_qt/shared/threads.py (patch309/D2a)". SMOKE: ac.X is threads.X for all 3.
+
+### 328 — dead _dedup_*_in_store sweep
+Removed _dedup_skill_bodies_in_store (425) + _dedup_reread_in_store (598), both
+ZERO live callers (grep -v "def _dedup" returned empty; §9 flagged dead since
+patch300, A4 landed via whole-turn machinery not these). 92 lines. Anchor on
+"    def _dedup_*(self):" -> cut to next "\n    def ". Chain between them
+(_run_finish_tail/_finish_tail_done) + neighbor (_tcids_for_turn_ids) intact.
+
+### NOT done this session (deliberate — logged to V9 §8-D/§9)
+- _finish_tail orchestrator: DEFERRED. 31-site refresh-helper callback surface
+  (refresh_*/. _push_evicted_to_view) means an orchestrator calls BACK into the
+  controller per line — motion, not decoupling. Opportunistic-only (addendum).
+- store_db.py base-module extraction: NEW §8-D frontier (external review, verified
+  bottom-import cycle real). connect/_now/append_event/next_seq -> base; kills the
+  store_* circular re-export. The D3/322 shim pattern, low-risk-high-reward.
+- Two external reviews harvested: store_db cycle (sched), infra-in-settings.py
+  extraction (verified, sched), thread deleteLater leak (verified 1663/1721, sched),
+  bare-except audit (constitution-known, §9). DROPPED: yaml swap in skills.py
+  (deliberate constrained parser, not debt); picker/settings dup (grep unproven).
