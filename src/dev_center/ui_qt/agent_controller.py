@@ -301,14 +301,21 @@ class AgentSessionController(QObject):
             from dev_center.core import debug as _dbg
             while True:
                 _t.sleep(0.05)
-                if not _dbg.is_enabled("watchdog"):
+                _en = _dbg.is_enabled("watchdog")
+                if not getattr(self, "_wd_dbg_once", False):
+                    self._wd_dbg_once = True
+                    import sys as _s2
+                    _s2.stderr.write("[WD-GATE] is_enabled=%s\n" % _en); _s2.stderr.flush()
+                if not _en:
                     continue
                 gap = (_t.monotonic() - self._wd_beat) * 1000.0
                 if gap > 150.0:
                     import sys as _s
                     fr = _s._current_frames().get(self._wd_main)
-                    _dbg.log("watchdog", "BLOCKED %.0fms @ %s"
-                             % (gap, _trim(fr) if fr else "?"))
+                    _msg = "BLOCKED %.0fms @ %s" % (gap, _trim(fr) if fr else "?")
+                    _dbg.log("watchdog", _msg)
+                    import sys as _s3
+                    _s3.stderr.write("[watchdog] " + _msg + "\n"); _s3.stderr.flush()
                     while (_t.monotonic() - self._wd_beat) * 1000.0 > 150.0:
                         _t.sleep(0.05)
         _th.Thread(target=_sampler, daemon=True).start()
