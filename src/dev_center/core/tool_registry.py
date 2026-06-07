@@ -373,6 +373,153 @@ class CollectDroppedTool(Tool):
                     + "\n".join(lines))
 
 
+class DeleteTurnsArgs(BaseModel):
+    seqs: list[int] = Field(
+        description="Spine seq positions (from context_manifest) of turns to "
+                    "HARD-DELETE from the database. Each removes its WHOLE turn "
+                    "group, UNRECOVERABLE. Pass the seq of any row in a turn.")
+    reason: str = Field(
+        description="Why these turns are being deleted (e.g. 'loaded only to "
+                    "test tool triggering, throwaway'). Stored as append-only "
+                    "provenance — required, this is a destructive act.")
+
+
+@registry.register
+class DeleteTurnsTool(Tool):
+    """patch332 (L3, §0.1 carve-out): hard-delete whole turns from the DB,
+    UNRECOVERABLE. The ONE sanctioned destructive op — guarded three ways:
+    (1) USER opt-in per session (options.allow_agent_delete) — the trigger the
+    user pulls; off by default. (2) requires_confirmation — each call still
+    prompts. (3) the store's _delete_eligible gate — never a referenced seq,
+    whole turns only. NOT a WRITE_TOOL: it is a context op, and a read-authority
+    skill (context-cleanup) must be able to call it once the user has armed it.
+    Acts ONLY on explicit seqs — never auto-triggered off staleness (§4.5)."""
+    name = "delete_turns"
+    description = ("Permanently delete chat turns from the database "
+                   "(UNRECOVERABLE, unlike drop_turns). Use ONLY for content "
+                   "the user has explicitly judged throwaway (e.g. a file "
+                   "loaded just to test a tool). Requires the user to have "
+                   "enabled agent deletion for this session; each call is also "
+                   "user-confirmed. Pass seqs + a reason (stored as provenance).")
+    args_schema = DeleteTurnsArgs
+    execution_mode = "sequential"
+    requires_confirmation = True
+
+    def confirmation_message(self, args):
+        seqs = args.get("seqs") if isinstance(args, dict) else getattr(args, "seqs", [])
+        reason = args.get("reason") if isinstance(args, dict) else getattr(args, "reason", "")
+        return (f"PERMANENTLY delete {len(seqs or [])} turn group(s) from the DB "
+                f"(UNRECOVERABLE)? Reason: {reason!r}")
+
+    def execute(self, args, context):
+        from dev_center.core import session_store as _store
+        from dev_center.core import store_cleanup as _clean
+        sid = context.get("session_id", "nosession")
+        # GATE 1: user session opt-in (the trigger the user pulls)
+        allow = (context.get("options", {}) or {}).get("allow_agent_delete", False)
+        if not allow:
+            return ToolResult(
+                content="Blocked: agent hard-delete is OFF for this session. "
+                        "The user must enable 'allow agent delete' to permit it. "
+                        "Use drop_turns (recoverable) instead.", is_error=True)
+        seqs = list(args.seqs or [])
+        reason = (args.reason or "").strip()
+        if not seqs:
+            return ToolResult(content="No seqs provided.", is_error=True)
+        if not reason:
+            return ToolResult(content="A reason is required for deletion.", is_error=True)
+        c = _store.connect()
+        try:
+            seq_to_eid = {}
+            for s in seqs:
+                row = c.execute(
+                    "SELECT t.event_id FROM chat_turns t JOIN events e "
+                    "ON e.id=t.event_id WHERE e.session_id=? AND e.seq=?",
+                    (sid, s)).fetchone()
+                if row:
+                    seq_to_eid[s] = row[0]
+        finally:
+            c.close()
+        bad = [s for s in seqs if s not in seq_to_eid]
+        if bad:
+            return ToolResult(
+                content="Unknown seq(s): " + str(bad)
+                        + ". Call context_manifest for valid seqs.", is_error=True)
+        deleted_groups, total_rows, blocked = 0, 0, []
+        for s in sorted(seq_to_eid):
+            n, why = _clean.delete_turns_with_log(seq_to_eid[s], sid, reason)
+            if why:
+                blocked.append(f"seq {s}: {why}")
+            elif n:
+                deleted_groups += 1
+                total_rows += n
+        context["_evict_refresh"] = True
+        msg = (f"Permanently deleted {deleted_groups} turn group(s) "
+               f"({total_rows} row(s)). Reason logged: {reason!r}.")
+        if blocked:
+            msg += " BLOCKED (referenced, not deleted): " + "; ".join(blocked)
+        return ToolResult(content=msg,
+                          details=f"deleted_groups={deleted_groups} rows={total_rows} "
+                                  f"blocked={len(blocked)}")
+
+
+@registry.register
+class ContextManifestTool(Tool):
+    """patch330 (A5 read side): the agent's view of context_manifest — one cheap
+    read returning every context item with the metadata to decide a cleanup
+    (seq, status, tokens, is_duplicate_of, staleness_score, preview). Pure read,
+    NOT a WRITE_TOOL. is_duplicate_of is the deterministic exact-match signal to
+    act on directly; staleness_score RANKS candidates only (never a trigger).
+    Pair with drop_turns (pass the seqs) / collect_dropped (review the dropped pile)."""
+    name = "context_manifest"
+    description = ("List every item currently in the chat context with per-item "
+                   "metadata for cleanup decisions: seq, role, status, tokens, "
+                   "in_assembler (counts toward the live context?), "
+                   "is_duplicate_of (exact duplicate's seq, deterministic — drop "
+                   "the higher-seq dup directly), staleness_score (0..1 soft RANK "
+                   "only), and a short preview. Call this first to find redundant "
+                   "or stale turns, then drop_turns(seqs=...) to reclaim tokens.")
+    args_schema = None
+    execution_mode = "sequential"
+
+    def execute(self, args, context):
+        from dev_center.core import session_store as _store
+        sid = context.get("session_id", "nosession")
+        items = _store.context_manifest(sid)
+        if not items:
+            return ToolResult(content="Context manifest empty.")
+        turns, summaries = [], []
+        for it in items:
+            if it.get("kind") == "turn":
+                turns.append({
+                    "seq": it.get("seq"), "role": it.get("role"),
+                    "status": it.get("status"), "in_context": it.get("in_context"),
+                    "in_assembler": it.get("in_assembler"), "tokens": it.get("tokens"),
+                    "is_duplicate_of": it.get("is_duplicate_of"),
+                    "staleness_score": it.get("staleness_score"),
+                    "skill_span": it.get("skill_span"),
+                    "preview": it.get("preview"),
+                })
+            elif it.get("kind") == "summary":
+                summaries.append({
+                    "seq": it.get("seq"), "level": it.get("level"),
+                    "covers": [it.get("covers_from_seq"), it.get("covers_to_seq")],
+                    "in_assembler": it.get("in_assembler"), "tokens": it.get("tokens"),
+                })
+        import json as _j
+        active = sum(t["tokens"] or 0 for t in turns if t["in_assembler"])
+        dups = [t["seq"] for t in turns if t["is_duplicate_of"] is not None]
+        payload = {
+            "active_token_total": active,
+            "duplicate_seqs": dups,
+            "turns": turns,
+            "summaries": summaries,
+        }
+        return ToolResult(
+            content=json.dumps(payload, indent=2),
+            details=f"turns={len(turns)} summaries={len(summaries)} dups={len(dups)} active_tok={active}")
+
+
 # ── patch190: skill execution as a governed, bracketed span ──────────────────
 class UseSkillArgs(BaseModel):
     name: str = Field(..., description="The skill name from the Available skills catalog to begin operating under.")

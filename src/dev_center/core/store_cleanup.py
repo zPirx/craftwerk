@@ -5,7 +5,7 @@ _delete_eligible; context_manifest is a pure read. Every op rides the
 `cleanup` debug channel (off by default) so the destructive path is the
 best-instrumented code in the system. One-way dep: imports connect back
 from session_store (git_tools shape, no cycle)."""
-from dev_center.core.store_db import connect
+from dev_center.core.store_db import connect, append_event, next_seq
 from dev_center.core import debug
 
 
@@ -147,6 +147,35 @@ def delete_turns(event_id, session_id):
         import traceback
         debug.log('cleanup', 'VACUUM failed (delete still durable): ' + traceback.format_exc())
     return n, None
+
+
+def delete_turns_with_log(event_id, session_id, reason):
+    """patch332 (L3 + provenance): delete_turns, then on success append an
+    APPEND-ONLY documents(kind='delete_log') row recording {seqs, reason,
+    deleted_count}. The chat_turns rows leave; the FACT of the deliberate
+    deletion + its WHY persists (§2.2/§6.2 — provenance, never a verdict).
+    Returns (deleted_count, reason_or_None) — same contract as delete_turns."""
+    import json as _j
+    n, why = delete_turns(event_id, session_id)
+    if n and why is None:
+        try:
+            c = connect()
+            try:
+                eid, _seq = append_event(c, "session", "context_delete", session_id)
+                c.execute(
+                    "INSERT INTO documents(event_id, kind, path, body) VALUES (?,?,?,?)",
+                    (eid, "delete_log", None,
+                     _j.dumps({"event_id": event_id, "deleted_count": n,
+                               "reason": reason})))
+                c.commit()
+            finally:
+                c.close()
+            debug.log('cleanup', 'delete_log written eid=%s reason=%r' % (event_id, reason))
+        except Exception:
+            import traceback
+            debug.log('cleanup', 'delete_log FAILED (delete still durable): '
+                      + traceback.format_exc())
+    return n, why
 
 
 def collect_dropped(session_id):
