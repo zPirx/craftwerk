@@ -259,15 +259,6 @@ class FileTreePanelBase(BaseTreePanel):
             checked_paths = set(self.file_model.get_selected_files())
         except Exception:
             checked_paths = set()
-        try:
-            import traceback as _tb
-            from dev_center.ui_qt.shared import global_logs as _gl
-            _stk = "".join(_tb.format_stack(limit=4)[:-1]).strip().replace(chr(10), " <- ")
-            _gl.trace("System Log",
-                f"[SEL-TRACE] _do_fs_refresh snapshot_n={len(checked_paths)} "
-                f"caller={_stk[-300:]}")
-        except Exception:
-            pass
 
         expanded_paths = set()
         if hasattr(self, 'tree_view'):
@@ -288,17 +279,6 @@ class FileTreePanelBase(BaseTreePanel):
             if hasattr(ctx, "_cache_built_at"): ctx._cache_built_at = 0.0
         except Exception: pass
 
-        # patch114 DEBUG: proxy row count at the SYNC point (right after the
-        # rebuild). If this is 0/stale while the deferred count below is full,
-        # the proxy-not-yet-mapped race is confirmed as the paint killer.
-        try:
-            from dev_center.ui_qt.shared import global_logs as _gl114
-            _sync_rows = self.proxy_model.rowCount(self.proxy_model.index(0, 0).parent())
-            _gl114.trace("System Log",
-                f"[SEL-TRACE] sync-after-load proxy_top_rows={_sync_rows} "
-                f"(deferring re-check to next event-loop turn)")
-        except Exception:
-            pass
 
         # patch114: defer the re-check + expand-restore by one event-loop turn
         # so the proxy has re-mapped/re-sorted to the rebuilt source rows before
@@ -377,96 +357,7 @@ class FileTreePanelBase(BaseTreePanel):
 
         self.file_model.modelLoaded.connect(_restore_on_loaded)
 
-    def _reapply_checks(self, checked_paths):
-        try:
-            import traceback as _tb
-            from dev_center.ui_qt.shared import global_logs as _gl
-            _stk = "".join(_tb.format_stack(limit=4)[:-1]).strip().replace(chr(10), " <- ")
-            _gl.trace("System Log",
-                f"[SEL-TRACE] _reapply_checks n={len(checked_paths or [])} "
-                f"caller={_stk[-300:]}")
-        except Exception:
-            pass
-        """Walk the freshly-loaded model and re-check every file whose
-        relative path is in `checked_paths`. Folder tri-states are
-        recomputed automatically via _update_parents_upward inside the
-        model. Files that no longer exist are silently skipped."""
-        from PySide6.QtCore import Qt as _Qt
-        self.file_model._is_updating = True
-        try:
-            def walk(node):
-                for i in range(node.rowCount()):
-                    child = node.child(i, 0)
-                    if child.data(_Qt.UserRole + 1) == "file":
-                        if child.data(_Qt.UserRole) in checked_paths:
-                            child.setCheckState(_Qt.CheckState.Checked)
-                    elif child.data(_Qt.UserRole + 1) == "dir":
-                        walk(child)
-            walk(self.file_model.invisibleRootItem())
-        finally:
-            self.file_model._is_updating = False
-
-        # Recompute folder tri-states and emit a single change signal,
-        # mirroring the bottom of FileTreeModel.select_all().
-        self.file_model._is_updating = True
-        try:
-            root = self.file_model.invisibleRootItem()
-            for i in range(root.rowCount()):
-                top = root.child(i, 0)
-                self.file_model._update_parents_upward(top)
-            # patch115: release the suppression flag BEFORE the proxy
-            # repaint below. proxy.setData(CheckStateRole) routes to the
-            # source setCheckState -> on_item_changed, which PAINTS the
-            # checkbox glyph and early-returns while _is_updating is True.
-            # Suppressed here = data set ('(N)' count correct) but glyph
-            # never repainted (blank checkbox). Reset now so it paints.
-            self.file_model._is_updating = False
-            # patch111: REPAINT pass. The source-side setCheckState above (under
-            # _is_updating) updates data + tri-state but does NOT repaint the
-            # proxy view (guardrail §8). Re-drive the checked leaves through the
-            # PROXY via setData(CheckStateRole) — the user-click path — so the
-            # view paints the marks and folder tri-state shows. Best-effort;
-            # never raises into the reload path.
-            try:
-                from PySide6.QtCore import QModelIndex as _QMI
-                proxy = getattr(self, "proxy_model", None)
-                if proxy is not None and checked_paths:
-                    def _repaint(parent):
-                        for r in range(proxy.rowCount(parent)):
-                            ix = proxy.index(r, 0, parent)
-                            if proxy.data(ix, _Qt.UserRole + 1) == "file":
-                                if proxy.data(ix, _Qt.UserRole) in checked_paths:
-                                    proxy.setData(ix, _Qt.CheckState.Checked,
-                                                  _Qt.CheckStateRole)
-                            _repaint(ix)
-                    # patch294: guard the repaint so on_item_changed early-returns
-                    # (no per-node selectionChanged -> no per-node export disk read);
-                    # emit ONCE after the loop.
-                    _fm = getattr(self, "file_model", None) or getattr(self, "explorer_model", None)
-                    _prev = getattr(_fm, "_is_updating", None) if _fm is not None else None
-                    if _fm is not None:
-                        _fm._is_updating = True
-                    try:
-                        _repaint(_QMI())
-                    finally:
-                        if _fm is not None:
-                            _fm._is_updating = bool(_prev)
-                    if _fm is not None:
-                        try:
-                            _fm.selectionChanged.emit(_fm.get_selected_count())
-                        except Exception:
-                            pass
-            except Exception as _e:
-                try:
-                    from dev_center.ui_qt.shared import global_logs as _gl
-                    _gl.append("System Log",
-                        f"[EXPLORER] _reapply_checks proxy repaint failed: {_e}")
-                except Exception:
-                    pass
-        finally:
-            self.file_model._is_updating = False
-        self.file_model.selectionChanged.emit(
-            self.file_model.get_selected_count())
+# patch320-applied
 
     def _toggle_excludes(self):
         from PySide6.QtCore import Qt

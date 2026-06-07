@@ -329,8 +329,7 @@ class FileTreeModel(QStandardItemModel):
                 if old_path.exists() and not new_path.exists():
                     try:
                         old_path.rename(new_path)
-                        from PySide6.QtCore import QTimer
-                        QTimer.singleShot(10, self.load)
+                        self.load()  # patch321: load() async + emits modelLoaded (302/312); no settle timer
                         return
                     except Exception as e:
                         from dev_center.ui_qt.shared import global_logs
