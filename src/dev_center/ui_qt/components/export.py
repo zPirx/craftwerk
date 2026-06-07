@@ -201,12 +201,20 @@ class ExportPanel(QWidget):
             _cap = int(self.window.app_config.settings.get("max_read_chars", 80000))
         except Exception:
             _cap = 80000
+        # patch296: cache per-file tokens by (path, mtime); re-read only changed files.
+        if not hasattr(self, "_tok_cache"):
+            self._tok_cache = {}
         tokens = 0
         for f in files:
             try:
                 p = self.window.project_path / f
-                if p.is_file():
-                    tokens += _counter.count_text(p.read_text(encoding="utf-8", errors="ignore")[:_cap])
+                st = p.stat()
+                key = (str(p), st.st_mtime_ns, _cap)
+                hit = self._tok_cache.get(key)
+                if hit is None:
+                    hit = _counter.count_text(p.read_text(encoding="utf-8", errors="ignore")[:_cap])
+                    self._tok_cache[key] = hit
+                tokens += hit
             except Exception:
                 pass
         self.lbl_tokens.setText(f"{len(files)} files (~ {tokens:,} tok)")

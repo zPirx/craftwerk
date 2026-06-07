@@ -57,13 +57,19 @@ def _now() -> str:
 # FTS5 capability probe. Some Python sqlite builds lack FTS5; the store must
 # still work (search just becomes a slower LIKE fallback in a later patch).
 # ---------------------------------------------------------------------------
+_FTS5_CACHE = None
 def _has_fts5(conn: sqlite3.Connection) -> bool:
+    # patch295: probe ONCE, cache. Was CREATE+DROP on every connect() (app-wide tax).
+    global _FTS5_CACHE
+    if _FTS5_CACHE is not None:
+        return _FTS5_CACHE
     try:
         conn.execute("CREATE VIRTUAL TABLE IF NOT EXISTS _fts5_probe USING fts5(x)")
         conn.execute("DROP TABLE IF EXISTS _fts5_probe")
-        return True
+        _FTS5_CACHE = True
     except sqlite3.OperationalError:
-        return False
+        _FTS5_CACHE = False
+    return _FTS5_CACHE
 
 
 # ---------------------------------------------------------------------------

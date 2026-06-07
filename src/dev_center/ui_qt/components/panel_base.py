@@ -355,7 +355,23 @@ class FileTreePanelBase(BaseTreePanel):
                                     proxy.setData(ix, _Qt.CheckState.Checked,
                                                   _Qt.CheckStateRole)
                             _repaint(ix)
-                    _repaint(_QMI())
+                    # patch294: guard the repaint so on_item_changed early-returns
+                    # (no per-node selectionChanged -> no per-node export disk read);
+                    # emit ONCE after the loop.
+                    _fm = getattr(self, "file_model", None) or getattr(self, "explorer_model", None)
+                    _prev = getattr(_fm, "_is_updating", None) if _fm is not None else None
+                    if _fm is not None:
+                        _fm._is_updating = True
+                    try:
+                        _repaint(_QMI())
+                    finally:
+                        if _fm is not None:
+                            _fm._is_updating = bool(_prev)
+                    if _fm is not None:
+                        try:
+                            _fm.selectionChanged.emit(_fm.get_selected_count())
+                        except Exception:
+                            pass
             except Exception as _e:
                 try:
                     from dev_center.ui_qt.shared import global_logs as _gl

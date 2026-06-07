@@ -89,6 +89,7 @@ class AgentSessionController(QObject):
             # the compaction-bar bridge attaches on EVERY load (incl. reload
             # and empty-history pages), not just when there are turns.
             _QTimer.singleShot(0, self._arm_channel)
+            _QTimer.singleShot(0, self._install_ui_watchdog)
         except Exception:
             pass
 
@@ -256,6 +257,8 @@ class AgentSessionController(QObject):
                 except Exception:
                     pass
                 self.refresh_active_files()
+                self.refresh_skill_panel()  # patch292: once/run, not /tool
+                self.refresh_token_inspector()  # patch290: once/run, not /tool
         self.agent_thread.finished_stream.connect(_on_finish)
         self.agent_thread.start()
 
@@ -274,6 +277,41 @@ class AgentSessionController(QObject):
 
     def reading_path(self):
         return self._reading_path
+
+    def _install_ui_watchdog(self):
+        # patch297: bg-sampler stall detector, gated on the 'watchdog' channel.
+        import time as _t, threading as _th, traceback as _tb
+        from PySide6.QtCore import QTimer as _QTw
+        if getattr(self, "_wd_on", False):
+            return
+        self._wd_on = True
+        self._wd_beat = _t.monotonic()
+        self._wd_main = _th.main_thread().ident
+        hb = _QTw(self); hb.setInterval(20)
+        hb.timeout.connect(lambda: setattr(self, "_wd_beat", _t.monotonic()))
+        hb.start(); self._wd_hb = hb
+        def _trim(fr):
+            # keep only dev_center frames, last 3, as "file:line func"
+            out = []
+            for f in _tb.extract_stack(fr):
+                if "dev_center" in f.filename:
+                    out.append("%s:%d %s" % (Path(f.filename).name, f.lineno, f.name))
+            return " <- ".join(reversed(out[-3:])) or "(no app frame)"
+        def _sampler():
+            from dev_center.core import debug as _dbg
+            while True:
+                _t.sleep(0.05)
+                if not _dbg.is_enabled("watchdog"):
+                    continue
+                gap = (_t.monotonic() - self._wd_beat) * 1000.0
+                if gap > 150.0:
+                    import sys as _s
+                    fr = _s._current_frames().get(self._wd_main)
+                    _dbg.log("watchdog", "BLOCKED %.0fms @ %s"
+                             % (gap, _trim(fr) if fr else "?"))
+                    while (_t.monotonic() - self._wd_beat) * 1000.0 > 150.0:
+                        _t.sleep(0.05)
+        _th.Thread(target=_sampler, daemon=True).start()
 
     def _set_reading(self, path):
         self._reading_path = path or None
@@ -1710,7 +1748,7 @@ class AgentSessionController(QObject):
                 msgs, self._context_opts(), self._project_root(), server_exact=se)
             self.window.chat_panel.set_total_tokens(int(tot))
             self._push_idle_compaction_status(int(tot))
-            self.refresh_token_inspector()
+            # patch291: inspector NOT refreshed here (700ms/event); _on_finish does it
             return int(tot)
         except Exception as _e:
             from dev_center.ui_qt.shared import global_logs
@@ -1819,12 +1857,12 @@ class AgentSessionController(QObject):
             wa = d.get("write_authority", "read")
             js(f"if(window.startSkill) startSkill({json.dumps(name)}, {json.dumps(wa)});")
             global_logs.append("System Log", f"[SKILL START] {name} (write_authority={wa})")
-            self.refresh_skill_panel()
+            # patch293: panel refresh deferred to _on_finish (130ms SQL/event)
 
         elif t == "skill_end":
             js("if(window.endSkill) endSkill();")
             global_logs.append("System Log", "[SKILL END]")
-            self.refresh_skill_panel()
+            # patch293: panel refresh deferred to _on_finish (130ms SQL/event)
 
         elif t == "tool_start":
             tid = d.get("id", "")
@@ -1856,8 +1894,7 @@ class AgentSessionController(QObject):
         elif t == "tool_execution_end":
             if self._reading_path is not None:
                 self._set_reading(None)
-            self.refresh_skill_panel()
-            self.refresh_token_inspector()
+            # patch292: skill_panel moved to _on_finish (130ms SQL/tool)
             tid   = d.get("tool_call_id", "")
             is_err = bool(d.get("is_error", False))
             # Prefer the detail-rich version for UI; fall back to content
