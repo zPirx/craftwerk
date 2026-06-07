@@ -315,6 +315,7 @@ class TokenInspectorPanel(QWidget):
                 _expanded = set(_pe)
             except Exception:
                 pass
+        self._tree.setUpdatesEnabled(False)  # patch307: one repaint, not N
         self._tree.clear()
         if not data:
             self._total.setText("0 tok")
@@ -477,5 +478,9 @@ class TokenInspectorPanel(QWidget):
             for _i in range(self._tree.topLevelItemCount()):
                 _it = self._tree.topLevelItem(_i)
                 _it.setExpanded(_it.text(0) in _expanded)
+        except Exception:
+            pass
+        try:
+            self._tree.setUpdatesEnabled(True)  # patch307: flush the single repaint
         except Exception:
             pass

@@ -328,7 +328,7 @@ not under `_is_updating` suppression).
   items; observed 662.7k full vs ~31.8k in-context). Reconcile invariant intact
   throughout — all display-layer, manifest token math untouched.
 
-- **A.5 RESIDUAL FREEZES — FIXED (299-306, this session):** the 290-298 residual
+- **A.5 RESIDUAL FREEZES — FIXED (299-307, this session):** the 290-298 residual
   (`_on_finish` tail + estimate_tokens on the GUI counter) plus every other named
   GUI-thread block, moved off-thread via ONE reusable primitive `_StoreScanThread`
   (scan_fn[worker] -> .scanned -> apply_fn[main]; §6 one-algorithm; Phase-D2 reuses
@@ -339,7 +339,8 @@ not under `_is_updating` suppression).
   off-thread (scan_files(root=); load() splits to load+_build_tree; no os.chdir).
   303 watcher-path rglob off-thread. 305 narrow session_store.db* watcher skip (304
   blanket .dev_center skip REVERTED — wrong). 306 explorer flicker fixed (wipe moved
-  load()->_build_tree, one turn). FREEZES GONE — only bare main.py:289 (Qt event-loop
+  load()->_build_tree, one turn). 307 Inspector row-fill batched into one
+  repaint (setUpdatesEnabled) — the last residual after 301 threaded the compute. FREEZES GONE — only bare main.py:289 (Qt event-loop
   churn) remains. test_agent_review.py PASSED before+after.
 - **TOOL-BURST FREEZE — ROOT-CAUSED + fixed (290-298):** the §9 freeze (chased
   wrong across 280-285) was named by a GUI-thread STALL WATCHDOG (bg sampler,
@@ -776,7 +777,7 @@ debug channels toggle (all-off → near-silent startup); active-skill line injec
 
 ## 9. HOUSEKEEPING & LOOSE ENDS (track until cleared)
 
-- **A.5 RESIDUAL FREEZES — RESOLVED (299-306).** All named GUI-thread blocks off-thread
+- **A.5 RESIDUAL FREEZES — RESOLVED (299-307).** All named GUI-thread blocks off-thread
   via `_StoreScanThread`. Explorer flicker fixed (306). NEW dead code to sweep:
   `_dedup_reread_in_store`/`_dedup_skill_bodies_in_store` (300 routes _on_finish through
   the threaded tail; the old methods are now unused). SEL-TRACE/patch114 lines in
