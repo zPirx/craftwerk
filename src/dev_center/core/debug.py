@@ -199,3 +199,4 @@ register_channel("selection", "Explorer selection / tri-state tracing (SEL-TRACE
 register_channel("fs_commit", "git commit-on-edit (shadow branch)")
 register_channel("bridge", "QWebChannel attach/drain")
 register_channel("watchdog", "GUI-thread stall detector (>150ms blocks)")
+register_channel("cleanup", "Destructive cleanup: drop/delete/VACUUM + eligibility verdicts (§0.1)")
