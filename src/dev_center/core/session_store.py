@@ -128,7 +128,8 @@ CREATE TABLE IF NOT EXISTS chat_turns(
     tool_calls_json TEXT,
     details         TEXT,            -- UI-only; stripped from LLM context
     status          TEXT DEFAULT 'active',  -- active|hidden|dropped
-    pinned          INTEGER DEFAULT 0       -- force raw into context
+    pinned          INTEGER DEFAULT 0,      -- force raw into context
+    path            TEXT                    -- patch282: file path for a file-read tool_result (NULL otherwise)
 );
 
 -- The summary pyramid. level 0 = raw region, 1 = session compaction,
@@ -242,8 +243,8 @@ def connect() -> sqlite3.Connection:
     if _has_fts5(conn):
         conn.executescript(_FTS_SCHEMA)
     _migrate(conn)
-    if get_user_version(conn) < 30:
-        _set_user_version(conn, 30)
+    if get_user_version(conn) < 31:
+        _set_user_version(conn, 31)
     conn.commit()
     return conn
 
@@ -280,6 +281,26 @@ def _migrate(conn: sqlite3.Connection) -> None:
         "PRAGMA table_info(kb_notes)").fetchall()}
     if "skill" not in kcols:
         conn.execute("ALTER TABLE kb_notes ADD COLUMN skill TEXT")
+    # patch282: persist file-read path on the tool_result row (schema 30->31) so
+    # loaded_files_in_context is an indexed SELECT, not an O(history) JSON walk.
+    # Backfill existing rows via the shared derive helper (same algorithm as the
+    # write site) so old and new rows are byte-identical. Idempotent.
+    if "path" not in cols:
+        conn.execute("ALTER TABLE chat_turns ADD COLUMN path TEXT")
+        import json as _j282
+        trows = conn.execute(
+            "SELECT t.event_id, t.tool_calls_json, e.session_id "
+            "FROM chat_turns t JOIN events e ON e.id = t.event_id "
+            "WHERE t.role='tool_result'").fetchall()
+        for (eid, payload, sid) in trows:
+            try:
+                tcid = (_j282.loads(payload or "{}") or {}).get("tool_call_id")
+            except Exception:
+                tcid = None
+            pth = _derive_path_for_result(conn, tcid, sid)
+            if pth:
+                conn.execute("UPDATE chat_turns SET path=? WHERE event_id=?",
+                             (pth, eid))
 
 
 def next_seq(conn: sqlite3.Connection) -> int:
@@ -584,6 +605,34 @@ def _message_from_row(turn_id, role, content, thinking, tcj, details):
     return UserMessage(content=content or "", id=turn_id)
 
 
+
+def _derive_path_for_result(conn, tool_call_id, session_id):
+    """patch282: resolve a tool_result's tool_call_id -> the file path of the
+    read_file/search_file_content assistant call that produced it. ONE place;
+    used by write-time persist, _migrate backfill, and the compute read. Returns
+    str|None. Never raises."""
+    import json as _j
+    if not tool_call_id:
+        return None
+    try:
+        rows = conn.execute(
+            "SELECT t.tool_calls_json FROM chat_turns t "
+            "JOIN events e ON e.id = t.event_id "
+            "WHERE e.session_id=? AND t.role='assistant' "
+            "AND t.tool_calls_json IS NOT NULL", (session_id,)).fetchall()
+        for (tcj,) in rows:
+            for tc in _j.loads(tcj or "[]"):
+                if tc.get("id") != tool_call_id:
+                    continue
+                if tc.get("name") not in ("read_file", "search_file_content"):
+                    return None
+                a = tc.get("args", {}) or {}
+                return a.get("path") or a.get("directory")
+    except Exception:
+        return None
+    return None
+
+
 def save_turns(messages, session_id):
     """Append any turns whose msg.id is not already stored. Append-only and
     idempotent: re-saving the same conversation inserts nothing new.
@@ -630,11 +679,18 @@ def save_turns(messages, session_id):
                     (mid, _now(), seq, "chat",
                      "compaction" if row_role == "compaction" else "chat_turn",
                      session_id))
+                _path = None
+                if row_role == "tool_result":
+                    try:
+                        _tcid = (_json.loads(tcj or "{}") or {}).get("tool_call_id")
+                    except Exception:
+                        _tcid = None
+                    _path = _derive_path_for_result(c, _tcid, session_id)
                 c.execute(
                     "INSERT INTO chat_turns(event_id, role, content, thinking, "
-                    "tool_calls_json, details, status, pinned) "
-                    "VALUES (?,?,?,?,?,?, 'active', 0)",
-                    (mid, row_role, content, thinking, tcj, details))
+                    "tool_calls_json, details, status, pinned, path) "
+                    "VALUES (?,?,?,?,?,?, 'active', 0, ?)",
+                    (mid, row_role, content, thinking, tcj, details, _path))
                 existing.add(mid)
                 inserted += 1
             except Exception as _e:
@@ -1904,6 +1960,46 @@ def save_finding(path, title, body, session_id, source_from_seq=None,
         c.close()
 
 
+
+def _active_findings_for_paths(c, paths, session_id):
+    """patch283: batch the per-path active_finding_for_path fan-out (was N
+    connect()+full-kb_notes-scan, 622ms/30 paths) into ONE kb_notes read on the
+    CALLER's open connection + per-path indexed staleness check. Same staleness
+    rule as active_finding_for_path (a finding stale once an fs_commit touches
+    the path at chat_seq > source_to_seq). Returns {path: bool has_finding}.
+    Never raises -> all-False on error."""
+    out = {p: False for p in paths}
+    if not paths:
+        return out
+    try:
+        rows = c.execute(
+            "SELECT n.event_id, n.source_to_seq, n.relates_to_paths "
+            "FROM kb_notes n WHERE n.status='active' "
+            "ORDER BY n.rowid DESC").fetchall()
+        # first active note per path (rowid DESC = newest first), matching the
+        # single-fn's relates_to_paths[0]==path + first-wins.
+        note_for = {}
+        for (_eid, _sto, _rel) in rows:
+            try:
+                _paths = _json101.loads(_rel or "[]")
+            except Exception:
+                _paths = []
+            if _paths and _paths[0] in paths and _paths[0] not in note_for:
+                note_for[_paths[0]] = _sto
+        for p, _sto in note_for.items():
+            if _sto is None:
+                out[p] = True
+                continue
+            changed = c.execute(
+                "SELECT 1 FROM fs_commits "
+                "WHERE file_path=? AND chat_seq IS NOT NULL AND chat_seq > ? "
+                "LIMIT 1", (p, _sto)).fetchone()
+            out[p] = changed is None
+    except Exception:
+        pass
+    return out
+
+
 def active_finding_for_path(path, session_id=None):
     """READ-time staleness check — the safe core of inject-on-read. Return the
     active finding for `path` ONLY if it is NOT stale: no fs commit touched the
@@ -2073,48 +2169,23 @@ def _loaded_files_in_context_compute(session_id):
     import json as _j
     c = connect()
     try:
-        # 1. map tool_call_id -> path from assistant read/search calls.
-        id_to_path = {}
-        arows = c.execute(
-            "SELECT t.tool_calls_json FROM chat_turns t "
-            "JOIN events e ON e.id = t.event_id "
-            "WHERE e.session_id=? AND t.role='assistant' "
-            "AND t.tool_calls_json IS NOT NULL", (session_id,)).fetchall()
-        for (tcj,) in arows:
-            try:
-                for tc in _j.loads(tcj or "[]"):
-                    if tc.get("name") not in (
-                            "read_file", "search_file_content"):
-                        continue
-                    a = tc.get("args", {}) or {}
-                    pth = a.get("path") or a.get("directory")
-                    tid = tc.get("id")
-                    if pth and tid:
-                        id_to_path[tid] = pth
-            except Exception:
-                continue
-        if not id_to_path:
-            return []
-        # 2. walk tool_result rows; aggregate per path with in_context state.
-        #    patch107a: classify each result. tokens count ONLY from active
-        #    (in_context=1) results — folded (0) and evicted (2) contribute 0 to
-        #    the live total but their size is retained for display.
+        # patch282: path is persisted on the tool_result row (indexed SELECT),
+        # no longer derived from an O(history) assistant-history JSON walk. The
+        # path column is filled at write time + backfilled in _migrate via the
+        # shared _derive_path_for_result, so output is byte-identical.
         agg = {}
         rrows = c.execute(
             "SELECT t.tool_calls_json, t.content, "
-            "       COALESCE(t.in_context,1) "
+            "       COALESCE(t.in_context,1), t.path "
             "FROM chat_turns t JOIN events e ON e.id = t.event_id "
             "WHERE e.session_id=? AND t.role='tool_result' "
-            "AND t.status='active'", (session_id,)).fetchall()
-        for (payload, content, in_ctx) in rrows:
+            "AND t.status='active' AND t.path IS NOT NULL", (session_id,)).fetchall()
+        for (payload, content, in_ctx, pth) in rrows:
             _is_err = False
             try:
-                _pl = _j.loads(payload or "{}")
-                tcid = _pl.get("tool_call_id")
-                _is_err = bool(_pl.get("is_error", False))
+                _is_err = bool((_j.loads(payload or "{}") or {}).get("is_error", False))
             except Exception:
-                tcid = None
-            pth = id_to_path.get(tcid)
+                pass
             if not pth:
                 continue
             if _is_err:
@@ -2139,6 +2210,8 @@ def _loaded_files_in_context_compute(session_id):
             elif in_ctx == 2:
                 rec["_has_evicted"] = True
         # 3. resolve per-path status (most-permissive-wins) + finding flag.
+        # patch283: findings batched on the open connection (was N connect()+scan).
+        _findings = _active_findings_for_paths(c, set(agg.keys()), session_id)
         out = []
         for pth, rec in agg.items():
             if rec["_has_active"]:
@@ -2149,11 +2222,7 @@ def _loaded_files_in_context_compute(session_id):
                 rec["status"] = "evicted"
             # back-compat: keep 'evicted' bool some callers may read.
             rec["evicted"] = (rec["status"] == "evicted")
-            try:
-                rec["has_finding"] = active_finding_for_path(
-                    pth, session_id) is not None
-            except Exception:
-                rec["has_finding"] = False
+            rec["has_finding"] = _findings.get(pth, False)
             for _k in ("_has_active", "_has_folded", "_has_evicted"):
                 rec.pop(_k, None)
             out.append(rec)

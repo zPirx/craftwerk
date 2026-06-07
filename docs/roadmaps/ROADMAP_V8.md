@@ -328,6 +328,7 @@ not under `_is_updating` suppression).
   items; observed 662.7k full vs ~31.8k in-context). Reconcile invariant intact
   throughout — all display-layer, manifest token math untouched.
 
+- **282/283/285 (COMPLETE — store + replay perf; NOT the freeze):** loaded_files_in_context O(history)->indexed (new chat_turns.path column, schema 30->31, filled at write + backfilled, both via one _derive_path_for_result) 646ms->3ms; active_finding_for_path fan-out batched (_active_findings_for_paths, one kb_notes read on the open conn) 618ms->41ms; bounded chat replay (_N285=25 raw turns, keep all compaction entries, JS router unchanged) 21k->2.2k DOM nodes. 284 (logbuffer list) REVERTED (broke a buffer reader; not the freeze). Freeze REMAINS open — see §9.
 - **A4 skill-body dedup (270/271/270b, COMPLETE):** `use_skill` re-injected the
   full SKILL.md body every call with NO supersession (unlike file reads) — identical
   bodies stacked (the confirmed ~98k bloat). FIX mirrors patch173 read-dedup at the
@@ -711,7 +712,7 @@ debug channels toggle (all-off → near-silent startup); active-skill line injec
 
 ## 9. HOUSEKEEPING & LOOSE ENDS (track until cleared)
 
-- **A4 DONE (270/271/270b).** Skill-body whole-turn dedup at the p173 seam; NEXT A-item: A5 (`context-cleanup` skill over manifest + drop_turns/collect_dropped, two modes cheap/deep). A5 is now the §8 frontier.
+- **A4 DONE (270/271/270b).** Skill-body whole-turn dedup at the p173 seam. A5 (`context-cleanup` skill) is the next A-item, BUT the §8 frontier is now the TOOL-BURST FREEZE (§9) — it blocks usable dogfooding and must be fixed first.
 - **A3 DONE (264/268).** Primitives + agent tools built, disk-verified (destructive round-trip on a /tmp copy). NEXT A-item: A4 (skill-body lifecycle redo, whole-turn machinery — 239 bare-result eviction reverted 248) then A5 (`context-cleanup` skill over manifest + drop_turns/collect_dropped). NOTE: `_delete_eligible` supersedes_json check is intentional dead-code for turns (guards summaries, unreachable by delete_turns) — leave it; documented in README_patches 264.
 - **Skills↔Skill-log UX DISCREPANCY (NEW — design + build).** The Inspector "Skills"
   section reads "onboard-preflight (18 turns)" which LOOKS like one active 18-turn
@@ -755,7 +756,8 @@ debug channels toggle (all-off → near-silent startup); active-skill line injec
   chat_render.js scroll-to-seq bridge (same cross-panel-link mechanism as the
   Skills↔Skill-log fix above; build once, reuse).
 
-- **`refresh_active_files()` GUI-thread freeze — PARTIALLY FIXED (280/281); FINISH next session (README 280/281): freeze 2.85s->~1s via the inspector visibility gate (280) + the loaded_files per-turn memo (281). OWED, no compromise: (1) persist `path` on the tool_result row at write time (schema 30->31) so loaded_files is an indexed SELECT not an O(history) JSON re-parse (why the freeze grew over a session); (2) thread the _on_finish tail (§7, validate test_agent_review.py before+after). Do #1, re-measure, then #2.**
+- **TOOL-BURST FREEZE — STILL OPEN (282/283/285 did NOT fix it; the §9/§280 `refresh_active_files` attribution was WRONG).** Symptom (user, repeated): the UI locks DURING a running skill's tool-call burst (use_skill -> list_directory -> read_file... -> end_skill) and releases when tools stop; scroll-lock is the symptom, not the trigger. RULED OUT this session: Python GUI-thread timers (poll_logs/status._check_all probed SILENT), DOM size (bounded 21k->2.2k via 285, still stutters), the scroll handler, the #chat MutationObserver (286 coalesced it, no fix), the log buffer (284 reverted), loaded_files/refresh_active_files cost (282/283 fixed it, freeze persists). LIVE LEAD — START HERE NEXT SESSION: handle_agent_event (GUI thread) calls _refresh_token_counter on usage/turn_end and many events; _refresh_token_counter (line ~1698) runs compute_context_tokens AND refresh_token_inspector() (line ~1713) — a tool burst fires these rapidly -> repeated full token recompute + inspector rebuild ON THE GUI THREAD per event. SAME shape as the 280 bug (inspector riding inside the counter) but on the PER-EVENT path. PROBE _refresh_token_counter duration when called from handle_agent_event during a burst BEFORE patching (§4a); then gate the inspector to visibility (mirror 280) and/or debounce/move the recompute off the GUI thread. The OLD note (kept below for history, now superseded):
+- _superseded_:**  — PARTIALLY FIXED (280/281); FINISH next session (README 280/281): freeze 2.85s->~1s via the inspector visibility gate (280) + the loaded_files per-turn memo (281). OWED, no compromise: (1) persist `path` on the tool_result row at write time (schema 30->31) so loaded_files is an indexed SELECT not an O(history) JSON re-parse (why the freeze grew over a session); (2) thread the _on_finish tail (§7, validate test_agent_review.py before+after). Do #1, re-measure, then #2.**
   The app stalls (then recovers) at the END of any turn that ran tools. Isolated to
   `_on_finish` AFTER the REREAD/skill-dedup steps (both proven NOT the cause: dedup
   returned [] = zero work and it still froze). Last call in `_on_finish` is

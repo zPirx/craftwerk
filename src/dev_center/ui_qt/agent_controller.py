@@ -1215,12 +1215,43 @@ class AgentSessionController(QObject):
                 self.chat_session_id, include_hidden=True)
         except Exception:
             _render_msgs, _hidden_ids = (self.chat_history or []), set()
+        # patch285: BOUND the replay render. Unbounded replay rebuilt ALL history
+        # into #chat (113 turns -> ~21k live DOM nodes) -> the renderer churned on
+        # every reflow -> the periodic UI freeze (invisible to Python timer probes;
+        # the cost is in the WebEngine process). Render only the last N raw turns;
+        # KEEP every compaction/summary entry (cheap, and slicing across one
+        # corrupts the pyramid). Older raw turns stay in the store, fully intact —
+        # viewable via fold-expand or restart. One appendSystem marker notes the cut.
+        # The JS render path is UNCHANGED — it just receives a shorter list.
+        _N285 = 25
+        _full = _render_msgs or []
+        _raw_idx = [i for i, _m in enumerate(_full)
+                    if getattr(_m, "role", "") in ("user", "assistant", "tool_result")]
+        _omitted = 0
+        if len(_raw_idx) > _N285:
+            _keep_from = _raw_idx[-_N285]
+            # count omitted USER turns for the marker (one per conversation turn)
+            _omitted = sum(1 for i in _raw_idx[:-_N285]
+                           if getattr(_full[i], "role", "") == "user")
+            # keep everything from the cut point on, PLUS any compaction entries
+            # before it (they carry the folded history's summary).
+            _bounded = [_m for i, _m in enumerate(_full)
+                        if i >= _keep_from or getattr(_m, "role", "") == "compaction"]
+        else:
+            _bounded = _full
         _saved_ch = self.chat_history
         try:
-            self.chat_history = _render_msgs
+            self.chat_history = _bounded
             calls = self._chat_history_to_js()
         finally:
             self.chat_history = _saved_ch
+        if _omitted > 0:
+            import json as _j285
+            _marker = _j285.dumps(
+                "<span style='color:#8b949e'>\u2014 %d earlier turn(s) not "
+                "rendered (in store; restart or expand to view) \u2014</span>"
+                % _omitted)
+            calls = [f"appendSystem({_marker});"] + calls
         for _hid in _hidden_ids:
             import json as _json219
             calls.append(f"if(window._greyTurn) _greyTurn({_json219.dumps(_hid)});")

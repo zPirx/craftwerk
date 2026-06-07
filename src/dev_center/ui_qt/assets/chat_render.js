@@ -59,8 +59,22 @@
   }
   var _chatForObserver = document.getElementById('chat');
   if (_chatForObserver) {
+    // patch286: COALESCE auto-scroll. The observer fired _scrollToBottom on
+    // EVERY mutation (childList+subtree+characterData) -> during a skill's tool
+    // burst, hundreds of mutations/sec each forced a layout/scrollIntoView ->
+    // the UI froze while tools ran (the stutter). Now one rAF-debounced scroll
+    // per frame regardless of mutation count. Same follow behavior.
+    var _scrollPending = false;
     var _observer = new MutationObserver(function () {
-      if (window._autoFollowEnabled && window._followBottom) _scrollToBottom();
+      if (!window._autoFollowEnabled || !window._followBottom) return;
+      if (_scrollPending) return;
+      _scrollPending = true;
+      requestAnimationFrame(function () {
+        _scrollPending = false;
+        if (window._autoFollowEnabled && window._followBottom) {
+          _scrollAnchor.scrollIntoView(false);
+        }
+      });
     });
     _observer.observe(_chatForObserver, { childList: true, subtree: true, characterData: true });
   }

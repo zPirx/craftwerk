@@ -147,10 +147,16 @@ class DevCenterWindow(QMainWindow):
 
 
     def poll_logs(self, lq):
+        import time as _pt
+        _s = _pt.time(); _n = 0
         while not lq.empty():
             msg = lq.get_nowait()
             from dev_center.ui_qt.shared import global_logs
             global_logs.append("System Log", msg.strip())
+            _n += 1
+        _d = (_pt.time() - _s) * 1000
+        if _d > 60:
+            print(f"[FREEZE-PROBE] poll_logs: {_d:.0f}ms / {_n} msgs", flush=True)
 
     def apply_global_styles(self):
         # Delegates to main_window_styles.apply_global_styles

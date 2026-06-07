@@ -118,7 +118,16 @@ class StatusLedRow(QWidget):
                 child.installEventFilter(self)
 
         self._timer = QTimer(self)
-        self._timer.timeout.connect(self._check_all)
+        def _probed_check_all():
+            import time as _pt
+            _s = _pt.time()
+            try:
+                self._check_all()
+            finally:
+                _d = (_pt.time() - _s) * 1000
+                if _d > 60:
+                    print(f"[FREEZE-PROBE] status._check_all: {_d:.0f}ms", flush=True)
+        self._timer.timeout.connect(_probed_check_all)
         self._timer.start(5000)
         QTimer.singleShot(500, self._check_all)
 
