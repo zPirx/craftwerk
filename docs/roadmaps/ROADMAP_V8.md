@@ -304,6 +304,17 @@ not under `_is_updating` suppression).
 ## 4. DONE LEDGER (built & verified — do NOT rebuild; grep patchNN for mechanics)
 
 
+- **PHASE D — D1b COMPLETE (313-319, patch313-319/D1b):** FileTreeModel holds a
+  checked-PATH SET as source of truth; get_selected_files returns sorted(checked).
+  fs-refresh selection restore moved off the singleShot(0) settle (the 109-115
+  async-build race) onto a one-shot modelLoaded.connect → set_selected_by_paths.
+  Glyph paint cost 5 patches: set_selected_by_paths writes the SOURCE under
+  _is_updating (no paint) → the proxy must be re-driven UNGUARDED (315 guarded =
+  blank; 317 blockSignals = blank — both block on_item_changed). 319 keeps model
+  signals LIVE (paint) but disconnects ONLY the export consumer for the drive
+  (kills the per-node export.update_token_count storm), reconnect+fire once.
+  RESIDUAL: ~208ms _drive paint on fs-refresh (N glyph repaints) — needs the deep
+  data/view split to batch. test_agent_review green throughout.
 - **PHASE D — God-Class decomposition (308-312, COMPLETE except D1b/D4):** patch308-312/Phase-D.
   Off the stable post-freeze pillar. **D3** git layer -> `core/git_tools.py`
   (re-export shims in session_store; git failure now isolable from DB-txn).
@@ -726,6 +737,18 @@ else consumes. Do NOT build the agent cleanup skill before the primitives are so
 ### Phase D — Structural refactoring (debt removal — the reason for the cleanup)
 
 
+> **Phase-D STATUS (patch313-319/D1b):** D3/D2(a/b/c)/D1a/D1b ALL DONE. D1b
+> (313-319) made the checked-set authoritative + killed the 109-115 settle. **D4
+> (theming) DEFERRED as cosmetic debt** — survey found 332 setStyleSheet sites,
+> shallow duplication (top repeat 7×, long tail of 2× one-offs); a constants/.qss
+> extraction is low-value + high-churn with no functional gain, and Phase D's
+> structural goal (decouple God-Classes, isolate git, testable replay, kill the
+> FileTreeModel race) is COMPLETE without it. Frontier moves to **A5**
+> (context-cleanup skill) on the clean pillar; consolidate V8→V9 at this phase
+> boundary (compress Phase D to a done-line per §0 detail-gradient). OWED before
+> a future D4: re-cut the 318 dead-code sweep surgically; the file_tree:333
+> singleShot(10) rename settle is the last old mechanism.
+>
 > **Phase-D STATUS (patch308-312/Phase-D):** D3 DONE (git_tools). D2 DONE
 > (a threads / b chat_replay_manager pure / c bridge). D1a DONE (file_tree_state
 > pure math). **FRONTIER = D1b** (rewire FileTreeModel to a checked-path set as
@@ -803,6 +826,16 @@ debug channels toggle (all-off → near-silent startup); active-skill line injec
 ## 9. HOUSEKEEPING & LOOSE ENDS (track until cleared)
 
 
+- **D1b loose ends (patch313-319/D1b).** (1) patch318 dead-code sweep
+  (_reapply_checks removal + SEL-TRACE/patch114 trace-line strip) APPLIED then
+  REVERTED — selection broke; the trace blocks wrap live statements in
+  _do_fs_refresh. RE-CUT surgically: trace LINES only, leave try:/live intact;
+  _reapply_checks removal is safe alone (zero live callers, confirmed). (2) ~208ms
+  _drive glyph-repaint on fs-refresh — inherent to N proxy repaints with live
+  signals; batch via the deep FileTreeModel data/view split (the full D1b form).
+  (3) file_tree:333 singleShot(10, self.load) rename settle — last old mechanism,
+  own small patch. (4) test cruft (test2.txt/text2.txt/tmp_test.txt) getting
+  committed — gitignore + git rm.
 - **Phase-D loose ends (patch308-312/Phase-D).** (1) `ReviewBridge` is DEFINED
   TWICE — `main_window.py:35` AND `agent_controller.py:38`. Dedup (likely keep one,
   import it). (2) `pytest-qt` was MISSING — the §7 test_agent_review guard was

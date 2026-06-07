@@ -97,3 +97,6 @@ patches/
 *.pre*.bak
 *.deleted
 exports/
+
+# --- Testing
+test2.txt
