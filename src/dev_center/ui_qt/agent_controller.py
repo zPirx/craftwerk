@@ -2060,6 +2060,7 @@ class AgentSessionController(QObject):
 
 # --- patch50: QWebChannel bridge object (the class patch41b forgot to add) ---
 from PySide6.QtCore import QObject as _QObject41b, Slot as _Slot41b
+from dev_center.ui_qt.bridge import _CompactionBridge  # patch311/D2c
 
 
 from PySide6.QtCore import QThread as _QThread78, Signal as _Signal78
@@ -2176,62 +2177,3 @@ class _TokenCountThread(_QThread78):
 
 
 # _StoreScanThread moved to ui_qt/shared/threads.py (patch309/D2a)
-
-
-class _CompactionBridge(_QObject41b):
-    """JS-callable bridge. Slots are invoked from the page's JS over the
-    QWebChannel. Delegates straight back to the controller so all real
-    logic stays in AgentSessionController (one place, testable)."""
-
-    def __init__(self, controller):
-        super().__init__()
-        self._c = controller
-
-    @_Slot41b(int, int, str)
-    def expand_folded_range(self, from_seq, to_seq, bar_id):
-        try:
-            self._c.expand_folded_range(from_seq, to_seq, bar_id)
-        except Exception as _e:
-            from dev_center.ui_qt.shared import global_logs
-            global_logs.append("System Log",
-                f"[CHAT] expand_folded_range bridge failed: {_e}")
-
-    @_Slot41b(bool)
-    def set_compaction_suspended(self, on):
-        try:
-            self._c.set_compaction_suspended(on)
-        except Exception:
-            pass
-
-    @_Slot41b(bool)
-    def set_skip_next_compaction(self, on):
-        try:
-            self._c.set_skip_next_compaction(on)
-        except Exception:
-            pass
-
-    @_Slot41b()
-    def compact_now(self):
-        try:
-            self._c.compact_now()
-        except Exception:
-            pass
-
-    @_Slot41b(str, str, int, int, str)
-    def export_compaction(self, bar_id, dest, from_seq, to_seq, summary):
-        try:
-            self._c.export_compaction(bar_id, dest, from_seq, to_seq, summary)
-        except Exception as _e:
-            from dev_center.ui_qt.shared import global_logs
-            global_logs.append("System Log",
-                f"[CHAT] export_compaction bridge failed: {_e}")
-
-    @_Slot41b(str)
-    def rollup_selected(self, ranges_json):
-        try:
-            self._c.rollup_selected(ranges_json)
-        except Exception as _e:
-            from dev_center.ui_qt.shared import global_logs
-            global_logs.append("System Log",
-                f"[CHAT] rollup_selected bridge failed: {_e}")
-
