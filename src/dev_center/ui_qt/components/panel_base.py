@@ -333,20 +333,38 @@ class FileTreePanelBase(BaseTreePanel):
                             _pm.setData(ix, _Qt316.CheckState.Checked,
                                         _Qt316.CheckStateRole)
                         _drive(ix)
-                # patch317/D1b: block model signals during the drive so
-                # selectionChanged -> export.update_token_count fires ONCE
-                # (after), not per-node (the watchdog 200ms export storm). Glyph
-                # paint is a per-item setCheckState/setForeground op, NOT the
-                # signal, so blocking signals does not affect the repaint.
-                _blocked = _fm.blockSignals(True)
+                # patch319/D1b: model signals stay LIVE so itemChanged ->
+                # on_item_changed paints the glyph (317's blockSignals blocked
+                # THAT too -> blank). Disconnect ONLY the export consumer of
+                # selectionChanged for the drive (the watchdog 200ms per-node
+                # export storm), reconnect + fire it once after. Defensive:
+                # only the explorer panel has an export consumer.
+                _exp = None
+                try:
+                    _exp = self.window().export_panel
+                except Exception:
+                    _exp = None
+                _disc = False
+                if _exp is not None and _fm is getattr(
+                        getattr(self.window(), "explorer_panel", None),
+                        "file_model", None):
+                    try:
+                        _fm.selectionChanged.disconnect(_exp.update_token_count)
+                        _disc = True
+                    except Exception:
+                        _disc = False
                 try:
                     _drive(_QMI316())
                 finally:
-                    _fm.blockSignals(_blocked)
-                try:
-                    _fm.selectionChanged.emit(_fm.get_selected_count())
-                except Exception:
-                    pass
+                    if _disc:
+                        try:
+                            _fm.selectionChanged.connect(_exp.update_token_count)
+                        except Exception:
+                            pass
+                        try:
+                            _exp.update_token_count()
+                        except Exception:
+                            pass
             if hasattr(self, 'tree_view'):
                 def restore_exp(idx):
                     if self.proxy_model.data(idx, Qt.UserRole) in expanded_paths:
