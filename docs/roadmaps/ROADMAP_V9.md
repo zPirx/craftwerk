@@ -633,14 +633,23 @@ manifest + A3 ops + A4 dedup signal. It authors a `SKILL.md`, it does NOT add co
 
 > D1a/D1b/D2a-c/D3 BUILT; store split 322-326 lifted session_store's 4 families
 > (cleanup/compaction/skills/files) into siblings + dieted the spine. D4 theming
-> DEFERRED. **session_store is DONE decomposing.** **agent_controller (2179) is
-> NOT** — the threads cut + _finish_tail + inspector-orchestrator extractions are
+> DEFERRED. **session_store is DONE decomposing.** **agent_controller (~1975,
+> 327/328 done) — _finish_tail + inspector orchestrators remain (opportunistic)**;
 > the remaining structural work (the file where size correlates with real pain:
-> the 290-298 freeze hunt). FRONTIER (next session): the agent_controller threads
-> cut — `_IdleCompactionThread`/`_L2RollupThread`/`_TokenCountThread` ->
-> `ui_qt/shared/threads.py` (verbatim, LOW risk, the D2a home exists). Then
-> opportunistically (per the addendum): _finish_tail orchestrator, inspector
-> orchestrator — each its own runway, test_agent_review before+after. D4 theming
+> the 290-298 freeze hunt). DONE: agent_controller threads cut (327, verbatim+
+> shim) + dead _dedup sweep (328); 2179->~1975, test green. FRONTIER (next):
+> **`store_db.py` base-module extraction** — external review verified the
+> bottom-import cycle is REAL (store_* siblings import connect/append_event FROM
+> session_store, which re-imports them at EOF; ast.parse can't catch it, §6).
+> Lift connect/_now/append_event/next_seq/migrate -> core/store_db.py; both
+> session_store AND the 5 store_* import from the base. Kills the cycle. The
+> D3/322 shim pattern, LOW-risk-HIGH-reward — better than the deferred
+> orchestrator. THEN opportunistically: thread `.finished.connect(deleteLater)`
+> (verified leak, _insp/_tok_threads 1663/1721 manual-GC, affinity-gated);
+> infra extraction core/system_ops.py (settings.py runs docker/pkexec/systemctl
+> synchronously in Qt slots 778-874 — SRP + a latent sync-subprocess freeze at
+> 859, no timeout); _finish_tail orchestrator DEFERRED (31-site callback surface
+> = motion not decoupling). D4 theming
 > DEFERRED as cosmetic debt. See §4 + §3. OWED
 > (low priority, not blocking): re-cut nothing (320 landed the surgical 318); the
 > ~208ms `_drive` glyph repaint on fs-refresh wants the deeper FileTreeModel data/view
@@ -701,9 +710,28 @@ debug channels toggle (all-off → near-silent startup); active-skill line injec
   split. (2) `ReviewBridge` was DEFINED TWICE (main_window.py + agent_controller.py) —
   dedup if not already. (3) GPU-read watchdog: `_refresh_gpu_state`→`_read_current_gpu_state`
   blocked 152ms on the GUI thread at startup — move to a worker (one-line
-  `_StoreScanThread` fix). (4) dead `_dedup_reread_in_store`/`_dedup_skill_bodies_in_store`
-  in agent_controller (300 left them) — sweep next checkout. (5) test cruft
+  `_StoreScanThread` fix). (4) dead `_dedup_*_in_store` — SWEPT patch328 (zero
+  callers confirmed). (5) test cruft
   (test2.txt/text2.txt/tmp_test.txt) getting committed — gitignore + git rm.
+
+- **External-review harvest (2026-06-07, two passes — VERIFIED items only).**
+  (a) **store_db.py cycle** — store_* bottom-import re-export cycle is real; base-
+  module extraction is the §8-D frontier (above). (b) **infra-in-UI** — settings.py
+  runs docker/pkexec/systemctl via subprocess in Qt slots (778-874), 859 docker
+  build sync + no timeout (latent freeze); extract core/system_ops.py, async via
+  signals. NEW debt (was untracked). (c) **thread deleteLater leak** — `_insp_threads`
+  /`_tok_threads` manual isRunning()-filter lists (1663/1721), NO deleteLater anywhere
+  in controller; finished QThreads linger. Fix `th.finished.connect(th.deleteLater)`,
+  affinity-gated. (d) **bare-except audit** — review flags rampant `except: pass`;
+  constitution already names it (read_first §11) — standing sweep, route through
+  debug.log, narrow specifically; NOT blanket (some are deliberate GUI-degrade guards).
+  (e) **handle_agent_event dispatcher** — proposed if/elif->dict dispatch (mirrors the
+  JS DISPATCH); premise UNVERIFIED on disk, opportunistic, event-routing core = risky.
+  REJECTED: yaml.safe_load in skills.py `_parse_frontmatter` (deliberate constrained
+  key:value parser per §2.4, degrades not throws — design choice, not debt);
+  picker/settings subprocess "duplication" (grep found infra only in settings — claim
+  unproven). DESIGN-INPUT (not debt): `_build_system` provider-chain — a Phase-F
+  prerequisite (per-role prompt segments for personalities/tutorial), not now.
 - **Restart double-open + lifecycle (own session, AFTER A5).** Clicking restart TWICE
   spawns two app instances (no single-instance guard/debounce). Startup has a 3-4s
   dead span before the window appears — show progress. Cluster = single-instance guard
@@ -855,3 +883,5 @@ What I'd do instead:
 3. **The roadmap should say this honestly.** Right now V9 says "Phase D COMPLETE — God-Classes decoupled." That overclaims. The accurate statement: "structural coupling resolved (git isolated, replay testable, race killed); raw line-count reduction was a non-goal and the controller/store remain large by design — further splitting is opportunistic, not a phase." That keeps the next session from either (a) believing the files are small when they aren't, or (b) launching a risky full-split thinking the roadmap demands it.
 
 So: not insane that they're big, but the roadmap wording is too triumphant about it. Want me to write the merge patch that softens the Phase-D done-claim and adds project_picker to §9 as untracked debt? That's a one-anchor edit to the V9 artifact — and this time I'll dry-run-confirm the anchors against the file before writing anything.
+
+<!-- merge_v9_checkout_327_328 -->
