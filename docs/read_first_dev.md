@@ -163,6 +163,6 @@ COMMUNICATION STYLE: Zero filler. Precise, concise, direct. Tokens are a budget 
 them on code, not novels.
 
 
-please multiline greps if possible
-
+multiline greps, seds, awks if possible!!
+one heredoc-style block, labeled sections!!
 NO NOVEL WRITING ON YOUR EXPLANATIONS. KEEP IT AS SHORT AS POSSIBLE AND AS DETAILED AS NECESSARY!!!! FULL DEVELOPER MODE

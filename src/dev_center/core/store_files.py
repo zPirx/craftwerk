@@ -2,7 +2,7 @@
 eviction overlay (in_context=2 + stub), the knowledge-finding store with
 its fs-SHA staleness gate, and the indexed loaded-files lookup (patch282).
 Extracted from session_store.py (patch326). One-way dep on the spine."""
-from dev_center.core.session_store import connect, next_seq, _now, append_event
+from dev_center.core.store_db import connect, next_seq, _now, append_event
 
 
 def stage_or_load_file(path, content, session_id, load=True, notify=True):

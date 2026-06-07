@@ -5,7 +5,7 @@ _delete_eligible; context_manifest is a pure read. Every op rides the
 `cleanup` debug channel (off by default) so the destructive path is the
 best-instrumented code in the system. One-way dep: imports connect back
 from session_store (git_tools shape, no cycle)."""
-from dev_center.core.session_store import connect
+from dev_center.core.store_db import connect
 from dev_center.core import debug
 
 

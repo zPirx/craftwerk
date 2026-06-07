@@ -2,7 +2,7 @@
 file/tool attribution. Extracted from session_store.py (patch325). Spans
 ride the events spine (skill_start/skill_end types, paired LIFO); this
 module is the detail-table CRUD. One-way dep on the spine, no cycle."""
-from dev_center.core.session_store import connect, next_seq, _now
+from dev_center.core.store_db import connect, next_seq, _now
 
 
 def drop_skill_spans(event_ids, session_id):
