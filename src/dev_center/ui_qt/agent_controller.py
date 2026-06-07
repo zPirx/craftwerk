@@ -422,56 +422,6 @@ class AgentSessionController(QObject):
         except Exception:
             pass
 
-    def _dedup_skill_bodies_in_store(self):
-        """patch271 (A4): keep only the NEWEST activation of each skill whose
-        SKILL.md body is identical; whole-turn-drop the older duplicate spans.
-        use_skill re-injects the full body every call with no supersession (the
-        confirmed bloat); this is the skill-body sibling of patch173's read dedup.
-        Drops via set_turn_status_range so the skill_start..skill_end span snaps
-        out as a UNIT (outward-snap, patch218b) -> no orphaned result (the 239
-        bug). Lossless (identical text) + recoverable (status='dropped'). §0."""
-        from dev_center.core import session_store as _store
-        from dev_center.ui_qt.shared import global_logs
-        try:
-            stale = _store.stale_skill_body_spans(self.chat_session_id)
-        except Exception as _e:
-            global_logs.append("System Log",
-                "[SKILL-DEDUP] scan failed: %s" % _e)
-            return
-        if not stale:
-            return
-        try:
-            _n, aff_all = _store.drop_skill_spans(stale, self.chat_session_id)
-        except Exception as _e:
-            global_logs.append("System Log",
-                "[SKILL-DEDUP] drop failed: %s" % _e)
-            return
-        any_change = _n > 0
-        if any_change:
-            global_logs.append("System Log",
-                "[SKILL-DEDUP] dropped %d stale skill-body span(s)" % len(stale))
-            try:
-                import json as _j271
-                panel = getattr(self.window, "chat_panel", None)
-                if panel is not None and aff_all:
-                    page = panel.web_view.page()
-                    # ONE batched JS call: grey only ids the renderer knows.
-                    _calls = ";".join(
-                        "if(window._greyTurn) _greyTurn(%s)" % _j271.dumps(str(_e))
-                        for _e in aff_all)
-                    page.runJavaScript(_calls)
-            except Exception:
-                pass
-            try:
-                self.chat_history = _store.load_active_context(
-                    self.chat_session_id)
-            except Exception:
-                pass
-            try:
-                self._refresh_token_counter(use_server_exact=False)
-            except Exception:
-                pass
-
     def _run_finish_tail(self):
         """patch300: orchestrate the post-run tail OFF the GUI thread. The two
         dedups each split into a pure store SCAN (worker) + a GUI APPLY (main).
@@ -594,48 +544,6 @@ class AgentSessionController(QObject):
             self.refresh_token_inspector()  # patch290: once/run, not /tool
         except Exception:
             pass
-
-    def _dedup_reread_in_store(self):
-        """patch173: keep only the NEWEST live read per path; evict older
-        in_context=1 results (stub) so re-reads don't stack bytes in the
-        store-backed prompt/counter/table. Survives reload. §0 recoverable."""
-        from dev_center.core import session_store as _store
-        from dev_center.ui_qt.shared import global_logs
-        try:
-            rows = _store.loaded_files_in_context(self.chat_session_id)
-        except Exception:
-            return
-        any_change = False
-        for rec in rows:
-            if rec.get("status") != "active" or rec.get("reads", 0) <= 1:
-                continue
-            path = rec["path"]
-            try:
-                ids = _store.tool_result_ids_for_path(
-                    path, self.chat_session_id)  # in_context=1, seq order
-                if len(ids) <= 1:
-                    continue
-                older = ids[:-1]  # keep the newest (last in seq order)
-                stub = "[superseded by a later read of " + str(path) + "]"
-                n = _store.evict_turns(older, self.chat_session_id, stub=stub)
-                if n:
-                    any_change = True
-                    self._push_evicted_to_view(older, stub)  # patch175
-                    global_logs.append("System Log",
-                        "[REREAD] superseded %d stale read(s) of %s" % (n, path))
-            except Exception as _e:
-                global_logs.append("System Log",
-                    "[REREAD] dedup failed for %s: %s" % (path, _e))
-        if any_change:
-            try:
-                self.chat_history = _store.load_active_context(
-                    self.chat_session_id)
-            except Exception:
-                pass
-            try:
-                self._refresh_token_counter(use_server_exact=False)
-            except Exception:
-                pass
 
     def _tcids_for_turn_ids(self, turn_ids):
         """Map tool_result event_ids -> tool_call_id (the DOM container id)."""
