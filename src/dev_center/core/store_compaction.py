@@ -1,0 +1,460 @@
+"""Compaction family — the reversible compaction pyramid (L1 segment /
+L2 rollup / supersession) + the assembler load_active_context. Extracted
+from session_store.py (patch323). System reduction is overlay, never
+mutation (§0): folds append summaries, rollup supersedes, the assembler
+honors in_context/status flags. One-way dep: imports the spine primitives
+back from session_store (git_tools shape, no cycle)."""
+from dev_center.core.session_store import (
+    connect, next_seq, append_event, _now,
+    _message_from_row, _serialize_tool_calls,
+)
+
+
+def save_compaction_turn(comp_msg, covers_from_seq, covers_to_seq, session_id):
+    """Persist a CompactionMessage as a chat turn (role='compaction'),
+    stamping the seq range it covers into its payload. Idempotent on the
+    message id. Returns the turn's seq. The summary is itself a spine event
+    (stream='chat', type='compaction'), so it is durable and timeline-visible.
+
+    The covering range lets load_active_context know which raw turns this
+    summary stands in for, and lets a future expand/restore find them."""
+    c = connect()
+    try:
+        mid = getattr(comp_msg, "id", None)
+        if not mid:
+            import uuid as _uuid
+            mid = str(_uuid.uuid4())
+        existing = c.execute(
+            "SELECT 1 FROM chat_turns WHERE event_id=?", (mid,)).fetchone()
+        # Build the payload the same shape _row_from_message uses for
+        # compaction, plus the covering seq range (new in patch 35).
+        payload = _json.dumps({
+            "first_kept_entry_id": getattr(comp_msg, "first_kept_entry_id", ""),
+            "read_files": getattr(comp_msg, "read_files", []),
+            "modified_files": getattr(comp_msg, "modified_files", []),
+            "covers_from_seq": covers_from_seq,
+            "covers_to_seq": covers_to_seq,
+        })
+        if existing:
+            # Update the range payload only; never duplicate the row.
+            c.execute("UPDATE chat_turns SET content=?, tool_calls_json=? "
+                      "WHERE event_id=?",
+                      (getattr(comp_msg, "summary", "") or "", payload, mid))
+            seq = c.execute("SELECT seq FROM events WHERE id=?",
+                            (mid,)).fetchone()[0]
+        else:
+            seq = next_seq(c)
+            c.execute(
+                "INSERT INTO events(id, ts, seq, stream, type, session_id) "
+                "VALUES (?,?,?,?,?,?)",
+                (mid, _now(), seq, "chat", "compaction", session_id))
+            c.execute(
+                "INSERT INTO chat_turns(event_id, role, content, thinking, "
+                "tool_calls_json, details, status, pinned, in_context) "
+                "VALUES (?, 'compaction', ?, NULL, ?, NULL, 'active', 0, 1)",
+                (mid, getattr(comp_msg, "summary", "") or "", payload))
+        c.commit()
+        return seq
+    finally:
+        c.close()
+
+
+def save_compaction_summary(comp_msg, covers_from_seq, covers_to_seq,
+                            session_id, level=1, supersedes=None):
+    """patch54a: persist a summary into the `summaries` table (the proper home),
+    parallel to save_compaction_turn but level-aware. Creates a spine event
+    (stream='chat', type='compaction' for level 1, 'checkpoint' for level>=2)
+    and a summaries row carrying the covered seq range + in_context=1.
+
+    Idempotent on the message id. Returns the summary's seq. Sorted into the
+    active context at covers_from_seq-0.5 by load_active_context, exactly like
+    the old chat_turns compaction row, so the assembled shape is unchanged."""
+    c = connect()
+    try:
+        mid = getattr(comp_msg, "id", None)
+        if not mid:
+            import uuid as _uuid
+            mid = str(_uuid.uuid4())
+        if covers_from_seq is None:
+            covers_from_seq = getattr(comp_msg, "covers_from_seq", None)
+        if covers_to_seq is None:
+            covers_to_seq = getattr(comp_msg, "covers_to_seq", None)
+        ev_type = "compaction" if level < 2 else "checkpoint"
+        existing = c.execute(
+            "SELECT 1 FROM summaries WHERE event_id=?", (mid,)).fetchone()
+        body = getattr(comp_msg, "summary", "") or ""
+        if existing:
+            _sup_json = _json.dumps(list(supersedes)) if supersedes else None
+            c.execute(
+                "UPDATE summaries SET body=?, covers_from_seq=?, "
+                "covers_to_seq=?, level=?, supersedes_json=COALESCE(?, supersedes_json) "
+                "WHERE event_id=?",
+                (body, covers_from_seq, covers_to_seq, level, _sup_json, mid))
+            seq = c.execute("SELECT seq FROM events WHERE id=?",
+                            (mid,)).fetchone()[0]
+        else:
+            seq = next_seq(c)
+            c.execute(
+                "INSERT INTO events(id, ts, seq, stream, type, session_id) "
+                "VALUES (?,?,?,?,?,?)",
+                (mid, _now(), seq, "chat", ev_type, session_id))
+            _sup_json = _json.dumps(list(supersedes)) if supersedes else None
+            c.execute(
+                "INSERT INTO summaries(event_id, stream, level, "
+                "covers_from_seq, covers_to_seq, body, supersedes_json, "
+                "in_context) VALUES (?,?,?,?,?,?,?,1)",
+                (mid, "chat", level, covers_from_seq, covers_to_seq,
+                 body, _sup_json))
+        c.commit()
+        return seq
+    finally:
+        c.close()
+
+
+def _summary_message_from_row(event_id, body, level,
+                              covers_from_seq=None, covers_to_seq=None):
+    """Rebuild a CompactionMessage carrying its covered range (patch54a-fix)."""
+    from dev_center.core.agent_types import CompactionMessage
+    return CompactionMessage(summary=body or "", id=event_id,
+                             covers_from_seq=covers_from_seq,
+                             covers_to_seq=covers_to_seq, level=level or 1)
+
+
+def load_active_context(session_id, include_hidden=False):
+    """THE assembler. Rebuild the live conversation honoring BOTH axes:
+      - skip turns with status != 'active' (user hide/drop)
+      - skip turns with in_context=0 (folded into a summary) UNLESS pinned
+      - emit compaction summaries (which carry in_context=1) in seq order
+    The result is the bounded [summary][recent raw] shape the agent loop
+    expects. Used by the controller on restart; mirrors what compact_history
+    produces in memory, so live and reloaded contexts agree."""
+    c = connect()
+    try:
+        # Source 1: raw turns from chat_turns. patch54a: summaries no longer
+        # live here, so role=='compaction' rows are legacy (pre-54a sessions)
+        # and are IGNORED by the main path — a fresh session has none. (Use the
+        # optional backfill script to migrate an old DB into `summaries`.)
+        rows = c.execute(
+            "SELECT t.event_id, t.role, t.content, t.thinking, "
+            "       t.tool_calls_json, t.details, t.status, "
+            "       COALESCE(t.in_context, 1), COALESCE(t.pinned, 0), e.seq, "
+            "       t.evict_stub "
+            "FROM chat_turns t JOIN events e ON e.id = t.event_id "
+            "WHERE e.session_id = ? AND t.status IN ('active','hidden') "
+            "ORDER BY e.seq ASC", (session_id,)).fetchall()
+        # patch219: render path passes include_hidden=True to KEEP hidden turns
+        # (greyed in-place); every other caller (context/tokens/LLM) omits the
+        # flag and we drop hidden rows here so behaviour is byte-identical.
+        _hidden_ids = set()
+        if not include_hidden:
+            rows = [r for r in rows if r[6] == 'active']
+        else:
+            _hidden_ids = {r[0] for r in rows if r[6] == 'hidden'}
+        ordered = []
+        for (tid, role, content, thinking, tcj, details,
+             status, in_ctx, pinned, seq, evict_stub) in rows:
+            if role == "compaction":
+                continue  # patch54a: legacy home; summaries table is canonical
+            if in_ctx == 0 and not pinned:
+                continue  # folded raw turn — its summary carries the content
+            if in_ctx == 2 and not pinned:
+                # patch100: evicted — emit the short stub in place of the raw
+                # bytes, preserving the message + tool_call_id so the
+                # assistant<->tool_result pairing stays valid for the LLM API.
+                _stub = evict_stub or "[evicted from context]"
+                ordered.append((float(seq), _message_from_row(
+                    tid, role, _stub, None, tcj, details)))
+                continue
+            ordered.append((float(seq), _message_from_row(
+                tid, role, content, thinking, tcj, details)))
+
+        # Source 2: summaries from the `summaries` table. Each in_context=1
+        # summary sorts to covers_from_seq-0.5 so it occupies the position of
+        # the region it replaces (same rule the old chat_turns path used).
+        srows = c.execute(
+            "SELECT s.event_id, s.body, s.level, s.covers_from_seq, "
+            "       COALESCE(s.in_context, 1), e.seq "
+            "FROM summaries s JOIN events e ON e.id = s.event_id "
+            "WHERE e.session_id = ? AND e.stream = 'chat'"
+            "ORDER BY e.seq ASC", (session_id,)).fetchall()
+        for (sid_, body, level, cf, in_ctx, seq) in srows:
+            if in_ctx == 0:
+                continue  # folded-out summary (54b checkbox); skip
+            sort_key = (cf - 0.5) if cf is not None else float(seq)
+            _ct = c.execute(
+                "SELECT covers_to_seq FROM summaries WHERE event_id=?",
+                (sid_,)).fetchone()
+            _ctv = _ct[0] if _ct else None
+            ordered.append((sort_key, _summary_message_from_row(
+                sid_, body, level, covers_from_seq=cf, covers_to_seq=_ctv)))
+
+        ordered.sort(key=lambda x: x[0])
+        _msgs = [m for _, m in ordered]
+        if include_hidden:
+            return _msgs, _hidden_ids
+        return _msgs
+    finally:
+        c.close()
+
+
+def context_diagnostics(session_id):
+    """Return (active_total, in_context, folded) counts so the agent loop can
+    log a divergence line — makes the 'Response ended prematurely' failure
+    inspectable (raw turns now persist; you can see what got folded)."""
+    c = connect()
+    try:
+        total = c.execute(
+            "SELECT COUNT(*) FROM chat_turns t JOIN events e ON e.id=t.event_id "
+            "WHERE e.session_id=? AND t.status='active'", (session_id,)).fetchone()[0]
+        folded = c.execute(
+            "SELECT COUNT(*) FROM chat_turns t JOIN events e ON e.id=t.event_id "
+            "WHERE e.session_id=? AND t.status='active' "
+            "AND COALESCE(t.in_context,1)=0", (session_id,)).fetchone()[0]
+        return total, total - folded, folded
+    finally:
+        c.close()
+
+
+# --- patch41b:load_folded_range ---
+# --- patch322: cleanup family extracted to core/store_cleanup.py
+# Re-export shims keep every caller (the _store.* handle in ai_client/
+# agent_controller AND the direct name-imports at agent_controller 1679)
+# byte-identical. Same pattern as the patch308 git_tools re-export.
+from dev_center.core.store_cleanup import (
+    drop_turns, _delete_eligible, delete_turns, collect_dropped, context_manifest,
+)
+def folded_turn_dom_ids(session_id):
+    """patch234: DOM ids of every folded (in_context=0) chat_turn for the
+    session: event_ids (match data-turn-id) + tool_call_ids (match a tool
+    container #id). Used to detach folded turns from #chat after a fold so
+    the DOM stays bounded (OOM fix). Pure read; never raises."""
+    import json as _j
+    out_eids, out_tcids = [], []
+    c = connect()
+    try:
+        rows = c.execute(
+            "SELECT t.event_id, t.tool_calls_json "
+            "FROM chat_turns t JOIN events e ON e.id = t.event_id "
+            "WHERE e.session_id = ? AND COALESCE(t.in_context, 1) = 0",
+            (session_id,)).fetchall()
+        for eid, tcj in rows:
+            if eid:
+                out_eids.append(eid)
+            if tcj:
+                try:
+                    tcid = _j.loads(tcj).get("tool_call_id")
+                    if tcid:
+                        out_tcids.append(tcid)
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    finally:
+        c.close()
+    return {"event_ids": out_eids, "tool_call_ids": out_tcids}
+
+
+def load_folded_range(session_id, from_seq, to_seq):
+    """VISUAL-EXPAND read (§3.2): return the raw turns a compaction folded,
+    for the inclusive seq range [from_seq, to_seq], as agent_types dataclasses.
+
+    Pure read — touches no flags, costs no context tokens. These are the turns
+    flagged in_context=0 by mark_out_of_context(); status is left orthogonal
+    (a turn the user also hid is still part of the folded record). Returned in
+    seq order so the expand area reads chronologically.
+
+    Bounds may be None (best-effort range resolution upstream); a None bound is
+    treated as open on that side. Never raises into the UI — returns [] on any
+    error path the caller can render as 'nothing to expand'."""
+    if from_seq is None and to_seq is None:
+        return []
+    c = connect()
+    try:
+        lo = from_seq if from_seq is not None else -1
+        hi = to_seq if to_seq is not None else (1 << 62)
+        rows = c.execute(
+            "SELECT t.event_id, t.role, t.content, t.thinking, "
+            "       t.tool_calls_json, t.details "
+            "FROM chat_turns t JOIN events e ON e.id = t.event_id "
+            "WHERE e.session_id = ? AND e.seq BETWEEN ? AND ? "
+            "AND COALESCE(t.in_context, 1) = 0 "
+            "ORDER BY e.seq ASC", (session_id, lo, hi)).fetchall()
+        return [_message_from_row(r[0], r[1], r[2], r[3], r[4], r[5])
+                for r in rows]
+    except Exception:
+        return []
+    finally:
+        c.close()
+
+
+def active_summary_event_ids(session_id):
+    """patch93: event_ids of level-1 summaries currently standing in context
+    (in_context=1), seq order. Used by compaction to know which prior summaries
+    a new fold absorbs (so it can union their range and supersede them)."""
+    c = connect()
+    try:
+        rows = c.execute(
+            "SELECT s.event_id, s.covers_from_seq, s.covers_to_seq "
+            "FROM summaries s JOIN events e ON e.id = s.event_id "
+            "WHERE e.session_id = ? AND e.stream = 'chat' "
+            "AND COALESCE(s.in_context,1) = 1 "
+            "ORDER BY e.seq ASC", (session_id,)).fetchall()
+        return [(r[0], r[1], r[2]) for r in rows]
+    except Exception:
+        return []
+    finally:
+        c.close()
+
+
+def summary_manifest(session_id):
+    """patch146: cheap read-only manifest of standing (in_context=1) level-1
+    summaries for the agent roll-up policy. One dict per summary:
+      {index, event_id, from, to, level, tokens, peek}
+    `index` is the stable position (seq order) the agent selects by; `peek` is
+    the first ~120 chars of the body (NOT the full body — the point is cheap).
+    `tokens` via the per-message estimator. Seq order. Never raises -> []."""
+    c = connect()
+    try:
+        rows = c.execute(
+            "SELECT s.event_id, s.body, s.covers_from_seq, s.covers_to_seq, "
+            "       COALESCE(s.level,1), e.seq "
+            "FROM summaries s JOIN events e ON e.id = s.event_id "
+            "WHERE e.session_id = ? AND e.stream = 'chat' "
+            "AND COALESCE(s.in_context,1) = 1 AND COALESCE(s.level,1) = 1 "
+            "ORDER BY e.seq ASC", (session_id,)).fetchall()
+        try:
+            from dev_center.core.compaction import _heuristic_tokens  # cheap, no model
+        except Exception:
+            _heuristic_tokens = None
+        out = []
+        for idx, (eid, body, cf, ct, lvl, _seq) in enumerate(rows):
+            body = body or ""
+            toks = (len(body) // 4)
+            peek = body[:120].replace(chr(10), " ").strip()
+            out.append({"index": idx, "event_id": eid,
+                        "from": cf, "to": ct, "level": int(lvl),
+                        "tokens": toks, "peek": peek})
+        return out
+    except Exception:
+        return []
+    finally:
+        c.close()
+
+
+def rollup_summaries(event_ids, model_config, session_id, on_delta=None):
+    """patch146: THE synchronous Level-2 roll-up core. Summarizes the bodies of
+    the given standing level-1 summaries into ONE level-2 covering their unioned
+    seq range, supersedes them (in_context=0, recoverable). Append-only.
+
+    Shared by BOTH the UI button (_L2RollupThread) and the rollup_summaries agent
+    tool — one ALGORITHM, two callers. `on_delta(piece)` streams summary text if
+    given (the UI thread uses it to drive the live bar). Returns a result dict
+    {folded_count, covers_from_seq, covers_to_seq, summary, summary_tokens,
+     level, [error]}. Never raises."""
+    from dev_center.core.compaction import summarize_with_llm, estimate_tokens
+    from dev_center.core.agent_types import CompactionMessage
+    result = {"folded_count": 0, "level": 2}
+    ids = list(event_ids or [])
+    if len(ids) < 2:
+        result["error"] = "need >=2 level-1 summaries"
+        return result
+    try:
+        c = connect()
+        try:
+            qmarks = ",".join("?" * len(ids))
+            rows = c.execute(
+                "SELECT s.event_id, s.body, s.covers_from_seq, "
+                "       s.covers_to_seq, e.seq "
+                "FROM summaries s JOIN events e ON e.id = s.event_id "
+                "WHERE s.event_id IN (" + qmarks + ") "
+                "AND COALESCE(s.in_context,1)=1 AND COALESCE(s.level,1)=1 "
+                "ORDER BY e.seq ASC", ids).fetchall()
+        finally:
+            c.close()
+        if len(rows) < 2:
+            result["error"] = "fewer than 2 eligible level-1 summaries resolved"
+            return result
+        cf = min(r[2] for r in rows if r[2] is not None)
+        ct = max(r[3] for r in rows if r[3] is not None)
+        parts = []
+        for r in rows:
+            parts.append("[Summary seq " + str(r[2]) + "-" + str(r[3])
+                         + "]: " + (r[1] or ""))
+        text = (chr(10) + chr(10)).join(parts)
+        body = summarize_with_llm(model_config, text, on_delta=on_delta)
+        eligible_ids = [r[0] for r in rows]
+        cmsg = CompactionMessage(summary=body, covers_from_seq=cf,
+                                 covers_to_seq=ct, level=2)
+        save_compaction_summary(cmsg, cf, ct, session_id,
+                                level=2, supersedes=eligible_ids)
+        supersede_summaries(eligible_ids, session_id)
+        stoks = None
+        try:
+            stoks = estimate_tokens(cmsg)
+        except Exception:
+            pass
+        result.update({"folded_count": len(rows), "covers_from_seq": cf,
+                       "covers_to_seq": ct, "summary": body,
+                       "summary_tokens": stoks, "level": 2})
+        return result
+    except Exception as _e:
+        result["error"] = str(_e)
+        return result
+
+
+def summaries_by_ranges(pairs, session_id):
+    """patch145: resolve [(from_seq,to_seq),...] -> event_ids of standing
+    (in_context=1) level-1 summaries whose covered range matches each pair.
+    Level-2 roll-up maps bar data-from/data-to seqs back to event_ids here
+    (no DOM id contract). Only level-1 in-context summaries are eligible.
+    Returns event_ids in seq order. Never raises -> [] on error."""
+    if not pairs:
+        return []
+    c = connect()
+    try:
+        rows = c.execute(
+            "SELECT s.event_id, s.covers_from_seq, s.covers_to_seq, e.seq "
+            "FROM summaries s JOIN events e ON e.id = s.event_id "
+            "WHERE e.session_id = ? AND e.stream = 'chat' "
+            "AND COALESCE(s.in_context,1) = 1 AND COALESCE(s.level,1) = 1 "
+            "ORDER BY e.seq ASC", (session_id,)).fetchall()
+        want = set()
+        for p in pairs:
+            try:
+                want.add((int(p[0]), int(p[1])))
+            except Exception:
+                continue
+        out = []
+        for eid, cf, ct, _seq in rows:
+            if cf is None or ct is None:
+                continue
+            if (int(cf), int(ct)) in want:
+                out.append(eid)
+        return out
+    except Exception:
+        return []
+    finally:
+        c.close()
+
+
+def supersede_summaries(event_ids, session_id):
+    """patch93: fold prior level-1 summaries OUT of context (in_context=0).
+    Append-only-safe: the rows + their covered seq ranges survive on the spine,
+    only the assembly flag changes, so load_active_context stops emitting them.
+    This is what keeps level-1 FLAT (one standing summary) instead of accreting
+    a new summary every fold. No-op for ids not present. Returns rows changed."""
+    if not event_ids:
+        return 0
+    c = connect()
+    try:
+        n = 0
+        for eid in event_ids:
+            cur = c.execute(
+                "UPDATE summaries SET in_context=0 WHERE event_id=?", (eid,))
+            n += cur.rowcount
+        c.commit()
+        return n
+    finally:
+        c.close()
+
+
