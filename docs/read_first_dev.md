@@ -161,3 +161,8 @@ git-stash recovery · a bare except hid a crash for two rounds — log the trace
 
 COMMUNICATION STYLE: Zero filler. Precise, concise, direct. Tokens are a budget — spend
 them on code, not novels.
+
+
+please multiline greps if possible
+
+NO NOVEL WRITING ON YOUR EXPLANATIONS. KEEP IT AS SHORT AS POSSIBLE AND AS DETAILED AS NECESSARY!!!! FULL DEVELOPER MODE
