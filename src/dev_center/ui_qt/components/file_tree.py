@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from dev_center.core.scanner import scan_files
-from dev_center.ui_qt.agent_controller import _StoreScanThread  # patch302
+from dev_center.ui_qt.shared.threads import _StoreScanThread  # patch309/D2a
 from dev_center.ui_qt.shared import global_logs
 
 class ShiftClickTreeView(QTreeView):

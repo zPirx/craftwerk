@@ -1196,158 +1196,11 @@ class AgentSessionController(QObject):
             pass
 
     def _chat_history_to_js(self):
-        """patch36a/46: rebuild the conversation into the SAME structured JS
-        hooks the live path uses, so a restored chat shows real thinking
-        blocks, tool containers (args + output), PARALLEL BATCH wrappers, and
-        COMPACTION bars instead of flat text.
-
-        tool_result->tool_call pairing: collect every tool_call id on active
-        assistant turns; a tool_result whose id is known closes its container
-        via endTool(); an orphaned one (parent folded by compaction) falls
-        back to appendSystem.
-
-        patch46 additions:
-          * compaction turns -> startCompaction()/endCompaction() (real bar,
-            expand + export work via the global bridge in index.html).
-          * an assistant turn whose tool_calls would have run as a parallel
-            batch -> wrapped in startBatch()/endBatch(), re-deriving the live
-            predicate from the registry (execution_mode is not persisted)."""
-        import json as _json
-        calls = []
-
-        # Pre-pass: every tool_call id that has an open container on replay.
-        known_tool_ids = set()
-        for m in self.chat_history or []:
-            if getattr(m, "role", "") == "assistant":
-                for tc in getattr(m, "tool_calls", []) or []:
-                    tid = getattr(tc, "id", None)
-                    if tid:
-                        known_tool_ids.add(tid)
-
-        # patch46: re-derive the live batch predicate. force_sequential = any
-        # tool in the group is execution_mode=='sequential'; a batch is a
-        # non-sequential group of >=2. A tool missing from the registry is
-        # treated as 'parallel' (the registry default) so a since-removed tool
-        # can't silently suppress a batch. Never raises into replay.
-        def _is_batch(tool_calls):
-            try:
-                if not tool_calls or len(tool_calls) < 2:
-                    return False
-                from dev_center.core.tool_registry import registry as _reg
-                for tc in tool_calls:
-                    tool = None
-                    try:
-                        tool = _reg.get_tool(getattr(tc, "name", "") or "")
-                    except Exception:
-                        tool = None
-                    mode = getattr(tool, "execution_mode", "parallel") if tool else "parallel"
-                    if mode == "sequential":
-                        return False  # force_sequential -> not a batch
-                return True
-            except Exception:
-                return False
-
-        for m in self.chat_history or []:
-            role = getattr(m, "role", "")
-            _mid = getattr(m, "id", None)
-            if role == "user":
-                calls.append(
-                    f"appendUser({_json.dumps(getattr(m, 'content', '') or '')}, "
-                    f"{_json.dumps(_mid)});")
-            elif role == "assistant":
-                content = getattr(m, "content", "") or ""
-                thinking = getattr(m, "thinking", None)
-                tool_calls_pre = getattr(m, "tool_calls", []) or []
-                # patch189: a tool-only turn (no content, no thinking) must NOT
-                # open an assistant bubble — startAssistant() with no appendChunk
-                # leaves an empty div that renders as a blank 'Read.' stub. The
-                # tool containers render via startTool() below regardless. Only
-                # open the bubble when there is something to show in it.
-                _open_bubble = bool(content) or bool(thinking)
-                if _open_bubble:
-                    if _mid:
-                        calls.append(f"window._pendingAssistantId = {_json.dumps(_mid)};")
-                    calls.append("startAssistant();")
-                    if thinking:
-                        calls.append(f"appendThinkChunk({_json.dumps(thinking)});")
-                    if content:
-                        calls.append(f"appendChunk({_json.dumps(content)});")
-                    calls.append("finishThinking();")
-                if _mid:
-                    calls.append(
-                        f"if(window.stampLastAssistant) "
-                        f"window.stampLastAssistant({_json.dumps(_mid)});")
-                tool_calls = getattr(m, "tool_calls", []) or []
-                for tc in tool_calls:
-                    tid = getattr(tc, "id", "") or ""
-                    name = getattr(tc, "name", "?")
-                    args = getattr(tc, "args", {}) or {}
-                    calls.append(
-                        f"startTool({_json.dumps(tid)}, {_json.dumps(name)}, "
-                        f"{_json.dumps(args)});")
-                # patch46: if this group ran as a parallel batch, wrap the
-                # just-appended .tool divs. startBatch scoops the LAST `count`
-                # tool divs, so it must run AFTER the startTool()s above (the
-                # live path emits batch_start first, but the JS contract is to
-                # scoop already-present divs — see index.html startBatch).
-                if _is_batch(tool_calls):
-                    names = [getattr(tc, "name", "?") for tc in tool_calls]
-                    calls.append(
-                        f"if(window.startBatch) startBatch({len(tool_calls)}, "
-                        f"{_json.dumps(names)});")
-                    calls.append(
-                        f"if(window.endBatch) endBatch({len(tool_calls)});")
-            elif role == "tool_result":
-                tcid = getattr(m, "tool_call_id", "") or ""
-                is_err = bool(getattr(m, "is_error", False))
-                out = getattr(m, "details", None) or getattr(m, "content", "") or ""
-                if tcid and tcid in known_tool_ids:
-                    calls.append(
-                        f"endTool({_json.dumps(tcid)}, {str(is_err).lower()}, "
-                        f"{_json.dumps(out)});")
-                else:
-                    # Orphan: parent tool_call was folded into a summary.
-                    txt = out[:300]
-                    calls.append(
-                        "appendSystem(" + _json.dumps(
-                            f"<span style='color:#8b949e'>\u27f5 (orphaned result) "
-                            f"{txt}</span>") + ");")
-            elif role == "compaction":
-                # patch54a-fix-guarded: read range from the message FIELDS
-                # (intrinsic now). CRITICAL: do NOT call load_folded_range here
-                # during replay — that was the suspected startup flood. Replay
-                # paints the BAR only; folds load lazily on click (patch 52).
-                # folded_count is the cheap seq-span estimate; the exact count
-                # is corrected when the user expands.
-                summary = getattr(m, "summary", "") or ""
-                cf = getattr(m, "covers_from_seq", None)
-                ct = getattr(m, "covers_to_seq", None)
-                fc = 0
-                try:
-                    if cf is not None and ct is not None:
-                        fc = max(0, int(ct) - int(cf) + 1)
-                except Exception:
-                    fc = 0
-                _stoks = None
-                try:
-                    from dev_center.core.compaction import estimate_tokens as _est
-                    _stoks = _est(m)
-                except Exception:
-                    _stoks = None
-                calls.append(
-                    f"if(window.startCompaction) startCompaction({int(fc)});")
-                _lvl = getattr(m, "level", 1) or 1
-                _payload = {
-                    "summary": summary,
-                    "folded_count": int(fc),
-                    "covers_from_seq": cf,
-                    "covers_to_seq": ct,
-                    "summary_tokens": _stoks,
-                    "level": int(_lvl),
-                }
-                calls.append(
-                    f"if(window.endCompaction) endCompaction({_json.dumps(_payload)});")
-        return calls
+        # patch310/D2b: pure builder lives in chat_replay_manager; this is
+        # a thin wrapper over self.chat_history. _messages_to_js still swaps
+        # self.chat_history then calls this — unchanged.
+        from dev_center.ui_qt.chat_replay_manager import chat_history_to_js
+        return chat_history_to_js(self.chat_history)
     _REPLAY_INVOCATIONS = 0
     _MAX_REPLAYS = 5
 
@@ -2210,6 +2063,7 @@ from PySide6.QtCore import QObject as _QObject41b, Slot as _Slot41b
 
 
 from PySide6.QtCore import QThread as _QThread78, Signal as _Signal78
+from dev_center.ui_qt.shared.threads import _StoreScanThread  # patch309/D2a
 
 
 class _IdleCompactionThread(_QThread78):
@@ -2321,31 +2175,7 @@ class _TokenCountThread(_QThread78):
             pass
 
 
-class _StoreScanThread(_QThread78):
-    """patch300: THE generic off-GUI-thread seam. Runs a pure-read scan_fn on a
-    worker thread, emits its result to the main thread where apply_fn renders it.
-    No business logic lives here — it is the marshalling boundary only, so every
-    future module (Phase D2 replay/extraction) threads store work the SAME way:
-    one primitive, not a new QThread subclass per operation (§6 one-algorithm).
-
-    scan_fn(): pure read, returns any object (must not touch Qt).
-    The caller connects .scanned to a main-thread slot/lambda that does the GUI
-    mutation. Latest-wins is the caller's concern (pass a seq via the lambda)."""
-    scanned = _Signal78(object)
-
-    def __init__(self, scan_fn, parent=None):
-        super().__init__(parent)
-        self._scan_fn = scan_fn
-
-    def run(self):
-        try:
-            result = self._scan_fn()
-        except Exception:
-            result = None
-        try:
-            self.scanned.emit(result)
-        except Exception:
-            pass
+# _StoreScanThread moved to ui_qt/shared/threads.py (patch309/D2a)
 
 
 class _CompactionBridge(_QObject41b):

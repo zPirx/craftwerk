@@ -203,7 +203,7 @@ class FileTreePanelBase(BaseTreePanel):
         # patch303: the rglob walk runs OFF the GUI thread; only the Qt
         # add/removePaths touch the watcher (main thread, in the callback).
         if not hasattr(self, "_watcher"): return
-        from dev_center.ui_qt.agent_controller import _StoreScanThread
+        from dev_center.ui_qt.shared.threads import _StoreScanThread
         _root = self.project_path
 
         def _walk():
