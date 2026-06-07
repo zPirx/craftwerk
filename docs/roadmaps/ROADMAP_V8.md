@@ -303,6 +303,20 @@ not under `_is_updating` suppression).
 
 ## 4. DONE LEDGER (built & verified — do NOT rebuild; grep patchNN for mechanics)
 
+
+- **PHASE D — God-Class decomposition (308-312, COMPLETE except D1b/D4):** patch308-312/Phase-D.
+  Off the stable post-freeze pillar. **D3** git layer -> `core/git_tools.py`
+  (re-export shims in session_store; git failure now isolable from DB-txn).
+  **D2a** `_StoreScanThread` -> `ui_qt/shared/threads.py` (killed the latent
+  components->controller circular import). **D2b** `chat_history_to_js` ->
+  `ui_qt/chat_replay_manager.py` as a PURE fn (replay now unit-testable without
+  Qt; controller method = thin wrapper). **D2c** `_CompactionBridge` ->
+  `ui_qt/bridge.py` (6 @Slots, pure delegation; test_agent_review green
+  before+after). **D1a** pure tri-state/count math -> `core/file_tree_state.py`
+  (additive, unit-tested; model rewire is D1b). DELTAS: agent_controller
+  2407->2179, session_store 2483->2345 (366 lines into 5 focused modules).
+  test_agent_review.py is the §7 guard — was INERT (pytest-qt missing) until this
+  session; now installed + green.
 - **Token Inspector (A2, COMPLETE):** Workshop panel, read-only `context_manifest`
   projection, reconciles to the chat counter at delta 0 (238/238e2/238f). Sections
   Instructions/Files/Skills/Chat/Compactions; tokens single-sourced from the manifest
@@ -710,7 +724,18 @@ else consumes. Do NOT build the agent cleanup skill before the primitives are so
    with UNDO-ROLLUP / A3 / the L3 delete machinery).
 
 ### Phase D — Structural refactoring (debt removal — the reason for the cleanup)
-*Decouple the God-Classes. Write-new-file, not splice (§6). Preserve §7 invariants.*
+
+
+> **Phase-D STATUS (patch308-312/Phase-D):** D3 DONE (git_tools). D2 DONE
+> (a threads / b chat_replay_manager pure / c bridge). D1a DONE (file_tree_state
+> pure math). **FRONTIER = D1b** (rewire FileTreeModel to a checked-path set as
+> source of truth, project tri-state/labels via file_tree_state, remove the
+> QTimer.singleShot settle hack — the 109-115 race root). RISKY/behavioral: own
+> session, test_agent_review before+after + LIVE smoke, probe after one failed
+> fix. Then **D4** (theming: inline setStyleSheet -> dev_center.qss, trivial).
+> After D1b+D4 -> Phase D complete; frontier returns to A5 (context-cleanup
+> skill) on the clean pillar; AND consolidate V8->V9 (compress Phase D to a
+> done-line — the §0 detail-gradient compression boundary).*Decouple the God-Classes. Write-new-file, not splice (§6). Preserve §7 invariants.*
 
 1. **FileTreeModel refactor.** Separate filesystem *data* state from *view/proxy*
    state (the chat_render.js extraction pattern). Pure-Python tree + selection;
@@ -777,6 +802,17 @@ debug channels toggle (all-off → near-silent startup); active-skill line injec
 
 ## 9. HOUSEKEEPING & LOOSE ENDS (track until cleared)
 
+
+- **Phase-D loose ends (patch308-312/Phase-D).** (1) `ReviewBridge` is DEFINED
+  TWICE — `main_window.py:35` AND `agent_controller.py:38`. Dedup (likely keep one,
+  import it). (2) `pytest-qt` was MISSING — the §7 test_agent_review guard was
+  silently inert across all prior Phase-D claims; now installed (venv). Add it to
+  the dev deps / session_start verify. (3) GPU-read watchdog hit:
+  `_refresh_gpu_state` (settings.py:1017) -> `_read_current_gpu_state` (main.py:26)
+  blocked 152ms on the GUI thread at startup — move to a worker (same disease A.5
+  cured elsewhere; one-line _StoreScanThread fix). (4) dead `_dedup_reread_in_store`
+  / `_dedup_skill_bodies_in_store` still in agent_controller (300 left them) — sweep.
+  (5) relocate `_StoreScanThread` long-term home is `ui_qt/shared/` — DONE (309).
 - **A.5 RESIDUAL FREEZES — RESOLVED (299-307).** All named GUI-thread blocks off-thread
   via `_StoreScanThread`. Explorer flicker fixed (306). NEW dead code to sweep:
   `_dedup_reread_in_store`/`_dedup_skill_bodies_in_store` (300 routes _on_finish through

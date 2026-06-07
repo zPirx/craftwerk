@@ -77,6 +77,43 @@ It PRINTS and (only on confirm) commits/deletes — it never edits source.
 - Trivial (style, layout, param): direct edit. Complex (real logic): full patch.
 - Missing context: extract with a one-liner. Only ask on a genuine DECISION.
 
+## 0c. Terminal & Invocation Mechanics (HARD RULES — how patches actually run)
+These are the invocation facts that make the heredoc workflow work on THIS machine.
+Get them wrong and a patch silently no-ops or imports fail.
+
+- **Invoke with `python patches/NN_name.py`, NEVER `./patches/NN_name.py`.** Patch
+  files are written without the execute bit; `./` gives `Permission denied`. The
+  shebang is decorative — always call through `python`.
+- **`PYTHONPATH=src` on EVERY invocation and EVERY smoke-check.** The package
+  `dev_center` lives under `src/`; from the repo root it is NOT importable without
+  it. `PYTHONPATH=src python patches/NN.py` and `PYTHONPATH=src python -c "..."`.
+  A bare `python -c "import dev_center..."` fails with `ModuleNotFoundError` — that
+  is the path, not the patch.
+- **The dry-run command goes INSIDE the heredoc reply**, immediately after the
+  `cat > … << 'EOF' … EOF` block: a fenced `PYTHONPATH=src python patches/NN.py
+  --dry-run`. The user should never have to ask for it.
+- **Every patch ends with a SMOKE-CHECK the user runs — the honest validator.**
+  `ast.parse` proves syntax only (read_first §4 / V8 §6: not name resolution, not
+  import cycles, not Qt thread affinity). After APPLY, give a `PYTHONPATH=src
+  python -c "..."` that actually IMPORTS the moved/extracted code and asserts the
+  invariant (resolves, delegation intact, no cycle, pure-fn output matches). For a
+  thread-affinity move (QObject/Slot/QThread crossing modules), the smoke-check is
+  `pytest tests/test_agent_review.py -q` BEFORE and AFTER (§1: the USER runs it).
+  This is NOT test-gating the patch (§4b) — it is post-apply confirmation the user
+  performs, not a gate the patch's correctness depends on.
+- **`pytest-qt` MUST be installed for `test_agent_review.py` to run.** Without it
+  the qtbot fixture is missing and the guard ERRORS at setup (looks like a fail,
+  is actually an inert guard). `session_start.sh` VERIFY should assert the plugin
+  is present, not just that the test file exists.
+- **COMMIT between batches, before any further patch against the same file (§12).**
+  A coherent batch (e.g. extractions that pass their smoke-checks) → one commit →
+  then the next cut. Never stack 3+ unpatched edits on one God-Class; a later probe
+  revert can roll the file back past the working fixes (the 290-293 clobber).
+- **`scan_files` / extracted pure layers key on RELATIVE paths** (scan_files returns
+  `p.relative_to(root)`). A pure module extracted from a Qt model should take plain
+  path strings / sets, never carry `project_path` or a Qt item — that is what makes
+  it unit-testable without a QApplication.
+
 ## 4. Pre-flight (every patch)
 - `--dry-run`: match every anchor the exact expected count, `ast.parse` each `.py`,
   write nothing, print `DRY RUN OK` or `ABORT (nothing written): <reason>`.
@@ -206,3 +243,7 @@ spend them on code, not novels.
 - **Anchor on short ASCII substrings** — long/multibyte anchors drift.
 - **Patch = one heredoc in chat**, ast.parse-gated, never test-gated, never a bare except.
 - **A roadmap is a CLAIM until verified on disk.** Check, don't trust.
+- **Run patches with `python patches/NN.py` + `PYTHONPATH=src`** — never `./`, never bare python (§0c).
+- **Dry-run line lives inside the heredoc reply; every patch ends with a user-run smoke-check** that imports the real code and asserts the invariant (§0c). Thread-affinity moves → `pytest tests/test_agent_review.py` before+after (needs `pytest-qt`).
+- **Commit between batches before re-touching a file** — stacked unpatched edits + a probe revert = clobber (§0c/§12).
+- **Checkout = three artifacts:** README dated block (append patch) + V8 in-place merge patch (anchored, idempotent, sentinel-guarded) + narrow preset. Compress V8->next only at a PHASE boundary (§0 detail-gradient), never mid-phase.
