@@ -179,16 +179,17 @@ class FileTreePanelBase(BaseTreePanel):
         self._install_watcher()
 
     def _load_tree(self):
-        import os
-        old_cwd = os.getcwd()
-        try:
-            os.chdir(self.project_path)
-            self.file_model.load(apply_excludes=self.apply_excludes)
-            self.proxy_model.sort(0, Qt.SortOrder.AscendingOrder)
-        finally:
-            os.chdir(old_cwd)
+        # patch302: no os.chdir — scan_files takes root explicitly now; the
+        # sort runs on _on_model_loaded after the threaded build completes.
+        self.file_model.load(apply_excludes=self.apply_excludes)
 
     def _on_model_loaded(self):
+        # patch302: the model build is now async; sort the proxy here (was inline
+        # in _load_tree, which returned before the threaded build finished).
+        try:
+            self.proxy_model.sort(0, Qt.SortOrder.AscendingOrder)
+        except Exception:
+            pass
         if getattr(self, "_init_done", False):
             self.restore_header_state()
             self.tree_view.sortByColumn(0, Qt.SortOrder.AscendingOrder)
@@ -199,17 +200,52 @@ class FileTreePanelBase(BaseTreePanel):
         self._watcher.directoryChanged.connect(self._on_fs_change)
 
     def _refresh_watcher_paths(self):
+        # patch303: the rglob walk runs OFF the GUI thread; only the Qt
+        # add/removePaths touch the watcher (main thread, in the callback).
         if not hasattr(self, "_watcher"): return
+        from dev_center.ui_qt.agent_controller import _StoreScanThread
+        _root = self.project_path
+
+        def _walk():
+            skip_parts = {".git", "node_modules", "__pycache__"}
+            out = [str(_root)]
+            try:
+                for d in _root.rglob("*"):
+                    if d.is_dir() and not (set(d.parts) & skip_parts):
+                        out.append(str(d))
+            except Exception:
+                pass
+            return out
+
+        self._wp_seq = getattr(self, "_wp_seq", 0) + 1
+        _my = self._wp_seq
+        th = _StoreScanThread(_walk)
+        th.scanned.connect(lambda paths, _s=_my: self._apply_watcher_paths(paths, _s))
+        self._wp_thread = th  # keep ref so it isn't GC'd mid-run
+        th.start()
+
+    def _apply_watcher_paths(self, paths, seq=None):
+        # patch303: main-thread watcher registration. Drops a stale walk result.
+        if seq is not None and seq < getattr(self, "_wp_seq", 0):
+            return
+        if not hasattr(self, "_watcher"):
+            return
         old_dirs = self._watcher.directories()
-        if old_dirs: self._watcher.removePaths(old_dirs)
-        skip_parts = {".git", "node_modules", "__pycache__"}
-        paths = [str(self.project_path)]
-        for d in self.project_path.rglob("*"):
-            if d.is_dir() and not (set(d.parts) & skip_parts):
-                paths.append(str(d))
-        if paths: self._watcher.addPaths(paths)
+        if old_dirs:
+            self._watcher.removePaths(old_dirs)
+        if paths:
+            self._watcher.addPaths(paths)
 
     def _on_fs_change(self, path):
+        # patch305: ignore ONLY the session-store DB files (they churn on every
+        # store write -> a reload loop). All other .dev_center content (skills,
+        # KB, presets) and all project files still trigger a refresh.
+        try:
+            _n = Path(str(path)).name
+            if _n.startswith("session_store.db"):
+                return
+        except Exception:
+            pass
         from PySide6.QtCore import QTimer
         if not hasattr(self, "_fs_debounce"):
             self._fs_debounce = QTimer(self)

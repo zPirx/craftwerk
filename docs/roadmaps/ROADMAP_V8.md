@@ -328,6 +328,19 @@ not under `_is_updating` suppression).
   items; observed 662.7k full vs ~31.8k in-context). Reconcile invariant intact
   throughout — all display-layer, manifest token math untouched.
 
+- **A.5 RESIDUAL FREEZES — FIXED (299-306, this session):** the 290-298 residual
+  (`_on_finish` tail + estimate_tokens on the GUI counter) plus every other named
+  GUI-thread block, moved off-thread via ONE reusable primitive `_StoreScanThread`
+  (scan_fn[worker] -> .scanned -> apply_fn[main]; §6 one-algorithm; Phase-D2 reuses
+  it). 299 token counter off-thread (_TokenCountThread, latest-wins _tok_seq). 300
+  the primitive + the ordered _on_finish tail chain (reread-scan/apply ->
+  skill-scan/apply -> refreshes). 301 Token Inspector off-thread (render_data/
+  _prefetched) + warm tokenizer at init (the 263ms _ensure_resolved). 302 scan_files
+  off-thread (scan_files(root=); load() splits to load+_build_tree; no os.chdir).
+  303 watcher-path rglob off-thread. 305 narrow session_store.db* watcher skip (304
+  blanket .dev_center skip REVERTED — wrong). 306 explorer flicker fixed (wipe moved
+  load()->_build_tree, one turn). FREEZES GONE — only bare main.py:289 (Qt event-loop
+  churn) remains. test_agent_review.py PASSED before+after.
 - **TOOL-BURST FREEZE — ROOT-CAUSED + fixed (290-298):** the §9 freeze (chased
   wrong across 280-285) was named by a GUI-thread STALL WATCHDOG (bg sampler,
   live main-thread stack). Causes: (1) `_reapply_checks` -> per-node
@@ -576,6 +589,13 @@ fix the foundation while it is small. Two rules, made mechanical:
      indicator — NEVER blocks. (2026 standard: never freeze; show pending.)
   2. **One refresh chokepoint** — `invalidate(views)` + a per-tick coalescer that
      refreshes each VISIBLE panel once. No site calls a panel `.refresh()` directly.
+  **DONE (299-306):** `_on_finish` threaded (300 ordered chain split store-scan
+  from GUI-repaint via `_StoreScanThread`), `estimate_tokens`/counter off the GUI
+  thread (299), Token Inspector + tokenizer warm-up (301), file-tree scan + watcher
+  walk off-thread (302/303), explorer flicker fixed (306). The 290-298 residual is
+  closed. NEXT in A.5/D1: sweep the dead `_dedup_*_in_store` methods (300 left them),
+  relocate `_StoreScanThread` to `ui_qt/shared/` (D2), and the proper FileTreeModel
+  data/view extraction (D1) which removes the `singleShot(0)` settle + SEL-TRACE noise.
   FIRST CONCRETE STEP: thread `_on_finish` (split each dedup into store-scan[thread]
   + GUI-repaint[main-thread callback]; `context_inspector_data` is a pure read ->
   runs in-thread, result rendered on callback) + move the `estimate_tokens` counter
@@ -756,6 +776,13 @@ debug channels toggle (all-off → near-silent startup); active-skill line injec
 
 ## 9. HOUSEKEEPING & LOOSE ENDS (track until cleared)
 
+- **A.5 RESIDUAL FREEZES — RESOLVED (299-306).** All named GUI-thread blocks off-thread
+  via `_StoreScanThread`. Explorer flicker fixed (306). NEW dead code to sweep:
+  `_dedup_reread_in_store`/`_dedup_skill_bodies_in_store` (300 routes _on_finish through
+  the threaded tail; the old methods are now unused). SEL-TRACE/patch114 lines in
+  `_do_fs_refresh` are noise — strip with the D1 FileTreeModel refactor. `_StoreScanThread`
+  is in `agent_controller`; file_tree/panel_base import it from there — relocate to
+  `ui_qt/shared/` in D2 (avoid the latent circular-import).
 - **A4 DONE (270/271/270b).** Skill-body whole-turn dedup at the p173 seam. A5 (`context-cleanup` skill) is the next A-item, BUT the §8 frontier is now the TOOL-BURST FREEZE (§9) — it blocks usable dogfooding and must be fixed first.
 - **A3 DONE (264/268).** Primitives + agent tools built, disk-verified (destructive round-trip on a /tmp copy). NEXT A-item: A4 (skill-body lifecycle redo, whole-turn machinery — 239 bare-result eviction reverted 248) then A5 (`context-cleanup` skill over manifest + drop_turns/collect_dropped). NOTE: `_delete_eligible` supersedes_json check is intentional dead-code for turns (guards summaries, unreachable by delete_turns) — leave it; documented in README_patches 264.
 - **Skills↔Skill-log UX DISCREPANCY (NEW — design + build).** The Inspector "Skills"
@@ -899,7 +926,13 @@ runs §11 first.
 > - Instructions itemization is now DONE (was listed not-on-disk; remove from the
 >   not-yet list).
 A3 ON DISK (264/268): drop_turns/collect_dropped/delete_turns in session_store + drop_turns/collect_dropped agent tools (NO delete_turns tool — L3 UI-only). STILL NOT on disk: the redone skill-body lifecycle (A4), cleanup skill (A5), per-container IDs, Copy feature.
-- schema `user_version` (expect 30);
+- schema `user_version` (expect 31 — patch282 bumped 30->31 for chat_turns.path);
+- **A.5 freezes (299-306) ON DISK:** `_StoreScanThread` + `_TokenCountThread` in
+  agent_controller; `_run_finish_tail`/`_finish_*_scan`/`_finish_*_apply`;
+  `_warm_tokenizer`; `render_data`/`_prefetched` in token_inspector; `scan_files(root=`
+  in scanner; `_build_tree` in file_tree (the removeRows wipe is HERE, not in load);
+  `session_store.db` skip in panel_base `_on_fs_change` (NOT a blanket .dev_center skip
+  — 304 was reverted);
 - skill folder homes (`*/SKILL.md`, no flat); `use_skill`/`end_skill` + the shared
   `WRITE_TOOLS` gate; `skill_spans` + LIFO pairing; `script_paths` on `Skill`;
 - `core/debug.py` registered channels + `set_enabled`/`set_all_enabled`;

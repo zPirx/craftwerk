@@ -265,6 +265,23 @@ class TokenInspectorPanel(QWidget):
             self._pending_refresh = False
             self.refresh()
 
+    def render_data(self, data):
+        """patch301: paint a PRE-COMPUTED inspector payload (from the worker
+        thread) without recomputing on the GUI thread. Stashes the payload so
+        the existing refresh()/_resort_only path reads it instead of rebuilding
+        the manifest. If data is None (worker error), fall back to refresh()."""
+        if data is None:
+            try:
+                self.refresh()
+            except Exception:
+                pass
+            return
+        try:
+            self._prefetched = data
+            self.refresh()
+        finally:
+            self._prefetched = None
+
     def refresh(self, _resort_only=False):
         # patch280: a hidden panel (wrong tab/collapsed) skips the ~1250ms
         # fetch; the request is remembered and runs once on showEvent.
@@ -274,10 +291,14 @@ class TokenInspectorPanel(QWidget):
         if _resort_only and getattr(self, "_data", None) is not None:
             data = self._data
         else:
-            try:
-                data = self._c.context_inspector_data()
-            except Exception:
-                data = None
+            _pf = getattr(self, "_prefetched", None)  # patch301
+            if _pf is not None:
+                data = _pf
+            else:
+                try:
+                    data = self._c.context_inspector_data()
+                except Exception:
+                    data = None
             self._data = data
         _expanded = set()
         try:

@@ -36,8 +36,9 @@ def is_excluded(path: Path, root_path: Path, excludes: list) -> bool:
         if rel.startswith(ex) or ("/" + ex + "/") in ("/" + rel + "/"): return True
     return False
 
-def scan_files(apply_excludes=True, progress_cb=None):
-    root = Path(".").resolve()
+def scan_files(apply_excludes=True, progress_cb=None, root=None):
+    # patch302: explicit root (thread-safe; no cwd dependency / os.chdir).
+    root = Path(root).resolve() if root is not None else Path(".").resolve()
     excludes = get_excludes() if apply_excludes else []
     file_list = []
 

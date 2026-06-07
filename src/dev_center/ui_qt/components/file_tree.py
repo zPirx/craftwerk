@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from dev_center.core.scanner import scan_files
+from dev_center.ui_qt.agent_controller import _StoreScanThread  # patch302
 from dev_center.ui_qt.shared import global_logs
 
 class ShiftClickTreeView(QTreeView):
@@ -234,17 +235,28 @@ class FileTreeModel(QStandardItemModel):
                 f"caller={_stk[-300:]}")
         except Exception:
             pass
-        # FIX: Do not use self.clear() as it destroys columns and resets QTreeView visibility.
-        self.removeRows(0, self.rowCount())
+        # patch302: scan OFF the GUI thread; node-build runs on the main
+        # thread in _build_tree (Qt items can't be built off-thread).
+        # patch306: the wipe (removeRows) is NOT done here — it moved into
+        # _build_tree so wipe+fill happen in one turn (no empty-tree flicker).
         if self.columnCount() == 0:
             self.setHorizontalHeaderLabels(["Name", "Size", "Type", "Date Modified"])
-        try:
-            old_cwd = os.getcwd(); os.chdir(self.project_path)
-            files = scan_files(apply_excludes=apply_excludes)
-            os.chdir(old_cwd)
-        except Exception as e:
-            global_logs.append("System Log", f"[ERROR] Scan failed: {e}")
+        _root = str(self.project_path)
+        th = _StoreScanThread(
+            lambda: scan_files(apply_excludes=apply_excludes, root=_root))
+        th.scanned.connect(self._build_tree)
+        self._scan_thread = th  # keep ref so it isn't GC'd mid-run
+        th.start()
+
+    def _build_tree(self, files):
+        # patch302: MAIN-thread node build (the QStandardItem loop). Receives
+        # the scanned list[Path] from the worker via the queued signal.
+        if files is None:
+            global_logs.append("System Log", "[ERROR] Scan returned no files.")
             files = []
+        # patch306: wipe HERE, in the same synchronous turn as the repopulate
+        # below — the view never paints the empty state between them.
+        self.removeRows(0, self.rowCount())
         root_node = self.invisibleRootItem()
         dir_nodes = {"": root_node}
 

@@ -90,6 +90,7 @@ class AgentSessionController(QObject):
             # and empty-history pages), not just when there are turns.
             _QTimer.singleShot(0, self._arm_channel)
             _QTimer.singleShot(0, self._install_ui_watchdog)
+            _QTimer.singleShot(0, self._warm_tokenizer)  # patch301
         except Exception:
             pass
 
@@ -241,11 +242,8 @@ class AgentSessionController(QObject):
             if self.agent_thread and self.agent_thread.service:
                 self.chat_history = self.agent_thread.service.messages
                 self._persist_chat()  # patch29: append new turns to spine
-                self._dedup_reread_in_store()  # patch173
-                self._dedup_skill_bodies_in_store()  # patch271 (A4)
-                # patch106: stash the run's transient CAR ratings so the
-                # active-files panel can show them between runs (the run's
-                # context dict is otherwise gone after the thread ends).
+                # patch106: stash the run's transient CAR ratings (cheap; on the
+                # GUI thread is fine — it's a dict update, not a store scan).
                 try:
                     _ctx = getattr(self.agent_thread.service, "context", None)
                     if isinstance(_ctx, dict):
@@ -256,9 +254,11 @@ class AgentSessionController(QObject):
                             self._car_ratings.update(_car)
                 except Exception:
                     pass
-                self.refresh_active_files()
-                self.refresh_skill_panel()  # patch292: once/run, not /tool
-                self.refresh_token_inspector()  # patch290: once/run, not /tool
+                # patch300: the two store SCANS (192ms+270ms) move off the GUI
+                # thread via _run_finish_tail; GUI mutation runs once on the
+                # queued callback. The synchronous tail froze every tool-running
+                # turn (§9 watchdog: skill_spans <- stale_skill_body_spans).
+                self._run_finish_tail()
         self.agent_thread.finished_stream.connect(_on_finish)
         self.agent_thread.start()
 
@@ -471,6 +471,129 @@ class AgentSessionController(QObject):
                 self._refresh_token_counter(use_server_exact=False)
             except Exception:
                 pass
+
+    def _run_finish_tail(self):
+        """patch300: orchestrate the post-run tail OFF the GUI thread. The two
+        dedups each split into a pure store SCAN (worker) + a GUI APPLY (main).
+        They have an ordering dependency (reread dedup, then skill dedup, then
+        the panel refreshes all read post-dedup state), so they chain: scan A ->
+        apply A -> scan B -> apply B -> final GUI refreshes. One worker at a time;
+        GUI mutation only ever on the main thread. Never raises into the slot."""
+        try:
+            self._finish_reread_scan()
+        except Exception as _e:
+            from dev_center.ui_qt.shared import global_logs
+            global_logs.append("System Log", f"[TAIL] start failed: {_e}")
+            self._finish_tail_done()
+
+    def _finish_reread_scan(self):
+        """patch300 step 1: scan stale re-reads off-thread."""
+        from dev_center.core import session_store as _store
+        sid = self.chat_session_id
+        th = _StoreScanThread(lambda: _store.loaded_files_in_context(sid))
+        th.scanned.connect(self._finish_reread_apply)
+        self._tail_thread = th
+        th.start()
+
+    @Slot(object)
+    def _finish_reread_apply(self, rows):
+        """patch300 step 1 apply (main thread): evict older live reads per path
+        (the patch173 logic), then chain to the skill-dedup scan. GUI-only work
+        (grey, counter) stays here; the store scan already happened off-thread."""
+        from dev_center.core import session_store as _store
+        from dev_center.ui_qt.shared import global_logs
+        any_change = False
+        try:
+            for rec in (rows or []):
+                if rec.get("status") != "active" or rec.get("reads", 0) <= 1:
+                    continue
+                path = rec["path"]
+                ids = _store.tool_result_ids_for_path(path, self.chat_session_id)
+                if len(ids) <= 1:
+                    continue
+                older = ids[:-1]
+                stub = "[superseded by a later read of " + str(path) + "]"
+                n = _store.evict_turns(older, self.chat_session_id, stub=stub)
+                if n:
+                    any_change = True
+                    self._push_evicted_to_view(older, stub)
+                    global_logs.append("System Log",
+                        "[REREAD] superseded %d stale read(s) of %s" % (n, path))
+        except Exception as _e:
+            global_logs.append("System Log", f"[REREAD] apply failed: {_e}")
+        if any_change:
+            try:
+                self.chat_history = _store.load_active_context(self.chat_session_id)
+            except Exception:
+                pass
+            try:
+                self._refresh_token_counter(use_server_exact=False)
+            except Exception:
+                pass
+        self._finish_skill_scan()
+
+    def _finish_skill_scan(self):
+        """patch300 step 2: scan stale skill-body spans off-thread (the 192ms
+        skill_spans <- stale_skill_body_spans the watchdog named)."""
+        from dev_center.core import session_store as _store
+        sid = self.chat_session_id
+        th = _StoreScanThread(lambda: _store.stale_skill_body_spans(sid))
+        th.scanned.connect(self._finish_skill_apply)
+        self._tail_thread = th
+        th.start()
+
+    @Slot(object)
+    def _finish_skill_apply(self, stale):
+        """patch300 step 2 apply (main thread): drop stale skill-body spans
+        (the patch271 logic), grey them, then run the final panel refreshes."""
+        from dev_center.core import session_store as _store
+        from dev_center.ui_qt.shared import global_logs
+        if stale:
+            try:
+                _n, aff_all = _store.drop_skill_spans(stale, self.chat_session_id)
+                if _n > 0:
+                    global_logs.append("System Log",
+                        "[SKILL-DEDUP] dropped %d stale skill-body span(s)" % len(stale))
+                    try:
+                        import json as _j300
+                        panel = getattr(self.window, "chat_panel", None)
+                        if panel is not None and aff_all:
+                            page = panel.web_view.page()
+                            _calls = ";".join(
+                                "if(window._greyTurn) _greyTurn(%s)" % _j300.dumps(str(_e))
+                                for _e in aff_all)
+                            page.runJavaScript(_calls)
+                    except Exception:
+                        pass
+                    try:
+                        self.chat_history = _store.load_active_context(
+                            self.chat_session_id)
+                    except Exception:
+                        pass
+                    try:
+                        self._refresh_token_counter(use_server_exact=False)
+                    except Exception:
+                        pass
+            except Exception as _e:
+                global_logs.append("System Log", f"[SKILL-DEDUP] apply failed: {_e}")
+        self._finish_tail_done()
+
+    def _finish_tail_done(self):
+        """patch300 step 3 (main thread): the final panel refreshes, once, after
+        both dedups have settled. Each panel is itself a projection (visibility-
+        gated, patch280/290); the heavy store work is already off-thread."""
+        try:
+            self.refresh_active_files()
+        except Exception:
+            pass
+        try:
+            self.refresh_skill_panel()  # patch292: once/run, not /tool
+        except Exception:
+            pass
+        try:
+            self.refresh_token_inspector()  # patch290: once/run, not /tool
+        except Exception:
+            pass
 
     def _dedup_reread_in_store(self):
         """patch173: keep only the NEWEST live read per path; evict older
@@ -1314,6 +1437,7 @@ class AgentSessionController(QObject):
         try:
             self._server_exact_tokens = None
             _tot = self._refresh_token_counter(use_server_exact=False)
+            _tot = _tot if _tot is not None else 0  # patch305: counter is async now
             global_logs.append("System Log",
                 f"[CHAT] startup context ~{int(_tot)} tokens (estimate; "
                 f"reconciles to server-exact after first turn).")
@@ -1732,35 +1856,131 @@ class AgentSessionController(QObject):
         except Exception:
             return None
 
-    def refresh_token_inspector(self):
-        panel = getattr(self, "token_inspector", None)
-        if panel is not None:
+    def _warm_tokenizer(self):
+        """patch301: force the tokenizer model load (_ensure_resolved, 263ms)
+        onto a worker thread ONCE at startup, so the first real count on the GUI
+        thread doesn't pay it. Fire-and-forget; result discarded."""
+        def _warm():
             try:
-                panel.refresh()
+                from dev_center.core.tokenizer import get_counter
+                from dev_center.core.agent_types import AssistantMessage
+                get_counter("qwen3").count_message(AssistantMessage(content="warm"))
+            except Exception:
+                return None
+        try:
+            th = _StoreScanThread(_warm)
+            self._warm_thread = th  # keep ref so it isn't GC'd mid-run
+            th.start()
+        except Exception:
+            pass
+
+    def refresh_token_inspector(self):
+        """patch301: compute the inspector data (manifest rebuild + per-message
+        tokenize, the Workshop-open freeze) on a worker thread via the 300
+        primitive; render on the queued callback. Latest-wins via _insp_seq so a
+        slow rebuild can't clobber a newer one. The panel still visibility-gates
+        (280) — refresh is a no-op cost when Workshop is closed."""
+        panel = getattr(self, "token_inspector", None)
+        if panel is None:
+            return
+        try:
+            # respect the panel's own visibility gate without computing.
+            if hasattr(panel, "isVisible") and not panel.isVisible():
+                try:
+                    panel._pending_refresh = True
+                except Exception:
+                    pass
+                return
+        except Exception:
+            pass
+        try:
+            self._insp_seq = getattr(self, "_insp_seq", 0) + 1
+            _my = self._insp_seq
+            th = _StoreScanThread(self.context_inspector_data)
+            th.scanned.connect(
+                lambda data, _s=_my: self._apply_inspector_data(data, _s))
+            if not hasattr(self, "_insp_threads"):
+                self._insp_threads = []
+            self._insp_threads = [t for t in self._insp_threads if t.isRunning()]
+            self._insp_threads.append(th)
+            th.start()
+        except Exception:
+            try:
+                panel.refresh()  # fall back to sync if threading fails
             except Exception:
                 pass
 
-    def _refresh_token_counter(self, use_server_exact=True):
-        """Single writer for the context-size counter. Server-exact when we
-        have it (and allowed), else full estimate (messages + system + skills)."""
+    @Slot(object)
+    def _apply_inspector_data(self, data, seq=None):
+        """patch301 main-thread render of inspector data. Drops a stale worker
+        result (seq < latest). Hands pre-computed data to the panel so the panel
+        does NOT recompute on the GUI thread (the freeze)."""
         try:
-            from dev_center.core.compaction import compute_context_tokens
+            if seq is not None and seq < getattr(self, "_insp_seq", 0):
+                return
+            panel = getattr(self, "token_inspector", None)
+            if panel is None:
+                return
+            if hasattr(panel, "render_data"):
+                panel.render_data(data)
+            else:
+                panel.refresh()
+        except Exception as _e:
+            from dev_center.ui_qt.shared import global_logs
+            global_logs.append("System Log", f"[INSPECTOR] apply failed: {_e}")
+
+    def _refresh_token_counter(self, use_server_exact=True):
+        """Single writer for the context-size counter. patch299: the compute
+        (estimate_tokens over history, 163ms) runs on a worker thread; the GUI
+        only renders on the queued _apply_token_total slot. Server-exact is a
+        cheap int -> applied inline. Latest-wins: a newer request supersedes a
+        stale in-flight result via a monotonic token."""
+        try:
             msgs = None
             if getattr(self, "service", None) and getattr(self.service, "messages", None) is not None:
                 msgs = self.service.messages
             elif getattr(self, "chat_history", None) is not None:
                 msgs = self.chat_history
             se = self._server_exact_tokens if use_server_exact else None
-            tot = compute_context_tokens(
-                msgs, self._context_opts(), self._project_root(), server_exact=se)
-            self.window.chat_panel.set_total_tokens(int(tot))
-            self._push_idle_compaction_status(int(tot))
-            # patch291: inspector NOT refreshed here (700ms/event); _on_finish does it
-            return int(tot)
+            # server-exact short-circuit: no tokenize, apply inline (no thread).
+            try:
+                if se is not None and int(se) > 0:
+                    self._apply_token_total(int(se))
+                    return int(se)
+            except Exception:
+                pass
+            # estimate path: tokenize off the GUI thread.
+            self._tok_seq = getattr(self, "_tok_seq", 0) + 1
+            _my = self._tok_seq
+            th = _TokenCountThread(
+                list(msgs or []), self._context_opts(), self._project_root(), se)
+            th.counted.connect(
+                lambda tot, _s=_my: self._apply_token_total(tot, _s))
+            # keep a ref so the thread isn't GC'd mid-run.
+            if not hasattr(self, "_tok_threads"):
+                self._tok_threads = []
+            self._tok_threads = [t for t in self._tok_threads if t.isRunning()]
+            self._tok_threads.append(th)
+            th.start()
+            return None
         except Exception as _e:
             from dev_center.ui_qt.shared import global_logs
             global_logs.append("System Log", f"[TOKENS] counter refresh failed: {_e}")
             return 0
+
+    @Slot(int)
+    def _apply_token_total(self, tot, seq=None):
+        """patch299: main-thread render of a token total. Drops a stale worker
+        result (seq < latest requested) so a slow estimate can't clobber a newer
+        count. Never raises into the UI."""
+        try:
+            if seq is not None and seq < getattr(self, "_tok_seq", 0):
+                return  # superseded by a newer request
+            self.window.chat_panel.set_total_tokens(int(tot))
+            self._push_idle_compaction_status(int(tot))
+        except Exception as _e:
+            from dev_center.ui_qt.shared import global_logs
+            global_logs.append("System Log", f"[TOKENS] apply failed: {_e}")
 
     def _push_idle_compaction_status(self, total_tokens):
         try:
@@ -2073,6 +2293,59 @@ class _L2RollupThread(_QThread78):
         if not result.get("error"):
             _emit(AgentEvent(type="compaction_end", data=dict(result)))
         self.done.emit(result)
+
+
+class _TokenCountThread(_QThread78):
+    """patch299: compute_context_tokens off the GUI thread. Emits the final
+    int back to the main thread; the controller renders it on the queued slot
+    so estimate_tokens (per-message tokenize over history) never blocks the UI."""
+    counted = _Signal78(int)
+
+    def __init__(self, messages, opts, project_root, server_exact, parent=None):
+        super().__init__(parent)
+        self._messages = list(messages or [])
+        self._opts = opts
+        self._proot = project_root
+        self._se = server_exact
+
+    def run(self):
+        try:
+            from dev_center.core.compaction import compute_context_tokens
+            tot = compute_context_tokens(
+                self._messages, self._opts, self._proot, server_exact=self._se)
+        except Exception:
+            tot = 0
+        try:
+            self.counted.emit(int(tot))
+        except Exception:
+            pass
+
+
+class _StoreScanThread(_QThread78):
+    """patch300: THE generic off-GUI-thread seam. Runs a pure-read scan_fn on a
+    worker thread, emits its result to the main thread where apply_fn renders it.
+    No business logic lives here — it is the marshalling boundary only, so every
+    future module (Phase D2 replay/extraction) threads store work the SAME way:
+    one primitive, not a new QThread subclass per operation (§6 one-algorithm).
+
+    scan_fn(): pure read, returns any object (must not touch Qt).
+    The caller connects .scanned to a main-thread slot/lambda that does the GUI
+    mutation. Latest-wins is the caller's concern (pass a seq via the lambda)."""
+    scanned = _Signal78(object)
+
+    def __init__(self, scan_fn, parent=None):
+        super().__init__(parent)
+        self._scan_fn = scan_fn
+
+    def run(self):
+        try:
+            result = self._scan_fn()
+        except Exception:
+            result = None
+        try:
+            self.scanned.emit(result)
+        except Exception:
+            pass
 
 
 class _CompactionBridge(_QObject41b):
