@@ -302,7 +302,11 @@ requires_confirmation); disk-verified destructive round-trip. Skill-body dedup (
 (~98k bloat); whole-turn dedup at the p173 seam, span-aware drop (no bare-result
 orphan, the 239 mistake reverted 248), lossless + recoverable + idempotent.
 
-**Structural refactor (Phase D — patch308-321, COMPLETE; D4 deferred).** God-Classes
+**Structural refactor (Phase D 308-321 + store decomp 322-326).** Phase D
+resolved structural COUPLING (git isolated, replay testable, FileTreeModel race
+killed) — NOT raw line-count; agent_controller/session_store stayed large by
+design after D. The 322-326 store decomposition then DID reduce session_store
+(2483->~570) by lifting 4 families into sibling modules behind shims. God-Classes
 decoupled by write-new-file extraction off the post-freeze pillar: D3 git_tools
 (308); D2a `_StoreScanThread`→`ui_qt/shared/threads.py` (309, killed a latent circular
 import); D2b `chat_history_to_js`→`chat_replay_manager.py` as a PURE unit-testable fn
@@ -349,6 +353,17 @@ the selection-paint fix (proxy `setData(CheckStateRole)` with the change handler
   ~208ms `_drive` glyph repaint on fs-refresh (N proxy repaints, inherent — needs a
   deeper data/view batch, low priority). test_agent_review green throughout (now a
   real guard — pytest-qt installed this phase, was silently inert before).
+- **STORE DECOMPOSITION — COMPLETE (322-326 + diet, this session).**
+  session_store God-Class split into spine-core + 5 sibling family modules,
+  each verbatim-move behind re-export shims (git_tools D3 pattern):
+  store_cleanup (322, the §0.1 destructive carve-out; birthed the `cleanup`
+  debug channel, instruments drop/delete/VACUUM incl. the formerly-silent
+  VACUUM-fail), store_compaction (323), store_skills (325, gathered by a
+  no-op reorder 324 first — scattered family), store_files (326, dropped the
+  dead file_result_ids_in_context). Then a comment-diet on the spine core
+  (859->~570, code-unchanged: def-set diff clean, drop_turns resolves, test
+  green). session_store 2483->~570; what remains is the cohesive spine
+  (connect/migrate/seq/append_event + chat-turn CRUD + coverage_diagnostics).
 - **A.5 FREEZES — RESOLVED (290-307).** Tool-burst + Workshop-open + all named
   GUI-thread blocks off-thread via the `_StoreScanThread` primitive. `watchdog` kept
   as a debug channel. Only bare Qt event-loop churn remains.
@@ -614,9 +629,19 @@ manifest + A3 ops + A4 dedup signal. It authors a `SKILL.md`, it does NOT add co
 8. **Guarded compaction-delete + backup LOAD** (backups exist; no load fn — pairs
    with UNDO-ROLLUP / A3-pin / the L3 delete machinery).
 
-### Phase D — Structural refactoring — COMPLETE (308-321)
+### Phase D — Structural refactoring (308-321) + store decomp (322-326)
 
-> D1a/D1b/D2a-c/D3 BUILT; D4 theming DEFERRED as cosmetic debt. See §3 + §4. OWED
+> D1a/D1b/D2a-c/D3 BUILT; store split 322-326 lifted session_store's 4 families
+> (cleanup/compaction/skills/files) into siblings + dieted the spine. D4 theming
+> DEFERRED. **session_store is DONE decomposing.** **agent_controller (2179) is
+> NOT** — the threads cut + _finish_tail + inspector-orchestrator extractions are
+> the remaining structural work (the file where size correlates with real pain:
+> the 290-298 freeze hunt). FRONTIER (next session): the agent_controller threads
+> cut — `_IdleCompactionThread`/`_L2RollupThread`/`_TokenCountThread` ->
+> `ui_qt/shared/threads.py` (verbatim, LOW risk, the D2a home exists). Then
+> opportunistically (per the addendum): _finish_tail orchestrator, inspector
+> orchestrator — each its own runway, test_agent_review before+after. D4 theming
+> DEFERRED as cosmetic debt. See §4 + §3. OWED
 > (low priority, not blocking): re-cut nothing (320 landed the surgical 318); the
 > ~208ms `_drive` glyph repaint on fs-refresh wants the deeper FileTreeModel data/view
 > batch eventually; D4 (332 setStyleSheet → `dev_center.qss`) only if ever revived,
