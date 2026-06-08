@@ -691,6 +691,10 @@ class AgentSessionController(QObject):
                     f"[UNLOAD] nothing loaded for {path}.")
                 return
             n = _store.mark_out_of_context(tids, self.chat_session_id)
+            # patch362: null the live run service so the counter re-sums the
+            # FOLDED chat_history, not the stale pre-fold service.messages
+            # (the manual-fold path at compact_now does the same, patch123).
+            self.service = None
             try:
                 self.chat_history = _store.load_active_context(
                     self.chat_session_id)
@@ -701,6 +705,10 @@ class AgentSessionController(QObject):
             self.refresh_active_files()
             try:
                 self._refresh_token_counter(use_server_exact=False)
+            except Exception:
+                pass
+            try:
+                self.refresh_token_inspector()  # patch362: the missing 3rd
             except Exception:
                 pass
         except Exception as _e:

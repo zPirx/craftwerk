@@ -518,13 +518,21 @@ def active_restore_ceiling(session_id):
     from dev_center.core import store_db as _db
     c = _db.connect()
     try:
+        # patch366: honor an un-restore. The latest of {restore:* , restore_clear}
+        # wins; a clear returns None (live session, no ceiling).
         r = c.execute(
-            "SELECT s.chat_until_seq "
-            "FROM events e JOIN snapshots s ON s.event_id = SUBSTR(e.type, 9) "
+            "SELECT e.type, e.seq "
+            "FROM events e "
             "WHERE e.session_id = ? AND e.stream = 'session' "
-            "  AND e.type LIKE 'restore:%' "
+            "  AND (e.type LIKE 'restore:%' OR e.type = 'restore_clear') "
             "ORDER BY e.seq DESC LIMIT 1", (session_id,)).fetchone()
-        return r[0] if r else None
+        if not r or r[0] == 'restore_clear':
+            return None
+        snap_id = r[0][8:]  # strip 'restore:'
+        s = c.execute(
+            "SELECT chat_until_seq FROM snapshots WHERE event_id = ?",
+            (snap_id,)).fetchone()
+        return s[0] if s else None
     finally:
         c.close()
 

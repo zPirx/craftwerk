@@ -348,6 +348,15 @@ def tool_result_ids_for_path(path, session_id):
 
 _loaded_files_memo = {}  # patch281: {session_id: (seq_value, rows)}
 
+def invalidate_loaded_files_memo(session_id=None):
+    """patch364: in-place axis mutations (status/in_context flips) don't
+    advance seq, so the seq-keyed memo would serve stale rows. The in-place
+    mutators call this to bust it. None clears all sessions."""
+    if session_id is None:
+        _loaded_files_memo.clear()
+    else:
+        _loaded_files_memo.pop(session_id, None)
+
 
 def loaded_files_in_context(session_id):
     # patch281: per-turn memo over _loaded_files_in_context_compute. New turn
@@ -405,7 +414,12 @@ def _loaded_files_in_context_compute(session_id):
                                        "_has_evicted": False,
                                        "orig_tokens": 0})
             rec["reads"] += 1
-            _tok = len(content or "") // 4
+            try:  # patch367: real tokenizer (matches the manifest/inspector)
+                from dev_center.core.agent_types import ToolResultMessage as _TRM
+                from dev_center.core.compaction import estimate_tokens as _est
+                _tok = int(_est(_TRM(content=content or "")))
+            except Exception:
+                _tok = len(content or "") // 4
             # patch201: orig_tokens is the file's single-read size (largest seen),
             # NOT summed over re-reads — re-reads are the same bytes, and dedup
             # folds the stale ones anyway. Summing showed 27x for a 770-tok file.

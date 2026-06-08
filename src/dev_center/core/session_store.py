@@ -314,6 +314,11 @@ def set_turn_status_range(event_id, status, session_id):
                 "WHERE e.session_id=? AND e.seq>=? AND e.seq<?",
                 (session_id, lo, hi)).fetchall()]
         c.commit()
+        try:  # patch364: in-place flip, no seq bump -> bust file memo
+            from dev_center.core.store_files import invalidate_loaded_files_memo
+            invalidate_loaded_files_memo(session_id)
+        except Exception:
+            pass
         return cur.rowcount, _aff
     finally:
         c.close()
@@ -345,6 +350,11 @@ def set_turn_status(turn_id, status):
     try:
         c.execute("UPDATE chat_turns SET status=? WHERE event_id=?", (status, turn_id))
         c.commit()
+        try:  # patch364: in-place flip, no session_id here -> clear all
+            from dev_center.core.store_files import invalidate_loaded_files_memo
+            invalidate_loaded_files_memo()
+        except Exception:
+            pass
     finally:
         c.close()
 
@@ -371,6 +381,11 @@ def mark_out_of_context(turn_ids, session_id):
             cur = c.execute("UPDATE chat_turns SET in_context=0 WHERE event_id=?", (tid,))
             n += cur.rowcount
         c.commit()
+        try:  # patch364: in-place flip, no seq bump -> bust file memo
+            from dev_center.core.store_files import invalidate_loaded_files_memo
+            invalidate_loaded_files_memo(session_id)
+        except Exception:
+            pass
         return n
     finally:
         c.close()

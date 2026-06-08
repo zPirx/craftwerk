@@ -353,10 +353,12 @@ class TokenInspectorPanel(QWidget):
         skill_turns = [i for i in turns if i.get("skill_span")]
         file_turns = [i for i in turns
                       if not i.get("skill_span")
-                      and i.get("role") == "tool_result" and i.get("path")]
+                      and i.get("role") == "tool_result" and i.get("path")
+                      and i.get("in_context") == 1]  # patch367: live files only
         conv_turns = [i for i in turns
                       if not i.get("skill_span")
-                      and not (i.get("role") == "tool_result" and i.get("path"))]
+                      and not (i.get("role") == "tool_result" and i.get("path")
+                               and i.get("in_context") == 1)]  # patch367: evicted file stubs land here
         skill_tok = sum(int(i.get("tokens") or 0) for i in skill_turns)
         file_tok = sum(int(i.get("tokens") or 0) for i in file_turns)
         conv_tok = sum(int(i.get("tokens") or 0) for i in conv_turns)

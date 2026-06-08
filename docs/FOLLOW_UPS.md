@@ -1,3 +1,51 @@
+## CHECKOUT 362..367 — 2026-06-09 — counter/ceiling/memo reconcile COMPLETE; FRONTIER = persistence (still PRIORITY ZERO)
+BATON IS A CLAIM. Run ./session_start.sh (§11) FIRST.
+§11 contradicts this → §11 WINS; fix this baton before building.
+
+STATUS:    Token-counter desync chain RESOLVED. Root cause was a stale test-restore
+           ceiling (2007) stranding 103 live turns; fixed by 366 restore_clear. Along
+           the way: 362 unload nulls service + full refresh trio; 363 manifest honors
+           the ceiling (killed a 10k phantom); 364 in-place mutators bust the loaded-
+           files memo; 367 panel+inspector share one tokenizer + one population
+           (in_ctx=1 live files; evicted stubs -> conv). 365 was reverted (enforced the
+           broken ceiling). Panel == inspector Files (delta -7, a benign dup re-read).
+           Ceiling now None; assembler emits 128 (was 47).
+FRONTIER:  PRIORITY ZERO — chat persistence confirm (UNCHANGED from 357-361c). The 360
+           crash dropped turns (UNIQUE constraint events.id). Verify a normal replace_text
+           edit SAVES + survives reload BEFORE any feature work. NEW: chats appear to
+           save on startup (observed this session) — confirm whether the appended
+           restore_clear (seq 2114) triggers a save cascade or it's pre-existing.
+DECISIONS OWED:
+           - Restore-then-continue: auto-resume (ceiling excludes only the truncated
+             range, new turns stay live) vs explicit restore_clear only? B1 design,
+             append-only-spine §7.3. RECOMMEND auto-resume — strand-by-default is a trap.
+           - Reconcile residuals -7/-352/read_first ghost: log-and-leave (RECOMMENDED) vs
+             unify summary tokenizer + fix failed-read turns.
+START:     ./session_start.sh → paste full output. Confirm schema STILL 31; restore_clear
+           honored (active_restore_ceiling -> None); patches 362-368 in README_patches.
+GREPS TO PROPOSE:
+           # the startup-save question
+           grep -nE "save_turns|on_start|startup|def replay|_persist" src/dev_center/ui_qt/agent_controller.py
+           # persistence: save_turns + the UNIQUE events.id path (PRIORITY ZERO)
+           grep -nE "def save_turns|events.id|UNIQUE|append_event" src/dev_center/core/session_store.py src/dev_center/core/store_db.py
+           # the flag-contradiction audit (which mutator writes one axis only)
+           grep -nE "UPDATE chat_turns SET (in_context|status)" src/dev_center/core/*.py
+CONCEPTS TO GREP:
+           context-management.md §7 (manifest reconcile invariant);
+           append-only-spine.md §7.3 (restore session-id / ceiling resume — owes the resume decision).
+PATCH-LOG RANGE:
+           README_patches blocks 362..368 (this session).
+PRESET (≤4 files):
+           docs/ROADMAP_V10.md, src/dev_center/core/session_store.py (save_turns),
+           src/dev_center/core/store_db.py (UNIQUE path), src/dev_center/ui_qt/agent_controller.py (startup).
+DO-NOT:    - Do NOT gate any reader on the restore ceiling without first confirming the
+             ceiling is current (the 365 scar — enforcing a stale ceiling stranded the session).
+           - Do NOT re-enable a counter reader that ignores the ceiling (363 invariant).
+           - Concept-doc sync owed: append-only-spine §7.3 (restore resume), context-management §7
+             (reconcile residuals are now documented, not bugs).
+ACTED ON USER_TODO:
+           none (counter-bug session; no USER_TODO items consumed).
+
 <!-- The baton. The TOP entry is the next session's handoff. Newest entry is
      PREPENDED to the top (the human reads it without scrolling). Format is locked in
      READ_FIRST_CLAUDE §12. Every baton is a CLAIM — ./session_start.sh §11 reconcile

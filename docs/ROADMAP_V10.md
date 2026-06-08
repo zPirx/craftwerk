@@ -424,6 +424,11 @@ active-skill line injects; **after `compact_now`, `#chat` holds no `in_context=0
 
 Real debt only; cosmetic-forever and done items are pruned at checkout.
 
+- **Restore-then-continue has no auto-resume (362-367 root cause).** A restore freezes the chat-view ceiling at the snapshot's `chat_until_seq`; turns appended AFTER the restore stay above it and are invisible to context until a manual `restore_clear` (366). Two test restores stranded 103 live turns this way. B1 DESIGN CALL: should turns with seq > the restore-event seq stay live automatically (ceiling excludes only the truncated range), or is explicit un-restore the intended model? (append-only-spine §7.3.)
+- **Counter reconcile residuals (362-367, benign — log don't fix).** (a) ~-7 tok: a tiny dup re-read counted by the inspector Files bucket but not the panel (read_first.md re-read). (b) ~-352 tok manifest/assembler delta: summary framing (`_summary_message_from_row` vs CompactionMessage), ~3% on summaries; loosen the reconcile test to <=500 or unify the summary tokenizer. (c) read_first.md GHOST: a failed read (file not found) still made a tool_result turn that counts ~13 tok — failed reads should cost 0 / not be turns.
+- **Flag-contradiction rows (latent, separate bug).** ~300 rows carry `in_context=1` + `status='hidden'`/`'dropped'`, plus `in_context=2`+`active`. The two axes (compaction in_context / user status) desynced on real rows — a mutator wrote one axis without the other. Audit the mutators; not in the counter critical path.
+- **Startup chat-save (unexplained, observed 2026-06-09).** Chats appear to save on startup; not touched by 362-367 (none went near save_turns). Possibly the appended `restore_clear` event triggering a save cascade, or pre-existing. Confirm before the PRIORITY-ZERO persistence work.
+
 - **Phase-D residual.** ~208ms `_drive` glyph-repaint on fs-refresh (N proxy repaints,
   inherent — needs a deeper FileTreeModel data/view batch, low priority). `ReviewBridge`
   defined twice (main_window + agent_controller) — dedup if not already. GPU-read watchdog

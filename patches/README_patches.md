@@ -4024,3 +4024,52 @@ Used to trace the 5-hop chain; found detail_type=NoneType (360) then animateEdit
 - apply_patch/write_file animation (details=str / no diff tuple) -> ROADMAP §9.
 - Agent sandbox jail-root, "new chat" button, persistence-bug confirm -> baton FRONTIER / ROADMAP §8-§9.
 
+
+## 2026-06-09 — patches 362..367 (counter/ceiling/memo reconcile)
+
+### 362 — unload counter+inspector desync
+ROOT:   unload_file_manual folded turns but left self.service live (counter re-summed stale pre-fold service.messages) and never called refresh_token_inspector.
+FIX:    null self.service (mirrors compact_now) + add the missing 3rd refresh-trio member.
+ANCHOR: "[UNLOAD] folded {n} result(s)" reload+refresh block
+SMOKE:  source-selection test green; in-app unload updates counter+inspector without restart.
+LESSON: the counter reads service.messages when service is truthy — every in-place fold must null it.
+
+### 363 — manifest in_assembler ignored the restore ceiling
+ROOT:   context_manifest counted 77 turns (10446 tok) above the restore ceiling (2007) that load_active_context truncates.
+FIX:    resolve active_restore_ceiling (lazy session_store-first import, dodges the store_compaction cycle) and gate in_assembler on seq<=ceiling for turns AND summaries.
+ANCHOR: "items = []\n    c = connect()" ; the turn in_asm predicate ; summary in_assembler dict line
+SMOKE:  manifest in_assembler 20899->10752; reconcile test delta -368 (summary framing).
+LESSON: every reader of the ceiling must honor it — one missed reader = a 10k phantom.
+
+### 364 — in-place mutators served stale loaded-files memo
+ROOT:   _loaded_files_memo keys on seq; in-place status/in_context flips don't bump seq -> stale hit -> unloaded/dropped files stayed in the panel until restart.
+FIX:    invalidate_loaded_files_memo() helper in store_files; called by set_turn_status_range, set_turn_status (no session_id -> clear-all), mark_out_of_context.
+ANCHOR: "_loaded_files_memo = {}" ; each mutator's commit/return block
+SMOKE:  memo populates, scoped-bust + clear-all both work.
+LESSON: a seq-keyed memo is wrong for in-place mutations that don't append an event.
+
+### 365 — REVERTED
+ROOT:   gated loaded_files on the ceiling — but the ceiling was a stale test restore; enforcing it stranded the live working set.
+FIX:    reverted; root cause was the stale ceiling (366), not the panel.
+LESSON: don't enforce a value more consistently before confirming the value is correct.
+
+### 366 — restore_clear (un-restore)
+ROOT:   two test-snapshot restores left a live ceiling at 2007 hiding 103 active post-restore turns; no resume-live mechanism.
+FIX:    active_restore_ceiling honors the latest of {restore:*, restore_clear}; restore_clear -> None (live). Appended restore_clear at seq 2114.
+ANCHOR: the restore:%-only SELECT in active_restore_ceiling
+SMOKE:  ceiling None; assembler emits 47->128.
+LESSON: a global view-ceiling needs an explicit un-set, or restore-then-continue strands all new work.
+
+### 367 — panel/inspector Files token + population gap
+ROOT:   panel used len//4; inspector used the real tokenizer (10% gap) AND inspector Files counted evicted (in_ctx=2) stubs the panel excluded.
+FIX:    _loaded_files_in_context_compute uses estimate_tokens over a ToolResultMessage (guarded len//4 fallback); inspector file_turns filtered to in_context==1 (evicted stubs -> conv, total unchanged).
+ANCHOR: '_tok = len(content or "") // 4' ; file_turns + conv_turns list comps
+SMOKE:  panel 9935 vs inspector Files 9942, delta -7 (a 7-tok dup re-read; benign).
+LESSON: two views of "the same tokens" must share one tokenizer AND one population.
+
+### NOT done (deliberate)
+- residual -7 dup re-read counted by inspector not panel -> ROADMAP §9
+- residual -352 manifest/assembler summary-framing delta -> ROADMAP §9
+- read_first.md failed-read ghost (counts 13 tok) -> ROADMAP §9
+- flag-contradiction rows (in_context=1 + status=hidden, etc.) -> ROADMAP §9
+- restore-then-continue auto-resume semantics (B1 design) -> ROADMAP §9

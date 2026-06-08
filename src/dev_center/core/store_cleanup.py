@@ -223,6 +223,14 @@ def context_manifest(session_id):
     import json as _j
     import hashlib as _hl
     items = []
+    # patch363: resolve the SAME restore ceiling load_active_context enforces,
+    # so in_assembler mirrors what the assembler actually emits (the §7 reconcile).
+    # Lazy + session_store-first import dodges the store_compaction cycle (§9).
+    try:
+        from dev_center.core.session_store import active_restore_ceiling as _arc
+        _ceiling = _arc(session_id)
+    except Exception:
+        _ceiling = None
     c = connect()
     try:
         try:
@@ -353,7 +361,8 @@ def context_manifest(session_id):
                 _path = _tcid_path.get(tcid) if tcid else None
                 # in_assembler: does load_active_context COUNT this? (active path)
                 in_asm = (status == 'active') and not (
-                    (in_ctx == 0 and not pinned))
+                    (in_ctx == 0 and not pinned)) and (
+                    _ceiling is None or seq <= _ceiling)  # patch363
                 items.append({
                     "kind": "turn", "seq": seq, "event_id": tid,
                     "role": role, "agent_mode": None,  # monochrome until Phase-F
@@ -406,7 +415,7 @@ def context_manifest(session_id):
                 items.append({
                     "kind": "summary", "seq": seq, "event_id": sid_,
                     "level": level, "covers_from_seq": cf, "covers_to_seq": ct,
-                    "in_context": in_ctx, "in_assembler": bool(in_ctx != 0),
+                    "in_context": in_ctx, "in_assembler": bool(in_ctx != 0) and (_ceiling is None or seq <= _ceiling),  # patch363
                     "tokens": tk, "preview": _prev(body),
                     "turns_folded": folded, "original_tokens": orig,
                     "compression_ratio": ratio, "folded_duplicates": fdup,

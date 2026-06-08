@@ -1,0 +1,46 @@
+## 1. Inspector vs Panel File Count Discrepancy
+
+The inspector counts 4 turns: your 3 loaded files plus a 7-token duplicate read. The panel tracks 3 distinct paths and merges duplicates into a single entry... except read_first.md doesn't appear among the panel's 3 files (your panel shows FOLLOW_UPS/READ_FIRST_CLAUDE/USER_TODO). So the 7-token read_first.md re-read exists in the inspector's Files list (it's in_ctx=1 with a valid path) but the panel drops read_first.md entirely — likely because its only live result was that truncated duplicate.
+
+
+
+
+## 2. Tokenizer Heuristic Fix
+
+Compute token counts using the real tokenizer instead of the len//4 heuristic. Both readers then agree because the panel's tokens field becomes the accurate count, and the inspector already uses the real tokenizer. One change at the data source eliminates the discrepancy, no plumbing needed.
+
+
+
+
+## 3. Panel Row Data Requirements
+
+This means the panel row needs role and tcj fields, not just content. The panel currently pulls only the content string. Rather than re-fetching from the database, the simplest fix is to have the panel build a minimal ToolResultMessage from the content (role is already known).
+
+
+
+
+
+## 4. Proposed Fix: Token Estimation and Filtering
+
+(a) swap len//4 for estimate_tokens(content) in the panel (tokenizer matches, but counts raw body not framed message — closes most of the gap, leaving ~50-100 tok residual from framing), plus filter inspector Files to in_ctx==1 (population matches).
+
+
+
+
+ ## 5. Stub Cost Classification
+
+Evicted files are not file content in context, they're stubs; their minimal cost belongs in Chat, not Files). And the panel should employ the actual tokenizer. Then both = the 3 live files at the identical number.
+
+
+
+
+ ## 6. Semantic Difference Between Inspector and Panel
+
+"Tokens in context" is arguably designed to differ — a failed read consumes tokens (inspector correct) but isn't a loaded file (panel correct). The two views measure different things by design.
+
+
+
+
+ ## 7. Diagnostic Approach: Population vs Tokenizer Gap
+
+If the path sets differ between the inspector and panel, the gap is a population issue, not a tokenizer issue, and I fix that instead. A diagnostic probe determines which path to take before applying any changes.
