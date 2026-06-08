@@ -100,3 +100,6 @@ exports/
 
 # --- Testing
 test2.txt
+
+# doc backups (V10 restructure)
+docs/.bak/

@@ -1,0 +1,485 @@
+<!-- The active roadmap. The picture + the build frontier. Edited mid-phase by
+     merge-patch (READ_FIRST_CLAUDE §10), rewritten only at a version-bump (§10.3).
+     grep "^## " for the section map. A roadmap is a CLAIM until verified on disk —
+     every session opens by running §11 before trusting any line here.
+     Companions: READ_FIRST_CLAUDE.md (workflow) · concepts/*.md (the deep model,
+     grepped) · patches/README_patches.md (per-patch mechanics, grepped) ·
+     legacy/*.md (frozen superseded roadmaps — decision archaeology only). -->
+
+# Dev-Center — ROADMAP V10
+
+**Schema `user_version` 31** (patch282, `chat_turns.path`). **Frontier = Phase E / B1
+Snapshots** — the recovery net that makes testing the L3 cleanup/delete path safe.
+Phases A (context-curation), D (structural decomposition), and the store-decomposition
+are COMPLETE and on disk. This file holds the picture and the frontier; built systems
+compress to "what + key invariant + patch ref" and the detail lives one grep away.
+
+---
+
+## 0. THE CONSTITUTION (never superseded)
+
+The law, in full. The elaboration (edge cases, mechanics, the full model) lives in
+`concepts/`; what stays here is what a session must obey whether or not it greps.
+
+**0.1 — One principle.** Append-only event log + overlays that change what is currently
+active + assembly rules that respect active state. **System-initiated reduction never
+mutates or destroys.** Every reduction the SYSTEM performs is an appended flag the
+assembler honors: hide → `status='dropped'`; compact → a summary over a seq range, raw
+turns `in_context=0`; evict → `in_context=2` + stub; roll up → an L2 supersedes L1s; fix
+a KB note → a new note supersedes; restore → re-point to an earlier seq. Over-fold, the
+coverage-map bug, eviction, and L2 roll-up all lost ZERO data — each recovers by flipping
+a flag. **If a SYSTEM feature seems to need mutation or deletion, it is designed wrong.**
+(Full model: `append-only-spine.md`.)
+
+**0.2 — The deletion carve-out (the ONE sanctioned exception).** Append-only governs the
+SYSTEM. It does NOT forbid a USER from deliberately destroying their own data. Two cleanly
+separated classes: *system-initiated reduction* (fold/evict/dedup/compact/rollup) → always
+the overlay way, never destroys, §0.1 protects it absolutely; *user-initiated deletion*
+(L3 `delete_turns`) → MAY genuinely remove rows, explicit and user-owned. Not a violation
+— the failure mode §0.1 guards is the *system* losing data behind the user's back, not a
+human choosing to erase. **Eligibility (the spine's one hard constraint):** delete a WHOLE
+turn only, and ONLY a `seq` not referenced by a surviving pointer (a summary's
+`supersedes_json`, an `fs_commit.chat_seq`, a snapshot). Never half a turn; never a
+referenced seq. **SSD honesty:** `DELETE`+`VACUUM` shrinks the DB and clears bloat (its
+real job, and it works) but does NOT guarantee physical erasure on SSDs (wear-levelling);
+do not market delete as secure-erase. (Full treatment: `context-management.md §6.2-6.3`.)
+
+**0.3 — The memory model (the product's spine).** Knowledge is linked long-term memory
+(`kb_notes`/`documents` — durable findings about file CONTENT, the L3 digest,
+supersession). Context is curated short-term memory (the assembled
+`[system][KB index][summaries][raw recent]` prompt — bounded, reconstructed each turn,
+every reduction a reversible overlay). **Both are curatable by both parties** — the agent
+already shapes knowledge (`save_finding`, supersede a note); the Phase-A cleanup work gave
+agent and user the same deliberate curation power over short-term context. This is the
+USP: other tools treat context as ephemeral (truncate / silently summarize / restart —
+lossy, opaque); here it is an append-only log where every reduction is reversible and
+inspectable. The Token Inspector is the visible PROOF — a competitor whose context isn't
+structured this way cannot show "here is every token, reclaim any of it losslessly." (Full
+model: `context-management.md`.)
+
+---
+
+## 1. THE THREE STREAMS (constitution)
+
+Three independent streams share one `seq` clock; `events.stream` distinguishes them.
+Unified timeline = `SELECT … FROM events ORDER BY seq`. "Revert code only" vs "restore
+everything" is always an explicit UI choice, never one button.
+
+| Stream | Records | Source of truth | Undo |
+|---|---|---|---|
+| `fs` | file changes | git (shadow branch `dev-center/session-<id>`); `fs_commits` = SHA↔spine index | git checkout/revert |
+| `chat` | turns | `chat_turns` (SQLite), append-only, linear | drop / fold / evict / (L3) delete |
+| `session` | snapshots, pending diffs/tasks, presets, KB notes, skill spans | side tables + spine event types | restore a labeled instant |
+
+Skill spans ride the log as `skill_start`/`skill_end` TYPES on the session stream (no new
+spine table; a `skill_spans` detail table holds attribution). (Full model:
+`append-only-spine.md`.)
+
+---
+
+## 2. SETTLED DECISIONS (do not revisit — one line each + ref)
+
+- **Persistence:** code branching = git, unlimited; chat branching = NONE
+  (linear-with-checkpoints). Snapshots = pointers, not copies. Single
+  `session_id="qt_session"` (B1 may revisit reuse-vs-new). The STORE is the source of
+  truth for the counter, context-files table, and chat render — never the in-memory list.
+- **Token counter = ONE function** (`compute_context_tokens`): server-exact when
+  available, else `estimate_tokens + system_skills_tokens()`. Trigger AND UI label both
+  call it. The ~6k system/skills baseline is real prompt cost. (patch81/97)
+- **Compaction = SEGMENTED append-only** (patch99): each fold summarizes ONLY its new raw
+  turns → one L1 over that range; summaries never re-summarized; non-overlapping,
+  contiguous. KNOWN-BENIGN, do NOT "fix": a GAP after a manual keep-tail fold; ACCRETION
+  until L2 roll-up; an OVERLAP from a non-contiguous L2's unioned range. (context-mgmt §5.6)
+- **Eviction = OVERLAY** (`in_context=2` + stub), the third axis, not a delete (patch100).
+- **KB stores FINDINGS (facts about file CONTENT), never VERDICTS (task-fitness).** The CAR
+  rating is transient session state, never persisted. (context-mgmt §6.4)
+- **L2 roll-up = SELECTIVE** (user checkbox OR agent tool, one shared core; patch145/146).
+  Non-contiguous allowed (benign overlap). L2 bars not rollable (L2→L3 is the KB-homed
+  digest, §8-E-B5).
+- **Skill = a governed, bracketed span**, not a tool call. EXPLICIT `use_skill`/`end_skill`;
+  the skill defines its own stop-condition; NO auto-close heuristics. **`write_authority`
+  is a HARD gate** (a `read` skill blocks write/shell via the same gate that enforces
+  agent-mode — one gate, two callers). Folder homes only (`<name>/SKILL.md`). Active state
+  is spine-authoritative, injected each turn as `## ACTIVE SKILL`, never stored. (Full
+  model: `skill-system.md`. NB: "WRITE_TOOLS" is a CONCEPT name — the disk mechanism is
+  `file_tools._jail` + `agent_mode`/`write_authority`; no literal `WRITE_TOOLS` constant —
+  `skill-system §4.2`.)
+- **Render = thin JS projection behind the `window.*` contract** (patch116-118). PySide is
+  correct; no TS port. The seam is SACRED — survived the Phase-D decomposition intact. DOM
+  container id == `tool_call_id`. Live DOM stays bounded: after a fold, no `in_context=0`
+  node in `#chat`, enforced via the store-driven blacklist (`folded_turn_dom_ids` →
+  `pruneFoldedTurns`, patch234/235). Resolve removals from the store, never infer survivors
+  from flat DOM.
+- **Debug = a permanent toggleable CHANNEL system** (`core/debug.py`), not one-shot probes.
+  Channels independently on/off from Settings; two crash-safe sinks; core stays
+  headless-safe. Probes are the acute single-bug tool; promote a long-lived probe to a
+  channel. (engineering-lessons §6.3)
+- **Context curation (Phase-A constitution):** ONE manifest keystone (`context_manifest()`)
+  feeds BOTH the Token Inspector and the agent cleanup skill — one algorithm, two faces.
+  Three removal levels: L1 **drop** (`status='dropped'`, recoverable) · L2 **collect**
+  (gather dropped stubs, recoverable) · L3 **delete** (hard, §0.2-gated). Dedup = ALGORITHM
+  (exact length+hash), staleness = HEURISTIC (soft rank, never a trigger). Two cleanup
+  modes: cheap (metadata only) / deep-evaluate (load + judge — the differentiator). (Full
+  model: `context-management.md §2.4-2.6, §6.`)
+- **Auto-evict policy DEFERRED** — agent-driven + deliberate only.
+
+---
+
+## 3. CONCEPT LEDGER (the staleness dashboard)
+
+The deep model of each pillar lives in `concepts/`, greped on demand. This table is the
+thin derived index: a concept whose **last-verified patch** lags HEAD AND whose code
+anchors were touched in that gap is presumptively stale — grep + check it, then bump its
+header-card stamp (READ_FIRST_CLAUDE §10.2). The concept header-card is authoritative; this
+is the scan view.
+
+| Concept doc | Covers | Last-verified | Drift risk |
+|---|---|---|---|
+| `append-only-spine.md` | event log, 3 streams, one seq clock, overlay-not-mutation, the carve-out, snapshots-as-pointers | patch332 | **HIGH** — header still says `user_version 30`, git fns "unbuilt" (now in `git_tools.py` 308), `delete_turns` "not on disk" (now 332). NEEDS SYNC. |
+| `context-management.md` | context as curated memory, the manifest, fold/evict/drop, 3 removal levels, deletion ethics, dedup-vs-staleness | patch337 | **MED** — A2-A5 now built (was "not built"); patch refs need 329-337. `'hidden'`→`'dropped'` rename still pending (accurate). |
+| `skill-system.md` | governed bracketed spans, write_authority, the one gate, span attribution, active-skill injection | patch217 | LOW — pillar COMPLETE; mainly ref bumps. The WRITE_TOOLS-not-a-constant caveat is current, keep. |
+| `engineering-lessons.md` | probe-first, one-algorithm, assembled-view-lies, the named traps | patch338 | **MED** — owes two new lessons: verbatim-extraction breaks call-resolution (335/336) + two-write-paths-to-one-source (338). |
+
+---
+
+## 4. DONE LEDGER (built & verified — do NOT rebuild; grep patchNN for mechanics)
+
+Phase-level compression: what shipped + the patch range. Mechanics are in the patch log;
+the model is in `concepts/`.
+
+- **Phase A — context-curation pillar — COMPLETE (237-272, 329-337).** Manifest keystone
+  (A1 237/237b, reconciles to assembler delta 0) · Token Inspector (A2 238-263, reconciles
+  to chat counter delta 0; Python-side sort, restore column, persisted state) · cleanup
+  primitives drop/collect/delete (A3 264/268, disk-verified; L3 UI-only) · skill-body
+  whole-turn dedup (A4 270/271/270b, span-aware, lossless, idempotent) · `context-cleanup`
+  agent skill + gated agent-delete (A5 329-333) · Token-Inspector render bug fixed (335/336,
+  the verbatim-extraction call-resolution class) + §11 invoke-assert guard (337).
+- **Phase D — structural decomposition — COMPLETE (308-321).** God-Classes decoupled (git
+  isolated, replay unit-testable, FileTreeModel race killed) — a coupling goal, not a
+  line-count goal; controller/store stay large by design. D3 git_tools (308) · D2a/b/c
+  threads/replay/bridge (309-311) · D1a file_tree_state pure math (312) · D1b checked-set
+  source of truth + modelLoaded restore, killed the 109-115 settle race (313-319) · 318
+  re-cut + singleShot cleanup (320/321). D4 theming DEFERRED (cosmetic).
+- **Store decomposition — COMPLETE (322-326).** `session_store` 2483→~570 by lifting 5
+  family modules behind re-export shims (store_cleanup 322, store_compaction 323, store_skills
+  325 (gathered by no-op reorder 324 first), store_files 326) + spine comment-diet. store_db
+  base extracted (329) — killed the store_* bottom-import cycle.
+- **agent_controller decomposition (327-328).** Threads → shared/threads.py (327, verbatim+
+  shim); dead `_dedup_*_in_store` swept (328). 2179→~1975.
+- **A.5 freezes — RESOLVED (290-307).** Tool-burst + Workshop-open GUI-thread blocks moved
+  off-thread via `_StoreScanThread`. `watchdog` kept as a debug channel.
+- **Spine & git:** schema + spine + chat persistence + replay (27-29b, 29-36a, 46);
+  commit-on-edit repair (134/134b).
+- **Counter & compaction:** token counter unified (81/97); segmented non-destructive
+  compaction (35-99); eviction + knowledge loop (100-108); L2 roll-up manual+agent (145-148);
+  read-stacking dedup + evict render (167-188).
+- **Skill pillar — COMPLETE:** governance + enforcement (189-191); folder homes (192); spans
+  + container + CSS (193/195); skill-log panel + LIFO pairing (194a-203); scripts + name
+  hard-fail (215/216); column persist (217); active-skill spine-injection fix (212/213).
+- **Debug channels (204-214) + watchdog (297).**
+- **Hide/restore (B1 steps 1+2):** whole-turn drop + grey + live restore (218-224); chat-menu
+  UX (225-230). OOM fix: store-driven bounded-DOM blacklist prune (234/235).
+- **Store/replay perf (282/283/285):** `loaded_files_in_context` indexed (`chat_turns.path`,
+  schema 30→31); bounded chat replay (21k→2.2k DOM nodes).
+- **Preset-deselect checked-set bug — FIXED (338).** `shared/context.py _apply_selection`
+  rebuilt `model.checked` authoritatively before the emit (the 3rd D1b writer).
+- **Legacy/rename/identity (132-157); explorer/presets/UX (109-168).**
+
+---
+
+## 5. SCHEMA REFERENCE (user_version 31)
+
+```
+events(id PK, ts, seq INTEGER UNIQUE, stream, type, session_id)
+   -- type includes skill_start / skill_end on the SESSION stream (no new table)
+seq_counter(id=0, value)
+sessions(id, started_at, summary)
+fs_commits(event_id, sha, branch, file_path, original, patch, tool, reverted, chat_seq)
+chat_turns(event_id, role, content, thinking, tool_calls_json, details,
+           status DEFAULT 'active',      -- active | dropped (disk literal: 'hidden')  [user axis]
+           pinned INT DEFAULT 0, token_count INT,   -- token_count NULL on disk; manifest computes live
+           in_context INT DEFAULT 1,     -- 1 active | 0 folded | 2 evicted  [compaction axis]
+           evict_stub TEXT,
+           path TEXT)                    -- patch282 (schema 30->31): indexed loaded_files
+summaries(event_id, stream, level, covers_from_seq, covers_to_seq, body,
+          supersedes_json, in_context INT DEFAULT 1)   -- L1 home; L2 supersession substrate
+kb_notes(event_id, title, body, source_from_seq, source_to_seq,
+         relates_to_paths, tags, status DEFAULT 'active', supersedes, skill TEXT)
+skill_spans(event_id PK, name, write_authority, relative_path)   -- detail; spans ride the
+                   -- events spine via skill_start/skill_end types; paired LIFO
+snapshots(event_id PK, name, created_by, chat_until_seq, fs_sha, manifest_json)   -- B1
+pending_diffs(event_id, file_path, original, proposed, tool, status DEFAULT 'deferred') -- B2
+pending_tasks(event_id, kind, payload_json, status DEFAULT 'pending')          -- continuations
+documents(event_id, kind, path, body)                          -- B5 L3 digest + delete_log (332)
+search_index USING fts5(event_id, kind, title, body)                           -- B3 (unwired)
+-- tasks(...) : §8 Phase E-B6 (intent/goals; NOT pending_tasks):
+--   event_id PK, title, body, kind(bug|feature|refactor|debt|chore),
+--   milestone, preset_path, relates_to_paths, kb_refs,
+--   status(open|active|blocked|done|dropped), source_from_seq, source_to_seq
+```
+
+**Two-lifetime rule:** `pending_tasks` = runtime CONTINUATIONS (deferred diff, confirmation;
+~one session). `tasks` = INTENT/goals (milestone-linked, carry a preset + KB links, span
+weeks). The Workshop board is a VIEW over `tasks`.
+
+Config: `app_config['debug_channels']` = `{channel: bool}`; `.dev_center/agent.json` =
+per-project agent name; debug logs `.dev_center/logs/debug/session_<ts>.log`; inspector state
+`token_inspector_*`; `allow_agent_delete` (patch333).
+
+---
+
+## 6. ENGINEERING LESSONS (pointer)
+
+The hard-won discipline — probe-first, one-algorithm-not-one-call-site, the assembled-view
+lies, the named traps — is distilled in `concepts/engineering-lessons.md` and enforced as
+workflow in `READ_FIRST_CLAUDE` (§4, §4a, §6, §7). Read the concept doc before touching
+unfamiliar code; this roadmap does not restate it.
+
+---
+
+## 7. INVARIANTS — must not regress (read before any structural move)
+
+- The **append-only event spine** (monotonic `seq`, overlays not mutation; §0.1). User
+  deletion is the only carve-out (§0.2).
+- The **strict JS/Python boundary** (`window.*` + `QWebChannel`; web view a dumb projection)
+  — intact through the Phase-D decomposition.
+- **Thread-safety** (`QThread` + queued Signals: `_StoreScanThread`, `_TokenCountThread`,
+  `_L2RollupThread`, `_IdleCompactionThread`, `ReviewBridge`) — preserve cross-thread
+  marshalling; validate with `test_agent_review.py` (pytest-qt) before AND after any move.
+- The **single token-counter source of truth**; the `ui_qt/components/` + `shared/` package
+  decomposition.
+- The **one skill/agent gate** (one enforcement point — never a second gate).
+- The **debug-channel chokepoint** (`debug.log`) — no raw `global_logs.append("[TAG]")` creep.
+- The **bounded-DOM invariant** — after a fold, no `in_context=0` node in `#chat`; removals
+  store-resolved.
+- The **manifest reconciles** — Inspector total == chat counter (delta 0); manifest
+  reconciles to the assembler (delta 0). Any new cleanup op preserves both.
+- The **store_* base-module dependency** — siblings import spine primitives FROM `store_db`,
+  never re-export-cycle back through `session_store` (329 killed the cycle; don't reintroduce).
+
+---
+
+## 8. BUILD ORDER — THE FRONTIER (detail grows here)
+
+*Rule: build everything whose foundations are present; defer only what depends on absent
+systems. Each patch anchor-validated, dry-run first, ONE heredoc (READ_FIRST_CLAUDE §1).
+Confirm the mechanism on disk before trusting any claim. COMMIT between batches (§7).*
+
+The structural pillar is CLEAN (Phase A/D/store-decomp complete, freezes gone). The
+frontier is **Phase E persistence**, opening with B1.
+
+### Phase E — Track B persistence (depends only on spine + git, both built)
+
+**B1 — Snapshots (THE FRONTIER).** A labeled instant = a pointer per stream + a manifest;
+the `snapshots` table already exists (§5). The recovery net that makes testing the L3
+cleanup/delete path safe.
+- **What it is:** a snapshot copies nothing — it records `chat_until_seq` (the chat view
+  ceiling) + `fs_sha` (the git checkout target) + `manifest_json`. Append-only: creating
+  one is an appended `session`-stream event; restoring one is an appended restore intent,
+  not a rewind (§0.1).
+- **Decisions OWED before cutting (genuine scope calls — see baton):**
+  1. *session-id on restore* → keep single `qt_session` + truncate the chat view to
+     `chat_until_seq` (RECOMMENDED — append-only makes old seqs stable; restore is a view
+     ceiling + an appended event), or spawn a new id? (append-only-spine §7.3 owes this.)
+  2. *dirty working-tree on restore* → `stash`-first then `checkout fs_sha` (RECOMMENDED —
+     restore is reversible everywhere else; a silent clobber of live edits is the one place
+     B1 could lose untracked data), or hard checkout?
+  3. *v1 scope* → create + list + **restore** (RESTORE MUST be in v1 — it's the whole point;
+     it's the recovery net for the delete skill).
+- **Restore composition (primitives confirmed on disk):** checkout `fs_sha` (git_tools has
+  the checkout machinery) → reload → truncate the chat view to `chat_until_seq` (the
+  assembler / `load_turns` are seq-aware). Captures undo-rollup state for free (it's just
+  `in_context` flags on the spine). Manual create + auto-on-clean-close.
+- **Wires:** a read tool shaped like `ContextManifestTool` (tool_registry); a Workshop panel
+  (main_window `addTab`/`add_section`). NOT a WRITE_TOOL.
+- **Concepts to sync after:** `append-only-spine.md` (§3.5/§4.4 snapshots, §7.3 session-id);
+  likely a new snapshot section.
+
+**B2** — Diff deferral + pending-task persistence (`pending_diffs`/`pending_tasks` exist).
+**B3** — Project Hub / Activity panel (one `events` source; lenses = SQL WHERE; FTS5 search;
+DB-backup slot).
+**B4** — Undo stack + agent tools (git-native pickaxe).
+**B5** — KB evolution + **L3 digest** data home + injection (a `documents` `kind='digest'`
+or pinned `kb_note`, injected at session start into `[KB index]`; update = ONE LLM call over
+current-L3 + L2s-since → new L3 SUPERSEDES old. TRAP: L3 is a FINDING about the PROJECT,
+never a transcript digest). Session/project METRICS = manifest aggregations, ZERO new
+per-eviction storage (context-mgmt §8.3). Record the finding-pointer link on the evicted
+turn here (context-mgmt §7.2).
+**B6** — Workflow engine + End Session + `tasks` table + todo board + L3 update + multi-level
+assembly (greedy fill across levels at build time).
+**B7** — Synthesis / roadmap generator (`core/corpus.py`; can regenerate this file).
+
+### Phase C — Core backend & context tools (foundations present; opportunistic)
+- **UNDO-ROLLUP** `undo_rollup(l2_event_id)`: flip the L2's `supersedes_json` L1s back
+  `in_context=1`, set the L2 `in_context=0` (append-only, recoverable both ways). UI on the
+  L2 bar. Pairs with A3-pin.
+- **A3-pin — context-restore pinning.** Wire "restore to context" to `pinned` → assembly
+  emits the range raw, summarizes recent that must yield. (`pinned` column + disabled stub
+  exist.)
+- **Compaction-bar tokens (REAL build — `tokens_folded` does NOT exist, only `summary_tokens`).**
+  Sum `chat_turns.token_count` over the folded range AT FOLD TIME, persist into summary
+  details, read in BOTH controller payload sites (replay must NOT query per-bar — the
+  patch54a flood guard), render `Total: 26k → 543 tok`.
+- **Agent roll-up automation POLICY** (tools exist, patch146): prompt guidance (disposable
+  bugfix segments yes; precious early-roadmap segment no).
+- **Semantic compaction V1.** LLM picks the cut from a cheap turn manifest — still ONE
+  contiguous fold. SAME manifest shape — reconcile with `context_manifest()` (likely one
+  parameterized manifest) BEFORE the second consumer (context-mgmt §6.7).
+- **Guarded compaction-delete + backup LOAD** (backups exist; no load fn — pairs with
+  UNDO-ROLLUP / A3-pin / the L3 delete machinery).
+- Batch apply/discard diffs; recently-modified tab; Workshop `QSplitter`; settings soft/hard
+  limits panel; editor `open_text_buffer`; per-file token export.
+
+### Phase B — Chat-render & panel polish (renderer stable)
+- **Copy feature (SPEC LOCKED).** Two `_msgTools` items: Copy (clicked message) / Copy turn.
+  ONE remembered Visible/All switch (`copy_mode`). Visible → DOM walk honoring `.collapsed`,
+  skip chrome. All → STORE via a `bridge.py` @Slot (reuse `serialize_conversation`). Anchors:
+  `_msgTools` chat_render.js ~234, `.dots` router ~1034, `serialize_conversation`
+  compaction.py ~184. (bridge moved to `ui_qt/bridge.py` in D2c.)
+- **Per-container stable IDs (own session — blocks L2 collapsed-container, all-container
+  menus, container copy).** `#chat` is FLAT; `.msg` carry `data-turn-id` but containers have
+  no stable id (the 233 failure is direct evidence). A real render-router patch — own fresh
+  session, do NOT tail-splice.
+- **Naming debt: `hidden` → `dropped`.** Sweep JS + SQL + notes (§2.6 locks the word).
+- **Live in-editor diff animation on patch apply.** When an agent edit fires
+  (`ReplaceTextTool`/`ApplyPatchTool`/`ReplaceRegexTool`), animate the change IN the Monaco
+  editor: highlight the `old_str` span, morph it to `new_str` in place (highlight-and-swap),
+  so the human WATCHES the agent edit the file — not only the side-by-side Diff Panel. The
+  edit ENGINE already exists (the `old_str`/`new_str` anchor-replace is identical to the
+  patch system); this is purely the visual feedback layer. Monaco supplies it natively
+  (`createDiffEditor` + decoration/inline-decoration APIs + a short CSS transition). DESIGN:
+  Python-side tool computes `{old_range, new_text}` (it already does) and pushes it to JS via
+  the `window.*` contract; JS does ONLY the Monaco decoration animation — the §6 render-seam
+  stays intact, no logic leaks into JS. (USER_TODO — the "magic tool" idea.)
+- Row-snap scrolling; editor-panel token counter; explorer token-export.
+
+### Phase F — New product direction (DESIGN-LOCK LATER — stubs, not build-detail)
+1. **Chat mode + personalities → TUTORIAL mode.** A new `chat` agent mode with selectable
+   personalities, managed *like* skills (`.md` + frontmatter) but a SEPARATE registry, NO
+   `write_authority` (voice shaping ≠ governance span). Sibling to the skill system
+   (`skill-system §7.2`). Needs a design pass.
+2. **Codebase interdependency made visible.** Leading approach: an `ast`-derived import/call
+   GRAPH stored as a `documents` artifact, rendered + injected like the L3 digest —
+   dependencies are a GRAPH (exact, symbolic), not a similarity problem; vectors are the
+   WRONG tool until a fuzzy "what code is about X" need over a too-large corpus (later, with
+   B7). Discuss symbolic-vs-vector first.
+3. **Agent retrieval discipline — targeted read vs whole-file.** A grep/line-range skill
+   (read only the matching span). Same read→extract→drop pattern as the cleanup skill +
+   `evict_context`/`drop_turns`; build with A5's successors, they share the manifest + ops.
+4. **Onboarding hard-reset.** A "reboot / restart project" button in the onboarding surface
+   that re-runs ALL onboarding phases fresh on an existing project (a hard reset). Distinct
+   from the half-built first-run wizard (§9). Design-light; depends on the onboarding-phase
+   machinery already present.
+5. **Scenario / demo engine (capstone — depends on B1 + F1).** Loadable "scenarios" (a
+   faulty chat the cleanup skill restores; buggy code the agent debugs), each with a scripted
+   agent start-message, a multiple-choice polling tool, and a dedicated start + end — an
+   interactive playable session that demonstrates the agent's capability. A scenario IS a B1
+   snapshot you load; it uses the polling UI; it rides tutorial-mode personalities (F1).
+   Build after B1 (snapshots = the load mechanism) and F1 (personalities = the voice). F1's
+   tutorial bullet is the voice; this is the engine.
+
+### Verify-first (re-confirm if touched)
+Token counter label==trigger; no auto-compact below ~49k; batch ceiling ~24k; render
+markdown/bridge/replay/tool-calls; commit-on-edit lands SHAs (spot-check each session);
+skill spans pair cleanly; debug channels toggle (all-off → near-silent startup);
+active-skill line injects; **after `compact_now`, `#chat` holds no `in_context=0` node.**
+
+---
+
+## 9. LOOSE ENDS (track until cleared)
+
+Real debt only; cosmetic-forever and done items are pruned at checkout.
+
+- **Phase-D residual.** ~208ms `_drive` glyph-repaint on fs-refresh (N proxy repaints,
+  inherent — needs a deeper FileTreeModel data/view batch, low priority). `ReviewBridge`
+  defined twice (main_window + agent_controller) — dedup if not already. GPU-read watchdog
+  `_refresh_gpu_state` blocks ~152ms on the GUI thread at startup — move to a worker.
+- **External-review harvest (verified, scheduled).** (a) infra-in-UI: `settings.py` runs
+  docker/pkexec/systemctl via subprocess in Qt slots (778-874), 859 docker-build sync + no
+  timeout (latent freeze) — extract `core/system_ops.py`, async via signals. (b) thread
+  `deleteLater` leak: `_insp_threads`/`_tok_threads` manual `isRunning()` lists (1663/1721),
+  no `deleteLater` — add `th.finished.connect(th.deleteLater)`, affinity-gated. (c)
+  bare-except audit: route through `debug.log`, narrow specifically (NOT blanket — some are
+  deliberate GUI-degrade guards).
+- **agent_controller (~1975) further split** — opportunistic only. `_finish_tail`
+  orchestrator DEFERRED (31-site callback surface = motion, not decoupling). Extract a
+  concern the next time a panel touches the refresh path, not in a dedicated shrink session.
+- **Skills ↔ Token-Inspector unification (the discrepancy cluster).** ONE span model, two
+  lenses (the Skill-log panel + the Inspector's skill grouping) that disagree — the visible
+  symptom is "N skills used vs 14 turns" not reconciling, and the inspector not itemizing
+  per-span tokens. Owed: (a) group the Skill-log per NAME (collapsible containers, ACTIVE
+  spans pinned above, past skills collapsed); (b) make the Inspector skill group expandable
+  into spans sharing the Skill-log span model; (c) cross-panel click-to-highlight. Root: one
+  model, two lenses — unify the model, keep the lenses. Framing also covers "Workshop = a
+  persistent project-wide compaction browser." (USER_TODO #39/#43/#44.)
+- **GPU-render toggle (diagnostic).** A Settings switch to force/disable GPU UI rendering, to
+  test whether the bleeding/repaint artifact reappears under each path. A diagnostic feature,
+  not a fix. (Distinct from the GPU-read-watchdog startup-block item above. USER_TODO #25.)
+- **Restart double-open + lifecycle (own session).** Restart clicked twice spawns two
+  instances (no single-instance guard); 3-4s startup dead span. Cluster: single-instance
+  guard + shutdown/startup progress UI. Touches main_window/lifecycle, NOT the store — do
+  NOT interleave with context work.
+- **Naming debt** `hidden`→`dropped` (Phase-B; context-mgmt §7.4).
+- **Test cruft** (`test2.txt`/`text2.txt`/`tmp_test.txt`) committed — gitignore + `git rm`.
+- **`comment-diet` skill (B5-era).** Rubric skill: KEEP anchors/`# ---`/WHY/lesson-refs/public
+  docstrings; SHRINK narration; REMOVE comments restating the next line, dead code, stale
+  TODOs. TRAP: never touch patch-anchor lines.
+- **Eviction-model refinements (decide in A5-successor / B5; do NOT hot-fix).** Staleness
+  doesn't weight `in_context==2` (context-mgmt §7.1); eviction provenance finding-pointer
+  link (§7.2); two-eviction-kinds optimization is record-don't-build (§7.3). Full discussion:
+  `context-management.md §5, §7`.
+- **Minor/cosmetic:** `_drive` glyph repaint (above); inactive-turn section routing (263
+  routes all folded/evicted to Chat — acceptable); compaction-row jump-to-seq (needs a
+  scroll-to-seq bridge); terminal multi-line paste mangling (widget `insertFromMimeData`,
+  workaround: one cmd per line); stuck `read_file` spinner on the reread path (`instrStop`
+  fix); `web channel attached` fires 4-5×/load (idempotent, collapse eventually).
+
+---
+
+## 10. USER INBOX (pointer)
+
+The human's todos/ideas live in `docs/USER_TODO.md` — read every session, **agent-append-only**
+(the agent acts and reports in the baton, never edits or deletes; the human removes items).
+Contract: `READ_FIRST_CLAUDE §9`.
+
+---
+
+## 11. RECONCILE-FIRST GREP BLOCK (run before trusting any line)
+
+`session_start.sh` runs this; it asserts the claims above against disk. A roadmap is a CLAIM
+until verified.
+
+- schema `user_version` **expect 31** (patch282; `store_db.py` `_set_user_version(...,31)`).
+- **Phase-A on disk:** `context_manifest` (+ `full_tokens`, `is_duplicate_of`,
+  `staleness_score`) in store_cleanup; `drop_turns`/`collect_dropped`/`delete_turns`/
+  `_delete_eligible`; `ContextManifestTool`/`DropTurnsTool`/`CollectDroppedTool`/
+  `DeleteTurnsTool` in tool_registry (delete IS an agent tool now, gated by
+  `allow_agent_delete` 332/333 — NOT a WRITE_TOOL). Token Inspector: NO Qt sort engine
+  (`grep -nE "setSortingEnabled|setSortRole" token_inspector.py` → NONE); Python-side sort.
+- **INVOKE-assert (337 — import-resolves ≠ call-resolves):** `context_manifest('qt_session')`
+  returns in_assembler turns with tokens>0; `loaded_files_in_context` not None. (The 335/336
+  class: a shim re-exports the public fn but an internal helper call is unbound, a bare except
+  eats the NameError.)
+- **store_db base:** `connect`/`append_event`/`next_seq`/`_migrate` in `core/store_db.py`;
+  ImportFrom-walk asserts NO `session_store` import inside store_db (the cycle stays dead).
+- **Phase-D on disk (308-321):** `git_tools.py` (308) + shims; `shared/threads.py`
+  `_StoreScanThread`/`_IdleCompactionThread`/`_L2RollupThread`/`_TokenCountThread`;
+  `chat_replay_manager.py`; `bridge.py`; `file_tree_state.py`. FileTreeModel `self.checked`
+  set + `modelLoaded.connect` restore; NO `singleShot(0/10)` settle in the rename/refresh
+  paths; `_reapply_checks` REMOVED.
+- **338:** `shared/context.py _apply_selection` rebuilds `model.checked` before the emit (3rd
+  D1b writer); preset deselect → `get_selected_files()==[]`.
+- skill folder homes (`*/SKILL.md`, no flat); `use_skill`/`end_skill` + the one gate;
+  `skill_spans` LIFO; `## ACTIVE SKILL` injection (two hits in ai_client: active + NONE);
+  **NO literal `WRITE_TOOLS` constant** (`grep -rn WRITE_TOOLS src/dev_center` → NONE).
+- **bounded-DOM pair BOTH present:** `folded_turn_dom_ids` (session_store) AND
+  `window.pruneFoldedTurns` (chat_render.js) — the 235 lesson: the store half can exist while
+  the JS half is missing and the guarded call silently no-ops.
+- `load_active_context` skips `in_context=0` (counter correct, don't "fix"); `include_hidden`
+  is render-path-only.
+- **NEGATIVE:** `tokens_folded` STILL absent (only `summary_tokens`) — §8-C is a real build.
+- **B1 frontier:** `snapshots` table exists (§5); NO snapshot create/restore CODE yet (clean
+  build). `_delete_eligible` already guards `chat_until_seq` (322) — snapshots constrain L3
+  delete eligibility, confirm before building delete tests.
+- kept probe: 236 leak-probe (`[leak-probe]` chat_render.js ~409 — decide keep/revert).
+- HEAD branch durable (no orphaned shadow-only commits).
