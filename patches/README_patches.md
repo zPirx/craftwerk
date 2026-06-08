@@ -3770,3 +3770,57 @@ likely post-329/330 or a stale prefetch). Probe: token_inspector.render_data /_p
 (patch301) vs context_inspector_data; confirm it reads context_manifest('qt_session')
 not an empty/other session. DO NOT run the cleanup/delete skill until the inspector
 reconciles (delta must be ~0, §7 invariant).
+
+
+## 2026-06-08 — patches 334-337 (Token Inspector render bug — the 329/326 extraction class)
+
+ROOT: the inspector showed only Instructions (~6.2k) vs counter 48.9k. NOT panel
+wiring, NOT data shape — the worker path (`_StoreScanThread(context_inspector_data)`
+-> `_apply_inspector_data` -> `render_data`) is one builder, clean. The manifest
+returned in_assembler turns with tokens=0. CLASS: 329/326 verbatim extraction split
+functions from their spine helpers; shims re-export the PUBLIC fn but the INTERNAL
+helper call is unbound; a bare `except` ate the NameError (§6). §11 IMPORT-asserts
+passed green the whole time (resolves a name != survives a call).
+
+### 334 — _est lazy in _toks — REVERTED (wrong cause)
+Theory: circular import left `estimate_tokens as _est`=None at module load. Lazy-
+imported it in `_toks`. Still tokens=0 -> theory wrong (§4a: one failed fix -> probe,
+not re-patch). Probe proved `estimate_tokens` worked standalone; the break was the
+INPUT msg being None. Reverted.
+
+### 335 — store_cleanup never imported _message_from_row (THE ROOT)
+`context_manifest` calls `_message_from_row(...)` (full_msg, stub-msg) +
+`_summary_message_from_row(...)`. NONE imported into store_cleanup (329 left them
+session_store-owned, import never added). Every call -> NameError -> `except:
+full_msg=None` -> `_toks(None)`=0 for EVERY turn AND summary. Fix: lazy-import all
+three from session_store at call site (no cycle — same as 327 fn-local pattern). 3
+anchors. Result: chat_tok 0 -> 35234, summary_tok 0 -> 16235.
+
+### 336 — store_files never imported _current_seq_value (same class, 2nd module)
+`loaded_files_in_context` (store_files:356) calls `_current_seq_value` — 326 note
+SAYS "stays spine-owned", import never added -> NameError -> swallowed up-stack ->
+EMPTY Context-files panel + empty Inspector Files section (files still COUNTED via
+the independent manifest path, just not RENDERED by the panel path). Fix: lazy-import
+from session_store at call. AST sweep confirmed this was the LAST of the class
+(store_compaction/store_skills clean; store_cleanup fixed by 335).
+
+### 337 — §11 must INVOKE, not just import
+Appended an invoke+assert block to session_start.sh VERIFY: calls
+`context_manifest` (assert in_assembler tok>0 — the 335 class) +
+`loaded_files_in_context` (assert not None — the 336 class). "No exception" is NOT
+enough — 335 returned 0 silently with no throw; the assert checks the VALUE. Guards
+the extraction class from regressing green.
+
+### Lesson (the expensive one)
+Verbatim-extraction-behind-shims breaks CALL resolution while passing IMPORT
+resolution. Bare excepts hide the NameError. A health check that imports but never
+invokes is blind to it. ALWAYS invoke + assert the invariant for moved fns.
+
+### NOT done (own runway)
+- Live delta-0 unverified: 35234+16235+~6.2k ≈ 57k vs counter 48.9k — eyeball
+  Workshop; likely in_ctx=2 stub accounting (28 evicted in_assembler) or summary
+  count. Probe before trusting the panel.
+- BUG (next frontier): preset deselect — explorer glyph clears but `self.checked`
+  (D1b source of truth) does NOT; export.txt/copy/duplicate read the stale set. The
+  INVERSE of the 315-319 paint asymmetry. file_tree.py/panel_base.py — RISKY, own
+  runway, do NOT tail-splice.

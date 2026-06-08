@@ -852,7 +852,7 @@ preset and runs §11 first.
 - `tokens_folded` STILL absent (only `summary_tokens`) — §8-C3 is a real build.
 - **A5 COMPLETE (patch329-333):** store_db base (329, store_* cycle killed);
   ContextManifestTool (330); context-cleanup SKILL.md (331); gated agent delete
-  (332, §0.1 user-triggered) + allow-delete toggle (333). **KNOWN BUG: Token
+  (332, §0.1 user-triggered) + allow-delete toggle (333). **[RESOLVED patch335/336] Token
   Inspector renders only Instructions (~6.2k) vs counter 48.9k — manifest HEALTHY
   (1765 turns/203 in_assembler), the PANEL isn't consuming it. FIX FIRST.**
   **STILL NOT on disk** (Phase B targets): the Copy feature; per-container stable IDs; the `hidden`→`dropped` rename.
@@ -895,3 +895,25 @@ So: not insane that they're big, but the roadmap wording is too triumphant about
 <!-- merge_v9_checkout_327_328 -->
 
 <!-- merge_v9_checkout_329_333 -->
+
+
+<!-- merge_v9_checkout_334_337 -->
+### Checkout 334-337 (2026-06-08) — Token Inspector render bug RESOLVED
+- **FIXED (335/336):** inspector showed only Instructions (~6.2k). ROOT = the
+  329/326 extraction class: `context_manifest` (store_cleanup) never imported
+  `_message_from_row`/`_summary_message_from_row`; `loaded_files_in_context`
+  (store_files) never imported `_current_seq_value`. NameErrors swallowed by bare
+  except -> tokens=0 / empty Files panel. Lazy-imported at call site (no cycle).
+  chat_tok 0->35234, summary_tok 0->16235, files panel populates.
+- **GUARD (337):** §11 reconcile now INVOKES + asserts the invariant (not just
+  imports) in session_start.sh VERIFY. Import-resolution != call-resolution.
+- **NEXT FRONTIER — preset-deselect checked-set bug.** Deselecting a preset clears
+  the explorer GLYPH but NOT `FileTreeModel.self.checked` (D1b source of truth, 313-
+  319). export.txt / copy / duplicate read the stale set. INVERSE of the 315-319
+  paint asymmetry (there: source set, glyph blank; here: glyph clear, source set).
+  file_tree.py / panel_base.py — RISKY, OWN RUNWAY, do NOT tail-splice (the D1b
+  "RISKY" flag stands). Probe `set_selected_by_paths` vs the preset-deselect path
+  for the skipped checked-set write before cutting.
+- **OWED (not blocking):** live delta-0 unverified (57k computed vs 48.9k counter —
+  in_ctx=2 stub / summary accounting; eyeball Workshop). session_start.sh `>>`
+  footer text stale (store_db + A5 both done).
