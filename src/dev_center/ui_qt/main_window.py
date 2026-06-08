@@ -269,6 +269,10 @@ class DevCenterWindow(QMainWindow):
         # both exist) and mount ActivityPanel as its first section instead of
         # the bottom dock.
         self.central_tabs.addTab(self.workshop_panel, "Workshop")
+        # patch349: Snapshots central tab — state-navigation (B1).
+        from dev_center.ui_qt.components.snapshots_panel import SnapshotsPanel as _SnapshotsPanel
+        self.snapshots_panel = _SnapshotsPanel(self.agent_controller, self)
+        self.central_tabs.addTab(self.snapshots_panel, "Snapshots")
         self.workshop_panel.add_section("Recent activity", self.activity_panel)
         # patch106: active-context files panel — the eviction engine made
         # visible. Built here (workshop_panel + controller both exist) and
