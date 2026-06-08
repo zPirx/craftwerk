@@ -188,7 +188,7 @@ The human's space for todos/ideas dropped between sessions. Contract:
 ## 10. CHECKOUT RITUAL (HARD)
 
 Leave the next session a verifiable state. Every checkout artifact is a CLAIM re-checked
-by §11. Four artifacts, in order:
+by §11. Five artifacts, in order:
 
 1. **Patch-log block** → append to `patches/README_patches.md` in the §11 format.
 2. **Roadmap update** → amend `ROADMAP_V10.md` in place (merge-patch: short-ASCII
@@ -199,6 +199,10 @@ by §11. Four artifacts, in order:
    - bump the §3 concept-ledger row for any concept touched (§10.2).
 3. **Baton** → PREPEND a new entry atop `FOLLOW_UPS.md` in the §12 format (newest first).
 4. **Preset** → the ≤4 files the next session opens; named in the baton (§13).
+5. **Commit message** → ALWAYS hand the human a ready-to-run, one-line commit message as
+   `./session_start.sh "<msg>"` (so the script doesn't prompt). Never make the human write
+   it. The message names the frontier touched + the patch range (e.g.
+   `checkout 338: preset-deselect checked-set fixed (shared/context.py rebuild)`).
 
 ### 10.1 Roadmap-merge gotcha
 `ROADMAP_V10.md` is a LIVE doc edited mid-phase by merge-patch, NOT a rewrite. Rewrite is
