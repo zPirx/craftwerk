@@ -160,6 +160,14 @@ class SettingsPanel(QWidget):
         grid.addWidget(self.cb_context_icons, 2, 0)
         grid.addWidget(self.cb_minimap, 2, 1)
         grid.addWidget(self.cb_export_ext, 4, 0, 1, 2)
+        # patch350: restore all suppressed confirmation dialogs.
+        from dev_center.ui_qt.shared.confirm import reset_suppressed as _reset_dlg
+        from PySide6.QtWidgets import QPushButton as _QPB, QMessageBox as _QMB
+        self.btn_reset_dlg = _QPB('Reset dialog warnings')
+        self.btn_reset_dlg.clicked.connect(
+            lambda: [_reset_dlg(self.app_config),
+                     _QMB.information(self, 'Dialogs', 'All confirmation dialogs restored.')])
+        grid.addWidget(self.btn_reset_dlg, 6, 0, 1, 2)
 
         # patch33: restore-selection-after-export toggle
         self.cb_revert_sel = QCheckBox("Restore file selection after export")

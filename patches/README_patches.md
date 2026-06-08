@@ -3949,3 +3949,41 @@ FIX:    agent read tool listing snapshots; pure read, NOT a WRITE_TOOL (mirrors 
 ### NOT done (deliberate)
 - Workshop snapshot PANEL (create/list/restore UI) -> ROADMAP §8 B1; fresh session, new render-router wiring, do NOT tail-splice.
 - store_compaction<->session_store import cycle -> ROADMAP §9 (latent, order-dependent).
+
+## 2026-06-08 — patches 349..355 (B1 Snapshots PANEL + help/library system + theming)
+
+### 349 — Snapshots panel
+FIX:    new components/snapshots_panel.py — list/detail/create/restore tab next to Workshop; reuses WorkshopPanel add_section; wired to controller create_snapshot_now/do_restore_snapshot.
+ANCHOR: central_tabs.addTab(self.workshop_panel ...).
+SMOKE:  import SnapshotsPanel + session_store.list_snapshots/get_snapshot shims resolve.
+LESSON: new panel = fresh component file + addTab, never tail-splice (the 233 lesson).
+
+### 350 — confirm-dialog helper + suppress flags
+FIX:    shared/confirm.py — confirm(parent,app_config,key,title,body,help_anchor): suppressible per-key 'don't ask again' in app_config['suppressed_dialogs'], rich-text 'Learn more' link; reset_suppressed() + a Settings 'Reset dialog warnings' button.
+ANCHOR: grid.addWidget(self.cb_export_ext, 4, 0, 1, 2).
+
+### 351 — help corpus
+FIX:    docs/help/ product-help folder (index.md + snapshots.md) — SEPARATE from docs/concepts/ (dev-process). snapshots.md explains git-sha/stash/ceiling/append-only-why; '## ' headings are popup link anchors.
+
+### 352 — Library tab
+FIX:    components/library.py — QTextBrowser.setMarkdown viewer over docs/help/; nav + open_topic('file#anchor'); registers set_help_link_handler so confirm() Learn-more opens it. Renders docs/help ONLY (concepts stay dev-process — deliberate two-corpora split).
+SMOKE:  LibraryPanel import + _help_dir().exists().
+
+### 353 — help tree + 3 topics
+FIX:    getting-started/context/append-only/presets.md; index.md regrouped into Getting Started / Core Concepts / Working With Files so the nav shows a tree.
+
+### 354 — panel design pass
+FIX:    Library QSplitter handle + grouped tree nav; Snapshots spacing, mono detail fields, restrained green Restore, '+ Create'. Restore routed through confirm() (checkbox + Learn-more live). No emoji.
+
+### 355 — handles + persistence + app_config wiring
+ROOT:   splitter on/off jump = stretch-0 + high min; handle hover too bright; no persisted layout.
+FIX:    3px grey-blue handle (#2a3140 idle / #3d5a80 hover), setChildrenCollapsible(False)+low mins+stretch factors = smooth drag; persisted snapshot_split_sizes/library_split_sizes/library_nav_expanded via app_config; app_config passed into both panels from main_window (controller doesn't expose it — lights up the restore checkbox).
+GOTCHA: %-format/f-string inside a stylesheet string breaks on literal % — use plain concatenation.
+LESSON: in-app Restart does NOT reload edited Python (sys.modules cached) — only a TRUE relaunch shows code edits. (ROADMAP §9 restart-lifecycle.)
+
+### post-355 inline (no patch file)
+- snapshot handle marker fixes + minimum widths lowered (120/180); ui-theming SKILL.md added (core/skills/ui-theming/) documenting palette, element map, min-size + implicit-floor caveat, persistence wiring, relaunch gotcha.
+
+### NOT done (deliberate)
+- Restart re-exec + single-instance guard -> ROADMAP §9 (lifecycle; own session, touches main_window not store).
+- Learn-more links on the OTHER confirm sites (context delete, explorer) -> ROADMAP §9 help-expansion.

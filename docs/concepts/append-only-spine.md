@@ -22,7 +22,8 @@
 > EXTRACTED to `core/git_tools.py` (patch308) — a git failure is now structurally isolable
 > from a DB-txn failure. The user-deletion carve-out is BUILT: `delete_turns` is on disk
 > (patch332), eligibility-gated, agent path gated by `allow_agent_delete` (332/333).
-> Snapshots: the `snapshots` table exists; create/restore CODE is the B1 frontier
+> Snapshots: BUILT (339-355) — create/list/get/restore + the panel; restore = a
+> `restore:<snap_id>` session event, the assembler resolves the ceiling (§3.5/§7.3).
 > (ROADMAP §8 Phase E) — UNBUILT.
 
 ---
@@ -110,7 +111,7 @@ seq of the chat turn that caused the edit). The bridge between the `fs` stream a
 ### 3.5 Snapshots = pointers (`snapshots`)
 `event_id PK · name · created_by · chat_until_seq · fs_sha · manifest_json`. A snapshot
 copies nothing — `chat_until_seq` is the chat-view ceiling on restore, `fs_sha` is the git
-checkout target. The table exists; create/restore is the B1 frontier (§7.3).
+checkout target. BUILT (339-355): create_snapshot/list/get/restore_snapshot + active_restore_ceiling (the SUBSTR(type,9) join, 345); panel shipped 349-355.
 
 ---
 
@@ -247,6 +248,7 @@ The constitution sanctioned it; the code is now on disk: whole-turn, eligibility
 path gated by `allow_agent_delete`. (Was the Phase-A open question.)
 
 ### 7.3 Single `session_id` policy + snapshot restore — the B1 frontier (ROADMAP §8-E)
+RESOLVED (B1, 339-348): keep single `session_id="qt_session"` + view-truncate to `chat_until_seq` (append-only makes old seqs stable; restore = a view ceiling + an appended restore event, all 12 read sites inherit via active_restore_ceiling). Original options retained below for the record.
 Currently one `session_id="qt_session"`. Before/at snapshots (B1), decide: (a) restore keeps
 the single id + truncates the chat view to `chat_until_seq` (recommended — append-only makes
 old seqs stable, restore is a view ceiling + an appended restore event), vs a new id; (b)

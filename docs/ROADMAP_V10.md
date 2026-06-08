@@ -8,7 +8,7 @@
 
 # Dev-Center — ROADMAP V10
 
-**Schema `user_version` 31** (patch282, `chat_turns.path`). **Frontier = Phase E / B1
+**Schema `user_version` 31** (patch282, `chat_turns.path`). **Frontier = Phase B / live in-editor diff animation
 Snapshots** — the recovery net that makes testing the L3 cleanup/delete path safe.
 Phases A (context-curation), D (structural decomposition), and the store-decomposition
 are COMPLETE and on disk. This file holds the picture and the frontier; built systems
@@ -135,7 +135,7 @@ is the scan view.
 
 | Concept doc | Covers | Last-verified | Drift risk |
 |---|---|---|---|
-| `append-only-spine.md` | event log, 3 streams, one seq clock, overlay-not-mutation, the carve-out, snapshots-as-pointers | patch348 | **HIGH** — header still says `user_version 30`, git fns "unbuilt" (now in `git_tools.py` 308), `delete_turns` "not on disk" (now 332). NEEDS SYNC. |
+| `append-only-spine.md` | event log, 3 streams, one seq clock, overlay-not-mutation, the carve-out, snapshots-as-pointers | patch356 | LOW — synced 356: snapshots BUILT (339-355), §7.3 resolved (single qt_session + view-truncate), schema 31. |
 | `context-management.md` | context as curated memory, the manifest, fold/evict/drop, 3 removal levels, deletion ethics, dedup-vs-staleness | patch337 | **MED** — A2-A5 now built (was "not built"); patch refs need 329-337. `'hidden'`→`'dropped'` rename still pending (accurate). |
 | `skill-system.md` | governed bracketed spans, write_authority, the one gate, span attribution, active-skill injection | patch217 | LOW — pillar COMPLETE; mainly ref bumps. The WRITE_TOOLS-not-a-constant caveat is current, keep. |
 | `engineering-lessons.md` | probe-first, one-algorithm, assembled-view-lies, the named traps | patch338 | **MED** — owes two new lessons: verbatim-extraction breaks call-resolution (335/336) + two-write-paths-to-one-source (338). |
@@ -147,12 +147,12 @@ is the scan view.
 Phase-level compression: what shipped + the patch range. Mechanics are in the patch log;
 the model is in `concepts/`.
 
-- **Phase E / B1 — Snapshots BACKEND — COMPLETE (339-348).** create/list/get +
+- **Phase E / B1 — Snapshots — COMPLETE (339-355).** PANEL shipped (349-355): list/detail/create/restore tab, reuses WorkshopPanel add_section, routed through the suppressible confirm() helper (checkbox + Learn-more link). Plus the help/Library system (350-353: docs/help corpus + QTextBrowser viewer + popup->help loop) and the design+persistence pass (354/355: thin grey-blue handles, persisted split sizes + nav expand-state) + the ui-theming skill. BACKEND (339-348): create/list/get +
   restore (§0.1 append-only: a `restore:<snap_id>` session event; the assembler
   resolves the active chat ceiling from the latest restore, all read sites
   inherit it — one algorithm). git restore = stash-first checkout (341), never
   --hard. Controller create_snapshot_now/do_restore_snapshot (347). SnapshotListTool
-  agent read, NOT a WRITE_TOOL (348). REMAINING: the Workshop UI panel.
+  agent read, NOT a WRITE_TOOL (348). B1 COMPLETE — panel shipped 349-355.
 - **Phase A — context-curation pillar — COMPLETE (237-272, 329-337).** Manifest keystone
   (A1 237/237b, reconciles to assembler delta 0) · Token Inspector (A2 238-263, reconciles
   to chat counter delta 0; Python-side sort, restore column, persisted state) · cleanup
@@ -284,9 +284,6 @@ fresh session, do NOT tail-splice (the 233 container-id lesson). Old build-spec 
 in the 339-348 patch log + git; not restated here.
 
 <!-- spent B1 backend spec removed at checkout 348 (§10.2); see patch log -->
-_legacy spec line:_ A labeled instant = a pointer per stream + a manifest;
-the `snapshots` table already exists (§5). The recovery net that makes testing the L3
-cleanup/delete path safe.
 - **What it is:** a snapshot copies nothing — it records `chat_until_seq` (the chat view
   ceiling) + `fs_sha` (the git checkout target) + `manifest_json`. Append-only: creating
   one is an appended `session`-stream event; restoring one is an appended restore intent,
@@ -436,7 +433,9 @@ Real debt only; cosmetic-forever and done items are pruned at checkout.
 - **GPU-render toggle (diagnostic).** A Settings switch to force/disable GPU UI rendering, to
   test whether the bleeding/repaint artifact reappears under each path. A diagnostic feature,
   not a fix. (Distinct from the GPU-read-watchdog startup-block item above. USER_TODO #25.)
-- **Restart double-open + lifecycle (own session).** Restart clicked twice spawns two
+- **Restart double-open + lifecycle (own session).** ELEVATED: in-app Restart does NOT re-exec —
+  it resets Qt state but `sys.modules` stays cached, so edited code never reloads (cost a round). Fix = `os.execv` re-exec + single-instance guard (the double-open). One focused session; touches main_window/lifecycle, NOT the store.
+- **Help-system expansion.** Learn-more links wired only on the snapshot-restore dialog; extend confirm() to the other sites (context delete 154/197, explorer 159) + add help topics as features land. docs/help/ is the product corpus; concepts stay dev-process until Dev-Center is complete. Restart clicked twice spawns two
   instances (no single-instance guard); 3-4s startup dead span. Cluster: single-instance
   guard + shutdown/startup progress UI. Touches main_window/lifecycle, NOT the store — do
   NOT interleave with context work.

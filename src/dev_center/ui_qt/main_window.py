@@ -271,8 +271,18 @@ class DevCenterWindow(QMainWindow):
         self.central_tabs.addTab(self.workshop_panel, "Workshop")
         # patch349: Snapshots central tab — state-navigation (B1).
         from dev_center.ui_qt.components.snapshots_panel import SnapshotsPanel as _SnapshotsPanel
-        self.snapshots_panel = _SnapshotsPanel(self.agent_controller, self)
+        self.snapshots_panel = _SnapshotsPanel(self.agent_controller, self.app_config, self)
         self.central_tabs.addTab(self.snapshots_panel, "Snapshots")
+        # patch352: Library tab — read-only product help over docs/help/.
+        from dev_center.ui_qt.components.library import LibraryPanel as _LibraryPanel
+        self.library_panel = _LibraryPanel(self.app_config, self)
+        self.central_tabs.addTab(self.library_panel, "Library")
+        # wire confirm() 'Learn more' links to open the Library at a topic.
+        from dev_center.ui_qt.shared.confirm import set_help_link_handler as _set_help
+        def _open_help(anchor):
+            self.library_panel.open_topic(anchor)
+            self.central_tabs.setCurrentWidget(self.library_panel)
+        _set_help(_open_help)
         self.workshop_panel.add_section("Recent activity", self.activity_panel)
         # patch106: active-context files panel — the eviction engine made
         # visible. Built here (workshop_panel + controller both exist) and
