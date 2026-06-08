@@ -3987,3 +3987,40 @@ LESSON: in-app Restart does NOT reload edited Python (sys.modules cached) — on
 ### NOT done (deliberate)
 - Restart re-exec + single-instance guard -> ROADMAP §9 (lifecycle; own session, touches main_window not store).
 - Learn-more links on the OTHER confirm sites (context delete, explorer) -> ROADMAP §9 help-expansion.
+
+
+## 2026-06-08 — patches 357..361c (live in-editor diff animation)
+
+### 357 — animateEdit JS + workspace.animate_edit (engine)
+FIX:    window.animateEdit in monaco_editor.html.tpl (char-diff old->new, staggered applyEdits + .dc-live-edit glow); workspace.animate_edit pushes it, gated by live_diff_view.
+GOTCHA: the .tpl is rendered into the cached ~/.config/dev_center/cache/monaco.html by download_monaco via MONACO_EDITOR_TEMPLATE.format — editing the .tpl alone is INVISIBLE until "Download Offline Monaco" rebuilds the cache.
+
+### 358 — fire from the GUI-thread router, not a hook
+ROOT:   357 tried a POST_TOOL_USE hook, but the controller never seeds context['hooks'] (the loop builds its own HookRegistry at ai_client:467) — the hook had nothing to register on. Dead layer.
+FIX:    ripped _wire_live_diff/_on_post; fire _fire_live_diff from the tool_execution_end branch of the event router (already GUI-thread, no Signal marshal needed).
+LESSON: verify the registration TARGET exists before building on a hook — register-side, not just the fire-side. fire() being called somewhere doesn't mean a registry is reachable from your layer.
+
+### 360 — REVERTED (data-loss regression)
+ROOT:   put the (old,new) tuple in ToolResult.details so the router could read it; details is persisted by save_turns -> "Error binding parameter 6: type 'tuple' is not supported" -> the write fails -> UNIQUE constraint events.id cascade -> chat turns LOST on reload.
+FIX:    reverted. Replaced by 361's dedicated field.
+LESSON: ToolResult.details reaches SQLite. NEVER put a non-str there. UI-only payloads need their own field that the store never touches.
+
+### 361 — live_diff field (DB-safe) + emit args + test button
+FIX:    ToolResult.live_diff (object, never persisted) carries (old,new); replace_text/replace_regex set it on APPLY (not just dry_run); ai_client emits args+live_diff on tool_execution_end; router fires from live_diff, path from args; Settings "Test live-diff (5 edits)" button (agent-free, QTimer-staged).
+GOTCHA: replace_text/regex previously set details=(old,new) ONLY on dry_run; the real apply returned no diff at all (probe 359: detail_type=NoneType).
+
+### 361b — test button addWidget
+ROOT:   btn_test_live_diff created but never sec.addWidget'd -> invisible (same class as the cb_live_diff grid miss).
+FIX:    sec.addWidget under the Download button.
+
+### 361c — self-test workspace lookup
+ROOT:   Settings.__init__(app_config, apply_style_cb) has NO self.window; getattr(self.window,'workspace') was bogus -> "No workspace editor available".
+FIX:    locate workspace via QApplication.topLevelWidgets(). NB the controller's self.window IS the main window, so the real agent-edit path was fine — only the Settings self-test had the bad ref.
+
+### probe 359 — REVERTED (diagnostic)
+Used to trace the 5-hop chain; found detail_type=NoneType (360) then animateEdit-MISSING (stale cache). Reverted after diagnosis.
+
+### NOT done (deliberate)
+- apply_patch/write_file animation (details=str / no diff tuple) -> ROADMAP §9.
+- Agent sandbox jail-root, "new chat" button, persistence-bug confirm -> baton FRONTIER / ROADMAP §8-§9.
+

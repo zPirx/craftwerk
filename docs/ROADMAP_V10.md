@@ -153,6 +153,15 @@ the model is in `concepts/`.
   inherit it — one algorithm). git restore = stash-first checkout (341), never
   --hard. Controller create_snapshot_now/do_restore_snapshot (347). SnapshotListTool
   agent read, NOT a WRITE_TOOL (348). B1 COMPLETE — panel shipped 349-355.
+- **Live in-editor diff animation — COMPLETE (357-361c).** replace_text/replace_regex
+  animate old→new in Monaco (char-diff, staggered applyEdits + `.dc-live-edit` glow) via the
+  DB-safe `ToolResult.live_diff` field; ai_client emits args+live_diff on tool_execution_end;
+  the GUI-thread router (agent_controller ~1968) fires `_fire_live_diff` -> workspace.animate_edit
+  -> `window.animateEdit`. Settings has an agent-free "Test live-diff (5 edits)" button +
+  persisted `live_diff_view` toggle. The animateEdit JS lives in monaco_editor.html.tpl and
+  only reaches the page after "Download Offline Monaco" rebuilds the cached monaco.html.
+  apply_patch/write_file do NOT animate (details=str / no diff) → §9. SCARS: tuple-in-details
+  crashes save_turns (360 reverted); .tpl edits invisible until cache rebuild.
 - **Phase A — context-curation pillar — COMPLETE (237-272, 329-337).** Manifest keystone
   (A1 237/237b, reconciles to assembler delta 0) · Token Inspector (A2 238-263, reconciles
   to chat counter delta 0; Python-side sort, restore column, persisted state) · cleanup
@@ -352,16 +361,6 @@ assembly (greedy fill across levels at build time).
   no stable id (the 233 failure is direct evidence). A real render-router patch — own fresh
   session, do NOT tail-splice.
 - **Naming debt: `hidden` → `dropped`.** Sweep JS + SQL + notes (§2.6 locks the word).
-- **Live in-editor diff animation on patch apply.** When an agent edit fires
-  (`ReplaceTextTool`/`ApplyPatchTool`/`ReplaceRegexTool`), animate the change IN the Monaco
-  editor: highlight the `old_str` span, morph it to `new_str` in place (highlight-and-swap),
-  so the human WATCHES the agent edit the file — not only the side-by-side Diff Panel. The
-  edit ENGINE already exists (the `old_str`/`new_str` anchor-replace is identical to the
-  patch system); this is purely the visual feedback layer. Monaco supplies it natively
-  (`createDiffEditor` + decoration/inline-decoration APIs + a short CSS transition). DESIGN:
-  Python-side tool computes `{old_range, new_text}` (it already does) and pushes it to JS via
-  the `window.*` contract; JS does ONLY the Monaco decoration animation — the §6 render-seam
-  stays intact, no logic leaks into JS. (USER_TODO — the "magic tool" idea.)
 - Row-snap scrolling; editor-panel token counter; explorer token-export.
 
 ### Phase F — New product direction (DESIGN-LOCK LATER — stubs, not build-detail)
@@ -398,6 +397,23 @@ active-skill line injects; **after `compact_now`, `#chat` holds no `in_context=0
 ---
 
 ## 9. LOOSE ENDS (track until cleared)
+
+- **PRIORITY ZERO — chat persistence confirm.** The 360 crash dropped turns
+  ([save_turns] skipped: UNIQUE constraint events.id). 360 reverted; next session MUST verify
+  a normal replace_text edit now SAVES and survives reload before any feature work. If turns
+  still drop, that is the only task.
+- **Token-counter / file-view desync on UNLOAD (regression).** [UNLOAD] folds the result but
+  the context-files panel, Token Inspector, and chat counter do NOT refresh and disagree — a
+  §7 manifest-reconcile regression. The unload path likely skips the refresh trio
+  (refresh_active_files + _refresh_token_counter + refresh_token_inspector) the other mutators call.
+- **Agent sandbox jail-root.** Confine the agent to a `test_agent/` folder — likely just a
+  `file_tools._jail` root config (the gate exists, §2), NOT new machinery. Distinct from the
+  PROMPT issue: the agent SEARCHED for `read_first.md` instead of opening the exact named path
+  and edited the wrong file in docs/. The agent is currently UNSAFE to run on the real repo.
+- **"New chat" button.** Home = chat panel (chat-lifecycle action), not snapshot panel.
+  Depends on persistence fixed first.
+- **apply_patch / write_file live-diff animation.** details=str (no (old,new) tuple) so they
+  don't animate. Read pre-write bytes to build the diff, or have these tools set live_diff too.
 
 - **store_compaction <-> session_store import cycle (pre-existing, latent).**
   store_compaction line-8 imports `_message_from_row` FROM session_store while
