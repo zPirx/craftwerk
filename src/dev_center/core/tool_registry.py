@@ -520,6 +520,33 @@ class ContextManifestTool(Tool):
             details=f"turns={len(turns)} summaries={len(summaries)} dups={len(dups)} active_tok={active}")
 
 
+@registry.register
+class SnapshotListTool(Tool):
+    """patch348 (B1): list the session's snapshots — labeled recovery points
+    (a chat-seq ceiling + a git sha). Pure read, NOT a WRITE_TOOL. Use before a
+    destructive cleanup/delete so a restore target exists."""
+    name = "list_snapshots"
+    description = ("List saved snapshots for this session: each a recovery point "
+                   "(name, chat_until_seq, fs_sha, when). Read-only. Use to find a "
+                   "restore target before a risky cleanup.")
+    args_schema = None
+    execution_mode = "sequential"
+
+    def execute(self, args, context):
+        from dev_center.core import session_store as _store
+        sid = context.get("session_id", "nosession")
+        snaps = _store.list_snapshots(sid)
+        if not snaps:
+            return ToolResult(content="No snapshots.")
+        import json as _j
+        payload = [{"event_id": s["event_id"], "name": s["name"],
+                    "chat_until_seq": s["chat_until_seq"],
+                    "fs_sha": (s["fs_sha"] or "")[:8], "ts": s["ts"]}
+                   for s in snaps]
+        return ToolResult(content=_j.dumps(payload, indent=2),
+                          details=f"snapshots={len(snaps)}")
+
+
 # ── patch190: skill execution as a governed, bracketed span ──────────────────
 class UseSkillArgs(BaseModel):
     name: str = Field(..., description="The skill name from the Available skills catalog to begin operating under.")
