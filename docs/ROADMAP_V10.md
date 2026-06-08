@@ -135,7 +135,7 @@ is the scan view.
 
 | Concept doc | Covers | Last-verified | Drift risk |
 |---|---|---|---|
-| `append-only-spine.md` | event log, 3 streams, one seq clock, overlay-not-mutation, the carve-out, snapshots-as-pointers | patch332 | **HIGH** — header still says `user_version 30`, git fns "unbuilt" (now in `git_tools.py` 308), `delete_turns` "not on disk" (now 332). NEEDS SYNC. |
+| `append-only-spine.md` | event log, 3 streams, one seq clock, overlay-not-mutation, the carve-out, snapshots-as-pointers | patch348 | **HIGH** — header still says `user_version 30`, git fns "unbuilt" (now in `git_tools.py` 308), `delete_turns` "not on disk" (now 332). NEEDS SYNC. |
 | `context-management.md` | context as curated memory, the manifest, fold/evict/drop, 3 removal levels, deletion ethics, dedup-vs-staleness | patch337 | **MED** — A2-A5 now built (was "not built"); patch refs need 329-337. `'hidden'`→`'dropped'` rename still pending (accurate). |
 | `skill-system.md` | governed bracketed spans, write_authority, the one gate, span attribution, active-skill injection | patch217 | LOW — pillar COMPLETE; mainly ref bumps. The WRITE_TOOLS-not-a-constant caveat is current, keep. |
 | `engineering-lessons.md` | probe-first, one-algorithm, assembled-view-lies, the named traps | patch338 | **MED** — owes two new lessons: verbatim-extraction breaks call-resolution (335/336) + two-write-paths-to-one-source (338). |
@@ -147,6 +147,12 @@ is the scan view.
 Phase-level compression: what shipped + the patch range. Mechanics are in the patch log;
 the model is in `concepts/`.
 
+- **Phase E / B1 — Snapshots BACKEND — COMPLETE (339-348).** create/list/get +
+  restore (§0.1 append-only: a `restore:<snap_id>` session event; the assembler
+  resolves the active chat ceiling from the latest restore, all read sites
+  inherit it — one algorithm). git restore = stash-first checkout (341), never
+  --hard. Controller create_snapshot_now/do_restore_snapshot (347). SnapshotListTool
+  agent read, NOT a WRITE_TOOL (348). REMAINING: the Workshop UI panel.
 - **Phase A — context-curation pillar — COMPLETE (237-272, 329-337).** Manifest keystone
   (A1 237/237b, reconciles to assembler delta 0) · Token Inspector (A2 238-263, reconciles
   to chat counter delta 0; Python-side sort, restore column, persisted state) · cleanup
@@ -270,7 +276,15 @@ frontier is **Phase E persistence**, opening with B1.
 
 ### Phase E — Track B persistence (depends only on spine + git, both built)
 
-**B1 — Snapshots (THE FRONTIER).** A labeled instant = a pointer per stream + a manifest;
+**B1 — Snapshots: PANEL remaining (backend DONE 339-348).** Backend create/list/
+restore + restore-ceiling + agent read-tool are on disk and smoke-verified. LEFT:
+a Workshop panel (create / list / restore buttons) wired to the controller methods
+`create_snapshot_now` / `do_restore_snapshot`. A NEW PANEL + render wiring — own a
+fresh session, do NOT tail-splice (the 233 container-id lesson). Old build-spec is
+in the 339-348 patch log + git; not restated here.
+
+<!-- spent B1 backend spec removed at checkout 348 (§10.2); see patch log -->
+_legacy spec line:_ A labeled instant = a pointer per stream + a manifest;
 the `snapshots` table already exists (§5). The recovery net that makes testing the L3
 cleanup/delete path safe.
 - **What it is:** a snapshot copies nothing — it records `chat_until_seq` (the chat view
@@ -387,6 +401,13 @@ active-skill line injects; **after `compact_now`, `#chat` holds no `in_context=0
 ---
 
 ## 9. LOOSE ENDS (track until cleared)
+
+- **store_compaction <-> session_store import cycle (pre-existing, latent).**
+  store_compaction line-8 imports `_message_from_row` FROM session_store while
+  session_store re-exports the compaction family back — a back-edge. Resolves only
+  on session_store-FIRST import; `import store_compaction` first explodes. 329 killed
+  the store_db cycle, not this one. Order-dependent; surfaced by a 339 smoke. Decouple
+  by lifting `_message_from_row` to store_db (base) the next time the file is opened.
 
 Real debt only; cosmetic-forever and done items are pruned at checkout.
 

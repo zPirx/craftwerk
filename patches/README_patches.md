@@ -3896,3 +3896,56 @@ LESSON: a concept greped during onboarding is a prime staleness suspect — sync
 - session_start.sh cosmetic symbol fixes (WRITE_TOOLS !!, .bak dir) -> opportunistic.
 - The live reconcile delta (35234+16235+~6.2k vs ~48.9k counter) -> context-mgmt §7.5
   verify-first; eyeball Workshop before trusting the inspector total.
+
+## 2026-06-08 — patches 339..348 (B1 Snapshots backend)
+
+### 339 — snapshot store + max_seq ceiling
+ROOT:   B1 frontier — no snapshot create/restore code on disk.
+FIX:    create_snapshot/list_snapshots/get_snapshot in store_compaction; max_seq=None param on load_active_context (assembler).
+ANCHOR: def load_active_context(...); the unique status-IN WHERE-block tail.
+SMOKE:  load_active_context('qt_session', max_seq=1) is not None.
+GOTCHA: assembler lives in store_compaction; session_store re-exports a shim — anchored the wrong file first (caught by count assert).
+LESSON: a bare (session_id,) bind tuple repeats 5x — never an anchor; anchor the unique 2-line query block.
+
+### 340 — snapshot shim re-export
+FIX:    create/list/get_snapshot added to the 322-326 session_store re-export block.
+GOTCHA: store_compaction<->session_store import cycle is PRE-EXISTING (line-8 back-edge); session_store-first import resolves it, store_compaction-first explodes. Logged §9.
+
+### 341 — git restore_to_sha (stash-first)
+FIX:    restore_to_sha: status --porcelain -> stash push -u if dirty -> checkout sha. Never --hard.
+SMOKE:  restore_to_sha('HEAD') -> ok True; stashed True when tree dirty.
+GOTCHA: ran on a dirty tree during dev -> stashed the working patches; git stash pop restored them.
+LESSON: a silent clobber of live edits is the one B1 data-loss path §0.1 doesn't cover — stash-first is the guard (decision #2).
+
+### 342 — create_snapshot append_event fix
+ROOT:   used kw `type` (real is `type_`) and treated the (event_id, seq) tuple as scalar eid.
+FIX:    eid, _seq = append_event(..., type_=...).
+LESSON: verify a callee's real signature on disk before building on it — the create smoke had never inserted a row.
+
+### 343 — restore-ceiling resolver (§0.1)
+FIX:    restore_snapshot appends a `restore:<snapshot_event_id>` session event; active_restore_ceiling resolves the latest restore's chat_until_seq; assembler defaults max_seq to it. One algorithm, all 12 read sites inherit; un-restore = restore to a higher snapshot.
+ANCHOR: assembler docstring tail + EOF append.
+GOTCHA: no payload column on events (§5) — the snapshot pointer rides the `type` string as restore:<uuid>.
+
+### 344 — restore shim re-export
+FIX:    restore_snapshot + active_restore_ceiling added to the session_store shim.
+
+### 345 — ceiling join fix
+ROOT:   active_restore_ceiling joined snapshots.event_id (UUID) to e.type ('restore:<uuid>') — never matched, ceiling always None.
+FIX:    JOIN ... ON s.event_id = SUBSTR(e.type, 9).
+SMOKE:  ceiling 1 -> assembler 23 turns vs 203 full.
+LESSON: one failed result = probe, not re-fix (§4a); the probe showed the prefix breaking the join.
+
+### 346 — current_sha helper
+FIX:    git_tools.current_sha() — HEAD sha for snapshot create. Best-effort.
+
+### 347 — controller create/restore methods
+FIX:    create_snapshot_now(name) = HEAD sha + MAX(seq) ceiling; do_restore_snapshot(eid) = stash-checkout -> restore event -> reload -> replay. No new thread crossing (GUI-thread, like the evict/restore methods).
+GOTCHA: restore event MUST precede reload so the assembler sees the new ceiling.
+
+### 348 — SnapshotListTool
+FIX:    agent read tool listing snapshots; pure read, NOT a WRITE_TOOL (mirrors ContextManifestTool). Registered.
+
+### NOT done (deliberate)
+- Workshop snapshot PANEL (create/list/restore UI) -> ROADMAP §8 B1; fresh session, new render-router wiring, do NOT tail-splice.
+- store_compaction<->session_store import cycle -> ROADMAP §9 (latent, order-dependent).
