@@ -353,6 +353,7 @@ def loaded_files_in_context(session_id):
     # patch281: per-turn memo over _loaded_files_in_context_compute. New turn
     # advances seq -> memo misses -> recompute. Deep copies (callers overlay CAR).
     import copy as _copy
+    from dev_center.core.session_store import _current_seq_value
     seqv = _current_seq_value(session_id)
     cached = _loaded_files_memo.get(session_id)
     if cached is not None and seqv is not None and cached[0] == seqv:

@@ -122,3 +122,16 @@ find "$SRC" -name '*.bak' 2>/dev/null | head
 echo
 echo ">> Step-zero complete. Frontier: store_db.py base-module extraction (§8-D, kills"
 echo ">> the store_* bottom-import cycle). A5 context-cleanup SKILL.md still owed (Phase A)."
+
+echo "=== INVOKE-CHECK (337: call keystones, assert invariant — not just import) ==="
+PYTHONPATH=src python3 -c "
+from dev_center.core.session_store import context_manifest, loaded_files_in_context
+m = context_manifest('qt_session')
+a = [i for i in m if i.get('kind')=='turn' and i.get('in_assembler')]
+tok = sum(int(i.get('tokens') or 0) for i in a)
+assert tok > 0, 'FAIL: context_manifest in_assembler tokens=0 (the 335 class — _message_from_row/_toks unbound)'
+print(f'  OK  context_manifest: {len(a)} in_assembler, {tok} tok')
+f = loaded_files_in_context('qt_session')
+assert f is not None, 'FAIL: loaded_files_in_context raised/None (the 336 class — _current_seq_value unbound)'
+print(f'  OK  loaded_files_in_context: {len(f)} rows')
+" || echo '  !!  INVOKE-CHECK FAILED — an extracted fn resolves as a name but raises on call (329/326 class)'

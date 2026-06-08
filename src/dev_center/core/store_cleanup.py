@@ -294,6 +294,7 @@ def context_manifest(session_id):
                 # tokens: build the same AgentMessage the assembler would
                 # full-body cost (restore-cost; shown by the Inspector)
                 try:
+                    from dev_center.core.session_store import _message_from_row
                     full_msg = _message_from_row(tid, role, content, thinking, tcj, details)
                 except Exception:
                     full_msg = None
@@ -308,6 +309,7 @@ def context_manifest(session_id):
                     except Exception:
                         _stub = "[evicted from context]"
                     try:
+                        from dev_center.core.session_store import _message_from_row
                         msg = _message_from_row(tid, role, _stub, None, tcj, details)
                     except Exception:
                         msg = None
@@ -384,6 +386,7 @@ def context_manifest(session_id):
             try:
                 (sid_, body, level, cf, ct, in_ctx, seq) = r
                 try:
+                    from dev_center.core.session_store import _summary_message_from_row
                     smsg = _summary_message_from_row(sid_, body, level,
                                                      covers_from_seq=cf,
                                                      covers_to_seq=ct)
