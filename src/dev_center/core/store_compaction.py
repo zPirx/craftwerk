@@ -118,7 +118,7 @@ def _summary_message_from_row(event_id, body, level,
                              covers_to_seq=covers_to_seq, level=level or 1)
 
 
-def load_active_context(session_id, include_hidden=False):
+def load_active_context(session_id, include_hidden=False, max_seq=None):
     """THE assembler. Rebuild the live conversation honoring BOTH axes:
       - skip turns with status != 'active' (user hide/drop)
       - skip turns with in_context=0 (folded into a summary) UNLESS pinned
@@ -139,7 +139,9 @@ def load_active_context(session_id, include_hidden=False):
             "       t.evict_stub "
             "FROM chat_turns t JOIN events e ON e.id = t.event_id "
             "WHERE e.session_id = ? AND t.status IN ('active','hidden') "
-            "ORDER BY e.seq ASC", (session_id,)).fetchall()
+            + ("AND e.seq <= ? " if max_seq is not None else "") +
+            "ORDER BY e.seq ASC",
+            ((session_id, max_seq) if max_seq is not None else (session_id,))).fetchall()
         # patch219: render path passes include_hidden=True to KEEP hidden turns
         # (greyed in-place); every other caller (context/tokens/LLM) omits the
         # flag and we drop hidden rows here so behaviour is byte-identical.
@@ -456,3 +458,49 @@ def supersede_summaries(event_ids, session_id):
         c.close()
 
 
+# --- patch339: B1 snapshots (pointers + manifest; append-only, no copies) ---
+def create_snapshot(session_id, name, chat_until_seq, fs_sha, manifest_json=""):
+    """Record a labeled instant: a chat seq ceiling + a git SHA + manifest.
+    Appended event on the session stream; copies nothing."""
+    from dev_center.core import store_db as _db
+    c = _db.connect()
+    try:
+        eid = _db.append_event(c, stream="session", type="snapshot",
+                               session_id=session_id)
+        c.execute("INSERT INTO snapshots(event_id, name, created_by, "
+                  "chat_until_seq, fs_sha, manifest_json) VALUES(?,?,?,?,?,?)",
+                  (eid, name, "user", chat_until_seq, fs_sha, manifest_json))
+        c.commit()
+        return eid
+    finally:
+        c.close()
+
+def list_snapshots(session_id):
+    """All snapshots for the session, newest first."""
+    from dev_center.core import store_db as _db
+    c = _db.connect()
+    try:
+        rows = c.execute(
+            "SELECT s.event_id, s.name, s.chat_until_seq, s.fs_sha, e.seq, e.ts "
+            "FROM snapshots s JOIN events e ON e.id = s.event_id "
+            "WHERE e.session_id = ? ORDER BY e.seq DESC",
+            (session_id,)).fetchall()
+        return [{"event_id": r[0], "name": r[1], "chat_until_seq": r[2],
+                 "fs_sha": r[3], "seq": r[4], "ts": r[5]} for r in rows]
+    finally:
+        c.close()
+
+def get_snapshot(event_id):
+    """One snapshot row by event_id (the restore target)."""
+    from dev_center.core import store_db as _db
+    c = _db.connect()
+    try:
+        r = c.execute(
+            "SELECT event_id, name, chat_until_seq, fs_sha, manifest_json "
+            "FROM snapshots WHERE event_id = ?", (event_id,)).fetchone()
+        if not r:
+            return None
+        return {"event_id": r[0], "name": r[1], "chat_until_seq": r[2],
+                "fs_sha": r[3], "manifest_json": r[4]}
+    finally:
+        c.close()

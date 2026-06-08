@@ -156,3 +156,28 @@ def commit_edit(event_id: str, file_path, session_id: str):
         return sha
     except Exception:
         return None
+
+
+# --- patch341: B1 snapshot restore (stash-first, never --hard) ---
+def restore_to_sha(sha: str):
+    """Check out `sha` after stashing any dirty working tree. Append-only at the
+    spine level (the caller appends a restore event); here we only move git.
+    Stash-first so live untracked/uncommitted edits are recoverable, never
+    clobbered. Best-effort; returns a status dict, never raises."""
+    out = {"ok": False, "stashed": False, "sha": sha, "error": None}
+    try:
+        root = _project_root()
+        if not is_git_repo(root):
+            out["error"] = "not a git repo"; return out
+        dirty = _git(["status", "--porcelain"], root)
+        if dirty.returncode == 0 and dirty.stdout.strip():
+            st = _git(["stash", "push", "-u", "-m",
+                       f"dev-center pre-restore {sha}"], root)
+            out["stashed"] = st.returncode == 0
+        co = _git(["checkout", sha], root)
+        if co.returncode != 0:
+            out["error"] = co.stderr.strip() or "checkout failed"; return out
+        out["ok"] = True
+        return out
+    except Exception as e:
+        out["error"] = str(e); return out
