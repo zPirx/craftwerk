@@ -3824,3 +3824,33 @@ invokes is blind to it. ALWAYS invoke + assert the invariant for moved fns.
   (D1b source of truth) does NOT; export.txt/copy/duplicate read the stale set. The
   INVERSE of the 315-319 paint asymmetry. file_tree.py/panel_base.py — RISKY, own
   runway, do NOT tail-splice.
+
+
+## 2026-06-08 — patch 338 (preset-deselect checked-set bug — D1b source-of-truth fix)
+
+INVERSE of 315-319. Deselecting a preset cleared the explorer GLYPH but not
+`FileTreeModel.checked` -> get_selected_files (314: returns sorted(self.checked))
+stale -> export.txt/copy/duplicate read deselected paths.
+
+ROOT (probe-first, §4a): the preset path is favorites -> main_window_presets ->
+ctx.clear_selection() -> shared/context.py `_apply_selection([], "replace")`. That
+fn does ALL checkstate work under `model._is_updating=True`, so on_item_changed
+early-returns and `_sync_checked` never runs. The patch110 proxy-repaint pass that
+DOES route through on_item_changed is `if target:` CHECKED-ONLY by design — so
+checks reach model.checked but UNCHECKS never do. model.checked only ever grows.
+
+### 338 — authoritative rebuild in _apply_selection (shared/context.py)
+Before the final `selectionChanged.emit`, walk the source tree and rebuild
+`model.checked` = {file-leaf paths actually Checked}. Guard/proxy-independent,
+can't drift (reads real checkstate, not the mutation path). ANCHOR: the emit line
++ `except Exception as e:` tail. ast.parse-gated, .pre338.bak.
+SMOKE: assert 'model.checked = _ck' in source; pytest test_agent_review green
+before+after; LIVE: load preset (glyph+export agree) -> deselect -> export empties
++ glyph clears together, get_selected_files()==[].
+
+### Lesson
+Two write-paths to one source of truth (source-side setCheckState under a guard +
+proxy setData unguarded), each handling a DIFFERENT subset (the proxy pass was
+checked-only), = a half-synced source. The 313-319 D1b set has THREE writers now
+(_sync_checked, set_selected_by_paths, and this rebuild); the rebuild is the
+backstop that makes the batch path correct regardless of guard timing.

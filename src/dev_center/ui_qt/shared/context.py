@@ -316,6 +316,24 @@ class SimpleProjectContext:
                 global_logs.append("System Log",
                     f"[CONTEXT] _apply_selection proxy repaint failed: {_e}")
 
+            # patch338/D1b: source-of-truth rebuild. set_state/setCheckState
+            # ran under _is_updating (no on_item_changed -> no _sync_checked)
+            # and the patch110 proxy repaint is checked-only, so unchecks never
+            # reached model.checked. Authoritatively rebuild from real checkstate.
+            try:
+                _ck = set()
+                def _collect(node):
+                    for i in range(node.rowCount()):
+                        ch = node.child(i, 0)
+                        if ch.data(_Qt.UserRole + 1) == "file":
+                            if ch.checkState() == _Qt.CheckState.Checked:
+                                _ck.add(ch.data(_Qt.UserRole))
+                        else:
+                            _collect(ch)
+                _collect(model.invisibleRootItem())
+                model.checked = _ck
+            except Exception as _e:
+                global_logs.append("System Log", f"[CONTEXT] checked rebuild failed: {_e}")
             model.selectionChanged.emit(model.get_selected_count())
 
         except Exception as e:

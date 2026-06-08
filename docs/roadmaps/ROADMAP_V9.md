@@ -538,7 +538,7 @@ pre-condition for the A5 cleanup skill is met.
 **A1 (manifest), A2 (Token Inspector), A3 (cleanup primitives), A4 (skill-body dedup)
 ALL COMPLETE.** The remaining A-item is the agent skill that orchestrates them.
 
-**A5 — COMPLETE (329-333).** FRONTIER NOW: the Token Inspector render regression
+**A5 — COMPLETE (329-333).** FRONTIER NOW: [inspector RESOLVED 335/336, preset-deselect RESOLVED 338] B1 snapshots; HISTORICAL: the Token Inspector render regression
 (only Instructions show; manifest is healthy — panel-consume bug), THEN B1 snapshots
 (the recovery net to safely test the cleanup/delete skill). HISTORICAL A5 spec below:
 
@@ -907,13 +907,42 @@ So: not insane that they're big, but the roadmap wording is too triumphant about
   chat_tok 0->35234, summary_tok 0->16235, files panel populates.
 - **GUARD (337):** §11 reconcile now INVOKES + asserts the invariant (not just
   imports) in session_start.sh VERIFY. Import-resolution != call-resolution.
-- **NEXT FRONTIER — preset-deselect checked-set bug.** Deselecting a preset clears
+- **[RESOLVED patch338] preset-deselect checked-set bug.** Deselecting a preset cleared
   the explorer GLYPH but NOT `FileTreeModel.self.checked` (D1b source of truth, 313-
   319). export.txt / copy / duplicate read the stale set. INVERSE of the 315-319
   paint asymmetry (there: source set, glyph blank; here: glyph clear, source set).
   file_tree.py / panel_base.py — RISKY, OWN RUNWAY, do NOT tail-splice (the D1b
   "RISKY" flag stands). Probe `set_selected_by_paths` vs the preset-deselect path
-  for the skipped checked-set write before cutting.
+  for the skipped checked-set write before cutting. FIX: root was shared/context.py
+  `_apply_selection` (NOT file_tree.py) — checkstate mutated under `_is_updating` (no
+  _sync_checked) + the patch110 proxy repaint is checked-only, so unchecks never hit
+  model.checked. Authoritative rebuild of model.checked from real checkstate before
+  the emit (3rd D1b writer).
 - **OWED (not blocking):** live delta-0 unverified (57k computed vs 48.9k counter —
   in_ctx=2 stub / summary accounting; eyeball Workshop). session_start.sh `>>`
   footer text stale (store_db + A5 both done).
+
+
+<!-- merge_v9_checkout_338 -->
+### Checkout 338 (2026-06-08) — preset-deselect checked-set bug RESOLVED
+- **FIXED (338):** deselecting a preset cleared the glyph but not
+  `FileTreeModel.checked` -> export/copy/duplicate read the stale set. ROOT was
+  shared/context.py `_apply_selection` (NOT file_tree.py as the frontier guessed):
+  preset deselect routes favorites -> main_window_presets -> `ctx.clear_selection()`
+  -> `_apply_selection([], "replace")`, which mutates checkstate under `_is_updating`
+  (on_item_changed early-returns, `_sync_checked` never fires) while the patch110
+  proxy repaint is CHECKED-ONLY -> unchecks never reach model.checked. Fix =
+  authoritative source-walk rebuild of model.checked before the emit. 3rd D1b writer.
+- **FRONTIER NOW: B1 snapshots** (the recovery net to safely test cleanup/delete).
+  NEW PANEL — resolve session-id reuse + working-tree policy FIRST (agreed: discuss
+  before build).
+- **ROADMAP RESTRUCTURE OWED (do at THIS phase boundary, before B-build):** V9 is
+  ~1000 lines. Plan: (a) move section 3 built-architecture -> `ARCHITECTURE_V10.md`
+  companion (reference-only, grepped not read; leave one-line pillar pointers in V9);
+  (b) hard-prune section 9 (most loose ends done/cosmetic-forever or belong in the
+  `tasks` table, not roadmap prose); (c) collapse the stacked `merge_v9_checkout_*`
+  blocks into the section 4 ledger (they accumulate by design, fold in at compress).
+  Target: ~400-500 line core (constitution + lessons + invariants + frontier) +
+  architecture companion. Section 0: compress at phase boundary ONLY — now.
+- **OWED (not blocking):** live delta-0 unverified (57k computed vs 48.9k counter).
+  session_start.sh `>>` footer text stale.
