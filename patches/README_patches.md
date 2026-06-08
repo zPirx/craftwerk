@@ -3854,3 +3854,45 @@ proxy setData unguarded), each handling a DIFFERENT subset (the proxy pass was
 checked-only), = a half-synced source. The 313-319 D1b set has THREE writers now
 (_sync_checked, set_selected_by_paths, and this rebuild); the rebuild is the
 backstop that makes the batch path correct regardless of guard timing.
+
+
+## 2026-06-08 — V10 doc restructure (doc-only; commit 13dcfaf)
+
+Phase-boundary rewrite of the entire doc set. No source touched. Replaces the 948-line
+ROADMAP_V9 mammoth + its stacked merge-checkout blocks with a slim active roadmap + a
+grep-on-demand reference layer + a locked checkout ritual.
+
+### doc-restructure — five operator docs + synced concept layer
+ROOT:   V9 was a 948-line monolith — built-architecture prose, 12 stacked
+        merge_v9_checkout_* blocks, and a buried handoff all in one always-pasted file.
+        The four concept docs lagged disk reality (schema 30, delete "unbuilt",
+        git "in session_store", A2-A5 "not built").
+FIX:    (1) ROADMAP_V10 — slim active roadmap (constitution + concept-ledger + frontier +
+        invariants + reconcile); built work compressed to one-line DONE ledger, detail one
+        grep away. (2) READ_FIRST_CLAUDE — terse working agreement (locked patch-log +
+        baton formats, single-clipboard heredoc §1.1, verdict symbols §1.2, checkout ritual
+        §10, concept-staleness step §10.2). (3) FOLLOW_UPS — prepend-only baton (B1 handoff).
+        (4) USER_TODO — human inbox, agent-append-only. (5) 4 concept docs synced to disk:
+        append-only-spine (schema31, git_tools 308, delete carve-out 332, store_db 329),
+        context-management (A2-A5 built, +the 335 call-resolution class §5.7), engineering-
+        lessons (+§5.9 verbatim-extraction, +§5.10 cycle, +§5.11 multi-writer, +§5.12 freeze),
+        skill-system (store_skills 325, WRITE_TOOLS-caveat kept). (6) concepts/README — five
+        homes, last-verified stamp convention. (7) legacy/ — V8+V9 frozen verbatim (history
+        IS the frozen snapshot; no curated history file). (8) session_start.sh V10 rewrite.
+ANCHOR: doc-only rewrites + one move-script (docs/.bak/ + placeholders + gitignore) + one
+        session_start rewrite (.bak-guarded). No source anchors.
+SMOKE:  ./session_start.sh V10 VERIFY — all KEY FILES OK; §11 import-asserts green incl.
+        store_db cycle-dead (329); INVOKE-CHECK 180 in_assembler/35234 tok (335 class stays
+        fixed); negatives correct (tokens_folded absent, snapshots table present, no
+        snapshot code = B1 frontier).
+GOTCHA: two cosmetic VERIFY display nits — "no literal WRITE_TOOLS constant" prints with !!
+        but is a PASS (absence is correct); "REMAINING .bak -> docs/.bak" matches the
+        backup DIR not a file. Both harmless; fix the symbols opportunistically.
+LESSON: a concept greped during onboarding is a prime staleness suspect — sync it in the
+        same checkout (READ_FIRST_CLAUDE §10.2). The roadmap §3 concept-ledger makes
+        staleness visible (last-verified patch vs HEAD) instead of remembered.
+
+### NOT done (deliberate)
+- session_start.sh cosmetic symbol fixes (WRITE_TOOLS !!, .bak dir) -> opportunistic.
+- The live reconcile delta (35234+16235+~6.2k vs ~48.9k counter) -> context-mgmt §7.5
+  verify-first; eyeball Workshop before trusting the inspector total.

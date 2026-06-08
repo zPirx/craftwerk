@@ -86,4 +86,9 @@ DO-NOT:    - B1 is a NEW PANEL + a NEW write path. Own a fresh session; do NOT t
              mutation. Do not "rewind" the log.
 
 ACTED ON USER_TODO:
-           none (USER_TODO created empty this session).
+           Filed 4 items into the roadmap this session (items stay in USER_TODO, tagged,
+           until the human deletes): #6 onboarding hard-reset → §8-F4; #4/#48 scenario/demo
+           engine → §8-F5; #39/#43/#44 Skills↔Token-Inspector unification → §9 cluster; #25
+           GPU-render diagnostic toggle → §9. Plus the "magic tool" idea (live in-editor diff
+           animation on patch apply) → §8-B. Everything else triaged DONE / ON-ROADMAP /
+           PARKED in USER_TODO.
