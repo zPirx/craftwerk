@@ -181,3 +181,16 @@ def restore_to_sha(sha: str):
         return out
     except Exception as e:
         out["error"] = str(e); return out
+
+
+# --- patch346: HEAD sha for snapshot create ---
+def current_sha():
+    """The current HEAD commit sha, or None. Best-effort; never raises."""
+    try:
+        root = _project_root()
+        if not is_git_repo(root):
+            return None
+        r = _git(["rev-parse", "HEAD"], root)
+        return r.stdout.strip() if r.returncode == 0 else None
+    except Exception:
+        return None

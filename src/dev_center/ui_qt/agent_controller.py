@@ -770,6 +770,64 @@ class AgentSessionController(QObject):
             global_logs.append("System Log",
                 f"[RELOAD] failed for {path}: {_e}")
 
+    def create_snapshot_now(self, name):
+        """B1: capture a labeled instant = HEAD sha + current chat-seq ceiling.
+        Copies nothing; appends a snapshot event (§0.1). Returns event_id or None."""
+        from dev_center.core import session_store as _store
+        from dev_center.core import git_tools as _git
+        from dev_center.ui_qt.shared import global_logs
+        try:
+            sha = _git.current_sha() or ""
+            c = _store.connect()
+            try:
+                row = c.execute(
+                    "SELECT MAX(e.seq) FROM events e WHERE e.session_id=?",
+                    (self.chat_session_id,)).fetchone()
+            finally:
+                c.close()
+            ceiling = row[0] if row and row[0] is not None else 0
+            eid = _store.create_snapshot(self.chat_session_id, name, ceiling, sha, "")
+            global_logs.append("System Log",
+                f"[SNAPSHOT] created '{name}' seq<={ceiling} sha={sha[:8]}")
+            return eid
+        except Exception as _e:
+            global_logs.append("System Log", f"[SNAPSHOT] create failed: {_e}")
+            return None
+
+    def do_restore_snapshot(self, snapshot_event_id):
+        """B1: restore to a snapshot. git (stash-first checkout) -> append restore
+        event -> reload chat (ceiling auto-resolves in the assembler) -> replay.
+        Append-only: nothing rewound (§0.1). Returns True on success."""
+        from dev_center.core import session_store as _store
+        from dev_center.core import git_tools as _git
+        from dev_center.ui_qt.shared import global_logs
+        try:
+            snap = _store.get_snapshot(snapshot_event_id)
+            if not snap:
+                global_logs.append("System Log", "[RESTORE] snapshot not found")
+                return False
+            if snap.get("fs_sha"):
+                res = _git.restore_to_sha(snap["fs_sha"])
+                if not res.get("ok"):
+                    global_logs.append("System Log",
+                        f"[RESTORE] git failed: {res.get('error')}")
+                    return False
+                if res.get("stashed"):
+                    global_logs.append("System Log",
+                        "[RESTORE] dirty tree stashed before checkout")
+            _store.restore_snapshot(self.chat_session_id, snapshot_event_id)
+            self.chat_history = _store.load_active_context(self.chat_session_id) or []
+            try:
+                self._replay_chat_into_view()
+            except Exception:
+                pass
+            global_logs.append("System Log",
+                f"[RESTORE] '{snap['name']}' -> seq<={snap['chat_until_seq']}")
+            return True
+        except Exception as _e:
+            global_logs.append("System Log", f"[RESTORE] failed: {_e}")
+            return False
+
     def open_file_in_editor(self, path):
         from pathlib import Path as _PoE
         try:
