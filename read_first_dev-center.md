@@ -14,13 +14,13 @@ To keep things moving, the platform handles operations in parallel. If the AI su
 
 ### Key Features
 
-* **Diff Panel:** A dedicated tab showing proposed file writes as side-by-side diffs. You can approve, reject, or request changes in bulk.
-* **Split-Stream Terminals:** Multi-pane logs that separate raw AI output, background processes, system checks, and active local services (like a React dev server) into clear, filterable streams.
-* **Approval Queue:** A non-blocking hub for actions that need human permission (like `execute_bash`). These wait in the background until you are ready to review them.
-* **Context Presets & Exports:** Define specific slices of your codebase using paths or glob patterns. Use them to focus the local AI, or export them to zip/text packages to use with external models.
-* **System Status LED:** A straightforward header widget that monitors the connection status of your local LLM servers, compilers, and custom services.
-* **Docker Sandboxing:** Isolated execution environments so the AI can test and compile code without risking your host machine.
-* **Markdown Skills:** Reusable engineering guidelines saved as text files in `.dev_center/skills/`. They help you steer the agent's default behaviors for specific workflows.
+* **Diff Panel:** A visual comparison workspace that displays proposed file changes as interactive side-by-side diffs. Review, modify, approve, or reject changes individually or in bulk batches.
+* **Split-Stream Terminals:** Isolated multi-pane output streams that categorize AI responses, background task logs, system diagnostics, and live development servers into distinct, scrollable panels.
+* **Approval Queue:** An asynchronous action buffer for operations requiring human oversight (e.g., shell execution, file deletions). Actions pause safely until you explicitly authorize them.
+* **Context Presets & Exports:** Curated codebase slices defined via file paths or glob patterns. Load presets to prime the AI's context window, or export as portable text/zip bundles for external LLM platforms.
+* **System Status LED:** A compact header indicator providing real-time connectivity status for local LLM endpoints, build tools, Docker services, and custom integrations.
+* **Docker Sandboxing:** Secure, ephemeral execution containers that allow the AI to run untrusted code, compile projects, or execute tests in complete isolation from your host environment.
+* **Markdown Skills:** Persistent, human-readable workflow recipes stored in `.dev_center/skills/`. Define custom agent behaviors, coding standards, or procedural checklists that the AI follows autonomously.
 ---
 
 ## Installation

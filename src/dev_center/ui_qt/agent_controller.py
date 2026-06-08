@@ -828,6 +828,22 @@ class AgentSessionController(QObject):
             global_logs.append("System Log", f"[RESTORE] failed: {_e}")
             return False
 
+    def _fire_live_diff(self, name, args, details):
+        """patch358: GUI-thread router calls this on tool_execution_end. v1:
+        replace_text/replace_regex carry details=(old,new). apply_patch's
+        details is a str -> §9 follow-up."""
+        if name not in ("replace_text", "replace_regex"):
+            return
+        if not (isinstance(details, (tuple, list)) and len(details) == 2):
+            return
+        ws = getattr(self.window, "workspace", None)
+        if ws and hasattr(ws, "animate_edit"):
+            try:
+                ws.animate_edit((args or {}).get("path") or "",
+                                details[0] or "", details[1] or "")
+            except Exception:
+                pass
+
     def open_file_in_editor(self, path):
         from pathlib import Path as _PoE
         try:
@@ -1946,6 +1962,11 @@ class AgentSessionController(QObject):
             is_err = bool(d.get("is_error", False))
             # Prefer the detail-rich version for UI; fall back to content
             output = d.get("details") or d.get("result") or ""
+            # patch361: animate from the dedicated live_diff field; details is a
+            # string (DB-safe). path comes from args (now emitted on the event).
+            if not is_err:
+                self._fire_live_diff(d.get("name", ""), d.get("args", {}),
+                                     d.get("live_diff"))
             js(f"endTool({json.dumps(tid)}, {str(is_err).lower()}, {json.dumps(output)});")
 
         elif t == "compaction_start":

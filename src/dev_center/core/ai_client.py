@@ -554,7 +554,8 @@ class AgentLoop:
 
             self.emit(AgentEvent(type="tool_execution_end", data={
                 "name": tc.name, "result": result.content, "is_error": result.is_error,
-                "details": result.details, "tool_call_id": tc.id
+                "details": result.details, "tool_call_id": tc.id,
+                "args": tc.args, "live_diff": getattr(result, "live_diff", None)
             }))
             # patch193: first-class skill spans. use_skill/end_skill are
             # execution_mode=sequential, so this never runs on a batch thread.

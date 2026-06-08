@@ -304,3 +304,7 @@ unfamiliar code)
 - Verbatim-extraction-behind-a-shim breaks CALL resolution while passing IMPORT
   resolution; a health-check that imports but never INVOKES is blind to it — always
   invoke + assert the moved fn's invariant (the 335/336 class).
+  
+## 15. Addendum
+
+After writing a patch always show a compacted short  list of thing that have changed within the UI or the behavior of the app so the user can check the outcome of the patch. If its is code logic only just tell in one or two sentences what has changed.

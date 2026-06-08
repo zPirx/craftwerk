@@ -18,6 +18,7 @@ class ToolResult:
     is_error: bool = False
     terminate: bool = False
     details: str | None = None # LLM-invisible output for the UI
+    live_diff: object | None = None  # patch361: (old,new) tuple for animation; NEVER persisted
 
 
 class Tool:
@@ -976,7 +977,7 @@ class ReplaceRegexTool(Tool):
             if context.get("dry_run"):
                 return ToolResult(content="dry_run_ok", details=(content, new_content), is_error=False)
             ok, msg = write_file(args.path, new_content, sid, hooks=context.get("hooks"), project_root=project_root)
-            return ToolResult(content=f"Replaced {count} matches successfully using regex. {msg}", is_error=not ok)
+            return ToolResult(content=f"Replaced {count} matches successfully using regex. {msg}", live_diff=(content, new_content), is_error=not ok)
         except Exception as e:
             return ToolResult(content=f"Error replacing via regex: {e}", is_error=True)
 
@@ -1029,7 +1030,7 @@ class ReplaceTextTool(Tool):
                 return ToolResult(content="dry_run_ok", details=(content, new_content), is_error=False)
             ok, msg = write_file(args.path, new_content, sid, hooks=context.get("hooks"), project_root=project_root)
             occ_str = "all" if args.occurrence == 0 else ("last" if args.occurrence == -1 else str(args.occurrence))
-            return ToolResult(content=f"Replaced text successfully (occurrence: {occ_str}). {msg}", is_error=not ok)
+            return ToolResult(content=f"Replaced text successfully (occurrence: {occ_str}). {msg}", live_diff=(content, new_content), is_error=not ok)
         except Exception as e:
             return ToolResult(content=f"Error replacing text: {e}", is_error=True)
 

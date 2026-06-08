@@ -162,9 +162,33 @@ class WorkspaceEditor(QWidget):
                 self.editor_monaco.page().runJavaScript(self._pending_js)
                 self._pending_js = None
 
-    @Slot(Path)
+    def animate_edit(self, path, old_text, new_text):
+        """patch357: live char-diff morph of old->new in the Monaco buffer.
+        Gated by live_diff_view; soft-opens the file if it's not the live
+        buffer (queue-fallback, §3). GUI-thread only (caller marshals)."""
+        if not self.app_config.settings.get("live_diff_view", True):
+            return
+        if not self.app_config.settings.get("use_monaco_editor", False):
+            return
+        try:
+            if str(getattr(self, "_current_path", "")) != str(path):
+                self.load_script(path)  # soft-open, no focus steal beyond setFocus
+            import base64, json
+            b64 = base64.b64encode((new_text or "").encode()).decode()
+            b64o = base64.b64encode((old_text or "").encode()).decode()
+            js = (
+                "(function(){{var d=new TextDecoder();"
+                "var o=d.decode(Uint8Array.from(atob('%s'),c=>c.charCodeAt(0)));"
+                "var n=d.decode(Uint8Array.from(atob('%s'),c=>c.charCodeAt(0)));"
+                "if(window.animateEdit)window.animateEdit(o,n);}})();"
+            ) % (b64o, b64)
+            self.editor_monaco.page().runJavaScript(js)
+        except Exception:
+            pass
+
     def load_script(self, path):
         self.current_script = path
+        self._current_path = str(path)
         self.lbl_active.setText(f"<b>{path.name}</b>")
         self.lbl_active.setToolTip(str(path.resolve()))
         text = path.read_text(encoding="utf-8", errors="replace")

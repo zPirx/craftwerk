@@ -135,6 +135,16 @@ class SettingsPanel(QWidget):
 
         self.cb_monaco = QCheckBox("Use Monaco Editor")
         self.cb_monaco.setChecked(self.app_config.settings.get("use_monaco_editor", False))
+        self.cb_live_diff = QCheckBox("Live in-editor diff animation")
+        self.cb_live_diff.setChecked(self.app_config.settings.get("live_diff_view", True))
+        self.cb_live_diff.toggled.connect(
+            lambda v: self.app_config.set("live_diff_view", bool(v)))
+        from PySide6.QtWidgets import QPushButton as _QPBld
+        self.btn_test_live_diff = _QPBld("Test live-diff (5 edits)")
+        self.btn_test_live_diff.setToolTip(
+            "Fires 5 staged animate_edit calls on the open editor buffer, "
+            "agent-free. Open a file in the Monaco editor first.")
+        self.btn_test_live_diff.clicked.connect(self._run_live_diff_selftest)
         self.cb_monaco.toggled.connect(self._toggle_monaco)
 
         self.cb_explorer_icons = QCheckBox("Show Explorer icons")
@@ -159,7 +169,8 @@ class SettingsPanel(QWidget):
         grid.addWidget(self.cb_dim_term, 1, 1)
         grid.addWidget(self.cb_context_icons, 2, 0)
         grid.addWidget(self.cb_minimap, 2, 1)
-        grid.addWidget(self.cb_export_ext, 4, 0, 1, 2)
+        grid.addWidget(self.cb_export_ext, 4, 0)
+        grid.addWidget(self.cb_live_diff, 4, 1)
         # patch350: restore all suppressed confirmation dialogs.
         from dev_center.ui_qt.shared.confirm import reset_suppressed as _reset_dlg
         from PySide6.QtWidgets import QPushButton as _QPB, QMessageBox as _QMB
@@ -207,6 +218,7 @@ class SettingsPanel(QWidget):
         btn_update_monaco.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_update_monaco.clicked.connect(self.download_monaco)
         sec.addWidget(btn_update_monaco)
+        sec.addWidget(self.btn_test_live_diff)
 
         self.monaco_status = QLabel("")
         self.monaco_status.setStyleSheet("color: #8b949e; font-size: 11px;")
@@ -379,6 +391,41 @@ class SettingsPanel(QWidget):
                 ws.stack.setCurrentWidget(ws.editor_native)
                 ws.editor_native.setFocus()
             ws.editor_monaco.page().runJavaScript("window.getCode ? window.getCode() : ''", 0, _set_native)
+
+    def _run_live_diff_selftest(self):
+        """patch361: agent-free probe. Stages 5 small edits to the open buffer
+        with QTimer pauses so you can watch the animation."""
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QApplication
+        ws = None
+        for w in QApplication.topLevelWidgets():
+            cand = getattr(w, "workspace", None)
+            if cand is not None and hasattr(cand, "animate_edit"):
+                ws = cand; break
+        if ws is None:
+            self.monaco_status.setText("No workspace editor available.")
+            return
+        cur = getattr(ws, "_current_path", "") or ""
+        base = "The quick brown fox jumps over the lazy dog. "
+        swaps = [
+            (base, base.replace("quick", "QUICK")),
+            (base.replace("quick", "QUICK"), base.replace("quick", "QUICK").replace("fox", "FOX-animated")),
+            ("alpha beta gamma delta", "alpha BETA-changed gamma delta epsilon"),
+            ("one two three four five", "one two THREE-edited four five six seven"),
+            ("hello world", "hello BEAUTIFUL world of live diffs!"),
+        ]
+        def fire(i):
+            if i >= len(swaps):
+                self.monaco_status.setText("Live-diff self-test done (5 edits).")
+                return
+            old, new = swaps[i]
+            try:
+                ws.animate_edit(cur, old, new)
+            except Exception as e:
+                self.monaco_status.setText(f"self-test edit {i} failed: {e}")
+            QTimer.singleShot(1400, lambda: fire(i + 1))
+        self.monaco_status.setText("Running live-diff self-test...")
+        fire(0)
 
     def download_monaco(self):
         self.monaco_status.setText("Downloading ~12MB... Please wait.")
