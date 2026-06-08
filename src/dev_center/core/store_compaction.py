@@ -125,7 +125,11 @@ def load_active_context(session_id, include_hidden=False, max_seq=None):
       - emit compaction summaries (which carry in_context=1) in seq order
     The result is the bounded [summary][recent raw] shape the agent loop
     expects. Used by the controller on restart; mirrors what compact_history
-    produces in memory, so live and reloaded contexts agree."""
+    produces in memory, so live and reloaded contexts agree.
+    patch343: max_seq=None resolves the active restore ceiling from the
+    spine (§0.1) so every read site truncates after a restore."""
+    if max_seq is None:
+        max_seq = active_restore_ceiling(session_id)
     c = connect()
     try:
         # Source 1: raw turns from chat_turns. patch54a: summaries no longer
@@ -465,8 +469,8 @@ def create_snapshot(session_id, name, chat_until_seq, fs_sha, manifest_json=""):
     from dev_center.core import store_db as _db
     c = _db.connect()
     try:
-        eid = _db.append_event(c, stream="session", type="snapshot",
-                               session_id=session_id)
+        eid, _seq = _db.append_event(c, stream="session", type_="snapshot",
+                                     session_id=session_id)
         c.execute("INSERT INTO snapshots(event_id, name, created_by, "
                   "chat_until_seq, fs_sha, manifest_json) VALUES(?,?,?,?,?,?)",
                   (eid, name, "user", chat_until_seq, fs_sha, manifest_json))
@@ -502,5 +506,39 @@ def get_snapshot(event_id):
             return None
         return {"event_id": r[0], "name": r[1], "chat_until_seq": r[2],
                 "fs_sha": r[3], "manifest_json": r[4]}
+    finally:
+        c.close()
+
+
+def active_restore_ceiling(session_id):
+    """The current chat-view ceiling for the session, or None (no restore active).
+    = chat_until_seq of the snapshot targeted by the latest `restore` event.
+    Append-only: a later restore supersedes by being newer. One read; every
+    assembler call inherits it."""
+    from dev_center.core import store_db as _db
+    c = _db.connect()
+    try:
+        r = c.execute(
+            "SELECT s.chat_until_seq "
+            "FROM events e JOIN snapshots s ON s.event_id = SUBSTR(e.type, 9) "
+            "WHERE e.session_id = ? AND e.stream = 'session' "
+            "  AND e.type LIKE 'restore:%' "
+            "ORDER BY e.seq DESC LIMIT 1", (session_id,)).fetchone()
+        return r[0] if r else None
+    finally:
+        c.close()
+
+def restore_snapshot(session_id, snapshot_event_id):
+    """Append a `restore` event targeting a snapshot. Does NOT touch git or rewind
+    the log (§0.1) — the caller drives git via restore_to_sha; this records the
+    intent so the assembler truncates the chat view. Returns the restore event_id."""
+    from dev_center.core import store_db as _db
+    c = _db.connect()
+    try:
+        eid, _seq = _db.append_event(
+            c, stream="session", type_=f"restore:{snapshot_event_id}",
+            session_id=session_id)
+        c.commit()
+        return eid
     finally:
         c.close()

@@ -384,6 +384,7 @@ from dev_center.core.store_compaction import (
     load_active_context, context_diagnostics, active_summary_event_ids,
     summary_manifest, rollup_summaries, summaries_by_ranges, supersede_summaries,
     create_snapshot, list_snapshots, get_snapshot,
+    restore_snapshot, active_restore_ceiling,
 )
 
 # --- patch326: file/findings family extracted to core/store_files.py.
