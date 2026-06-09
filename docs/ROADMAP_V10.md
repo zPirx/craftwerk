@@ -474,6 +474,49 @@ Real debt only; cosmetic-forever and done items are pruned at checkout.
 - **387 retest pending.** Sed-translation trace via text-edit/shell-sed-edit:
   expect NO thinking trace, surgical replace_text, echo-trust. Plus live-diff:
   agent edit + external sed animate ONCE, no mangle; > cap rewrites reload plain.
+- **Agent-eval cluster (the "bulletproof" path — decided 2026-06-09, build after retest).**
+  (a) REGRESSION HARNESS: 3-5 canned headless tasks against the live model
+  (translate paragraph / rename function / grep-and-report), asserting TRACE SHAPE:
+  thinking tokens < N, no whole-file re-read after own edit, correct tool chosen,
+  no write_file for fragment edits. The retest trace IS the first test case.
+  Behavior fixes without this regress silently.
+  (b) NO-THINK HEURISTIC for skill-less turns: short user msg + edit verb + no
+  analysis keywords -> enable_thinking=False. ONLY if the retest shows the agent
+  does not self-enter skills; the 387 router covers skill spans already.
+  (c) `trace` DEBUG CHANNEL: per-turn thinking-token count, tool sequence,
+  re-read count — makes every future behavior bug a grep, not a screen recording.
+  Fits core/debug.py channels as-is.
+- **Harness-stability skill cluster (decided 2026-06-09 — the next goal after
+  retest + PRIORITY ZERO).** Three skills make the agent self-verifying:
+  (a) `verify-run` (thinking: on) — THE biggest gap vs codex/Claude Code: run the
+  project's smoke/pytest via execute_bash, parse failures into a tight summary
+  (test name + assert + 3-line traceback tail, never the full dump), feed it back,
+  loop edit->run->read->fix. Stop condition: tests green or failure reported with
+  the implicated file/function. Requires the sandbox jail decided FIRST.
+  (b) `git-ops` (write_authority: shell, thinking: off) — diff review, staged
+  commit, revert THROUGH the spine machinery (fs_commits/shadow branch), never
+  raw destructive git (no --hard, no force). We have better infrastructure here
+  than pi; it is just not exposed as a skill.
+  (c) `code-debug` (thinking: on) — the probe-first escalation ladder as a
+  code-side sibling of forensic-context-investigation (the template: descend
+  rungs, confirm layer+artifact, deliverable = a FINDING, the fix happens outside
+  the span). Encodes READ_FIRST §4a for the embedded agent.
+  PRIORITY ORDER for "make the agent stable": 1. sandbox jail (§9 — agent still
+  edits the real repo; codex sandboxes by default), 2. verify-run (the
+  test-feedback loop is the quality edge, not smarter editing), 3. eval harness
+  (above), 4. git-ops + code-debug.
+- **Curation policy ladder (§8-C successor stub — mechanics built, policy absent).**
+  WHEN does the agent curate unprompted? Trust ladder: token-threshold crossed ->
+  agent SUGGESTS context-cleanup -> user confirms -> later: autonomous within
+  bounds (exact is_duplicate_of drops only, never staleness). The auto-evict
+  deferral (§2) stays; this is the deliberate path toward it. Mechanics refs:
+  context-management §5/§7.
+- **Restore+continue = a ONE-LEVEL fork (B1 design framing, decided 2026-06-09).**
+  Tree-branching stays REJECTED (§2: linear-with-checkpoints; snapshots give the
+  side-quest workflow). But the 362-367 stranded-turns loose end IS a de-facto
+  fork: turns after a restore live above the ceiling. Resolve its semantics
+  deliberately (auto-resume past-restore turns vs explicit restore_clear) as the
+  bounded answer to branching — define the one level, build no tree.
 
 - **Restore-then-continue has no auto-resume (362-367 root cause).** A restore freezes the chat-view ceiling at the snapshot's `chat_until_seq`; turns appended AFTER the restore stay above it and are invisible to context until a manual `restore_clear` (366). Two test restores stranded 103 live turns this way. B1 DESIGN CALL: should turns with seq > the restore-event seq stay live automatically (ceiling excludes only the truncated range), or is explicit un-restore the intended model? (append-only-spine §7.3.)
 - **Counter reconcile residuals (362-367, benign — log don't fix).** (a) ~-7 tok: a tiny dup re-read counted by the inspector Files bucket but not the panel (read_first.md re-read). (b) ~-352 tok manifest/assembler delta: summary framing (`_summary_message_from_row` vs CompactionMessage), ~3% on summaries; loosen the reconcile test to <=500 or unify the summary tokenizer. (c) read_first.md GHOST: a failed read (file not found) still made a tool_result turn that counts ~13 tok — failed reads should cost 0 / not be turns.

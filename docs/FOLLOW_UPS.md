@@ -34,6 +34,17 @@ DO-NOT:    - In-app Restart does NOT reload Python — true relaunch only.
 ACTED ON USER_TODO:
            none (two user-reported bugs logged to ROADMAP §9: preset-on-restart
            explorer selection; export.txt selected-files tree).
+NEXT AFTER RETEST (logged ROADMAP §9 "Agent-eval cluster", patch390):
+           (a) agent regression harness — canned tasks assert trace shape, retest
+           trace = first case; (b) no-think heuristic for skill-less edit turns
+           (only if agent doesn't self-enter skills); (c) `trace` debug channel
+           (thinking tokens / tool seq / re-reads per turn).
+NEXT GOAL (decided this session, ROADMAP §9 "Harness-stability skill cluster"):
+           make the agent self-verifying. Order: 1. PRIORITY ZERO persistence +
+           pip install pytest-qt (guard currently INERT) -> 2. retest 387 ->
+           3. sandbox jail -> 4. verify-run skill (edit->test->fix loop) ->
+           5. eval harness -> 6. git-ops + code-debug skills. Curation-policy
+           ladder + restore-fork semantics logged as design stubs (§9).
 
 ## CHECKOUT 383..385 — 2026-06-09 — Agent loop discipline + Qwen sampling fix; RETEST pending
 BATON IS A CLAIM. Run ./session_start.sh (SS11) FIRST.
