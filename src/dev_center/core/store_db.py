@@ -3,6 +3,7 @@
 connect / _migrate / next_seq / append_event + schema + _project_root / db_path /
 _now / _has_fts5. Extracted from session_store so the store_* family + git_tools
 import these FROM HERE, not back from session_store (kills the bottom-import
+import json as _json  # 403: _message_from_row needs it (the 399 scar)
 re-export cycle that ast.parse cannot catch, V9 §6). Imports NOTHING from
 session_store — strict one-way base.
 """
@@ -273,3 +274,49 @@ def append_event(conn: sqlite3.Connection, stream: str, type_: str,
         (eid, _now(), seq, stream, type_, session_id),
     )
     return eid, seq
+
+
+# --- 403: row<->message codecs lifted from session_store (base home) ---
+def _serialize_tool_calls(tool_calls):
+    out = []
+    for tc in tool_calls or []:
+        out.append({
+            "id": getattr(tc, "id", ""),
+            "name": getattr(tc, "name", ""),
+            "args": getattr(tc, "args", {}) or {},
+            "index": getattr(tc, "index", 0),
+        })
+    return _json.dumps(out)
+
+def _message_from_row(turn_id, role, content, thinking, tcj, details):
+    """Inverse of _row_from_message — rebuild the agent_types dataclass."""
+    from dev_center.core.agent_types import (
+        UserMessage, AssistantMessage, ToolResultMessage,
+        CompactionMessage, ToolCall,
+    )
+    if role == "user":
+        return UserMessage(content=content or "", id=turn_id)
+    if role == "assistant":
+        calls = []
+        for d in _json.loads(tcj or "[]"):
+            calls.append(ToolCall(
+                id=d.get("id", ""), name=d.get("name", ""),
+                args=d.get("args", {}) or {}, index=d.get("index", 0)))
+        return AssistantMessage(content=content or "", thinking=thinking,
+                                tool_calls=calls, id=turn_id)
+    if role == "tool_result":
+        p = _json.loads(tcj or "{}")
+        return ToolResultMessage(
+            tool_call_id=p.get("tool_call_id", ""),
+            content=content or "", is_error=bool(p.get("is_error", False)),
+            details=details, id=turn_id)
+    if role == "compaction":
+        p = _json.loads(tcj or "{}")
+        return CompactionMessage(
+            summary=content or "",
+            first_kept_entry_id=p.get("first_kept_entry_id", ""),
+            read_files=p.get("read_files", []),
+            modified_files=p.get("modified_files", []),
+            id=turn_id)
+    return UserMessage(content=content or "", id=turn_id)
+

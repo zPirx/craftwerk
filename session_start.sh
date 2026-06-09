@@ -168,3 +168,41 @@ echo
 echo ">> Step-zero complete. FRONTIER: PRIORITY ZERO persistence confirm, then 387 retest (ROADMAP §9)."
 echo ">> Then the harness ladder: sandbox jail -> verify-run -> eval harness -> git-ops/code-debug."
 echo ">> Read the FOLLOW_UPS.md top baton for retest expectations + greps."
+
+echo ""
+echo "=== INVOKE-CHECK 403 (rollup_summaries, stubbed LLM, tmp DB copy) ==="
+PYTHONPATH=src timeout 20 python - << 'PY403'
+import shutil, tempfile, traceback
+from pathlib import Path
+try:
+    from dev_center.core import store_db, store_compaction, compaction
+    real = store_db.db_path()
+    if not real.exists():
+        print("  --  skip (no store on disk yet)"); raise SystemExit(0)
+    tmpd = Path(tempfile.mkdtemp(prefix="s11_rollup_"))
+    tmp = tmpd / real.name
+    shutil.copy2(real, tmp)
+    store_db.db_path = lambda: tmp                     # repoint ALL connects
+    compaction.summarize_with_llm = (
+        lambda model_config, text, on_delta=None: "stub L2 body (s11)")
+    c = store_db.connect()
+    ids = [r[0] for r in c.execute(
+        "SELECT s.event_id FROM summaries s JOIN events e ON e.id=s.event_id "
+        "WHERE s.level=1 AND s.in_context=1 ORDER BY e.seq LIMIT 2")]
+    c.close()
+    if len(ids) < 2:
+        print("  --  skip (need >=2 standing L1s)"); raise SystemExit(0)
+    r = store_compaction.rollup_summaries(ids, {"host": "x", "port": 0},
+                                          "qt_session")
+    assert "error" not in r, f"rollup error path: {r.get('error')}"
+    assert r.get("summary_tokens", 0) > 0, f"no summary_tokens: {r}"
+    assert r.get("folded_count", 0) >= 2, f"folded_count: {r}"
+    print(f"  OK  rollup_summaries invoked: folded {r['folded_count']}, "
+          f"{r['summary_tokens']} tok (tmp DB, real store untouched)")
+    shutil.rmtree(tmpd, ignore_errors=True)
+except SystemExit:
+    pass
+except Exception:
+    print("  !!  rollup invoke-assert FAILED (the 399 class):")
+    traceback.print_exc()
+PY403

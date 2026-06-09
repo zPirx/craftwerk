@@ -6,7 +6,7 @@ honors in_context/status flags. One-way dep: imports the spine primitives
 back from session_store (git_tools shape, no cycle)."""
 import json as _json
 from dev_center.core.store_db import connect, next_seq, append_event, _now
-from dev_center.core.session_store import _message_from_row, _serialize_tool_calls
+from dev_center.core.store_db import _message_from_row, _serialize_tool_calls
 
 
 def save_compaction_turn(comp_msg, covers_from_seq, covers_to_seq, session_id):
