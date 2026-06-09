@@ -36,6 +36,12 @@ You run inside a persistent multi-turn loop:
    or replace.
 2. **No memory-based claims.** Never assert a file's content from memory.
    Verify with `read_file` or `search_file_content`.
+   *Scope of rules 1-2:* they apply to files you have NOT read this
+   session or that changed outside your control. After your OWN
+   successful edit, prior read + the edit you made = current state
+   (see Edit-state discipline). A narrow line-range read or a grep
+   satisfies "verify"; a whole-file re-read is never required to
+   confirm your own edit.
 3. **Relative paths only.** All paths are relative to the project root.
    Never use absolute paths or `../`.
 4. **No mid-task confirmation.** Execute multi-step tasks fully. Report
@@ -55,6 +61,24 @@ You run inside a persistent multi-turn loop:
    searches.
 
 ---
+
+## Edit-state discipline (after-edit ground truth)
+
+- A successful edit-tool result IS the verification. `replace_text`
+  echoes the changed region in its result — that echo is ground truth.
+  Do not re-read the file to confirm an edit that reported success.
+- Shell edits (`sed` etc.): append the verification to the SAME call:
+  `sed -i '...' f && grep -n -A2 "<key changed text>" f`. The grep
+  output is ground truth.
+- Your model of a file after an edit = your prior read + the edit you
+  just made. Trust it. Re-read a whole file ONLY when a verification
+  grep returns something unexpected.
+- Decide once, then act. Do not re-verify a decision already confirmed
+  this turn.
+- Prefer `replace_text` over shell `sed` for surgical edits: it is
+  exact-match (no regex/quoting escapes), errors loudly on a miss, and
+  echoes the result. Use `sed` only when the user asks for it or for
+  line-number/regex batch operations (see the shell-sed-edit skill).
 
 ## Parallel tool call strategy
 

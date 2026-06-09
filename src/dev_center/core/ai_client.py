@@ -211,7 +211,13 @@ def stream_llama(model_config, system_prompt, llm_messages, tools, options):
 
     payload = {
         "messages": [{"role": "system", "content": system_prompt}] + llm_messages,
-        "temperature": 0.3,
+        # 384: Qwen3 thinking mode REQUIRES non-greedy sampling (temp 0.3 caused
+        # endless reasoning loops). Defaults per Qwen model card; options override.
+        "temperature": (options or {}).get("temperature", 0.6),
+        "top_p": (options or {}).get("top_p", 0.95),
+        "top_k": (options or {}).get("top_k", 20),
+        "min_p": (options or {}).get("min_p", 0.0),
+        "presence_penalty": (options or {}).get("presence_penalty", 1.0),
         "stream": True,
         "max_tokens": (options or {}).get("max_tokens", 16384),
         # Required by OpenAI-compatible servers (incl. llama.cpp) to emit a
@@ -225,7 +231,7 @@ def stream_llama(model_config, system_prompt, llm_messages, tools, options):
     think_on = options.get("enable_thinking", True) if options else True
     payload["chat_template_kwargs"] = {"enable_thinking": think_on}
     if think_on:
-        payload["thinking_budget_tokens"] = options.get("thinking_budget_tokens", 4096)
+        pass  # 384: thinking_budget_tokens removed - llama-server has no per-request budget
 
     timeout = (options or {}).get("stream_timeout", 300)
     with requests.post(url, json=payload, stream=True, timeout=timeout) as r:

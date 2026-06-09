@@ -1030,7 +1030,20 @@ class ReplaceTextTool(Tool):
                 return ToolResult(content="dry_run_ok", details=(content, new_content), is_error=False)
             ok, msg = write_file(args.path, new_content, sid, hooks=context.get("hooks"), project_root=project_root)
             occ_str = "all" if args.occurrence == 0 else ("last" if args.occurrence == -1 else str(args.occurrence))
-            return ToolResult(content=f"Replaced text successfully (occurrence: {occ_str}). {msg}", live_diff=(content, new_content), is_error=not ok)
+            echo = ""
+            try:
+                idx = new_content.find(args.new_text) if args.new_text else -1
+                if idx >= 0:
+                    ln = new_content.count("\n", 0, idx)  # 0-based line of first change
+                    lines = new_content.splitlines()
+                    n_new = max(1, args.new_text.count("\n") + 1)
+                    lo = max(0, ln - 2); hi = min(len(lines), ln + n_new + 2)
+                    body = "\n".join(f"{i+1}: {lines[i]}" for i in range(lo, hi))
+                    echo = ("\n--- changed region (lines " + str(lo + 1) + "-" + str(hi)
+                            + ", ground truth - no re-read needed) ---\n" + body)
+            except Exception:
+                echo = ""
+            return ToolResult(content=f"Replaced text successfully (occurrence: {occ_str}, {count} match(es)). {msg}{echo}", live_diff=(content, new_content), is_error=not ok)
         except Exception as e:
             return ToolResult(content=f"Error replacing text: {e}", is_error=True)
 

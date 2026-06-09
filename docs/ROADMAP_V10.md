@@ -138,7 +138,7 @@ is the scan view.
 | `append-only-spine.md` | event log, 3 streams, one seq clock, overlay-not-mutation, the carve-out, snapshots-as-pointers | patch356 | LOW — synced 356: snapshots BUILT (339-355), §7.3 resolved (single qt_session + view-truncate), schema 31. |
 | `context-management.md` | context as curated memory, the manifest, fold/evict/drop, 3 removal levels, deletion ethics, dedup-vs-staleness | patch337 | **MED** — A2-A5 now built (was "not built"); patch refs need 329-337. `'hidden'`→`'dropped'` rename still pending (accurate). |
 | `skill-system.md` | governed bracketed spans, write_authority, the one gate, span attribution, active-skill injection | patch217 | LOW — pillar COMPLETE; mainly ref bumps. The WRITE_TOOLS-not-a-constant caveat is current, keep. |
-| `engineering-lessons.md` | probe-first, one-algorithm, assembled-view-lies, the named traps | patch338 | **MED** — owes two new lessons: verbatim-extraction breaks call-resolution (335/336) + two-write-paths-to-one-source (338). |
+| `engineering-lessons.md` | probe-first, one-algorithm, assembled-view-lies, the named traps | patch338 | **MED** — owes two new lessons: verbatim-extraction breaks call-resolution (335/336) + two-write-paths-to-one-source (338) + greedy-sampling thinking loops & self-defeating smoke assert (383/384). |
 
 ---
 
@@ -146,6 +146,12 @@ is the scan view.
 
 Phase-level compression: what shipped + the patch range. Mechanics are in the patch log;
 the model is in `concepts/`.
+
+- **Agent loop discipline (383/384).** core.md edit-state ground-truth contract +
+  shell-sed-edit skill + replace_text changed-region echo (383); Qwen-spec request
+  sampling replacing hardcoded temp 0.3 + dead thinking_budget_tokens removed, models
+  YAML presence_penalty -> 1.0 (384). Root cause of the re-read/1min loop: near-greedy
+  sampling in thinking mode + no after-edit ground truth. Retest pending (SS9).
 
 - **Phase E / B1 — Snapshots — COMPLETE (339-355).** PANEL shipped (349-355): list/detail/create/restore tab, reuses WorkshopPanel add_section, routed through the suppressible confirm() helper (checkbox + Learn-more link). Plus the help/Library system (350-353: docs/help corpus + QTextBrowser viewer + popup->help loop) and the design+persistence pass (354/355: thin grey-blue handles, persisted split sizes + nav expand-state) + the ui-theming skill. BACKEND (339-348): create/list/get +
   restore (§0.1 append-only: a `restore:<snap_id>` session event; the assembler
@@ -418,12 +424,18 @@ active-skill line injects; **after `compact_now`, `#chat` holds no `in_context=0
   Depends on persistence fixed first.
 - **apply_patch / write_file live-diff animation.** details=str (no (old,new) tuple) so they
   don't animate. Read pre-write bytes to build the diff, or have these tools set live_diff too.
-- **AGENT re-reads whole file after its OWN sed (~1min reasoning loop).** The agent's context
-  holds the pre-edit content; after a shell sed it distrusts memory, re-reads the entire file,
-  and re-runs the whole reasoning chain. Needs a `core/prompts/core.md` discipline: after an
-  edit, VERIFY with a narrow grep (cheap) and trust it as ground truth; prior-read + the edit
-  just made = current state; only full-re-read on an unexpected grep. Problem B — instructions,
-  not code. Thinking trace to be captured next session before writing the rule.
+- **Agent re-read/reasoning loop — FIXED 383/384, RETEST PENDING.** Root cause was
+  TWO-fold, neither the hypothesized core.md-only fix: (1) stream_llama hardcoded
+  temperature 0.3 — Qwen3 thinking mode loops under near-greedy sampling (the captured
+  trace showed ~80% of the lost minute was "Done. Wait." reasoning churn, not re-reads);
+  (2) no after-edit ground-truth contract. 384 sends Qwen-spec sampling (0.6/.95/20/
+  min_p 0/presence 1.0, options-overridable) + drops the no-op thinking_budget_tokens;
+  383 adds core.md "Edit-state discipline" + rules-1/2 scope note, a shell-sed-edit
+  skill (escaping recipe, no per-call re-derivation), and a replace_text changed-region
+  echo. models YAML presence_penalty 0->1.0. convert_to_llm was ALREADY thinking-clean
+  (history feedback = false lead). REMAINS: real-session retest (rerun the sed-translation
+  trace; expect short thinking + echo-trust); replace_regex/apply_patch get the 383 echo
+  when next opened.
 - **Auto-reload dirty-buffer guard.** 380/381 auto-reload the open buffer on external disk
   change with NO check for unsaved Monaco edits — an external change clobbers in-editor work.
   Acceptable for the agent-edits-disk workflow (the common case) but add a dirty check before

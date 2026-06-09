@@ -4168,3 +4168,25 @@ LESSON: a file-watcher reload and a diff animation are different paths — the w
 - Agent re-reads whole file after its own sed (1min reasoning loop) -> instructions fix, ROADMAP §9 (Problem B; thinking trace next session)
 - Dirty-buffer guard on auto-reload (external change clobbers unsaved Monaco edits) -> ROADMAP §9
 - apply_patch/write_file still don't animate (details=str / no diff) -> ROADMAP §9 (pre-existing)
+
+
+## 2026-06-09 — patches 383..384 (agent loop discipline + Qwen sampling fix)
+
+### 383 — edit-state discipline (core.md + skill + replace_text echo)
+ROOT:   after its own edit the agent had no ground truth: rules 1-2 mandated re-reads, replace_text returned no proof, sed escaping was re-derived per call.
+FIX:    core.md scope note on rules 1-2 + new "Edit-state discipline" section (own edit = current state; verify via narrow grep in the SAME bash call); shell-sed-edit SKILL.md (delimiter/escape/verify recipe); replace_text result echoes the changed region +-2 lines with line numbers.
+ANCHOR: "Verify with `read_file` or `search_file_content`." ; "## Parallel tool call strategy" ; the occ_str line ; the replace_text return f-string.
+SMOKE:  import + ast ok; "Edit-state discipline" greps in core.md; skill folder present.
+GOTCHA: replace_regex/apply_patch still echo nothing — same treatment when next opened (ROADMAP SS9).
+
+### 384 — Qwen-spec sampling in stream_llama (the actual loop killer)
+ROOT:   payload hardcoded temperature 0.3, silently overriding the server CLI's 0.6; Qwen3 thinking mode loops under near-greedy sampling — the "Done. Wait." churn was ~80% of the wasted minute in the captured trace. thinking_budget_tokens was a no-op param llama-server ignores.
+FIX:    request sends temp 0.6 / top_p 0.95 / top_k 20 / min_p 0.0 / presence_penalty 1.0 (all options-overridable); budget line -> pass. models YAML presence_penalty default 0.0 -> 1.0.
+ANCHOR: the temperature: 0.3 payload line ; the thinking_budget_tokens assignment.
+SMOKE:  inspect.getsource(stream_llama): code literal temperature 0.3 absent, presence_penalty present.
+GOTCHA: the first smoke asserted '0.3' not-in-source while the fix's own COMMENT contains "temp 0.3" — self-defeating assert; corrected to the exact code literal.
+LESSON: (1) a source-grepping smoke must not match the patch's own comments — assert the code literal. (2) history was already thinking-clean (convert_to_llm); the loop lived in SAMPLING, not feedback — when a local model loops, check sampling before architecture.
+
+### NOT done (deliberate)
+- replace_regex/apply_patch changed-region echo -> ROADMAP SS9
+- real-session retest of the loop fix -> baton FRONTIER
