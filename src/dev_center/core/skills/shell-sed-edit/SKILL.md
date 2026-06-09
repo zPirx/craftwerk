@@ -3,6 +3,7 @@ name: shell-sed-edit
 description: Surgical in-place file edits via sed in execute_bash. Use ONLY when the user asks for sed or for line-number/regex batch edits; otherwise prefer replace_text.
 requires_confirmation: false
 write_authority: shell
+thinking: off
 ---
 # Shell sed edit
 

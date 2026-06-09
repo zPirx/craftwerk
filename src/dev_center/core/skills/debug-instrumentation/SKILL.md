@@ -102,9 +102,6 @@ write authority. Do NOT leave a raw `global_logs.append` debug line behind.
 - Do not use this for a throwaway single-bug probe — that stays a probe.
 
 ## Path conventions
-All path arguments to tools (`read_file`, `search_file_content`, `list_directory`,
-`write_file`, etc.) are relative to the **project root** — the directory opened in
-the picker — never relative to your previous listing, never to wherever skill files
-live on disk, and never absolute (except built-in skill paths from the catalog).
-When `list_directory("src")` returns `src/dev_center`, the next call is
-`list_directory("src/dev_center")`, NOT `list_directory("src/src/dev_center")`.
+
+See the global "Path conventions" section in your core instructions —
+all tool paths are project-root-relative, never listing-relative, never absolute.

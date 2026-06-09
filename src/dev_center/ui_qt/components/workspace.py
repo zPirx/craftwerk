@@ -182,6 +182,20 @@ class WorkspaceEditor(QWidget):
             b64o = base64.b64encode((old_text or "").encode()).decode()
             _sp = int(self.app_config.settings.get("live_diff_speed", 22))
             _hl = bool(self.app_config.settings.get("live_diff_highlight", True))
+            # patch386: mirror = expected final -> watcher echo-suppression
+            self._last_loaded_text = new_text
+            # patch386: cap — whole-file-scale rewrites do NOT typewriter
+            try:
+                import difflib
+                _ops = [o for o in difflib.SequenceMatcher(
+                    None, (old_text or "").split(), (new_text or "").split(),
+                    autojunk=False).get_opcodes() if o[0] != "equal"]
+            except Exception:
+                _ops = []
+            if len(_ops) > int(self.app_config.settings.get("live_diff_cap", 60)):
+                self._cancel_live_typing()
+                self.load_script(path)
+                return
             js = (
                 "(function(){{var d=new TextDecoder();"
                 "var o=d.decode(Uint8Array.from(atob('%s'),c=>c.charCodeAt(0)));"
@@ -189,6 +203,17 @@ class WorkspaceEditor(QWidget):
                 "if(window.animateEdit)window.animateEdit(o,n,%d,%s);}})();"
             ) % (b64o, b64, _sp, ("true" if _hl else "false"))
             self.editor_monaco.page().runJavaScript(js)
+        except Exception:
+            pass
+
+    def _cancel_live_typing(self):  # patch386: snap any in-flight typewriter to final
+        try:
+            self.editor_monaco.page().runJavaScript(
+                "(function(){if(window._dcTypeTimer){clearTimeout(window._dcTypeTimer);"
+                "window._dcTypeTimer=null;}if(window._dcTypeFinal!==undefined&&"
+                "window._dcTypeFinal!==null&&window.editor&&window.editor.getModel()){"
+                "var m=window.editor.getModel();m.applyEdits([{range:m.getFullModelRange(),"
+                "text:window._dcTypeFinal}]);}window._dcTypeFinal=null;})();")
         except Exception:
             pass
 
@@ -215,6 +240,8 @@ class WorkspaceEditor(QWidget):
                     # the external change instead of a blind whole-file reload.
                     old = getattr(self, "_last_loaded_text", None)
                     new = p.read_text(encoding="utf-8", errors="replace")
+                    if old is not None and old == new:
+                        return  # patch386: echo of our own animated edit
                     want_anim = (self.app_config.settings.get("live_diff_view", True)
                                  and self.app_config.settings.get("use_monaco_editor", False)
                                  and old is not None and old != new
@@ -225,6 +252,7 @@ class WorkspaceEditor(QWidget):
                         self.lbl_active.setText(f"<b>{p.name}</b>")
                         self.animate_edit(p, old, new)
                     else:
+                        self._cancel_live_typing()  # patch386: never setCode over a live typewriter
                         self.load_script(p)  # re-reads disk + re-pushes to Monaco
             finally:
                 # re-arm (a write may have removed the path) + clear guard
@@ -235,7 +263,13 @@ class WorkspaceEditor(QWidget):
                     pass
                 self._reloading = False
         # debounce: editors often fire twice per save
-        QTimer.singleShot(120, _do)
+        if getattr(self, "_reload_pending", False):
+            return  # patch386: coalesce double fileChanged -> ONE _do (the mangle root)
+        self._reload_pending = True
+        def _wrap():
+            self._reload_pending = False
+            _do()
+        QTimer.singleShot(120, _wrap)
 
     def load_script(self, path):
         self.current_script = path

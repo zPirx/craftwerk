@@ -4190,3 +4190,28 @@ LESSON: (1) a source-grepping smoke must not match the patch's own comments — 
 ### NOT done (deliberate)
 - replace_regex/apply_patch changed-region echo -> ROADMAP SS9
 - real-session retest of the loop fix -> baton FRONTIER
+
+## 2026-06-09 — patches 386..388 (live-diff race + thinking router + skill hygiene)
+
+### 386 — live-diff watcher race + cap spinner
+ROOT:   watcher debounce scheduled per fileChanged signal (no coalesce); editors fire twice per save -> second _do ran load_script (whole setCode) mid-typewriter, the timer then typed stale-offset fragments into the full new text = the mangle. Also animate_edit never updated _last_loaded_text -> tool edits re-animated by the watcher.
+FIX:    coalesced debounce (_reload_pending); echo suppression (mirror = expected final; old==new -> return); _cancel_live_typing JS snap before any plain reload; live_diff_cap (word-diff opcode count via difflib) + Settings spinner.
+ANCHOR: live_diff_highlight get line; QTimer.singleShot(120, _do); the load_script(p) re-reads comment; btn_test_live_diff connect.
+SMOKE:  import-assert _reload_pending + _cancel_live_typing; live test: sed animates once, no mangle.
+LESSON: a debounce that schedules per signal is not a debounce — coalesce, or the guard is decorative.
+
+### 387 — skill-level thinking router
+ROOT:   Qwen3 thinking on trivial edit tasks = ~2k tokens of tool dithering; enable_thinking plumbing existed in stream_llama but nothing ever set it.
+FIX:    Skill.thinking frontmatter field; ai_client injects enable_thinking=False + non-thinking preset (0.7/0.8) while such a skill is active, restored via the _skill_sampling flag (never clobbers user options); core.md "Edit tool precedence"; shell-sed-edit -> thinking: off.
+ANCHOR: write_authority dataclass line; active_skill_name assignment; Edit-state discipline header.
+SMOKE:  dataclass field present; _skill_sampling in ai_client source.
+GOTCHA: routing fires only on use_skill — a bare edit outside any skill still thinks.
+
+### 388 — skill hygiene + text-edit skill
+FIX:    thinking: off on context-cleanup/onboard-preflight/onboard-map/onboard-presets/ui-theming; path-conventions boilerplate (6 skills, ~150 tok each per span) -> ONE core.md global section, skills carry a 2-line pointer; onboard-map duplicated Reality-Check paragraph removed; NEW text-edit skill (grep -> replace_text fragment, echo-trust, thinking: off).
+GOTCHA: context-cleanup mentions write_authority in prose — frontmatter validation must use first-occurrence, not count==1.
+
+### NOT done (deliberate)
+- 387/388 real-session retest -> baton FRONTIER
+- replace_regex/apply_patch changed-region echo -> ROADMAP §9 (pre-existing)
+- Monaco redownload cache-bust -> ROADMAP §9

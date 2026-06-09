@@ -137,7 +137,7 @@ is the scan view.
 |---|---|---|---|
 | `append-only-spine.md` | event log, 3 streams, one seq clock, overlay-not-mutation, the carve-out, snapshots-as-pointers | patch356 | LOW — synced 356: snapshots BUILT (339-355), §7.3 resolved (single qt_session + view-truncate), schema 31. |
 | `context-management.md` | context as curated memory, the manifest, fold/evict/drop, 3 removal levels, deletion ethics, dedup-vs-staleness | patch337 | **MED** — A2-A5 now built (was "not built"); patch refs need 329-337. `'hidden'`→`'dropped'` rename still pending (accurate). |
-| `skill-system.md` | governed bracketed spans, write_authority, the one gate, span attribution, active-skill injection | patch217 | LOW — pillar COMPLETE; mainly ref bumps. The WRITE_TOOLS-not-a-constant caveat is current, keep. |
+| `skill-system.md` | governed bracketed spans, write_authority, the one gate, span attribution, active-skill injection, thinking routing | patch217 | **MED** — 387/388 added `thinking:` frontmatter routing + path-conv dedup + text-edit skill; doc owes a thinking-router section. |
 | `engineering-lessons.md` | probe-first, one-algorithm, assembled-view-lies, the named traps | patch338 | **MED** — owes two new lessons: verbatim-extraction breaks call-resolution (335/336) + two-write-paths-to-one-source (338) + greedy-sampling thinking loops & self-defeating smoke assert (383/384). |
 
 ---
@@ -147,6 +147,18 @@ is the scan view.
 Phase-level compression: what shipped + the patch range. Mechanics are in the patch log;
 the model is in `concepts/`.
 
+- **Live-diff race fixed + cap (386).** The mangle root: per-signal (non-coalesced)
+  watcher debounce -> a second _do ran load_script mid-typewriter, timer typed
+  stale-offset fragments into the new text. Fixed: coalesced debounce, echo
+  suppression (animate_edit updates _last_loaded_text; old==new -> skip),
+  _cancel_live_typing before any plain reload, live_diff_cap setting + spinner.
+- **Skill thinking router (387/388).** Skill frontmatter `thinking: on|off` ->
+  per-request enable_thinking + Qwen non-thinking preset (0.7/0.8), restored via
+  _skill_sampling flag; core.md edit-tool precedence (replace_text default,
+  write_file = NEW files only, no drafting in reasoning); thinking: off on 6
+  procedural skills; path-conventions boilerplate deduped into ONE core.md global
+  section; new text-edit skill (fragment translate/rewrite recipe). Routing fires
+  only on use_skill — bare edits still think.
 - **Agent loop discipline (383/384).** core.md edit-state ground-truth contract +
   shell-sed-edit skill + replace_text changed-region echo (383); Qwen-spec request
   sampling replacing hardcoded temp 0.3 + dead thinking_budget_tokens removed, models
@@ -449,6 +461,19 @@ active-skill line injects; **after `compact_now`, `#chat` holds no `in_context=0
   by lifting `_message_from_row` to store_db (base) the next time the file is opened.
 
 Real debt only; cosmetic-forever and done items are pruned at checkout.
+
+- **Preset selection not re-applied on restart.** The selected preset has no
+  effect on the explorer checked-set after app restart (user report 2026-06-09).
+  Likely the D1b restore path vs preset apply ordering.
+- **Export.txt: "include selected files tree" missing.** The selected-files tree
+  is not printed into the export; when multiple files are selected the tree must
+  print ONCE, not per file (user report 2026-06-09).
+- **Monaco redownload needs full app restart.** 377's setUrl+reload still serves
+  the cached page; fix = cache-bust query (monaco.html?v=<mtime>) or show a
+  "restart after re-download" message. Low priority.
+- **387 retest pending.** Sed-translation trace via text-edit/shell-sed-edit:
+  expect NO thinking trace, surgical replace_text, echo-trust. Plus live-diff:
+  agent edit + external sed animate ONCE, no mangle; > cap rewrites reload plain.
 
 - **Restore-then-continue has no auto-resume (362-367 root cause).** A restore freezes the chat-view ceiling at the snapshot's `chat_until_seq`; turns appended AFTER the restore stay above it and are invisible to context until a manual `restore_clear` (366). Two test restores stranded 103 live turns this way. B1 DESIGN CALL: should turns with seq > the restore-event seq stay live automatically (ceiling excludes only the truncated range), or is explicit un-restore the intended model? (append-only-spine §7.3.)
 - **Counter reconcile residuals (362-367, benign — log don't fix).** (a) ~-7 tok: a tiny dup re-read counted by the inspector Files bucket but not the panel (read_first.md re-read). (b) ~-352 tok manifest/assembler delta: summary framing (`_summary_message_from_row` vs CompactionMessage), ~3% on summaries; loosen the reconcile test to <=500 or unify the summary tokenizer. (c) read_first.md GHOST: a failed read (file not found) still made a tool_result turn that counts ~13 tok — failed reads should cost 0 / not be turns.

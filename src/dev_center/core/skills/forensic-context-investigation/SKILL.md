@@ -189,10 +189,6 @@ outside this skill's span.
   it (read_first §4a "probes stay applied until the fix is PROVEN").
 
 ## Path conventions
-All path arguments to tools (`read_file`, `search_file_content`, `list_directory`,
-`run_script`, etc.) are relative to the **project root** — the directory opened in
-the picker — never to wherever skill files live on disk, and never absolute (except
-built-in skill paths from the catalog). The session store is always at
-`.dev_center/session_store.db` relative to the project root. If a path errors,
-prefer a shorter one; the tool returns a "Not found" suggestion if a segment was
-duplicated.
+
+See the global "Path conventions" section in your core instructions —
+all tool paths are project-root-relative, never listing-relative, never absolute.

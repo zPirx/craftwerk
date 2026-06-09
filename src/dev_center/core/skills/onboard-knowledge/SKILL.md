@@ -103,16 +103,5 @@ For **each subsystem** in that table:
 
 ## Path conventions
 
-All path arguments to tools (`read_file`, `list_directory`, `write_file`,
-`search_file_content`, etc.) are relative to the **project root** - the
-directory the user opened in the picker. They are NEVER relative to your
-previous listing, never relative to wherever skill files live on disk,
-and never absolute (except for built-in skill paths emitted in the catalog).
-
-When `list_directory("src")` returns `src/dev_center` in its output, the
-next call is `list_directory("src/dev_center")` - NOT
-`list_directory("src/src/dev_center")`. The listing output already
-includes the prefix.
-
-If you are unsure, prefer a shorter path. The tool will return a clear
-"Not found" error with a suggestion if you duplicated a segment.
+See the global "Path conventions" section in your core instructions —
+all tool paths are project-root-relative, never listing-relative, never absolute.

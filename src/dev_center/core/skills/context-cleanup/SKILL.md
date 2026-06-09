@@ -3,6 +3,7 @@ name: context-cleanup
 description: When the user asks to clean up, trim, or reclaim context tokens, remove duplicate or stale turns, or review what is taking up the context window. Use when the context is large and the user wants it curated losslessly (dropped turns stay recoverable).
 requires_confirmation: false
 write_authority: read
+thinking: off
 ---
 
 # Context Cleanup

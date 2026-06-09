@@ -38,6 +38,7 @@ class Skill:
     source: str                         # "default" or "project"
     requires_confirmation: bool = False
     write_authority: str = "read"       # "read" | "write" | "shell"
+    thinking: str = "on"                # patch387: "on" | "off" (per-request enable_thinking)
     raw_frontmatter: dict = field(default_factory=dict)
     has_references: bool = False    # sibling references/ dir present
     has_scripts: bool = False       # sibling scripts/ dir (project-local runnable)
@@ -134,7 +135,7 @@ def _load_skill_file(skill_file: Path, source: str, base_for_relpath: Path) -> S
     # skill panel surfaces with an inspect/repair action. Hard fails (no
     # description, unreadable) already returned None above.
     _warn = []
-    _known = {"name", "description", "requires_confirmation", "write_authority"}
+    _known = {"name", "description", "requires_confirmation", "write_authority", "thinking"}
     for _k in meta.keys():
         if _k not in _known:
             _warn.append(f"unknown frontmatter key: {_k!r}")
@@ -164,6 +165,7 @@ def _load_skill_file(skill_file: Path, source: str, base_for_relpath: Path) -> S
         source=source,
         requires_confirmation=bool(meta.get("requires_confirmation", False)),
         write_authority=write_auth,
+        thinking=str(meta.get("thinking", "on")).lower(),
         raw_frontmatter=meta,
         has_references=(skill_file.parent / "references").is_dir(),
         has_scripts=(source == "project" and (skill_file.parent / "scripts").is_dir()),

@@ -1,13 +1,13 @@
-## 1. Inspector vs Panel File Count Discrepancy
-
-The inspector currently records four separate turns: three files that loaded successfully and one duplicate read. Meanwhile, the panel monitors just three unique file paths. read_first.md shows up in the inspector but is entirely missing from the panel, probably because its only active result was a truncated duplicate.
-
-
-
-
 ## 2. Tokenizer Heuristic Fix
 
 Swap the rough len//4 token estimate for the actual tokenizer's precise count. Both the inspector and panel will then align perfectly because the panel's tokens field will reflect the genuine count, matching what the inspector already computes. This single change at the data source eliminates the numerical discrepancy entirely.
+
+
+
+
+## 1. Inspector vs Panel File Count Discrepancy
+
+The inspector currently records four separate turns: three files that loaded successfully and one duplicate read. Meanwhile, the panel monitors just three unique file paths. read_first.md shows up in the inspector but is entirely missing from the panel, probably because its only active result was a truncated duplicate.
 
 
 

@@ -653,6 +653,17 @@ class AgentLoop:
             try:
                 _as = self.context.get("active_skill") if self.context else None
                 self.options["active_skill_name"] = getattr(_as, "name", None) if _as else None
+                # patch387: skill-level thinking router. thinking: off -> disable
+                # enable_thinking + Qwen NON-thinking sampling preset (0.7/0.8).
+                # Restore only what we set (the _skill_sampling flag), never user options.
+                _th = str(getattr(_as, "thinking", "on")).lower() if _as else "on"
+                if _th in ("off", "false", "no", "0"):
+                    self.options.update({"enable_thinking": False,
+                                         "temperature": 0.7, "top_p": 0.8,
+                                         "_skill_sampling": True})
+                elif self.options.pop("_skill_sampling", None):
+                    for _k in ("enable_thinking", "temperature", "top_p"):
+                        self.options.pop(_k, None)
             except Exception:
                 pass
             system_prompt = _build_system(self.options, project_root)

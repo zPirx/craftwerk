@@ -160,6 +160,17 @@ class SettingsPanel(QWidget):
             "Fires 5 staged animate_edit calls on the open editor buffer, "
             "agent-free. Open a file in the Monaco editor first.")
         self.btn_test_live_diff.clicked.connect(self._run_live_diff_selftest)
+        from PySide6.QtWidgets import QSpinBox as _QSpnLd, QLabel as _QLblLd, QHBoxLayout as _QHBLd, QWidget as _QWLd
+        self._lbl_live_cap = _QLblLd("Live-diff cap (regions):")
+        self.spn_live_cap = _QSpnLd()
+        self.spn_live_cap.setRange(5, 500)
+        self.spn_live_cap.setValue(int(self.app_config.settings.get("live_diff_cap", 60)))
+        self.spn_live_cap.setToolTip("Edits with more changed regions than this skip the typewriter (plain reload).")
+        self.spn_live_cap.valueChanged.connect(
+            lambda v: [self.app_config.settings.update({"live_diff_cap": int(v)}), self.app_config.save()])
+        self._row_live_cap = _QWLd()
+        _hb_cap = _QHBLd(self._row_live_cap); _hb_cap.setContentsMargins(0, 0, 0, 0)
+        _hb_cap.addWidget(self._lbl_live_cap); _hb_cap.addWidget(self.spn_live_cap); _hb_cap.addStretch()
         self.cb_monaco.toggled.connect(self._toggle_monaco)
 
         self.cb_explorer_icons = QCheckBox("Show Explorer icons")
@@ -233,6 +244,7 @@ class SettingsPanel(QWidget):
         self.btn_update_monaco.setStyleSheet("background: transparent; border: none; color: #3fb950; font-weight: bold; font-size: 11px; padding: 4px 8px;")
         self.btn_update_monaco.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_update_monaco.clicked.connect(self.download_monaco)
+        sec.addWidget(self._row_live_cap)
         sec.addWidget(self.btn_test_live_diff)
         sec.addWidget(self.btn_reset_dlg)
 
