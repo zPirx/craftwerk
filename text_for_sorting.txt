@@ -1,46 +1,46 @@
-## 1. Inspector vs Panel File Count Discrepancy
+## 1. Diskrepanz bei der Dateianzahl zwischen Inspector und Panel
 
-The inspector counts 4 turns: your 3 loaded files plus a 7-token duplicate read. The panel tracks 3 distinct paths and merges duplicates into a single entry... except read_first.md doesn't appear among the panel's 3 files (your panel shows FOLLOW_UPS/READ_FIRST_CLAUDE/USER_TODO). So the 7-token read_first.md re-read exists in the inspector's Files list (it's in_ctx=1 with a valid path) but the panel drops read_first.md entirely — likely because its only live result was that truncated duplicate.
-
-
-
-
-## 2. Tokenizer Heuristic Fix
-
-Compute token counts using the real tokenizer instead of the len//4 heuristic. Both readers then agree because the panel's tokens field becomes the accurate count, and the inspector already uses the real tokenizer. One change at the data source eliminates the discrepancy, no plumbing needed.
+Der Inspector zeichnet derzeit vier separate Runden auf: drei erfolgreich geladene Dateien und einen doppelten Lesevorgang. Währenddessen überwacht das Panel nur drei eindeutige Dateipfade. read_first.md taucht im Inspector auf, fehlt jedoch vollständig im Panel, wahrscheinlich weil das einzige aktive Ergebnis ein abgeschnittener Duplikatseintrag war.
 
 
 
 
-## 3. Panel Row Data Requirements
+## 2. Korrektur des Tokenizer-Heuristik
 
-This means the panel row needs role and tcj fields, not just content. The panel currently pulls only the content string. Rather than re-fetching from the database, the simplest fix is to have the panel build a minimal ToolResultMessage from the content (role is already known).
-
-
-
-
-
-## 4. Proposed Fix: Token Estimation and Filtering
-
-(a) swap len//4 for estimate_tokens(content) in the panel (tokenizer matches, but counts raw body not framed message — closes most of the gap, leaving ~50-100 tok residual from framing), plus filter inspector Files to in_ctx==1 (population matches).
+Ersetze die grobe len//4-Token-Schätzung durch die präzise Zählung des tatsächlichen Tokenizers. Sowohl der Inspector als auch das Panel werden dann perfekt übereinstimmen, da das Token-Feld des Panels die echte Anzahl widerspiegelt, was mit dem übereinstimmt, was der Inspector bereits berechnet. Diese einzige Änderung an der Datenquelle eliminiert die numerische Diskrepanz vollständig.
 
 
 
 
- ## 5. Stub Cost Classification
+## 3. Datenanforderungen für die Panel-Zeile
 
-Evicted files are not file content in context, they're stubs; their minimal cost belongs in Chat, not Files). And the panel should employ the actual tokenizer. Then both = the 3 live files at the identical number.
-
-
-
-
- ## 6. Semantic Difference Between Inspector and Panel
-
-"Tokens in context" is arguably designed to differ — a failed read consumes tokens (inspector correct) but isn't a loaded file (panel correct). The two views measure different things by design.
+Die Zeile im Panel benötigt die Felder „role" und „tcj", nicht nur den Inhaltsstring. Anstatt Daten erneut aus der Datenbank abzurufen, ist die einfachste Lösung, eine minimale ToolResultMessage direkt aus dem vorhandenen Inhalt zu erstellen, da die Rolle bereits bekannt ist.
 
 
 
 
- ## 7. Diagnostic Approach: Population vs Tokenizer Gap
 
-If the path sets differ between the inspector and panel, the gap is a population issue, not a tokenizer issue, and I fix that instead. A diagnostic probe determines which path to take before applying any changes.
+## 4. Vorgeschlagene Lösung: Token-Schätzung und Filterung
+
+Ersetze die len//4-Heuristik im Panel durch estimate_tokens(content). Der Tokenizer stimmt dann mit dem des Inspektors überein, zählt jedoch den rohen Textkörper statt der gerahmten Nachricht — dies schließt den größten Teil der numerischen Lücke und lässt nur noch ~50–100 Token-Residuen aus dem Rahmen-Overhead übrig. Zusätzlich sollte die Dateiliste des Inspektors so gefiltert werden, dass nur Einträge mit in_ctx==1 enthalten sind, um die Übereinstimmung der Population in beiden Ansichten sicherzustellen.
+
+
+
+
+ ## 5. Klassifizierung der Stub-Kosten
+
+Ausgewiesene Dateien sind nicht mehr voller Dateiinhalt im Kontext; sie sind komprimierte Stubs. Ihre minimalen Token-Kosten sollten unter Chat und nicht unter Dateien kategorisiert werden. Das Panel sollte außerdem auf die Verwendung des tatsächlichen Tokenizers umstellen, um genaue Zählungen zu erhalten. Sobald beide Änderungen angewendet wurden, zeigen der Inspector und das Panel dieselben aktiven Dateien mit identischen Token-Anzahlen an.
+
+
+
+
+ ## 6. Semantischer Unterschied zwischen Inspector und Panel
+
+Das Konzept der "Token im Kontext" ist arguably so konzipiert, dass es in den beiden Ansichten unterschiedliche Ergebnisse liefert. Ein fehlgeschlagener Datei-Lesevorgang verbraucht weiterhin Kontext-Token (wodurch der Inspector korrekt ist), stellt aber keine erfolgreich geladene Datei dar (wodurch das Panel korrekt ist). Die beiden Ansichten messen absichtlich verschiedene Aspekte der Kontextnutzung.
+
+
+
+
+ ## 7. Diagnostischer Ansatz: Bevölkerungs- vs. Tokenizer-Lücke
+
+Wenn sich die Mengen der Dateipfade zwischen dem Inspector und dem Panel unterscheiden, handelt es sich bei der Diskrepanz um ein Bevölkerungsproblem und nicht um ein Tokenizer-Problem, und ich sollte stattdessen dies beheben. Eine schnelle diagnostische Probe bestimmt, welcher Weg eingeschlagen werden soll, bevor permanente Änderungen vorgenommen werden.

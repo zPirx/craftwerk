@@ -176,12 +176,14 @@ class WorkspaceEditor(QWidget):
             import base64, json
             b64 = base64.b64encode((new_text or "").encode()).decode()
             b64o = base64.b64encode((old_text or "").encode()).decode()
+            _sp = int(self.app_config.settings.get("live_diff_speed", 22))
+            _hl = bool(self.app_config.settings.get("live_diff_highlight", True))
             js = (
                 "(function(){{var d=new TextDecoder();"
                 "var o=d.decode(Uint8Array.from(atob('%s'),c=>c.charCodeAt(0)));"
                 "var n=d.decode(Uint8Array.from(atob('%s'),c=>c.charCodeAt(0)));"
-                "if(window.animateEdit)window.animateEdit(o,n);}})();"
-            ) % (b64o, b64)
+                "if(window.animateEdit)window.animateEdit(o,n,%d,%s);}})();"
+            ) % (b64o, b64, _sp, ("true" if _hl else "false"))
             self.editor_monaco.page().runJavaScript(js)
         except Exception:
             pass

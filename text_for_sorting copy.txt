@@ -1,0 +1,46 @@
+## 1. Inspector vs Panel File Count Discrepancy
+
+The inspector currently records four separate turns: three files that loaded successfully and one duplicate read. Meanwhile, the panel monitors just three unique file paths. read_first.md shows up in the inspector but is entirely missing from the panel, probably because its only active result was a truncated duplicate.
+
+
+
+
+## 2. Tokenizer Heuristic Fix
+
+Swap the rough len//4 token estimate for the actual tokenizer's precise count. Both the inspector and panel will then align perfectly because the panel's tokens field will reflect the genuine count, matching what the inspector already computes. This single change at the data source eliminates the numerical discrepancy entirely.
+
+
+
+
+## 3. Panel Row Data Requirements
+
+The panel row requires role and tcj fields, not just the content string. Rather than re-fetching data from the database, the simplest solution is to construct a minimal ToolResultMessage directly from the existing content, since the role is already known.
+
+
+
+
+
+## 4. Proposed Fix: Token Estimation and Filtering
+
+Replace the len//4 heuristic with estimate_tokens(content) in the panel. The tokenizer will match the inspector's, though it counts the raw body rather than the framed message — this closes most of the numerical gap, leaving only ~50-100 token residual from framing overhead. Additionally, filter the inspector's Files list to only include entries where in_ctx==1, ensuring the population matches between both views.
+
+
+
+
+ ## 5. Stub Cost Classification
+
+Evicted files are no longer full file content in context; they are compressed stubs. Their minimal token cost should be categorized under Chat, not Files. The panel should also switch to using the actual tokenizer for accurate counts. Once both changes are applied, the inspector and panel will display the same live files with identical token numbers.
+
+
+
+
+ ## 6. Semantic Difference Between Inspector and Panel
+
+The concept of "tokens in context" is arguably designed to produce different results between the two views. A failed file read still consumes context tokens (making the inspector correct), but it doesn't represent a successfully loaded file (making the panel correct). The two views intentionally measure different aspects of context usage by design.
+
+
+
+
+ ## 7. Diagnostic Approach: Population vs Tokenizer Gap
+
+If the sets of file paths differ between the inspector and the panel, the discrepancy is a population issue rather than a tokenizer problem, and I should fix that instead. A quick diagnostic probe determines which path to take before applying any permanent changes.

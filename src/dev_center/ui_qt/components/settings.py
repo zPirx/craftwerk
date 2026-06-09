@@ -8,6 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QFont
+from PySide6.QtCore import Qt as _Qt372
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QGroupBox,
     QLabel, QPushButton, QCheckBox, QComboBox, QSpinBox,
@@ -138,7 +139,20 @@ class SettingsPanel(QWidget):
         self.cb_live_diff = QCheckBox("Live in-editor diff animation")
         self.cb_live_diff.setChecked(self.app_config.settings.get("live_diff_view", True))
         self.cb_live_diff.toggled.connect(
-            lambda v: self.app_config.set("live_diff_view", bool(v)))
+            lambda v: [self.app_config.settings.update({"live_diff_view": bool(v)}), self.app_config.save()])
+        self.cb_live_hl = QCheckBox("Highlight live-diff edits")
+        self.cb_live_hl.setChecked(self.app_config.settings.get("live_diff_highlight", True))
+        self.cb_live_hl.toggled.connect(
+            lambda v: [self.app_config.settings.update({"live_diff_highlight": bool(v)}), self.app_config.save()])
+        self._lbl_live_speed = QLabel("Live-diff speed (ms/char)")
+        self.sld_live_speed = QSlider()
+        self.sld_live_speed.setOrientation(Qt.Horizontal)
+        self.sld_live_speed.setMinimum(0)
+        self.sld_live_speed.setMaximum(120)
+        self.sld_live_speed.setValue(int(self.app_config.settings.get("live_diff_speed", 22)))
+        self.sld_live_speed.setToolTip("0 = instant replace; higher = slower typing")
+        self.sld_live_speed.valueChanged.connect(
+            lambda v: [self.app_config.settings.update({"live_diff_speed": int(v)}), self.app_config.save()])
         from PySide6.QtWidgets import QPushButton as _QPBld
         self.btn_test_live_diff = _QPBld("Test live-diff (5 edits)")
         self.btn_test_live_diff.setToolTip(
@@ -171,6 +185,9 @@ class SettingsPanel(QWidget):
         grid.addWidget(self.cb_minimap, 2, 1)
         grid.addWidget(self.cb_export_ext, 4, 0)
         grid.addWidget(self.cb_live_diff, 4, 1)
+        grid.addWidget(self.cb_live_hl, 3, 0)
+        grid.addWidget(self._lbl_live_speed, 8, 0)
+        grid.addWidget(self.sld_live_speed, 8, 1)
         # patch350: restore all suppressed confirmation dialogs.
         from dev_center.ui_qt.shared.confirm import reset_suppressed as _reset_dlg
         from PySide6.QtWidgets import QPushButton as _QPB, QMessageBox as _QMB

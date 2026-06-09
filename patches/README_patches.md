@@ -4073,3 +4073,37 @@ LESSON: two views of "the same tokens" must share one tokenizer AND one populati
 - read_first.md failed-read ghost (counts 13 tok) -> ROADMAP §9
 - flag-contradiction rows (in_context=1 + status=hidden, etc.) -> ROADMAP §9
 - restore-then-continue auto-resume semantics (B1 design) -> ROADMAP §9
+
+## 2026-06-09 — patches 370..373 ADDENDUM (live-diff animation — INCOMPLETE)
+
+### What shipped (works)
+- 370: animateEdit sets newText AUTHORITATIVELY (one executeEdits over full range)
+  then glows — KILLED the buffer corruption (old staggered per-char applyEdits diffed
+  against a stale model + merged two changes into one blob). Text is now always correct.
+- 371: glow SWEEPS L->R via deltaDecorations (decoration-only, no text edits).
+- 372/373: settings controls — live_diff_speed slider (0-120 ms/char) + live_diff_highlight
+  checkbox; threaded settings->workspace.animate_edit->window.animateEdit(o,n,speed,highlight).
+  373 fixed AppConfig.set (does NOT exist -> use settings.update({..})+save()) for all 3
+  live_diff toggles incl. the pre-existing broken 142.
+
+### STILL BROKEN (next session — 3 issues)
+1. NO TYPING EFFECT. Text spawns all at once; only the highlight sweeps. ROOT: 370 chose
+   "authoritative set + glow sweep" to dodge the corruption — but that means the TEXT is
+   never animated, only the decoration. The slider has no visible effect because there is
+   no per-char text insertion to slow down (speed only paces the glow sweep, which is subtle).
+   DECISION OWED: do we want real typewriter text (re-introduces incremental applyEdits —
+   must be done SAFELY: apply edits over the AUTHORITATIVE post-set model, recompute
+   getPositionAt after EACH insert, single contiguous span only, NEVER diff against a
+   possibly-stale oldText) OR keep set+glow and make the sweep speed actually noticeable?
+   The corruption (357-361c..369) came from diffing oldText vs a drifted model + a
+   single prefix/suffix span merging two separate changes — any re-introduction must avoid
+   BOTH. SCAR: .tpl invisible until "Download Offline Monaco" rebuilds cached monaco.html.
+2. GRID COLLISION (settings.py ~188). cb_live_hl at (3,0) overlaps another widget. The
+   QGridLayout occupancy is NOT a clean sequential map — audit ALL grid.addWidget rows
+   first (grep "grid.addWidget" settings.py: rows 0,1,2,4,5(x2: cb_revert_sel span+others),
+   6,7,8 in use). cb_revert_sel is (5,0,1,2); row 3 may be claimed elsewhere. Pick a
+   genuinely free cell by reading the live layout, not by guessing a row number.
+3. SLIDER HAS NO EFFECT — corollary of #1; resolves when #1 is decided.
+
+### Files touched: monaco_editor.html.tpl (animateEdit signature+sweep), workspace.py
+### (animate_edit passes speed+highlight), settings.py (controls). .tpl needs cache rebuild.
