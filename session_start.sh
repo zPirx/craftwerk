@@ -8,6 +8,7 @@ set -u
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$ROOT" || { echo "not a git repo"; exit 1; }
 SRC="src/dev_center"
+PY="$ROOT/.venv/bin/python"; [ -x "$PY" ] || { echo "!! .venv python missing -> falling back to python3"; PY=python3; }
 ARG_MSG="${1:-}"
 pause() { read -rp "$1 [y/N] " a; [ "$a" = "y" ] || [ "$a" = "Y" ]; }
 
@@ -46,7 +47,7 @@ echo "############ PHASE 3 — VERIFY (paths + §11 reconcile) ############"
 echo "=== GIT ==="; git log --oneline -3; git status -sb; echo
 
 echo "=== pytest-qt (else test_agent_review is a SILENTLY INERT guard) ==="
-PYTHONPATH=src python3 -c "import pytestqt; print('  OK  pytest-qt installed')" \
+PYTHONPATH=src "$PY" -c "import pytestqt; print('  OK  pytest-qt installed')" \
   2>/dev/null || echo "  !!  pytest-qt MISSING — test_agent_review will ERROR at setup, not fail"
 echo
 
@@ -70,7 +71,7 @@ done
 echo
 
 echo "=== §11 RECONCILE (import-asserts — tests shims, not file-local greps) ==="
-PYTHONPATH=src python - <<'PY'
+PYTHONPATH=src "$PY" - <<'PY'
 import importlib
 ok = lambda m: print(f"  OK  {m}")
 bad = lambda m: print(f"  !!  {m}")
@@ -133,9 +134,9 @@ grep -q "tokens_folded" "$SRC/core/session_store.py" 2>/dev/null \
 grep -q "CREATE TABLE IF NOT EXISTS snapshots" "$SRC/core/store_db.py" 2>/dev/null \
   && echo "  OK  snapshots table present (B1 substrate)" || echo "  !!  snapshots table MISSING from store_db"
 if grep -rqE "def create_snapshot|def restore_snapshot" "$SRC/core/" 2>/dev/null; then
-  echo "  ..  snapshot create/restore CODE exists — B1 may be in progress, update §8-E"
+  echo "  OK  snapshot create/restore code present (B1 COMPLETE 339-355)"
 else
-  echo "  OK  no snapshot create/restore code (= the FRONTIER, §8-E B1)"
+  echo "  !!  snapshot code MISSING — B1 REGRESSION"
 fi
 echo
 
@@ -144,7 +145,7 @@ grep -rn "leak-probe" "$SRC/ui_qt/assets/chat_render.js" 2>/dev/null | head -1
 echo
 
 echo "=== INVOKE-CHECK (337: call keystones, assert the VALUE — import != call) ==="
-PYTHONPATH=src python3 -c "
+PYTHONPATH=src "$PY" -c "
 from dev_center.core.session_store import context_manifest, loaded_files_in_context
 m = context_manifest('qt_session')
 a = [i for i in m if i.get('kind')=='turn' and i.get('in_assembler')]
@@ -160,6 +161,6 @@ echo
 echo "=== REMAINING .bak (expect none if cleaned) ==="
 find "$SRC" docs/.bak -name '*.bak' 2>/dev/null | head
 echo
-echo ">> Step-zero complete. FRONTIER: Phase E / B1 Snapshots (ROADMAP §8) — the recovery"
-echo ">> net for safely testing the L3 cleanup/delete path. Read the FOLLOW_UPS.md top baton;"
-echo ">> it carries the B1 decisions-owed (session-id, dirty-tree, v1-scope) and the greps."
+echo ">> Step-zero complete. FRONTIER: PRIORITY ZERO persistence confirm, then 387 retest (ROADMAP §9)."
+echo ">> Then the harness ladder: sandbox jail -> verify-run -> eval harness -> git-ops/code-debug."
+echo ">> Read the FOLLOW_UPS.md top baton for retest expectations + greps."
