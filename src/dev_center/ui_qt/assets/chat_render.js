@@ -293,7 +293,15 @@
       ctrl.addEventListener('click', _doL2Rollup);
       document.body.appendChild(ctrl);
     }
-    ctrl.textContent = 'compact ' + bars.length + ' selected summaries';
+    let _tk = 0;
+    bars.forEach(function (b) {
+      const v = parseInt(b.getAttribute('data-tokens') || '', 10);
+      if (!isNaN(v)) _tk += v;
+    });
+    const _tkTxt = _tk > 0
+      ? ' (' + (_tk >= 1000 ? (_tk / 1000).toFixed(1) + 'k' : _tk) + ' tokens)'
+      : '';
+    ctrl.textContent = 'compact ' + bars.length + ' selected summaries' + _tkTxt;
   }
   function _doL2Rollup() {
     const bars = _checkedL1Bars();
@@ -305,6 +313,8 @@
               t === '' ? null : parseInt(t, 10)];
     }).filter(function (p) { return p[0] != null && p[1] != null; });
     if (pairs.length < 2) return;
+    window._l2AnchorId = (bars[0] && bars[0].id) ? bars[0].id : null;
+    window._l2SupersededIds = bars.map(function (b) { return b.id; }).filter(Boolean);
     const ctrl = document.getElementById('l2-rollup-ctrl');
     if (ctrl) ctrl.textContent = 'rolling up' + decodeURIComponent('%E2%80%A6');
     if (window._bridgeCall)
@@ -357,9 +367,9 @@
     wrap.className = 'instr';
     wrap.style.cssText = 'margin-left:8px;font-size:10px;color:#6e7681;font-weight:normal;';
     let html = '';
-    if (opts.tokens) html += '<span class="instr-tok">0 tok</span> ';
-    if (opts.timer) html += '<span class="instr-spin">\u25f4</span>'
-                          + '<span class="instr-time">0s</span>';
+    if (opts.tokens) html += '<span class="instr-tok">0 tokens</span>';
+    if (opts.timer) html += '<span class="instr-time" style="margin-left:12px;">0s</span>'
+                          + '<span class="instr-spin" style="margin-left:8px;">\u280b</span>';
     wrap.innerHTML = html;
     headerEl.appendChild(wrap);
     const rec = {
@@ -369,10 +379,10 @@
       tokSpan: wrap.querySelector('.instr-tok'),
     };
     if (opts.timer && rec.timeSpan) {
-      const frames = ['\u25f4', '\u25f7', '\u25f6', '\u25f5'];
+      const frames = ['\u280b','\u2819','\u2839','\u2838','\u283c','\u2834','\u2826','\u2827','\u2807','\u280f'];
       let f = 0;
       rec.iv = setInterval(() => {
-        const s = Math.floor((Date.now() - rec.t0) / 1000);
+        const s = ((Date.now() - rec.t0) / 1000).toFixed(1);
         rec.timeSpan.textContent = s + 's';
         if (rec.spin) rec.spin.textContent = frames[(f++) % 4];
       }, 250);
@@ -381,15 +391,17 @@
   }
   function instrTokens(id, text) {
     const rec = _instr[id];
-    if (rec && rec.tokSpan) rec.tokSpan.textContent = _estTokens(text) + ' tok';
+    if (rec && rec.tokSpan) rec.tokSpan.textContent = _estTokens(text) + ' tokens';
   }
   function instrStop(id, finalTokens) {
     const rec = _instr[id];
     if (!rec) return;
     if (rec.iv) clearInterval(rec.iv);
-    if (rec.spin) rec.spin.textContent = '\u2713';
+    if (rec.spin) rec.spin.remove();
+    if (rec.timeSpan) rec.timeSpan.textContent =
+      ((Date.now() - rec.t0) / 1000).toFixed(1) + 's';
     if (rec.tokSpan && finalTokens !== null && finalTokens !== undefined) {
-      rec.tokSpan.textContent = finalTokens + ' tok';
+      rec.tokSpan.textContent = finalTokens + ' tokens';
     }
     delete _instr[id];
   }
@@ -793,18 +805,38 @@
   }
 
   // ── compaction bar ──────────────────────────────────────────────────────────
-  function startCompaction(foldedCount) {
+  function startCompaction(foldedCount, level) {
     const c = cfg();
-    const cls = 'compaction collapsed';
+    const lv = parseInt(level || 1, 10) || 1;
+    const cls = 'compaction collapsed' + (lv >= 2 ? ' compaction-l2' : '');
     const id = 'cmp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-    const html = '<div class="' + cls + '" id="' + id + '">' +
-      '<div class="compaction-header"><span class="clabel">' +
-        '\u27d0 Compacting ' + foldedCount + ' turns\u2026</span></div>' +
+    const lblTxt = (lv >= 2)
+      ? ('\u27d0\u27d0 Level-2 \u00b7 rolling up ' + foldedCount + ' summaries\u2026')
+      : ('\u27d0 Compacting ' + foldedCount + ' turns\u2026');
+    const html = '<div class="' + cls + '" data-level="' + lv + '" id="' + id + '">' +
+      '<div class="compaction-header"><span class="clabel">' + lblTxt + '</span></div>' +
       '<div class="compaction-body">' +
         '<div class="summary"><i>summarizing\u2026</i></div>' +
         '<div class="folded"></div>' +
       '</div></div>';
-    S.compactionDiv = appendHtml(html);
+    let _inPlace = false;
+    const _anchor = (lv >= 2 && window._l2AnchorId)
+      ? document.getElementById(window._l2AnchorId) : null;
+    if (_anchor && _anchor.parentNode) {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = html;
+      const node = wrap.firstElementChild;
+      _anchor.parentNode.insertBefore(node, _anchor);
+      S.compactionDiv = node;
+      _inPlace = true;
+      try { node.scrollIntoView({ block: 'center' }); } catch (e) {}
+    } else {
+      S.compactionDiv = appendHtml(html);
+    }
+    if (lv >= 2 && S.compactionDiv) {
+      S.compactionDiv.style.borderLeft = '3px solid #a371f7';
+      S.compactionDiv.style.background = 'rgba(163, 113, 247, 0.06)';
+    }
     _syncMirror();
     try {
       const hdr = S.compactionDiv.querySelector('.compaction-header');
@@ -812,24 +844,25 @@
         instrStart(id, hdr, { timer: true, tokens: c.tokens_compaction !== false });
       }
     } catch (e) {}
-    if (window.forceScrollBottom) window.forceScrollBottom();
+    if (!_inPlace && window.forceScrollBottom) window.forceScrollBottom();
   }
 
   function compactionProgress(chars, delta) {
     if (!S.compactionDiv || !S.compactionDiv.id) return;
+    const summ = S.compactionDiv.querySelector('.summary');
+    let acc = S.compactionDiv.getAttribute('data-summary-md') || '';
+    if (delta) {
+      acc += delta;
+      S.compactionDiv.setAttribute('data-summary-md', acc);
+      if (summ) summ.textContent = acc;
+    } else if (summ && summ.querySelector('i')) {
+      summ.textContent = '\u2026';
+    }
     const rec = _instr[S.compactionDiv.id];
     if (rec && rec.tokSpan) {
-      rec.tokSpan.textContent = Math.max(0, Math.round(chars / 4)) + ' tok';
-    }
-    const summ = S.compactionDiv.querySelector('.summary');
-    if (!summ) return;
-    if (delta) {
-      const prev = S.compactionDiv.getAttribute('data-summary-md') || '';
-      const acc = prev + delta;
-      S.compactionDiv.setAttribute('data-summary-md', acc);
-      summ.textContent = acc;
-    } else if (summ.querySelector('i')) {
-      summ.textContent = '\u2026';
+      const n = acc ? Math.round(acc.length / 4)
+                    : Math.max(0, Math.round(chars / 4));
+      rec.tokSpan.textContent = n + ' tokens';
     }
   }
 
@@ -885,6 +918,13 @@
       div.style.borderLeft = '3px solid #a371f7';
       div.style.background = 'rgba(163, 113, 247, 0.06)';
     }
+    if (_l2 && n > 0 && Array.isArray(window._l2SupersededIds)) {
+      window._l2SupersededIds.forEach(function (bid) {
+        const b = document.getElementById(bid);
+        if (b && b !== div) b.remove();
+      });
+    }
+    if (_l2) { window._l2AnchorId = null; window._l2SupersededIds = null; }
     const summ = div.querySelector('.summary');
     if (summ) {
       const body = (info.summary || '').trim();
@@ -896,6 +936,8 @@
     }
     div.setAttribute('data-from', fromS == null ? '' : fromS);
     div.setAttribute('data-to', toS == null ? '' : toS);
+    div.setAttribute('data-tokens',
+      info.summary_tokens == null ? '' : info.summary_tokens);
     const _lvl = (info.level == null) ? 1 : info.level;
     div.setAttribute('data-level', _lvl);
     if (_lvl === 1) _ensureL2Pick(div);

@@ -111,8 +111,8 @@ class _L2RollupThread(_QThread78):
 
         result = _store.rollup_summaries(self._ids, self._mc, self._sid,
                                          on_delta=_on_delta)
-        if not result.get("error"):
-            _emit(AgentEvent(type="compaction_end", data=dict(result)))
+        # 394: ALWAYS close the bar — an error left the spinner running forever.
+        _emit(AgentEvent(type="compaction_end", data=dict(result)))
         self.done.emit(result)
 
 

@@ -1981,7 +1981,8 @@ class AgentSessionController(QObject):
             # patch41b: open a real .compaction container with the fold
             # count; the instrumentation spinner runs during summarize.
             fc = int(d.get("folded_count", 0) or 0)
-            js(f"if(window.startCompaction) window.startCompaction({fc});")
+            lv = int(d.get("level", 1) or 1)
+            js(f"if(window.startCompaction) window.startCompaction({fc}, {lv});")
 
         elif t == "compaction_end":
             # patch41b: close the bar with the summary, seq range,

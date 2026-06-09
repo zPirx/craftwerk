@@ -8,7 +8,11 @@ set -u
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$ROOT" || { echo "not a git repo"; exit 1; }
 SRC="src/dev_center"
-PY="$ROOT/.venv/bin/python"; [ -x "$PY" ] || { echo "!! .venv python missing -> falling back to python3"; PY=python3; }
+if [ -z "${VIRTUAL_ENV:-}" ] && [ -f "venv/bin/activate" ]; then
+  echo ">> venv not active — activating venv/"; source venv/bin/activate
+fi
+PY="${VIRTUAL_ENV:-x}/bin/python"; [ -x "$PY" ] || PY=python3
+
 ARG_MSG="${1:-}"
 pause() { read -rp "$1 [y/N] " a; [ "$a" = "y" ] || [ "$a" = "Y" ]; }
 

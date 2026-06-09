@@ -147,6 +147,19 @@ is the scan view.
 Phase-level compression: what shipped + the patch range. Mechanics are in the patch log;
 the model is in `concepts/`.
 
+- **Compaction-bar UX + L2 rollup root-cause — COMPLETE (392-401).** THE live L2
+  failure was a missing `import json as _json` in store_compaction (323 extraction
+  leftover, NameError eaten by the fn's own except — the 335/336 class AGAIN; found
+  by headless probe with stubbed LLM, 399). 394 = bar ALWAYS closes (error rides
+  compaction_end). 397 = level styling/label at BIRTH + summary_tokens via
+  count_text (count_message can't read .summary). 401 = L2 bar born IN PLACE
+  (insertBefore first selected bar, focus, superseded L1 bars removed from live
+  DOM on success; append-to-end stays the no-anchor fallback). Chrome: braille
+  spinner + 0.1s timers incl. final value (392/393), live ticker accumulates
+  (400), data-tokens sum on the rollup button (398), 'tokens'/'t/s' labels
+  (395/396), skip-next checkbox removed (393). PRIORITY ZERO persistence
+  CONFIRMED CLOSED this session (turns 2191->2197 survived relaunch; 383 echo-trust
+  observed live: "ground truth - no re-read needed", zero re-reads).
 - **Live-diff race fixed + cap (386).** The mangle root: per-signal (non-coalesced)
   watcher debounce -> a second _do ran load_script mid-typewriter, timer typed
   stale-offset fragments into the new text. Fixed: coalesced debounce, echo
@@ -420,10 +433,6 @@ active-skill line injects; **after `compact_now`, `#chat` holds no `in_context=0
 
 ## 9. LOOSE ENDS (track until cleared)
 
-- **PRIORITY ZERO — chat persistence confirm.** The 360 crash dropped turns
-  ([save_turns] skipped: UNIQUE constraint events.id). 360 reverted; next session MUST verify
-  a normal replace_text edit now SAVES and survives reload before any feature work. If turns
-  still drop, that is the only task.
 - **Token-counter / file-view desync on UNLOAD (regression).** [UNLOAD] folds the result but
   the context-files panel, Token Inspector, and chat counter do NOT refresh and disagree — a
   §7 manifest-reconcile regression. The unload path likely skips the refresh trio
@@ -453,13 +462,74 @@ active-skill line injects; **after `compact_now`, `#chat` holds no `in_context=0
   Acceptable for the agent-edits-disk workflow (the common case) but add a dirty check before
   reload if hand-editing + external writes ever coincide.
 
-- **store_compaction <-> session_store import cycle (pre-existing, latent).**
+- **store_compaction <-> session_store import cycle — TWICE-DUE, decouple next open.**
+  BIT AGAIN patch399 round: a probe importing store_compaction first exploded
+  (`save_compaction_turn` partially-initialized), and the SAME extraction left
+  `_json` unimported (the live L2 failure). Lift `_message_from_row` +
+  `_serialize_tool_calls` to store_db (base); session_store re-exports.
+  ALSO owed: §11 invoke-assert for rollup_summaries (stubbed LLM) — the keystone
+  list missed this path.
+- **(was) pre-existing latent cycle note:**
   store_compaction line-8 imports `_message_from_row` FROM session_store while
   session_store re-exports the compaction family back — a back-edge. Resolves only
   on session_store-FIRST import; `import store_compaction` first explodes. 329 killed
   the store_db cycle, not this one. Order-dependent; surfaced by a 339 smoke. Decouple
   by lifting `_message_from_row` to store_db (base) the next time the file is opened.
 
+- **Token-Inspector polish cluster (user items, 2026-06-10; one patch-set + one bridge patch).**
+  (a) role sub-groups inside Chat (user/assistant/tool_result) with token sums on
+  each sub-header; (b) drop the "folded" text suffix — grey already means
+  not-in-context; move WHICH state (folded/evicted/dropped) into the row tooltip
+  (three states share grey — don't lose them); (c) active-row token numbers white
+  like the row name; (d) folded rows render full_tokens muted/parenthesized
+  "(312)" — stored-size vs context-cost made visually distinct (the number is
+  deliberate: reclaimable insight, not counted in the reconcile); (e) double-click
+  jump-to-seq: compaction rows -> bar via data-from + scrollIntoView (the existing
+  §9 scroll-to-seq bridge item); active turns via data-turn-id; folded turns
+  redirect to their covering bar (bounded-DOM: no node exists).
+- **Compaction navigation + policy cluster (2026-06-10).** Inline chat line on fold
+  start: "Compacting N turns -> jump"; an "auto-jump to compaction" setting (matters
+  for AUTO-triggered folds); in-place birth for L1/agent rollups (401 covers only the
+  button path — fallback still appends); AUTO-L2 trigger when the standing L1 stack
+  exceeds a token threshold (ACCRETION hit 29 bars live) — gate via the §9
+  curation-policy ladder, suggest-then-confirm first.
+- **Server-log follow feature.** Toggle on the LLM-server log panel: tail the
+  llama --log-file (byte-offset + 500ms QTimer read — no subprocess, dodges the
+  infra-in-UI item), "Clear log" truncate button + auto-truncate above a size cap.
+  USER adds `--log-file {log_file}` + parameter to the model YAML (one edit, needs
+  one server restart; past output is unrecoverable — fds bind at launch).
+- **Monaco: agent edits must be ONE undo step.** Agent writes hit disk -> buffer
+  reload (setValue/new model) resets the undo stack -> Ctrl+Z dead. Fix: apply
+  external changes via pushEditOperations on the EXISTING model wrapped in
+  pushUndoStop boundaries (whole agent edit = one undo). Touches
+  monaco_editor.html.tpl (Download-Monaco rebuild scar) + must coexist with the
+  379 typewriter + 380 watcher echo suppression.
+- **core.md post-tool confirmation rule (agreed, one-liner).** "When a tool result
+  confirms the requested change succeeded and nothing remains, reply with a
+  one-line confirmation — no re-verify/re-derive." Shaves the observed post-edit
+  thinking churn; the deterministic no-think continuation stays parked behind the
+  eval harness.
+- **Dead skip-next plumbing sweep.** 393 removed the checkbox; _on_skip_next_toggled,
+  bridge.set_skip_next_compaction, controller _skip_next_compaction remain dead.
+- **suspend-button tooltip** (the 393 leftover; anchor in components/chat.py).
+- **Hardcoded "qwen3" adapter ids** (397 + friends): resolve adapter_id from the
+  active model config — prerequisite for Gemma/API models; counting calibration is
+  the ONLY per-model piece, the spine/overlay machinery is model-agnostic.
+- **Replayed compaction bars: data-tokens + DOM ids.** Replay feeds summary_tokens
+  (line 158) but pre-398 bars lack data-tokens (sum silently partial); 401 in-place
+  needs replayed bars to carry ids or the fallback fires after restart.
+- **L1<->L1 summary overlaps observed live** (small bars inside 279-925 / 290-1066
+  giants): NOT the documented benign L2-union class — likely manual keep-tail folds
+  over folded ranges; "expand will be ambiguous" is real. Audit when compaction next
+  opened.
+- **Seq badges on chat messages** (dev aid): tiny per-turn seq labels behind a debug
+  channel (toggle off, not a removal patch later).
+- **Chat-panel expand arrow anchoring**: expand should grow downward so the arrow
+  stays put (click-same-spot collapse).
+- **Concept sync owed (this checkout's debt):** engineering-lessons.md +2 entries
+  (error-paths-close-UI-state, 394; extraction-class repeat + invoke-the-keystone,
+  399) on top of the already-owed 383/384/386 set; context-management.md owes the
+  L2 mechanics delta (397-401).
 Real debt only; cosmetic-forever and done items are pruned at checkout.
 
 - **Preset selection not re-applied on restart.** The selected preset has no
@@ -471,9 +541,10 @@ Real debt only; cosmetic-forever and done items are pruned at checkout.
 - **Monaco redownload needs full app restart.** 377's setUrl+reload still serves
   the cached page; fix = cache-bust query (monaco.html?v=<mtime>) or show a
   "restart after re-download" message. Low priority.
-- **387 retest pending.** Sed-translation trace via text-edit/shell-sed-edit:
-  expect NO thinking trace, surgical replace_text, echo-trust. Plus live-diff:
-  agent edit + external sed animate ONCE, no mangle; > cap rewrites reload plain.
+- **387 retest — HALF DONE.** Bare-edit path VERIFIED live (echo-trust, no re-read,
+  fast; thinking churn bounded). STILL PENDING: text-edit/shell-sed-edit skill run
+  expecting NO thinking trace (the actual 387 target); live-diff external-sed single
+  animation; > cap plain reload.
 - **Agent-eval cluster (the "bulletproof" path — decided 2026-06-09, build after retest).**
   (a) REGRESSION HARNESS: 3-5 canned headless tasks against the live model
   (translate paragraph / rename function / grep-and-report), asserting TRACE SHAPE:

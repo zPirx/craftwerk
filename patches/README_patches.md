@@ -4215,3 +4215,70 @@ GOTCHA: context-cleanup mentions write_authority in prose — frontmatter valida
 - 387/388 real-session retest -> baton FRONTIER
 - replace_regex/apply_patch changed-region echo -> ROADMAP §9 (pre-existing)
 - Monaco redownload cache-bust -> ROADMAP §9
+
+## 2026-06-10 — patches 392..401 (compaction-bar UX + L2 rollup root-cause) + session_start venv/footer inline fixes
+
+### 392 — instr braille + decimal timer
+ROOT:   clock-glyph frames + whole-second floor made fast calls read "0s"
+FIX:    braille spinner frames; timer/final value .toFixed(1)
+ANCHOR: instr-spin \u25f4 / const frames / Math.floor((Date.now() - rec.t0)
+SMOKE:  node --check chat_render.js; live spinner + 0.1s ticks
+
+### 393 — instr layout + skip-next removed
+ROOT:   spinner glued between tok and time; skip-next superseded by suspend
+FIX:    order = tokens | gap | time | trailing spinner; dropped all 5 cb_skip_next lines
+ANCHOR: instr-tok html block; line-drop by 'cb_skip_next' substring (count=5)
+SMOKE:  ast.parse chat.py; node --check
+GOTCHA: handler + bridge/controller skip plumbing left DEAD (no signal) — sweep logged §9
+
+### 394 — L2 bar closes on error
+ROOT:   compaction_end emitted ONLY on success -> failed rollup = eternal spinner, nothing persisted, bar gone on restart
+FIX:    always emit compaction_end (error rides the data)
+ANCHOR: if not result.get("error")
+SMOKE:  import _L2RollupThread
+LESSON: error paths must close UI state — a worker that only signals success leaves the projection lying
+
+### 395 — 'tok' -> 'tokens' (4 instr sites)
+### 396 — 'tok/s' -> 't/s' (chat.py 348/397/420/427)
+
+### 397 — L2 bar styled/labeled at birth + real summary_tokens
+ROOT:   startCompaction ignored level (purple only at end); estimate_tokens(CompactionMessage) switches on role, never reads .summary -> "1 tok"
+FIX:    level through compaction_start -> startCompaction(fc, lv): purple + data-level + "rolling up N summaries…" at creation; stoks = count_text(body,"qwen3") (len//4 fallback)
+ANCHOR: fc = int(d.get("folded_count"...; stoks = None/estimate_tokens; function startCompaction(
+SMOKE:  node --check; rollup probe shows real token count
+
+### 398 — L2 button token sum
+FIX:    bars carry data-tokens (set in endCompaction; replay feeds summary_tokens line 158); floating button reads "compact N selected summaries (5.4k tokens)"
+GOTCHA: pre-398 / failed bars carry no data-tokens — sum hides rather than lies
+
+### 399 — store_compaction missing `import json as _json` (THE live L2 failure)
+ROOT:   323 extraction left the import in session_store; _json. call -> NameError, eaten by the function's own except -> quiet {"error": ...}; streaming worked, persist died
+FIX:    import json as _json atop store_compaction
+ANCHOR: from dev_center.core.store_db import connect, next_seq
+SMOKE:  headless rollup probe (stubbed summarize_with_llm) -> folded_count=2, no error
+LESSON: the 335/336 verbatim-extraction class AGAIN — §11 must INVOKE rollup_summaries too (logged); probe heredoc importing store_compaction first also detonated the §9 import cycle — decouple now twice-due
+
+### 400 — live compaction token counter accumulates
+ROOT:   ticker showed per-DELTA chars/4 (1-3) — never accumulated
+FIX:    count the accumulated data-summary-md length
+ANCHOR: function compactionProgress(
+
+### 401 — L2 bar born IN PLACE
+ROOT:   bars always append to #chat tail (the one _foldHost rule) -> L2 jumped to bottom, corrected only on restart
+FIX:    _doL2Rollup stashes first checked bar id + checked set; startCompaction(lv>=2) insertBefore(anchor) + scrollIntoView(center) + suppress forceScrollBottom; endCompaction(success) removes superseded L1 bars (DOM projection only)
+SMOKE:  live L2: born at position, focus on it, L1 bars vanish on success
+GOTCHA: agent/L1/no-anchor paths keep append-to-end (fallback); replayed bars need DOM ids or fallback fires
+
+### inline (no patch #) — session_start.sh
+FIX:    self-activates venv/ when not active; Phase-3 checks pinned to active venv python; stale B1 footer/negative-check updated (B1 COMPLETE 339-355); frontier text = persistence/retest
+
+### NOT done (deliberate)
+- suspend-button tooltip (anchor never seen) -> §9
+- dead skip-next plumbing sweep (bridge/controller/handler) -> §9
+- Token-Inspector polish cluster (7 user items) -> §9 / Phase B
+- compaction nav cluster (jump button, auto-jump, auto-L2 threshold) -> §9
+- Monaco agent-edit single-undo (pushEditOperations + undo stops, .tpl scar) -> §9
+- server-log follow/tail feature + clear/auto-truncate; user adds --log-file to model YAML -> §9
+- store_compaction<->session_store decouple (twice-due) -> §9
+- core.md post-tool one-line-confirmation rule -> next session
+- text-edit skill no-think retest STILL PENDING (392-401 session tested a bare edit only)

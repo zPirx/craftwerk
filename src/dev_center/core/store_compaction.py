@@ -4,6 +4,7 @@ from session_store.py (patch323). System reduction is overlay, never
 mutation (§0): folds append summaries, rollup supersedes, the assembler
 honors in_context/status flags. One-way dep: imports the spine primitives
 back from session_store (git_tools shape, no cycle)."""
+import json as _json
 from dev_center.core.store_db import connect, next_seq, append_event, _now
 from dev_center.core.session_store import _message_from_row, _serialize_tool_calls
 
@@ -394,9 +395,13 @@ def rollup_summaries(event_ids, model_config, session_id, on_delta=None):
         supersede_summaries(eligible_ids, session_id)
         stoks = None
         try:
-            stoks = estimate_tokens(cmsg)
+            # 397: count the actual summary text — count_message switches on
+            # role and never reads CompactionMessage.summary (gave 1 tok).
+            from dev_center.core.tokenizer import count_text as _ct
+            stoks = _ct(body, "qwen3")
         except Exception:
-            pass
+            try: stoks = max(1, len(body) // 4)
+            except Exception: pass
         result.update({"folded_count": len(rows), "covers_from_seq": cf,
                        "covers_to_seq": ct, "summary": body,
                        "summary_tokens": stoks, "level": 2})

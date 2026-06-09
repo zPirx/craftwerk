@@ -175,10 +175,6 @@ class ChatPanel(QWidget):
             link_btn + " QPushButton:disabled { color: #484f58; }")
         self.btn_compact_now.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_compact_now.clicked.connect(self._on_compact_now)
-        self.cb_skip_next = QCheckBox("skip next")
-        self.cb_skip_next.setToolTip("Skip the next automatic compaction once.")
-        self.cb_skip_next.setStyleSheet(cb_style)
-        self.cb_skip_next.toggled.connect(self._on_skip_next_toggled)
         self.cb_suspend = QCheckBox("suspend")
         self.cb_suspend.setToolTip("Suspend automatic compaction until turned off (a computed floor still protects the context).")
         self.cb_suspend.setStyleSheet(cb_style)
@@ -189,7 +185,6 @@ class ChatPanel(QWidget):
         self.btn_jump_compaction.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_jump_compaction.clicked.connect(self._on_jump_compaction)
         row1b.addWidget(self.btn_compact_now)
-        row1b.addWidget(self.cb_skip_next)
         row1b.addWidget(self.cb_suspend)
         row1b.addStretch()
         row1b.addWidget(self.btn_jump_compaction)
@@ -350,7 +345,7 @@ class ChatPanel(QWidget):
 
         self.lbl_tokens = QLabel("~ 0 tok")
         self.lbl_tokens.setStyleSheet("color: #6e7681; font-size: 10px;")
-        self.lbl_tps = QLabel("0.0 tok/s")  # [polish-r3-tps]
+        self.lbl_tps = QLabel("0.0 t/s")  # [polish-r3-tps]
         self.lbl_tps.setStyleSheet("color: #6e7681; font-size: 10px;")
 
         from PySide6.QtWidgets import QProgressBar
@@ -399,7 +394,7 @@ class ChatPanel(QWidget):
             self._stream_start_t = time.monotonic()
             self._stream_chars   = 0
             self._chunk_window = deque()  # [polish-r3-tps]
-            self.lbl_tps.setText("0.0 tok/s")
+            self.lbl_tps.setText("0.0 t/s")
         else:
             self._stream_start_t = None
 
@@ -422,14 +417,14 @@ class ChatPanel(QWidget):
         self.lbl_tokens.setText(f"~ {int(self._total_tokens):,} tok")
 
         if not self._chunk_window:
-            self.lbl_tps.setText("0.0 tok/s")
+            self.lbl_tps.setText("0.0 t/s")
             return
         window_chars = sum(n for _, n in self._chunk_window)
         window_secs = max(now - self._chunk_window[0][0], 0.001)
         if window_secs < 0.3:
             return  # too few samples to be meaningful
         tps = (window_chars / 4.0) / window_secs
-        self.lbl_tps.setText(f"{tps:.1f} tok/s")
+        self.lbl_tps.setText(f"{tps:.1f} t/s")
 
     def _style_compaction_bar(self, color):
         self.compaction_bar.setStyleSheet(
