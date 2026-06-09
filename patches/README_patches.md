@@ -4107,3 +4107,64 @@ LESSON: two views of "the same tokens" must share one tokenizer AND one populati
 
 ### Files touched: monaco_editor.html.tpl (animateEdit signature+sweep), workspace.py
 ### (animate_edit passes speed+highlight), settings.py (controls). .tpl needs cache rebuild.
+
+## 2026-06-09 — patches 374..381 (live-diff typewriter + settings UI + external-change animation)
+
+### 374 — settings UI: 3-col checkboxes, slider value, renames, drop revert-sel toggle
+ROOT:   row 3 triple-booked (cb_live_hl + d_lay1 + d_lay2 collided); slider showed no value; revert-sel was a pointless user-facing toggle.
+FIX:    re-mapped the grid to 3 columns; live "Live-diff speed: N ms/char" label updating on valueChanged; renamed "Live in-editor diff animation"->"Diff animation", "Open exports in external editor"->"Open exports externally"; removed the cb_revert_sel addWidget + its export guard so restore-after-export is always-on (kept the patch33 race guard running).
+ANCHOR: grid.addWidget block; _lbl_live_speed; "revert_selection_after_export", True): guard
+SMOKE:  Settings opens, no overlap, slider label updates live; export keeps selection.
+LESSON: a QGridLayout's row numbers are NOT a sequential map — audit every addWidget before placing.
+
+### 375 — monaco/reset buttons: reorder, text-only, green-bold download, auto-reload
+ROOT:   download button styled as a box, isolated; reset-dialog mis-placed; user had to untick/tick "Use Monaco" to load a fresh download.
+FIX:    Download Offline Monaco -> text-only green+bold (arrow kept), moved leftmost into the reset-button row; reset-cache/wipe -> text-only; reset-dialog moved below test-live-diff; added _reload_monaco_after_download marshalled to the GUI thread.
+ANCHOR: btn_update_monaco block; _reset_row.addWidget; html_path.write_text status line
+SMOKE:  buttons render text-only; reset-dialog relocated.
+GOTCHA: download runs in a daemon thread -> reload MUST be marshalled (QTimer.singleShot) to the GUI thread.
+
+### 376 — live-diff typewriter v1 (single contiguous span)
+ROOT:   patch370 set newText authoritatively then only swept a glow -> NO typing effect, slider inert.
+FIX:    keep prefix/suffix diff; write the frame (prefix+suffix) then insert the changed middle char-by-char, recomputing getPositionAt each step. Single span; never re-diff oldText.
+ANCHOR: "write the full new text in one edit" block in animateEdit
+SMOKE:  text types in; slider paces it.
+LESSON: animating only the decoration is not animating the text — 370's safe choice was the bug.
+
+### 377 — typewriter reentrancy guard + post-download reload fix
+ROOT:   (1) selftest fires 5 edits rapid-fire; each animateEdit diffed against a HALF-TYPED model -> "ive six seven" fragments. (2) reload used ws.editor_monaco.load() (not the API) and same-URL no-op.
+FIX:    (1) window._dcTypeTimer/_dcTypeFinal — a new animateEdit clears the in-flight timer and SNAPS prior text to final before starting. (2) setUrl(resolve()) + reload().
+ANCHOR: animateEdit head (model guard); newMid/frame; type() loop; _reload_monaco_after_download
+SMOKE:  5 rapid edits animate cleanly; download reloads without restart.
+LESSON: any timer-driven animator must be reentrancy-guarded — a second call mid-animation diffs a drifting model (the original 357-373 corruption class restated).
+
+### 378 — REVERTED
+ROOT:   tried word-level diff but set text final + animated GLOW ONLY -> regressed to 370's no-typing bug.
+FIX:    reverted. Real per-region typewriter is 379.
+LESSON: do not "set authoritative then glow" — that path provably has no typing; I knew and shipped it anyway. Don't.
+
+### 379 — word-level per-region typewriter (back-to-front)
+ROOT:   376's single span retypes one big block; the desired effect is in-place word/region swaps mid-text.
+FIX:    token-level LCS -> changed regions over original char offsets; delete all old spans back-to-front; recompute each gap's live offset (off minus deletions strictly before it); type each region's new text char-by-char, inserting back-to-front so earlier offsets stay valid. Glow trails the head. Bigger demo scenarios + 3200ms pause.
+ANCHOR: patch376 TYPEWRITER block through trailing "  type();"
+SMOKE:  word swap / mid-delete / clause insert / scattered swaps / paragraph replace all animate in place.
+LESSON: multi-edit animation is safe IFF applied back-to-front (descending offset) — the original corruption was ALWAYS forward application invalidating later offsets, never the multi-region idea itself.
+
+### 380 — file-watcher: reload open buffer on external disk change
+ROOT:   shell sed / agent edit / external editor write disk behind the app; Monaco showed stale buffer until manual reload.
+FIX:    QFileSystemWatcher on _current_path -> _on_open_file_changed -> load_script (debounced 120ms, _reloading guard, re-arm path after write).
+ANCHOR: __init__ (app_config/current_script/_pending_js block); load_script _current_path set; def load_script
+SMOKE:  terminal sed -i on the open file reloads the editor within ~150ms.
+GOTCHA: editors drop a watched path after a write on some platforms — must re-add.
+
+### 381 — animate EXTERNAL changes (sed/external edit) via the word-diff
+ROOT:   380's reload used plain setCode (whole-file swap, no animation) — a sed showed no live-diff.
+FIX:    mirror last-loaded text Python-side (_last_loaded_text); on external change diff old-buffer vs new-disk and route through animate_edit (the 379 typewriter) when live_diff_view+monaco on; set _current_path before the call so animate_edit's re-read guard is skipped (animate from the on-screen buffer).
+ANCHOR: text = path.read_text(...) in load_script; the _do() reload body in _on_open_file_changed
+SMOKE:  terminal sed -i on the open file now TYPES the changed region in place.
+LESSON: a file-watcher reload and a diff animation are different paths — the watcher knows "changed", not "what changed"; you must mirror the prior text to recover the diff.
+
+### NOT done (deliberate)
+- Agent re-reads whole file after its own sed (1min reasoning loop) -> instructions fix, ROADMAP §9 (Problem B; thinking trace next session)
+- Dirty-buffer guard on auto-reload (external change clobbers unsaved Monaco edits) -> ROADMAP §9
+- apply_patch/write_file still don't animate (details=str / no diff) -> ROADMAP §9 (pre-existing)

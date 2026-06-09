@@ -153,8 +153,12 @@ the model is in `concepts/`.
   inherit it — one algorithm). git restore = stash-first checkout (341), never
   --hard. Controller create_snapshot_now/do_restore_snapshot (347). SnapshotListTool
   agent read, NOT a WRITE_TOOL (348). B1 COMPLETE — panel shipped 349-355.
-- **Live in-editor diff animation — COMPLETE (357-361c).** replace_text/replace_regex
-  animate old→new in Monaco (char-diff, staggered applyEdits + `.dc-live-edit` glow) via the
+- **Live in-editor diff animation — COMPLETE (357-361c, 374-381).** replace_text/replace_regex
+  animate old→new in Monaco via the word-level per-region TYPEWRITER (379: token LCS -> changed
+  regions, deleted + retyped char-by-char BACK-TO-FRONT so offsets never drift; reentrancy-guarded
+  377). EXTERNAL changes (shell sed / agent edit / external editor) also animate: a QFileSystemWatcher
+  (380) reloads the open buffer, and 381 diffs old-buffer vs new-disk through the same typewriter.
+  Settings: 3-col UI, live speed label, auto-reload after Download Monaco (374/375). via the
   DB-safe `ToolResult.live_diff` field; ai_client emits args+live_diff on tool_execution_end;
   the GUI-thread router (agent_controller ~1968) fires `_fire_live_diff` -> workspace.animate_edit
   -> `window.animateEdit`. Settings has an agent-free "Test live-diff (5 edits)" button +
@@ -414,6 +418,16 @@ active-skill line injects; **after `compact_now`, `#chat` holds no `in_context=0
   Depends on persistence fixed first.
 - **apply_patch / write_file live-diff animation.** details=str (no (old,new) tuple) so they
   don't animate. Read pre-write bytes to build the diff, or have these tools set live_diff too.
+- **AGENT re-reads whole file after its OWN sed (~1min reasoning loop).** The agent's context
+  holds the pre-edit content; after a shell sed it distrusts memory, re-reads the entire file,
+  and re-runs the whole reasoning chain. Needs a `core/prompts/core.md` discipline: after an
+  edit, VERIFY with a narrow grep (cheap) and trust it as ground truth; prior-read + the edit
+  just made = current state; only full-re-read on an unexpected grep. Problem B — instructions,
+  not code. Thinking trace to be captured next session before writing the rule.
+- **Auto-reload dirty-buffer guard.** 380/381 auto-reload the open buffer on external disk
+  change with NO check for unsaved Monaco edits — an external change clobbers in-editor work.
+  Acceptable for the agent-edits-disk workflow (the common case) but add a dirty check before
+  reload if hand-editing + external writes ever coincide.
 
 - **store_compaction <-> session_store import cycle (pre-existing, latent).**
   store_compaction line-8 imports `_message_from_row` FROM session_store while

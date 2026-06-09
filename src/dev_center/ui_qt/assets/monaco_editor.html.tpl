@@ -8,7 +8,7 @@ body, html, #container {{ margin: 0; padding: 0; height: 100%; overflow: hidden;
     display: none !important;
     width: 0 !important;
 }}
-.dc-live-edit {{ background: rgba(88,166,255,0.28);
+.dc-live-edit {{ background: rgba(255,80,80,0.45);
   transition: background 0.4s ease-out; border-radius: 2px; }}
 .monaco-editor .minimap {{
     border-left: none !important;
@@ -67,6 +67,14 @@ require(['vs/editor/editor.main'], function() {{
   if (!window.editor || !window.editor.getModel) return;
   var model = window.editor.getModel();
   if (!model) {{ return; }}
+  // patch377: cancel any in-flight type loop and SNAP it to final before starting
+  // a new edit -> never diff against a half-typed model (the fragment bug).
+  if (window._dcTypeTimer) {{ clearTimeout(window._dcTypeTimer); window._dcTypeTimer = null; }}
+  if (window._dcTypeFinal !== undefined && window._dcTypeFinal !== null) {{
+    model.applyEdits([{{ range: model.getFullModelRange(), text: window._dcTypeFinal }}]);
+    if (window._dcTypeDeco) {{ window._dcTypeDeco = window.editor.deltaDecorations(window._dcTypeDeco, []); }}
+    window._dcTypeFinal = null;
+  }}
   // patch370: set the new text AUTHORITATIVELY (always correct, matches reload),
   // then glow-decorate the changed span. No incremental applyEdits -> no offset
   // drift, no two-change merge. Diff is for the GLOW RANGE only, never for edits.
@@ -75,36 +83,96 @@ require(['vs/editor/editor.main'], function() {{
   while (i < a.length && i < b.length && a[i] === b[i]) i++;
   while (j < a.length - i && j < b.length - i &&
          a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
-  // write the full new text in one edit over the whole model range
-  var full = model.getFullModelRange();
-  model.applyEdits([{{ range: full, text: b }}]);
-  // glow span = the inserted middle, mapped through the NOW-CURRENT model
-  if (b.length - j > i) {{
-    var sp = model.getPositionAt(i);
-    var ep = model.getPositionAt(b.length - j);
-    var grange = {{ startLineNumber: sp.lineNumber, startColumn: sp.column,
-                    endLineNumber: ep.lineNumber, endColumn: ep.column }};
-    window.editor.revealRangeInCenterIfOutsideViewport(grange);
-    if (!highlight || speed <= 0) {{ return; }}  // patch372: instant / no-glow
-    var startOff = i, endOff = b.length - j, span = endOff - startOff;
-    var steps = Math.min(24, Math.max(6, Math.floor(span / 8)));
-    var deco = [], s = 0;
-    function sweep() {{
-      if (s > steps) {{
-        setTimeout(function() {{ deco = window.editor.deltaDecorations(deco, []); }}, 200);
-        return;
-      }}
-      var headOff = startOff + Math.round(span * (s / steps));
-      var hp = model.getPositionAt(headOff);
-      var r = {{ startLineNumber: sp.lineNumber, startColumn: sp.column,
-                 endLineNumber: hp.lineNumber, endColumn: hp.column }};
-      deco = window.editor.deltaDecorations(deco, [{{
-        range: r, options: {{ className: 'dc-live-edit', isWholeLine: false }} }}]);
-      s++;
-      setTimeout(sweep, speed);  // patch372: per-char delay from settings
-    }}
-    sweep();
+  // patch379: WORD-LEVEL diff -> per-region typewriter, applied BACK-TO-FRONT.
+  // Each changed region: delete the old span, then INSERT the new text char-by-char.
+  // Going right-to-left means typing into a later region never shifts the char
+  // offsets of earlier (not-yet-touched) regions -> no offset drift, no merge.
+  function tok(s) {{ return s.match(/\s+|[^\s]+/g) || []; }}
+  var A = tok(a), B = tok(b), m = A.length, n = B.length;
+  var dp = [];
+  for (var x = 0; x <= m; x++) dp.push(new Array(n + 1).fill(0));
+  for (var x = m - 1; x >= 0; x--)
+    for (var y = n - 1; y >= 0; y--)
+      dp[x][y] = (A[x] === B[y]) ? dp[x+1][y+1] + 1 : Math.max(dp[x+1][y], dp[x][y+1]);
+  // walk to regions over ORIGINAL char offsets: {{off, del(chars), text}}
+  var regions = [], ai = 0, bi = 0, aoff = 0;
+  var pd = '', pi = '', roff = 0, inR = false;
+  function flush() {{
+    if (inR && (pd.length || pi.length)) regions.push({{ off: roff, del: pd.length, text: pi }});
+    pd = ''; pi = ''; inR = false;
   }}
+  while (ai < m || bi < n) {{
+    if (ai < m && bi < n && A[ai] === B[bi]) {{ flush(); aoff += A[ai].length; ai++; bi++; }}
+    else if (bi < n && (ai >= m || dp[ai][bi+1] >= dp[ai+1][bi])) {{
+      if (!inR) {{ roff = aoff; inR = true; }} pi += B[bi]; bi++;
+    }} else if (ai < m) {{
+      if (!inR) {{ roff = aoff; inR = true; }} pd += A[ai]; aoff += A[ai].length; ai++;
+    }}
+  }}
+  flush();
+  if (speed <= 0 || regions.length === 0) {{
+    model.applyEdits([{{ range: model.getFullModelRange(), text: b }}]);
+    window._dcTypeFinal = null; return;
+  }}
+  // first delete every region's old span back-to-front (so the model holds the
+  // unchanged frame with empty gaps), tracking each gap's offset.
+  regions.sort(function(p, q) {{ return q.off - p.off; }});  // descending
+  for (var k = 0; k < regions.length; k++) {{
+    var rg = regions[k];
+    if (rg.del > 0) {{
+      var ds = model.getPositionAt(rg.off);
+      var de = model.getPositionAt(rg.off + rg.del);
+      model.applyEdits([{{ range: {{ startLineNumber: ds.lineNumber, startColumn: ds.column,
+        endLineNumber: de.lineNumber, endColumn: de.column }}, text: '' }}]);
+    }}
+  }}
+  // recompute each gap's CURRENT offset (deletions shifted everything after them).
+  // Re-derive by diffing model vs frame is overkill; instead recompute live each
+  // insert via a marker: insert sequentially from LAST region to FIRST, and for the
+  // insertion point use the region offset adjusted by deletions of LATER regions
+  // already removed. Simplest correct approach: re-find offsets bottom-up.
+  // Build cumulative deletion shift for offsets to the LEFT of each region.
+  var asc = regions.slice().sort(function(p, q) {{ return p.off - q.off; }});
+  // after all deletions, a region at original off O sits at O minus the total
+  // deleted chars strictly before O.
+  var delBefore = 0, liveOff = [];
+  for (var k = 0; k < asc.length; k++) {{
+    liveOff.push(asc[k].off - delBefore);
+    delBefore += asc[k].del;
+  }}
+  // type insertions back-to-front so earlier liveOffs stay valid.
+  var order = [];
+  for (var k = asc.length - 1; k >= 0; k--) order.push(k);
+  var oi = 0, typed = 0, deco = []; window._dcTypeDeco = deco;
+  if (window._dcTypeTimer) {{ clearTimeout(window._dcTypeTimer); window._dcTypeTimer = null; }}
+  window._dcTypeFinal = b;
+  function type() {{
+    if (oi >= order.length) {{
+      window._dcTypeTimer = null; window._dcTypeFinal = null;
+      setTimeout(function() {{ deco = window.editor.deltaDecorations(deco, []); window._dcTypeDeco = null; }}, 250);
+      return;
+    }}
+    var idx = order[oi], reg = asc[idx], txt = reg.text, base = liveOff[idx];
+    if (typed >= txt.length) {{ oi++; typed = 0; window._dcTypeTimer = setTimeout(type, speed); return; }}
+    var ins = model.getPositionAt(base + typed);
+    model.applyEdits([{{ range: {{ startLineNumber: ins.lineNumber, startColumn: ins.column,
+      endLineNumber: ins.lineNumber, endColumn: ins.column }}, text: txt.charAt(typed) }}]);
+    typed++;
+    var sp = model.getPositionAt(base);
+    var hp = model.getPositionAt(base + typed);
+    window.editor.revealRangeInCenterIfOutsideViewport({{
+      startLineNumber: hp.lineNumber, startColumn: hp.column,
+      endLineNumber: hp.lineNumber, endColumn: hp.column }});
+    if (highlight) {{
+      deco = window.editor.deltaDecorations(deco, [{{
+        range: {{ startLineNumber: sp.lineNumber, startColumn: sp.column,
+          endLineNumber: hp.lineNumber, endColumn: hp.column }},
+        options: {{ className: 'dc-live-edit', isWholeLine: false }} }}]);
+      window._dcTypeDeco = deco;
+    }}
+    window._dcTypeTimer = setTimeout(type, speed);
+  }}
+  type();
 }};
 window.setCode = function(code) {{ window.editor.setValue(code); }};
     window.editor.focus();

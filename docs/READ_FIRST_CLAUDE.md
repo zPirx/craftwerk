@@ -308,3 +308,5 @@ unfamiliar code)
 ## 15. Addendum
 
 After writing a patch always show a compacted short  list of thing that have changed within the UI or the behavior of the app so the user can check the outcome of the patch. If its is code logic only just tell in one or two sentences what has changed.
+
+Settings Path is ui_qt/components/settings.py, not ui_qt/settings.py

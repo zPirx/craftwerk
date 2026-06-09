@@ -25,6 +25,10 @@ class WorkspaceEditor(QWidget):
         self.app_config = app_config
         self.current_script = None
         self._pending_js = None
+        from PySide6.QtCore import QFileSystemWatcher  # patch380
+        self._file_watcher = QFileSystemWatcher(self)
+        self._file_watcher.fileChanged.connect(self._on_open_file_changed)
+        self._reloading = False
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0,0,0,0)
@@ -188,12 +192,64 @@ class WorkspaceEditor(QWidget):
         except Exception:
             pass
 
+    def _on_open_file_changed(self, changed_path):  # patch380
+        """Disk changed under the open buffer (shell/agent/external edit) -> reload.
+        Editors drop a watched path on some platforms after a write; re-add it.
+        Guard against the reload itself re-triggering."""
+        from PySide6.QtCore import QTimer
+        if getattr(self, "_reloading", False):
+            return
+        cur = getattr(self, "_current_path", "")
+        try:
+            same = Path(changed_path).resolve() == Path(cur).resolve()
+        except Exception:
+            same = (str(changed_path) == str(cur))
+        if not same:
+            return
+        def _do():
+            self._reloading = True
+            try:
+                p = Path(cur)
+                if p.exists():
+                    # patch381: if live-diff on and we have the prior buffer, animate
+                    # the external change instead of a blind whole-file reload.
+                    old = getattr(self, "_last_loaded_text", None)
+                    new = p.read_text(encoding="utf-8", errors="replace")
+                    want_anim = (self.app_config.settings.get("live_diff_view", True)
+                                 and self.app_config.settings.get("use_monaco_editor", False)
+                                 and old is not None and old != new
+                                 and self.editor_monaco.url().isEmpty() is False)
+                    if want_anim:
+                        self._last_loaded_text = new  # keep mirror current
+                        self.current_script = p; self._current_path = str(p)
+                        self.lbl_active.setText(f"<b>{p.name}</b>")
+                        self.animate_edit(p, old, new)
+                    else:
+                        self.load_script(p)  # re-reads disk + re-pushes to Monaco
+            finally:
+                # re-arm (a write may have removed the path) + clear guard
+                try:
+                    if cur not in self._file_watcher.files():
+                        self._file_watcher.addPath(str(Path(cur).resolve()))
+                except Exception:
+                    pass
+                self._reloading = False
+        # debounce: editors often fire twice per save
+        QTimer.singleShot(120, _do)
+
     def load_script(self, path):
         self.current_script = path
         self._current_path = str(path)
+        try:  # patch380: re-arm watcher on the freshly opened file
+            _old = self._file_watcher.files()
+            if _old: self._file_watcher.removePaths(_old)
+            self._file_watcher.addPath(str(Path(path).resolve()))
+        except Exception:
+            pass
         self.lbl_active.setText(f"<b>{path.name}</b>")
         self.lbl_active.setToolTip(str(path.resolve()))
         text = path.read_text(encoding="utf-8", errors="replace")
+        self._last_loaded_text = text  # patch381: mirror for external-diff
 
         if self.app_config.settings.get("use_monaco_editor", False):
             b64_text = base64.b64encode(text.encode("utf-8")).decode("ascii")

@@ -130,13 +130,13 @@ class SettingsPanel(QWidget):
         self.cb_auto.setChecked(self.app_config.settings.get("auto_expand_presets", True))
         self.cb_auto.toggled.connect(lambda v: [self.app_config.settings.update({"auto_expand_presets": v}), self.app_config.save()])
 
-        self.cb_export_ext = QCheckBox("Open exports in external editor")
+        self.cb_export_ext = QCheckBox("Open exports externally")
         self.cb_export_ext.setChecked(self.app_config.settings.get("export_open_external", False))
         self.cb_export_ext.toggled.connect(lambda v: [self.app_config.settings.update({"export_open_external": v}), self.app_config.save()])
 
         self.cb_monaco = QCheckBox("Use Monaco Editor")
         self.cb_monaco.setChecked(self.app_config.settings.get("use_monaco_editor", False))
-        self.cb_live_diff = QCheckBox("Live in-editor diff animation")
+        self.cb_live_diff = QCheckBox("Diff animation")
         self.cb_live_diff.setChecked(self.app_config.settings.get("live_diff_view", True))
         self.cb_live_diff.toggled.connect(
             lambda v: [self.app_config.settings.update({"live_diff_view": bool(v)}), self.app_config.save()])
@@ -144,7 +144,7 @@ class SettingsPanel(QWidget):
         self.cb_live_hl.setChecked(self.app_config.settings.get("live_diff_highlight", True))
         self.cb_live_hl.toggled.connect(
             lambda v: [self.app_config.settings.update({"live_diff_highlight": bool(v)}), self.app_config.save()])
-        self._lbl_live_speed = QLabel("Live-diff speed (ms/char)")
+        self._lbl_live_speed = QLabel("Live-diff speed: %d ms/char" % int(self.app_config.settings.get("live_diff_speed", 22)))
         self.sld_live_speed = QSlider()
         self.sld_live_speed.setOrientation(Qt.Horizontal)
         self.sld_live_speed.setMinimum(0)
@@ -152,7 +152,8 @@ class SettingsPanel(QWidget):
         self.sld_live_speed.setValue(int(self.app_config.settings.get("live_diff_speed", 22)))
         self.sld_live_speed.setToolTip("0 = instant replace; higher = slower typing")
         self.sld_live_speed.valueChanged.connect(
-            lambda v: [self.app_config.settings.update({"live_diff_speed": int(v)}), self.app_config.save()])
+            lambda v: [self.app_config.settings.update({"live_diff_speed": int(v)}), self.app_config.save(),
+                       self._lbl_live_speed.setText("Live-diff speed: %d ms/char" % int(v))])
         from PySide6.QtWidgets import QPushButton as _QPBld
         self.btn_test_live_diff = _QPBld("Test live-diff (5 edits)")
         self.btn_test_live_diff.setToolTip(
@@ -179,15 +180,15 @@ class SettingsPanel(QWidget):
 
         grid.addWidget(self.cb_auto, 0, 0)
         grid.addWidget(self.cb_monaco, 0, 1)
+        grid.addWidget(self.cb_live_diff, 0, 2)
         grid.addWidget(self.cb_explorer_icons, 1, 0)
         grid.addWidget(self.cb_dim_term, 1, 1)
+        grid.addWidget(self.cb_live_hl, 1, 2)
         grid.addWidget(self.cb_context_icons, 2, 0)
         grid.addWidget(self.cb_minimap, 2, 1)
-        grid.addWidget(self.cb_export_ext, 4, 0)
-        grid.addWidget(self.cb_live_diff, 4, 1)
-        grid.addWidget(self.cb_live_hl, 3, 0)
+        grid.addWidget(self.cb_export_ext, 2, 2)
         grid.addWidget(self._lbl_live_speed, 8, 0)
-        grid.addWidget(self.sld_live_speed, 8, 1)
+        grid.addWidget(self.sld_live_speed, 8, 1, 1, 2)
         # patch350: restore all suppressed confirmation dialogs.
         from dev_center.ui_qt.shared.confirm import reset_suppressed as _reset_dlg
         from PySide6.QtWidgets import QPushButton as _QPB, QMessageBox as _QMB
@@ -195,7 +196,6 @@ class SettingsPanel(QWidget):
         self.btn_reset_dlg.clicked.connect(
             lambda: [_reset_dlg(self.app_config),
                      _QMB.information(self, 'Dialogs', 'All confirmation dialogs restored.')])
-        grid.addWidget(self.btn_reset_dlg, 6, 0, 1, 2)
 
         # patch33: restore-selection-after-export toggle
         self.cb_revert_sel = QCheckBox("Restore file selection after export")
@@ -207,7 +207,6 @@ class SettingsPanel(QWidget):
         self.cb_revert_sel.toggled.connect(
             lambda v: [self.app_config.settings.update(
                 {"revert_selection_after_export": v}), self.app_config.save()])
-        grid.addWidget(self.cb_revert_sel, 5, 0, 1, 2)
 
         lbl_search = QLabel("Search Delay (ms):")
         spin_search = QSpinBox()
@@ -225,17 +224,17 @@ class SettingsPanel(QWidget):
 
         d_lay1 = QHBoxLayout(); d_lay1.addWidget(lbl_search); d_lay1.addWidget(spin_search)
         d_lay2 = QHBoxLayout(); d_lay2.addWidget(lbl_scroll); d_lay2.addWidget(spin_scroll)
-        grid.addLayout(d_lay1, 3, 0)
-        grid.addLayout(d_lay2, 3, 1)
+        grid.addLayout(d_lay1, 7, 0)
+        grid.addLayout(d_lay2, 7, 1)
 
         sec.addLayout(grid)
 
-        btn_update_monaco = QPushButton("⬇ Download Offline Monaco (~12MB)")
-        btn_update_monaco.setStyleSheet("background: #2d2d2d; padding: 5px; border-radius: 4px; font-weight: normal; color: #d4d4d4;")
-        btn_update_monaco.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_update_monaco.clicked.connect(self.download_monaco)
-        sec.addWidget(btn_update_monaco)
+        self.btn_update_monaco = QPushButton("⬇ Download Offline Monaco")
+        self.btn_update_monaco.setStyleSheet("background: transparent; border: none; color: #3fb950; font-weight: bold; font-size: 11px; padding: 4px 8px;")
+        self.btn_update_monaco.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_update_monaco.clicked.connect(self.download_monaco)
         sec.addWidget(self.btn_test_live_diff)
+        sec.addWidget(self.btn_reset_dlg)
 
         self.monaco_status = QLabel("")
         self.monaco_status.setStyleSheet("color: #8b949e; font-size: 11px;")
@@ -291,9 +290,9 @@ class SettingsPanel(QWidget):
             "Fast - the offline bundle itself is kept."
         )
         btn_reset_cache.setStyleSheet(
-            "QPushButton { background: #2d2d2d; color: #d4d4d4; padding: 4px 10px; "
-            "border-radius: 3px; font-size: 10px; } "
-            "QPushButton:hover { background: #3d3d3d; }"
+            "QPushButton { background: transparent; border: none; color: #d4d4d4; "
+            "font-size: 11px; padding: 4px 8px; } "
+            "QPushButton:hover { color: #79c0ff; }"
         )
         btn_reset_cache.clicked.connect(self._reset_monaco_cache)
 
@@ -305,12 +304,13 @@ class SettingsPanel(QWidget):
             "Use only when the cache reset doesn't fix the issue."
         )
         btn_wipe_bundle.setStyleSheet(
-            "QPushButton { background: #2d2d2d; color: #f0a93b; padding: 4px 10px; "
-            "border-radius: 3px; font-size: 10px; } "
-            "QPushButton:hover { background: #3d3d3d; }"
+            "QPushButton { background: transparent; border: none; color: #f0a93b; "
+            "font-size: 11px; padding: 4px 8px; } "
+            "QPushButton:hover { color: #f8c471; }"
         )
         btn_wipe_bundle.clicked.connect(self._wipe_monaco_bundle)
 
+        _reset_row.addWidget(self.btn_update_monaco)
         _reset_row.addWidget(btn_reset_cache)
         _reset_row.addWidget(btn_wipe_bundle)
         _reset_row.addStretch()
@@ -423,13 +423,32 @@ class SettingsPanel(QWidget):
             self.monaco_status.setText("No workspace editor available.")
             return
         cur = getattr(ws, "_current_path", "") or ""
-        base = "The quick brown fox jumps over the lazy dog. "
+        # patch379: bigger blocks showing distinct behaviors
+        p1 = ("The context engine assembles every prompt turn from an append-only "
+              "event log. Each reduction is a reversible overlay rather than a "
+              "destructive edit, so no information is ever silently discarded.")
         swaps = [
-            (base, base.replace("quick", "QUICK")),
-            (base.replace("quick", "QUICK"), base.replace("quick", "QUICK").replace("fox", "FOX-animated")),
-            ("alpha beta gamma delta", "alpha BETA-changed gamma delta epsilon"),
-            ("one two three four five", "one two THREE-edited four five six seven"),
-            ("hello world", "hello BEAUTIFUL world of live diffs!"),
+            # 1. single word swapped mid-paragraph
+            (p1, p1.replace("reversible overlay", "fully reversible overlay")),
+            # 2. delete a clause from the middle of a sentence
+            ("Load the file, parse the headers, validate the schema against the "
+             "registry, normalize the rows, and finally commit them to the store.",
+             "Load the file, normalize the rows, and finally commit them to the store."),
+            # 3. insert a new clause mid-text
+            ("A snapshot records the chat ceiling and restores the view on demand.",
+             "A snapshot records the chat ceiling, captures the git SHA, stores a "
+             "manifest, and restores the view on demand."),
+            # 4. several scattered word replacements in one pass
+            ("The agent reads the file, extracts the matching span, scores its "
+             "relevance, and drops the rest from the working context window.",
+             "The agent OPENS the file, extracts the relevant span, RANKS its "
+             "usefulness, and EVICTS the rest from the active context window."),
+            # 5. replace a whole paragraph wholesale
+            (p1,
+             "Knowledge is durable long-term memory; context is curated short-term "
+             "memory. Both are shaped by agent and user alike. Every fold, eviction, "
+             "and drop is an appended flag the assembler honors -- losslessly, and "
+             "every token remains visible and reclaimable in the inspector."),
         ]
         def fire(i):
             if i >= len(swaps):
@@ -440,7 +459,7 @@ class SettingsPanel(QWidget):
                 ws.animate_edit(cur, old, new)
             except Exception as e:
                 self.monaco_status.setText(f"self-test edit {i} failed: {e}")
-            QTimer.singleShot(1400, lambda: fire(i + 1))
+            QTimer.singleShot(3200, lambda: fire(i + 1))
         self.monaco_status.setText("Running live-diff self-test...")
         fire(0)
 
@@ -478,10 +497,24 @@ class SettingsPanel(QWidget):
                 )
 
                 html_path.write_text(html, encoding="utf-8")
-                self.monaco_status.setText("Offline Monaco installed. Toggle the Monaco checkbox to reload.")
+                from PySide6.QtCore import QTimer
+                QTimer.singleShot(0, lambda p=html_path: self._reload_monaco_after_download(p))
+                self.monaco_status.setText("Offline Monaco installed and reloaded.")
             except Exception as e:
                 self.monaco_status.setText(f"Download failed: {e}")
         threading.Thread(target=task, daemon=True).start()
+
+    def _reload_monaco_after_download(self, html_path):
+        """Re-navigate the Monaco webview to the freshly-written cache (GUI thread).
+        Replaces the manual untick/tick of 'Use Monaco Editor'."""
+        try:
+            from PySide6.QtCore import QUrl
+            ws = self.window().workspace
+            if self.app_config.settings.get("use_monaco_editor", True):
+                ws.editor_monaco.setUrl(QUrl.fromLocalFile(str(html_path.resolve())))
+                ws.editor_monaco.reload()
+        except Exception as e:
+            self.monaco_status.setText("Reload failed: " + str(e))
 
 
     # [polish-r2] cache management for Monaco files

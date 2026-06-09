@@ -237,9 +237,6 @@ class ExportPanel(QWidget):
         """Checked Explorer files to restore after export, or None if the
         restore-after-export setting is off."""
         try:
-            if not self.window.app_config.settings.get(
-                    "revert_selection_after_export", True):
-                return None
             return list(self.window.explorer_panel.file_model.get_selected_files())
         except Exception:
             return None
