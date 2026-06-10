@@ -417,3 +417,35 @@ Settings Path is `ui_qt/components/settings.py`, not `ui_qt/settings.py`.
 
 
 
+
+## 16. MACHINE FACTS + SESSION SCARS (added 2026-06-10, patches 423-444)
+
+Machine facts (stop asking):
+- App config dir = `~/.config/dev_center/`: `models/*.yaml` (model cards),
+  `logs/` (llama-server.log, G2 redaction target), `settings.json`,
+  `tokenizers/`, `projects.json`. llama.cpp build lives outside the repo
+  (work_dir in the model YAML); --log-file is INJECTED at launch, never
+  written into the user's YAML.
+
+Scars:
+- The shared/__init__ singletons construct at IMPORT time, pre-QApplication:
+  a QTimer created there never fires (silent). Lazy-start via an ensure_*()
+  called from the GUI side.
+- An app-GLOBAL event filter installed during widget construction segfaults
+  (QWebEngine). Scope filters to a widget tree; arm post-construction
+  (singleShot(0) flag).
+- QT_FLUSH_PAINT=1 segfaults this app (QWebEngine compositor) - paint-event
+  logger probe instead.
+- Visibility flips in a scroll area: layout completes via a POSTED
+  LayoutRequest. setUpdatesEnabled(False) -> mutate -> re-enable via
+  singleShot(0), NEVER a sync update() (paints squeezed intermediate
+  geometry - the 442 trace ghost).
+- Qt wheel guard: WheelFocus lets the wheel grab focus; Enter lands on
+  viewports not widgets. Pattern = click-to-engage + forward event.clone()
+  to the enclosing scroll area; StrongFocus on install.
+- Closable panes vs app-lifetime singletons: guard slots with try/except
+  RuntimeError + self-disconnect (libshiboken deleted-C++-object).
+- NEW RULE (HARD): a new pure-layer module ships WITH a headless pytest in
+  tests/ (test_sandbox_policy.py is the template).
+- Fixes-by-memory of own recent patches still drift (428 anchor miss):
+  re-grep anchors even for code Claude itself wrote this session.

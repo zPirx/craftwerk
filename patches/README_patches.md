@@ -4372,3 +4372,35 @@ GOTCHA: CSS :hover ignores synthetic events - state via jseval, look by real mou
 - protect_paths/protect-scan/propose_skill -> ROADMAP s8-G2
 - Copy-all batch blind spot; modifier-key selection; container turn-ops -> ROADMAP s8-B
 - pyeval twin + in-app console; s11 jail asserts; WRITE_TOOLS stale assert -> ROADMAP s9
+
+## 2026-06-10 - patches 423..444 (G2-1 deny-list + server-log tail + settings UX sprint)
+
+### 423/424 - G2-1 deny-list
+ROOT:   reads unrestricted; secrets enter context via read/search
+FIX:    check_read + load_ignore_patterns (gitignore-LITE, NO negation) in sandbox_policy; READ_TOOLS via the ONE gate; in-walk filter in search_file_content; .dev_center/ignore seeded; tests/test_sandbox_policy.py (6 headless); s11 WRITE_TOOLS assert flipped positive
+ANCHOR: 'return Decision(True, "ok", "no denied pattern")' / 'WRITE_TOOLS = {' / patch412 comment
+SMOKE:  check_read deny/deny/allow/explicit + pytest 6/6
+LESSON: pure-layer module => headless pytest ships with it
+
+### 425-430 - server-log follow + source indicator
+ROOT:   detached llama-server output unreadable after app restart
+FIX:    --log-file injected at launch (absolute path, never edits user YAML); 500ms offset tail in LLMProcessManager emitting via EXISTING log_emitted; 200-line bounded backfill; tail_source_state() ONE decision feeding picker label + DynamicLogPane header label; ensure_tail() lazy (428) + main-window arm (429); preview 2-column long-flags-own-line
+GOTCHA: singleton QTimer at import time never fires (pre-QApplication); 428(b) re-anchored after a memory-vs-disk miss
+LESSON: emit through the existing signal - every connected view inherits the feature
+
+### 431-435 - wheel guard v2 + pane crash
+ROOT:   (wheel) WheelFocus grabbed focus on scroll; Enter lands on viewports killing hover timer; consumed events froze page scroll. (crash) llm_manager outlives closable panes
+FIX:    click-to-engage + event.clone() forwarded to enclosing scroll area; StrongFocus + widened install set (sliders, QPlainTextEdit, viewports); ancestor-aware engagement; RuntimeError guard + self-disconnect in DynamicLogPane
+SMOKE:  431/433/434 probes (WHEEL/WHEEL2/FOCUSIN traces); removed in 435 after proof
+LESSON: probes stay applied until the fix is PROVEN (435 removal was the sanctioned one; 432's early removal was the violation)
+
+### 436-444 - settings persistence + the ghost
+ROOT:   (persist) three separate collapse mechanisms, zero persistence. (ghost) children painted at squeezed intermediate geometry - layout completes via POSTED LayoutRequest; sync re-enable+update painted inside that window
+FIX:    settings_collapsed dict in app_config: create_section (436) + help box (438) + Fonts deferred restore (439); grip ON the preview bottom border (436); setUpdatesEnabled(False) -> mutate -> singleShot(0) re-enable (443); 442 scoped paint-logger probe (app-global filter segfaulted, 441 reverted); probe removed (444)
+GOTCHA: QT_FLUSH_PAINT segfaults with QWebEngine; 437 sync-update fix REVERTED (amplified the bug)
+LESSON: the assembled view lies applies to PIXELS too - trace paint events, do not reason from the final frame
+
+### NOT done (deliberate)
+- G2-2 boundary redaction onward -> ROADMAP s8-G2 (frontier unchanged)
+- thumb-button tab nav (anchors gathered) -> ROADMAP s9
+- settings profiles / per-project settings -> ROADMAP s8-C

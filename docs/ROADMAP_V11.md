@@ -167,7 +167,7 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 | `append-only-spine.md` | event log, 3 streams, one seq clock, overlay-not-mutation, the carve-out, snapshots | patch356 | **MED** - owes the s0.2 redaction extension (supersede+delete) + V11 ref sweep. |
 | `context-management.md` | curated memory, the manifest, fold/evict/drop, 3 removal levels, deletion ethics, dedup-vs-staleness | patch337 | **MED** - owes A2-A5 patch refs 329-337, L2 mechanics 397-401, redaction/secret-hygiene pointers (G2), 'hidden'->'dropped' still pending (accurate). |
 | `skill-system.md` | governed spans, write_authority, the one gate, attribution, injection, thinking routing | patch217 | **MED** - owes the thinking-router section (387/388) + the 405 core.md span-entry rules + text-edit/shell-sed-edit skills. |
-| `engineering-lessons.md` | probe-first, one-algorithm, assembled-view-lies, the named traps | patch338 | **HIGH** - owes ~7 entries: 383/384 (greedy-sampling loops, self-defeating smoke), 386 (watcher race), 394 (error paths close UI state), 399 (extraction class repeat; invoke-the-keystone), 403b (insert-inside-docstring passes every static check), 404 (an invoke-assert is only as good as the branch it exercises). |
+| `engineering-lessons.md` | probe-first, one-algorithm, assembled-view-lies, the named traps | patch338 | **HIGH** (+423-444: pre-app QTimer, app-global filter segfault, LayoutRequest paint fence, click-to-engage wheel, READ_FIRST s16) - owes ~7 entries: 383/384 (greedy-sampling loops, self-defeating smoke), 386 (watcher race), 394 (error paths close UI state), 399 (extraction class repeat; invoke-the-keystone), 403b (insert-inside-docstring passes every static check), 404 (an invoke-assert is only as good as the branch it exercises). |
 
 ---
 
@@ -176,6 +176,15 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 Phase-level compression; mechanics in the patch log, models in `concepts/`. Deeper
 history: the V10 freeze.
 
+- **G2-1 deny-list - COMPLETE (423/424, 2026-06-10).** check_read +
+  load_ignore_patterns (gitignore-LITE, NO negation by design) in
+  sandbox_policy; READ_TOOLS through the ONE gate + in-walk search filter;
+  .dev_center/ignore seeded; tests/test_sandbox_policy.py (headless, 6).
+- **Server-log follow + settings UX sprint - COMPLETE (425-444, 2026-06-10).**
+  --log-file launch injection + offset tail via log_emitted + source
+  indicator (ONE tail_source_state); wheel guard v2 click-to-engage;
+  settings collapse persistence (3 mechanisms, one settings_collapsed dict);
+  ghost root-caused: POSTED LayoutRequest paint fence (singleShot-0 re-enable).
 - **G1 sandbox jail - COMPLETE (411-414, 2026-06-10).** Pure
   `core/sandbox_policy.py` (policy-bearing deny class: every SKILL.md,
   .dev_center/{skills,ignore,agent.json} > jail allow > default deny + bash
@@ -341,8 +350,7 @@ mechanism on disk before trusting any claim. COMMIT between batches.*
 
 
 **G2 - Secret hygiene (FRONTIER).** Build order:
-1. **Deny-list:** `.dev_center/ignore` (gitignore syntax: `.env`, `*.pem`, `id_rsa*`,
-   `*credential*`, `*.key`) honored by read/search tools at the G1 policy layer.
+1. **Deny-list: BUILT (423/424)** - see s4. Negation deliberately unsupported.
 2. **Boundary redaction:** entropy + known-format scan (AWS/GH/JWT/private-key
    headers) on read_file/search/bash OUTPUT before it enters context or the spine;
    replace with `[REDACTED:<sha1-8>]`. The hash lets the user verify WHICH secret
@@ -552,9 +560,23 @@ injects; after `compact_now`, `#chat` holds no `in_context=0` node.
   live_diff).
 - Auto-reload dirty-buffer guard (380/381 clobber unsaved Monaco edits on external
   change - add a dirty check).
-- Server-log follow (tail llama --log-file by offset + QTimer; Clear/auto-truncate;
-  user adds `--log-file` to the model YAML - fds bind at launch). NOTE: G2 makes
-  this log a redaction target too.
+- Server-log polish: Clear button + auto-truncate over a size cap (tail BUILT
+  425-430; flag injected at launch, YAML untouched). G2 redaction target.
+- Settings profiles: named save/load presets + per-project override (user req
+  2026-06-10; auto-save exists, profiles do not).
+- llm_process.py = dead twin of shared/processes.py - dedup (joins the
+  ReviewBridge-twice item).
+- Mouse thumb-button tab back/forward (anchors gathered: central_tabs 184-284,
+  app-level filter; check for existing MainWindow.eventFilter first).
+- Wheel guard StrongFocus policy: settings children covered (432); other
+  panels installing via wheel_filter.py helper get behavior but NOT the focus
+  policy - set at their install sites when reported.
+- monaco.py WheelDelayFilter: dead legacy delay lines below the 432 logic -
+  strip on next touch.
+- DevCenterWindow bottom strip (560x83) repaints continuously (442 trace -
+  status LED/spinner?) - perf nuisance, audit.
+- GPU-state + docker checks block GUI thread 150ms+ at startup (watchdog,
+  live) - same infra-in-UI extraction (core/system_ops.py).
 - "New chat" button (home = chat panel).
 - Dead skip-next plumbing sweep (393 leftovers); suspend-button tooltip.
 - Chat-panel expand arrow grows downward; seq badges behind a debug channel.
