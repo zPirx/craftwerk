@@ -2,14 +2,16 @@
 
 connect / _migrate / next_seq / append_event + schema + _project_root / db_path /
 _now / _has_fts5. Extracted from session_store so the store_* family + git_tools
+import json as _json  # 403b: assistant/tool_result codec branches
+import json as _json  # 403b: assistant/tool_result codec branches
 import these FROM HERE, not back from session_store (kills the bottom-import
-import json as _json  # 403: _message_from_row needs it (the 399 scar)
 re-export cycle that ast.parse cannot catch, V9 §6). Imports NOTHING from
 session_store — strict one-way base.
 """
 
 import os
 import sqlite3
+import json as _json  # 403b: real import (403 landed inside the docstring)
 import uuid
 from datetime import datetime
 try:
