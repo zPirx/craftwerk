@@ -10,7 +10,7 @@
 # Dev-Center - ROADMAP V11
 
 **Schema `user_version` 31** (patch282, `chat_turns.path`). **Frontier = Phase G / G2
-secret hygiene** - propose_skill + approval UI (G2-2..5 BUILT 446-449) on the now-ENFORCED G1 jail
+secret hygiene COMPLETE (446-451)** - frontier = F10 skill-store/approval UI, on the ENFORCED G1 jail
 (411-414). V10 is frozen verbatim at
 `docs/legacy/ROADMAP_V10.md`; spent specs live there + in the patch log and are NOT
 restated. New in V11: Phase G (Security & Openness), F6-F9 (MCP/plugins, web access,
@@ -176,6 +176,11 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 Phase-level compression; mechanics in the patch log, models in `concepts/`. Deeper
 history: the V10 freeze.
 
+- **G2-6 propose_skill - COMPLETE (451, 2026-06-11).** is_policy_bearing
+  carve-out for .dev_center/pending_skills/ (jail still applies; bash writes
+  stay token-blocked - deliberate); store_db pending_tasks primitives;
+  ProposeSkillTool (WRITE_TOOL, kind='skill_install');
+  skills.install_pending_skill HUMAN-ONLY; 4 headless tests.
 - **G2-2..5 secret hygiene core - COMPLETE (446-449, 2026-06-11).** secret_scan
   PURE core (regex+entropy, [REDACTED:<sha1-8>]) hooked at the ONE gate (read/
   bash output incl. errors) + log tail; scrub_secret = supersede+delete on the
@@ -355,12 +360,10 @@ mechanism on disk before trusting any claim. COMMIT between batches.*
 ### Phase G - Security & Openness (NEW; the frontier)
 
 
-**G2 - Secret hygiene (FRONTIER).** Build order:
+**G2 - Secret hygiene - COMPLETE (446-451).** Residue:
 1. **Deny-list: BUILT (423/424)** - see s4. Negation deliberately unsupported.
 2. -5. **BUILT (446-449)** - see s4 DONE. Spent specs deleted (s10.3).
-6. **propose_skill tool:** drafts -> `.dev_center/pending_skills/` (jail-writable,
-   loader-INERT by location) + pending_tasks kind='skill_install'; install =
-   human one-click via F10. Agent AUTHORS, never ENACTS (s2).
+6. **BUILT (451)** - see s4 DONE. F10 owns the approval UI (now frontier).
 
 **G3 - Incognito projects (ephemeral-first).**
 - **Stage 1 - ephemeral:** a project-open flag -> `db_path()` returns a tempdir
@@ -483,6 +486,9 @@ injects; after `compact_now`, `#chat` holds no `in_context=0` node.
 
 ## 9. LOOSE ENDS (live debt only; done items pruned at the V11 cut)
 
+**G2-6 follow-ups (451):** install_pending_skill bridge/CLI surface (F10
+button home); session_start.sh owes 451 asserts (carve-out + tool present);
+discard-pending-skill is human-side rm (no tool by design).
 **G2 follow-ups (446-449):**
 - context_manifest 'redacted' flag (details json carries it; surface in rows).
 - Token Inspector scrub UI (the natural face: every token -> scrub these).
@@ -662,11 +668,14 @@ a CLAIM until verified.
 - **bounded-DOM pair BOTH present:** `folded_turn_dom_ids` AND
   `window.pruneFoldedTurns`.
 - `load_active_context` skips `in_context=0` (correct, don't "fix").
+- **G2 positive (423-451):** READ_TOOLS deny-list; secret_scan at the ONE
+  gate; protect_paths + propose_skill registered; pending_skills carve-out in
+  is_policy_bearing; install_pending_skill in skills.py.
 - **G1 positive (411-414):** core/sandbox_policy.py present;
   ToolRegistry.execute carries the patch412 block; AgentService
   sandbox_jail=True default; agent.json jail_roots set.
 - **NEGATIVE (still-unbuilt):** `tokens_folded` absent (s8-C real build); NO
-  `.dev_center/ignore`; NO protect_paths/propose_skill; NO MCP client; NO
+  MCP client; NO
   PluginAPI; NO pyeval socket.
 - **B1 positive:** snapshots table + create/restore code present (339-355).
 - kept probe: 236 leak-probe (chat_render.js ~409 - decide keep/revert).

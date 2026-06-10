@@ -278,6 +278,21 @@ def append_event(conn: sqlite3.Connection, stream: str, type_: str,
     return eid, seq
 
 
+# --- patch451: pending_tasks primitives (G2-6) ---
+def add_pending_task(conn, kind, payload, session_id=None):
+    """Append spine event + pending_tasks row (same transaction; caller commits)."""
+    eid, seq = append_event(conn, "session", "pending_task", session_id)
+    conn.execute(
+        "INSERT INTO pending_tasks(event_id, kind, payload_json) VALUES (?,?,?)",
+        (eid, kind, _json.dumps(payload)))
+    return eid, seq
+
+
+def set_pending_task_status(conn, event_id, status):
+    conn.execute("UPDATE pending_tasks SET status=? WHERE event_id=?",
+                 (status, event_id))
+
+
 # --- 403: row<->message codecs lifted from session_store (base home) ---
 def _serialize_tool_calls(tool_calls):
     out = []

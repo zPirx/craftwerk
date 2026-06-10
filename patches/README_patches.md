@@ -4436,3 +4436,17 @@ SMOKE:  discover_skills lists protect-scan
 - manifest "redacted" flag; Inspector scrub UI; settings secret_redaction toggle -> ROADMAP s9
 - agent test-drive ritual (snapshot-create tool + spine-injected snapshot line + verify-run) -> ROADMAP s9
 - G2-6 propose_skill -> s8 frontier
+
+## 2026-06-11 - patches 451 (G2-6 propose_skill)
+
+### 451 - propose_skill: agent authors, never enacts
+ROOT:   G2-6 frontier; POLICY_BEARING_NAMES catches ANY SKILL.md, blocking the staging dir too.
+FIX:    is_policy_bearing carve-out for .dev_center/pending_skills/ (jail still applies); store_db add_pending_task/set_pending_task_status (spine event + row, caller commits); ProposeSkillTool (WRITE_TOOL, slug-validated, refuses overwrite, files pending_tasks kind='skill_install'); skills.install_pending_skill (human-only move + best-effort task-done); tests/test_propose_skill.py (4 headless).
+ANCHOR: "if p.name in POLICY_BEARING_NAMES:" / "# --- 403: row<->message codecs" / 'details=f"deny-list now' / "WRITE_TOOLS = {" / "def discover_skills("
+SMOKE:  carve-out allow + live-SKILL.md deny + add_pending_task roundtrip invoked; pytest 10/10 (propose_skill + sandbox_policy).
+GOTCHA: _migrate is ADDITIVE-only - schema creation is connect()/_SCHEMA; in-memory tests need executescript(_SCHEMA) first. discover_skills walks the APP default dir too - isolate with app_root in tests. Loader skips SKILL.md without a description: frontmatter.
+LESSON: dry-run can ast-assert signature facts (connect zero-arg, _migrate(conn)) instead of guessing - abort loud beats the 335/336 class.
+
+### NOT done (deliberate)
+- install_pending_skill bridge/CLI surface + approval UI -> F10 (ROADMAP s8)
+- bash writes into staging stay BASH_POLICY_TOKENS-blocked -> deliberate, noted s9

@@ -83,6 +83,8 @@ class ToolRegistry:
     READ_TOOLS = {"read_file", "search_file_content", "search_files"}
 
     WRITE_TOOLS = {
+        "propose_skill",
+
         "write_file", "apply_patch", "replace_text", "replace_regex",
         "execute_bash", "select_files", "clear_selection",
         "save_context", "add_files_to_context", "load_context",

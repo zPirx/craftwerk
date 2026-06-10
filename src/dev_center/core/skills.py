@@ -174,6 +174,38 @@ def _load_skill_file(skill_file: Path, source: str, base_for_relpath: Path) -> S
     )
 
 
+# --- patch451 (G2-6): HUMAN-ONLY install of an agent-drafted skill ---
+def install_pending_skill(project_root, name: str) -> Path:
+    """Move .dev_center/pending_skills/<name>/ -> .dev_center/skills/<name>/.
+    Human-invoked only (bridge/CLI); marks the pending_tasks row done (best-effort)."""
+    import shutil as _sh
+    root = Path(project_root)
+    src = root / ".dev_center" / "pending_skills" / name
+    if not (src / "SKILL.md").exists():
+        raise FileNotFoundError(f"no pending skill '{name}'")
+    dst = root / ".dev_center" / "skills" / name
+    if dst.exists():
+        raise FileExistsError(f"skill '{name}' already installed")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    _sh.move(str(src), str(dst))
+    try:
+        from dev_center.core import store_db as _db
+        conn = _db.connect()
+        try:
+            row = conn.execute(
+                "SELECT event_id FROM pending_tasks WHERE kind='skill_install' "
+                "AND status='pending' AND payload_json LIKE ?",
+                ('%\"name\": \"' + name + '\"%',)).fetchone()
+            if row:
+                _db.set_pending_task_status(conn, row[0], "done")
+                conn.commit()
+        finally:
+            conn.close()
+    except Exception as e:   # file move IS the install; bookkeeping best-effort
+        print(f"install_pending_skill: task bookkeeping failed: {e}")
+    return dst
+
+
 def discover_skills(project_root: Path | None, app_root: Path | None = None) -> list[Skill]:
     """Return the merged skill catalog for the current session.
 

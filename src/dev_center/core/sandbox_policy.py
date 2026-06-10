@@ -63,6 +63,9 @@ def _rel(path, project_root):
 
 def is_policy_bearing(path, project_root) -> bool:
     p = Path(path)
+    _rel451 = _rel(path, project_root)   # patch451: G2-6 staging carve-out
+    if _rel451 is not None and _rel451.parts[:2] == (".dev_center", "pending_skills"):
+        return False   # loader-inert staging; check_write jail check still applies
     if p.name in POLICY_BEARING_NAMES:
         return True
     rel = _rel(path, project_root)
