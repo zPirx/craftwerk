@@ -12,6 +12,9 @@ Plain-language guides to what the app does. Browse by group below.
 - [Context & Memory](context.md) — how the app keeps the conversation bounded without losing anything.
 - [The Append-Only Log](append-only.md) — why nothing is ever silently destroyed.
 
+## Safety & Security
+- [Security & the Sandbox Jail](security.md) - what the agent can touch, the one gate, and the one-way protection rules.
+
 ## Working With Files
 
 - [Presets & Context Files](presets.md) — group the files you work on and load them as a set.

@@ -174,8 +174,8 @@ echo
 echo "=== REMAINING .bak (expect none if cleaned) ==="
 find "$SRC" docs/.bak -name '*.bak' 2>/dev/null | head
 echo
-echo ">> Step-zero complete. FRONTIER: G1 sandbox jail (ROADMAP_V11 s8 Phase G)."
-echo ">> Then the harness ladder: sandbox jail -> verify-run -> eval harness -> git-ops/code-debug."
+echo ">> Step-zero complete. FRONTIER: G2 secret hygiene (ROADMAP_V11 s8 Phase G)."
+echo ">> Then: protect_paths -> boundary redaction -> protect-scan skill -> scrub."
 echo ">> Read the docs/FOLLOWUP_*.md baton for retest expectations + greps."
 
 echo ""
