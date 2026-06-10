@@ -87,6 +87,16 @@ class LLMProcessManager(QObject):
         self._tail_offset = None
         self._tail_timer = None   # patch428: started lazily via ensure_tail()
 
+    @staticmethod
+    def _redact446(line):
+        # patch446: server log is a G2 redaction target (a secret that skips
+        # the spine but lands in a log is still leaked). Pure core, shared.
+        try:
+            from dev_center.core.secret_scan import redact
+            return redact(line)[0]
+        except Exception:
+            return line
+
     def tail_source_state(self):
         """patch430: 'live' | 'file' | 'none'. ONE decision, every label."""
         from PySide6.QtCore import QProcess as _QP

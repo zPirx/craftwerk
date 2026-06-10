@@ -184,6 +184,19 @@ class ToolRegistry:
                 if r.modify and "content" in r.modify:
                     result.content = r.modify["content"]
 
+        # patch446: G2-2 boundary redaction - SAME gate, fires on read/bash
+        # OUTPUT before it enters context or the spine (s0.2: boundary
+        # transform, never stored-row mutation). Off-switch: options.secret_redaction.
+        if (_opts0.get("secret_redaction", True)
+                and (name in self.READ_TOOLS or name == "execute_bash")
+                and result is not None and not result.is_error
+                and isinstance(result.content, str)):
+            from dev_center.core.secret_scan import redact as _redact446
+            _rc, _rn = _redact446(result.content)
+            if _rn:
+                result.content = _rc + f"\n[secret-redaction: {_rn} secret(s) replaced at the tool boundary]"
+
+
         return result
 
 # Singleton instance
