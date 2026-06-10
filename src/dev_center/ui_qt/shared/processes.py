@@ -80,6 +80,41 @@ class LLMProcessManager(QObject):
     def __init__(self):
         super().__init__()
         self.process = None
+        # patch425: detached-server file tail. Emits through log_emitted, so
+        # every connected view follows a server this app did NOT start.
+        from PySide6.QtCore import QTimer
+        self._log_path = Path.home() / ".config" / "dev_center" / "logs" / "llama-server.log"
+        self._tail_offset = None
+        self._tail_timer = QTimer(self)
+        self._tail_timer.setInterval(500)
+        self._tail_timer.timeout.connect(self._tail_tick)
+        self._tail_timer.start()
+
+    def _tail_tick(self):
+        # Attached process already streams stdout; tail only when detached.
+        if self.process and self.process.state() == QProcess.ProcessState.Running:
+            self._tail_offset = None      # re-seek to end on next detach
+            return
+        try:
+            if not self._log_path.exists():
+                return
+            size = self._log_path.stat().st_size
+            if self._tail_offset is None:
+                self._tail_offset = size  # attach at end: new lines only
+                return
+            if self._tail_offset > size:  # file truncated/rotated under us
+                self._tail_offset = 0
+            if size == self._tail_offset:
+                return
+            with open(self._log_path, "r", encoding="utf-8", errors="replace") as f:
+                f.seek(self._tail_offset)
+                chunk = f.read()
+                self._tail_offset = f.tell()
+            for line in chunk.splitlines():
+                if line.strip():
+                    self.log_emitted.emit(line + "\n")
+        except OSError:
+            pass
 
     def start_server(self, model_name):
         if self.process and self.process.state() == QProcess.ProcessState.Running:
@@ -89,7 +124,7 @@ class LLMProcessManager(QObject):
         import socket
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             if s.connect_ex(('127.0.0.1', 8080)) == 0:
-                self.log_emitted.emit("\n[SYSTEM] ⚠️ WARNING: Port 8080 is already in use!\n[SYSTEM] The LLM Server is likely running in the background from a previous session.\n[SYSTEM] Logs cannot be captured for detached processes.\n[SYSTEM] 👉 Click '↻ Restart' to kill the old process and re-attach.\n")
+                self.log_emitted.emit("\n[SYSTEM] ⚠️ WARNING: Port 8080 is already in use!\n[SYSTEM] The LLM Server is likely running in the background from a previous session.\n[SYSTEM] Following its --log-file instead (new lines appear below; works across app restarts).\n")
                 return
 
         models_dir = Path.home() / ".config" / "dev_center" / "models"
@@ -116,6 +151,13 @@ class LLMProcessManager(QObject):
             if isinstance(v, (str, int, float)): cmd = cmd.replace(f"{{{k}}}", str(v))
         for k, v in params.items():
             if isinstance(v, dict) and "default" in v: cmd = cmd.replace(f"{{{k}}}", str(v["default"]))
+
+        # patch425: inject --log-file (absolute path) so the server log is
+        # followable across app restarts, regardless of llama.cpp location.
+        if "--log-file" not in cmd:
+            _ld = Path.home() / ".config" / "dev_center" / "logs"
+            _ld.mkdir(parents=True, exist_ok=True)
+            cmd += " --log-file " + str(_ld / "llama-server.log")
 
         work_dir = params.get("work_dir", {}).get("default", ".")
 
