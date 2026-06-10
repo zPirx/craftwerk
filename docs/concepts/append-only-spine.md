@@ -17,7 +17,7 @@
 > repair), 99 (segmented summaries), 100 (eviction), 145–148 (L2 roll-up), 218–224
 > (user-drop axis), 282 (schema 30→31, `chat_turns.path`), 308 (git_tools extraction), 329
 > (store_db base extraction, store_* cycle killed), 332 (`delete_turns` carve-out on disk).
-> **Patches (last-verified):** patch406.
+> **Patches (last-verified):** patch451.
 > **Status:** spine + chat + fs streams BUILT; schema `user_version` **31**. Git fns
 > EXTRACTED to `core/git_tools.py` (patch308) — a git failure is now structurally isolable
 > from a DB-txn failure. The user-deletion carve-out is BUILT: `delete_turns` is on disk
@@ -348,3 +348,18 @@ nowhere else. (Pre-332 this was empty; now it's exactly one home.)
 - **Patch refs:** 27–29b spine+chat · 28/134/134b commit-on-edit · 99 segmented · 100 eviction
   · 145–148 L2 roll-up · 218–224 user-drop · 282 schema 31 · 308 git_tools · 329 store_db ·
   332 delete carve-out.
+
+
+## Addendum - the redaction extension: supersede + delete on the SAME event_id
+(patch447, appended at the 451 checkout)
+
+Secret redaction is NOT a second carve-out. It composes the two existing moves:
+APPEND a redacted copy of the turn that supersedes the original, then hard-delete
+the original row via the user-initiated L3 path. The key mechanic: the spine
+`events` row never moves - the redacted detail row lands on the SAME event_id,
+so seq order, pointers, and replay are undisturbed; only the secret-bearing
+detail row is destroyed. The constitution stays one-exception (ROADMAP s0.2).
+
+Also riding the spine since the 451 checkout: `pending_task` events (session
+stream) pairing with `pending_tasks` detail rows - runtime continuations such
+as `kind='skill_install'` (G2-6).

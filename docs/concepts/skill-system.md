@@ -16,7 +16,7 @@
 > container + CSS), 194a–203 (skill-log panel + LIFO pairing), 204/213 (active-skill injection fix),
 > 215/216 (scripts + name hard-fail), 217 (panel column persist); 325 (skill family extracted to
 > `store_skills.py`); 270/271 (skill-body whole-turn dedup — see context-management §8.5).
-> **Patches (last-verified):** patch406.
+> **Patches (last-verified):** patch451.
 > **Status:** COMPLETE — the pillar is built (ROADMAP §4 DONE ledger). The skill family was
 > extracted to `core/store_skills.py` (patch325) behind re-export shims (the store-decomposition);
 > the `context-cleanup` skill (patch331) is the first dogfooded agent-curation skill authored on
@@ -335,3 +335,18 @@ Expect NO hits — confirms the gate is the `_jail`/`agent_mode` mechanism, not 
 - **Patch refs:** 189–191 governance · 192 folder homes · 193/195 spans+CSS · 194a–203 panel+LIFO ·
   204/213 active-skill fix · 215/216 scripts+name hard-fail · 217 column persist · 325 store_skills
   extraction · 270/271 skill-body dedup.
+
+
+## Addendum - agent AUTHORS, never ENACTS (patch451, appended at that checkout)
+
+The agent may draft skills via `propose_skill` (a WRITE_TOOL): the draft lands
+in `.dev_center/pending_skills/<name>/SKILL.md`, loader-INERT by location
+(`discover_skills` walks only the default and project `skills/` dirs) and
+sandbox-reachable only through a deliberate `is_policy_bearing` carve-out for
+that one staging dir (the jail check still applies; bash writes into staging
+remain BASH_POLICY_TOKENS-blocked - the tool is the single sanctioned path).
+Install is HUMAN-ONLY: `skills.install_pending_skill` moves the folder into the
+live skills dir and marks the `pending_tasks kind='skill_install'` row done.
+Rationale: a SKILL.md body is stored prompt-injection surface - human approval
+is required even for read-only skills (ROADMAP s2). Loader fact worth knowing:
+a SKILL.md without a `description:` frontmatter key is skipped with a warning.

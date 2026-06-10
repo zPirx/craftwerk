@@ -16,7 +16,7 @@
 > 218–224 (hide/drop), 234/235 (bounded DOM), 237/237b (the manifest keystone), 238–263 (Token
 > Inspector), 264/268 (cleanup primitives), 270/271/270b (skill-body dedup), 329–333 (cleanup
 > skill + gated agent delete), 335/336 (the inspector render-bug fix), 337 (invoke-assert guard).
-> **Patches (last-verified):** patch406.
+> **Patches (last-verified):** patch451.
 > **Status:** the context-curation pillar (Phase A) is COMPLETE and on disk. Manifest BUILT
 > (237/237b, reconciles delta 0). Token Inspector BUILT (238–263, reconciles to the chat counter
 > delta 0). Cleanup primitives drop/collect/delete BUILT (264/268; L3 delete is on disk, gated).
@@ -469,3 +469,18 @@ grep -n 'allow_agent_delete' src/dev_center/core/tool_registry.py src/dev_center
   hide/drop · 234/235 bounded DOM · 237/237b manifest keystone · 238–263 Token Inspector · 264/268
   cleanup primitives · 270/271 skill-body dedup · 329–333 cleanup skill + gated delete · 335/336
   inspector render fix · 337 invoke-assert.
+
+
+## Addendum - G2 secret hygiene (patches 446-449, appended at the 451 checkout)
+
+Secrets are kept out of curated memory at the TOOL BOUNDARY, before persistence:
+`secret_scan` (pure core: regex + entropy, placeholder `[REDACTED:<sha1-8>]`) is
+hooked at the ONE gate over read/bash output including error paths, plus the
+server log tail. The remedial path is `scrub_secret`: supersede + delete on the
+SAME event_id - a redacted copy of the turn is appended, the original row is
+hard-deleted through the existing L3 machinery (eligibility-gated, logged to
+`documents kind='delete_log'`, VACUUM after). No substring mutation of a stored
+row, ever. The deny-list (`check_read` over `.dev_center/ignore`, gitignore-LITE,
+no negation) prevents protected paths from ever ENTERING context; `protect_paths`
+is the agent's one-way tighten tool. SSD honesty caveat: delete+VACUUM clears
+bloat, it is not secure erase (ROADMAP s0.2).

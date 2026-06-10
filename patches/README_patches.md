@@ -4450,3 +4450,9 @@ LESSON: dry-run can ast-assert signature facts (connect zero-arg, _migrate(conn)
 ### NOT done (deliberate)
 - install_pending_skill bridge/CLI surface + approval UI -> F10 (ROADMAP s8)
 - bash writes into staging stay BASH_POLICY_TOKENS-blocked -> deliberate, noted s9
+
+### 453 - concept sync (s10.2 debt from 446-451)
+ROOT:   three concept docs lagged G2 reality (s3 ledger flagged it).
+FIX:    regex stamp bump -> patch451 + appended addenda: context-management (boundary redaction + scrub), append-only-spine (same-event_id supersede+delete; pending_task events), skill-system (author-vs-enact, staging carve-out, description-frontmatter loader fact).
+ANCHOR: regex on the formulaic stamp line (count==1 per file); content APPENDED (anchor-free).
+SMOKE:  dry-run plan lines + per-file line counts.
