@@ -4404,3 +4404,35 @@ LESSON: the assembled view lies applies to PIXELS too - trace paint events, do n
 - G2-2 boundary redaction onward -> ROADMAP s8-G2 (frontier unchanged)
 - thumb-button tab nav (anchors gathered) -> ROADMAP s9
 - settings profiles / per-project settings -> ROADMAP s8-C
+## 2026-06-11 - patches 446..449 (G2 secret hygiene core)
+
+### 446 - G2-2 boundary redaction
+ROOT:   secrets in read/search/bash output entered context + spine unfiltered
+FIX:    core/secret_scan.py (PURE: known-format regexes + entropy fallback, [REDACTED:<sha1-8>]); hook in ToolRegistry.execute post-POST_TOOL_USE (READ_TOOLS + execute_bash, options.secret_redaction default ON); llama-server log tail redacted via same core; tests/test_secret_scan.py (8)
+ANCHOR: result.content = r.modify["content"] / def tail_source_state
+SMOKE:  8 pytest + live redact invoke-assert (AKIA replaced)
+LESSON: detection core = ONE module before the 2nd consumer (log tail was consumer #2 same patch)
+
+### 447 - G2-3 scrub_secret
+ROOT:   no remedial path for a secret already persisted in chat_turns
+FIX:    store_cleanup.scrub_secret: per matching row gate _delete_eligible -> DELETE chat_turns row + INSERT redacted copy on the SAME event_id (events row/seq never moves) -> delete_log (hash only) -> VACUUM; 446 is_error guard dropped (error output leaks too); tests/test_scrub_secret.py (4)
+ANCHOR: append-at-EOF store_cleanup; "and result is not None and not result.is_error"
+SMOKE:  12 pytest green; context_manifest reconciles (89 in_assembler)
+LESSON: delete_turns keeps the events row - so a redacted copy can reuse the original event_id; no explicit-seq append needed
+
+### 448 - G2-4 protect_paths
+ROOT:   deny-list loosening/tightening had no agent path; spec = one-way only
+FIX:    ProtectPathsTool (@registry.register): append-only to .dev_center/ignore, negation refused, dedupe, NOT in WRITE_TOOLS (tightening safe in read spans); no removal tool exists by design
+ANCHOR: class SnapshotListTool(Tool): (insert before its decorator)
+SMOKE:  registry.get_tool + 3-branch invoke (append/dup/negation)
+GOTCHA: first attempt assumed instantiation-line registration; real mechanism = @registry.register decorator - re-grep registration patterns, never assume
+
+### 449 - G2-5 protect-scan skill
+ROOT:   secret-shaped files needed protection BEFORE first read
+FIX:    skills/protect-scan/SKILL.md (write_authority: read, thinking: on): shape pass -> protect_paths; entropy peek leans on 446 boundary redaction (reacts to [REDACTED: tags) - zero duplicated detection logic
+SMOKE:  discover_skills lists protect-scan
+
+### NOT done (deliberate)
+- manifest "redacted" flag; Inspector scrub UI; settings secret_redaction toggle -> ROADMAP s9
+- agent test-drive ritual (snapshot-create tool + spine-injected snapshot line + verify-run) -> ROADMAP s9
+- G2-6 propose_skill -> s8 frontier

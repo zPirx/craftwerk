@@ -574,6 +574,49 @@ class ContextManifestTool(Tool):
             details=f"turns={len(turns)} summaries={len(summaries)} dups={len(dups)} active_tok={active}")
 
 
+class ProtectPathsArgs(BaseModel):
+    pattern: str = Field(description="Relative path or gitignore-LITE pattern to protect (no negation).")
+    reason: str = Field(description="Why this path must never enter context (one line).")
+
+
+@registry.register
+class ProtectPathsTool(Tool):
+    """patch448 (G2-4): ONE-WAY append to .dev_center/ignore - the agent may
+    TIGHTEN the deny-list, never loosen it. No removal tool exists (enforcement
+    by absence, ROADMAP s8 G2-4); the file itself is POLICY-BEARING (G1-denied
+    to every generic write tool). Deliberately NOT in WRITE_TOOLS: tightening
+    is safe in any mode, including read-authority spans."""
+    name = "protect_paths"
+    description = ("Protect a path from ever being read into context: appends "
+                   "pattern + reason to the project deny-list (.dev_center/ignore). "
+                   "ONE-WAY - there is no tool to remove a protection; only the "
+                   "human can loosen. No negation patterns.")
+    args_schema = ProtectPathsArgs
+
+    def execute(self, args, context):
+        pat = (args.pattern or "").strip()
+        reason = (args.reason or "").strip().replace("\n", " ")
+        if not pat:
+            return ToolResult(content="protect_paths: empty pattern.", is_error=True)
+        if pat.startswith("!"):
+            return ToolResult(content="protect_paths: negation is unsupported "
+                              "by design (G2-1) - protections only ADD.", is_error=True)
+        if not reason:
+            return ToolResult(content="protect_paths: a reason is required.", is_error=True)
+        root = Path(context.get("project_root")
+                    or (context.get("options", {}) or {}).get("project_root") or ".")
+        ig = root / ".dev_center" / "ignore"
+        ig.parent.mkdir(parents=True, exist_ok=True)
+        existing = ig.read_text().splitlines() if ig.exists() else []
+        if any(l.split("#")[0].strip() == pat for l in existing):
+            return ToolResult(content=f"protect_paths: '{pat}' already protected.")
+        with ig.open("a") as f:
+            f.write(f"{pat}  # {reason} (agent, patch448 tool)\n")
+        return ToolResult(
+            content=f"Protected '{pat}' ({reason}). One-way: removal is human-only.",
+            details=f"deny-list now {len(existing) + 1} lines")
+
+
 @registry.register
 class SnapshotListTool(Tool):
     """patch348 (B1): list the session's snapshots — labeled recovery points

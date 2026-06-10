@@ -10,7 +10,7 @@
 # Dev-Center - ROADMAP V11
 
 **Schema `user_version` 31** (patch282, `chat_turns.path`). **Frontier = Phase G / G2
-secret hygiene** - deny-list + one-way protect tools on the now-ENFORCED G1 jail
+secret hygiene** - propose_skill + approval UI (G2-2..5 BUILT 446-449) on the now-ENFORCED G1 jail
 (411-414). V10 is frozen verbatim at
 `docs/legacy/ROADMAP_V10.md`; spent specs live there + in the patch log and are NOT
 restated. New in V11: Phase G (Security & Openness), F6-F9 (MCP/plugins, web access,
@@ -176,6 +176,12 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 Phase-level compression; mechanics in the patch log, models in `concepts/`. Deeper
 history: the V10 freeze.
 
+- **G2-2..5 secret hygiene core - COMPLETE (446-449, 2026-06-11).** secret_scan
+  PURE core (regex+entropy, [REDACTED:<sha1-8>]) hooked at the ONE gate (read/
+  bash output incl. errors) + log tail; scrub_secret = supersede+delete on the
+  SAME event_id (events row never moves) + delete_log + VACUUM; protect_paths
+  one-way tool (no removal tool by design, NOT a WRITE_TOOL); protect-scan
+  skill (read-authority, leans on boundary redaction). 12 headless tests.
 - **G2-1 deny-list - COMPLETE (423/424, 2026-06-10).** check_read +
   load_ignore_patterns (gitignore-LITE, NO negation by design) in
   sandbox_policy; READ_TOOLS through the ONE gate + in-walk search filter;
@@ -351,21 +357,7 @@ mechanism on disk before trusting any claim. COMMIT between batches.*
 
 **G2 - Secret hygiene (FRONTIER).** Build order:
 1. **Deny-list: BUILT (423/424)** - see s4. Negation deliberately unsupported.
-2. **Boundary redaction:** entropy + known-format scan (AWS/GH/JWT/private-key
-   headers) on read_file/search/bash OUTPUT before it enters context or the spine;
-   replace with `[REDACTED:<sha1-8>]`. The hash lets the user verify WHICH secret
-   without storing it. Off-switch per project. Llama `--log-file` + debug logs are
-   in scope (a secret that skips the spine but lands in a log is still leaked).
-3. **Scrub:** find rows matching a given secret -> redact-as-supersede+delete
-   (s0.2). UI in the Token Inspector (the natural face: "every token" -> "and
-   scrub these"). Cleanup-skill awareness: the manifest flags redacted turns.
-4. **protect_paths tool (ONE-WAY):** agent APPENDS path+reason to
-   `.dev_center/ignore`; NO removal tool exists (enforcement by absence);
-   loosening is human-only (the file is policy-bearing, G1-denied).
-5. **protect-scan skill** (read-only, thinking: on): tree walk for secret shapes
-   (.env*, *.pem, id_rsa*, *credential*, keys, secrets/ dirs) + entropy peek ->
-   protect_paths. SHARES the G2-2 detection core (one algorithm, two consumers).
-   Onboarding hook; F4 hard-reset re-runs it.
+2. -5. **BUILT (446-449)** - see s4 DONE. Spent specs deleted (s10.3).
 6. **propose_skill tool:** drafts -> `.dev_center/pending_skills/` (jail-writable,
    loader-INERT by location) + pending_tasks kind='skill_install'; install =
    human one-click via F10. Agent AUTHORS, never ENACTS (s2).
@@ -490,6 +482,14 @@ injects; after `compact_now`, `#chat` holds no `in_context=0` node.
 ---
 
 ## 9. LOOSE ENDS (live debt only; done items pruned at the V11 cut)
+
+**G2 follow-ups (446-449):**
+- context_manifest 'redacted' flag (details json carries it; surface in rows).
+- Token Inspector scrub UI (the natural face: every token -> scrub these).
+- settings toggle for options.secret_redaction (per-project off-switch, no UI).
+- Agent test-drive ritual: snapshot-CREATE agent tool (restore stays human) +
+  spine-injected '## SNAPSHOT' line (mirror ACTIVE SKILL injection) so the
+  agent knows a rollback point exists before testing; pairs with verify-run.
 
 **Agent / harness ladder (priority order: G1 jail is #1 and lives in s8):**
 - **verify-run skill** (thinking: on) - run smoke/pytest via execute_bash, parse
