@@ -30,6 +30,22 @@
         .msg-tools .dots { cursor: pointer; color: #b1bac4; font-weight: bold;
             padding: 0 6px; border-radius: 3px; background: #2d333b; }
         .msg-tools .dots:hover { color: #ffffff; background: #3d444d; }
+        /* patch420: menu visibility decoupled from bubble hover */
+        .msg-tools.menu-open { opacity: 1; }
+        .think, .tool, .batch-header { position: relative; }
+        .think > .msg-tools, .tool > .msg-tools { top: 6px; right: 4px; z-index: 6; }  /* 420d: measured -4px */
+        .batch-header > .msg-tools { top: 50%; transform: translateY(-50%); right: 4px; z-index: 6; }
+        /* patch420c: lift the OPEN menu's whole host chain - z-index only
+           competes within a stacking context; sibling wrappers paint in DOM
+           order otherwise. */
+        .menu-host { position: relative; z-index: 130; }
+        /* patch420e: pinned state visible on the dots */
+        .msg-tools.pinned .dots { color: #58a6ff; background: #3d444d; }
+        /* patch420b: menus were painted UNDER later siblings (no clipping -
+           overflow is visible everywhere; it's stacking order). */
+        .msg-tools.menu-open { z-index: 120; }
+        .msg-menu.open { z-index: 120; }
+        .think:hover > .msg-tools, .tool:hover > .msg-tools, .batch-header:hover > .msg-tools { opacity: 1; }
         .msg-menu { display: none; position: absolute; top: 18px; right: 0;
             background: #161b22; border: 1px solid #30363d; border-radius: 6px;
             box-shadow: 0 4px 14px rgba(0,0,0,.5); z-index: 50; min-width: 150px;

@@ -137,6 +137,23 @@ ops, and rm/mv lines. No mutation without an echo.
 
 ---
 
+### 2.1 LIVE DEBUG SEAM (use it BEFORE probe-patches)
+
+- For any UI/JS behavior question, PREFER the live seam over probe-patch +
+  relaunch cycles: the human runs `./run.sh --debug` (CDP on :9222), Claude
+  hands `python tools/jseval.py '<expr>'` one-liners.
+- jseval auto-targets the view containing `#chat` (the app runs MULTIPLE web
+  views); `--list` shows all targets.
+- ALWAYS single-quote the JS expression - bash history-expands `!` inside
+  double quotes and splices old commands into the JS (live scar).
+- Hover/click behavior is testable by DISPATCHING events
+  (`el.dispatchEvent(new MouseEvent('mouseover', {bubbles:true}))`); CSS
+  `:hover` styling does NOT respond to synthetic events - state machine via
+  jseval, look-and-feel by real mouse.
+- Test seams exported for this purpose (e.g. `window._copy415`) are
+  DELIBERATE, not leaks - keep them.
+- Python-side twin (pyeval socket) is a ROADMAP s9 item, not built.
+
 ## 3. HANDOFFS / TRIVIAL vs COMPLEX (HARD)
 
 Never make the human look up code or confirm state by hand - extract with a fenced

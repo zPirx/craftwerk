@@ -1072,7 +1072,12 @@
 
   // ── click routers ──────────────────────────────────────────────────────────
   function _closeMenus() {
-    document.querySelectorAll('.msg-menu.open').forEach(m => m.classList.remove('open'));
+    document.querySelectorAll('.msg-menu.open').forEach(m => {
+      m.classList.remove('open');
+      if (m.parentElement) m.parentElement.classList.remove('menu-open');
+      if (m.parentElement) m.parentElement.classList.remove('pinned');
+    });
+    document.querySelectorAll('.menu-host').forEach(h => h.classList.remove('menu-host'));
   }
   function _turnIdOf(el) {
     const m = el.closest('.msg');
@@ -1236,7 +1241,7 @@
       });
       return;
     }
-    const bubble = e.target.closest('.msg');
+    const bubble = e.target.closest('.msg, .think, .tool, .batch-header, .batch-tools');
     if (!bubble) return;
     const expand = (window._copyMode === 'all');
     const els = isT ? _turnBlocks415(bubble) : [bubble];
@@ -1244,6 +1249,40 @@
     _copyText415(txt);
     if (typeof _closeMenus === 'function') _closeMenus();
   }, true);
+
+  // patch420: hover-open (unpinned) + container copy-menus + leave-close.
+  // ONE open path: hover reuses the click handler (grey/flip logic), then
+  // unmarks the pin. Containers get copy-only items (hide/delete needs turn
+  // resolution - blocked on per-container stable IDs).
+  const _COPY_MENU420 = '<span class="msg-tools"><span class="dots">\u22ef</span>' +
+    '<span class="msg-menu">' +
+      '<div class="item act-copy">Copy</div>' +
+      '<div class="item act-copyturn">Copy turn</div>' +
+      '<div class="item act-copymode">Mode: visible</div>' +
+    '</span></span>';
+  document.addEventListener('mouseover', function (e) {
+    const c = e.target.closest('.think, .tool, .batch-header');
+    if (c && !c.querySelector(':scope > .msg-tools') && !e.target.closest('.folded-area')) {
+      c.insertAdjacentHTML('afterbegin', _COPY_MENU420);
+    }
+    const d = e.target.closest('.msg-tools .dots');
+    if (d) {
+      const menu = d.parentElement.querySelector('.msg-menu');
+      if (menu && !menu.classList.contains('open')) {
+        d.click();
+        if (menu.classList.contains('open')) {
+          menu.dataset.pin = '0';
+          menu.parentElement.classList.remove('pinned');
+        }
+      }
+      return;
+    }
+    const open = document.querySelector('.msg-menu.open');
+    if (open && open.dataset.pin !== '1') {
+      const host = open.closest('.msg, .think, .tool, .batch-header') || open.parentElement;
+      if (host && !host.contains(e.target)) _closeMenus();
+    }
+  });
 
   // Router 2: hover-menu (hide/delete) + structural toggles + code-block btns.
   document.addEventListener('click', function (e) {
@@ -1253,6 +1292,14 @@
       if (e.target.closest('.folded-area')) { _closeMenus(); e.stopPropagation(); return; }
       const menu = e.target.parentElement.querySelector('.msg-menu');
       const wasOpen = menu.classList.contains('open');
+      // patch420e: click on a hover-opened (unpinned) menu PINS it instead
+      // of toggling closed; click on a pinned one still toggles closed.
+      if (wasOpen && menu.dataset.pin !== '1') {
+        menu.dataset.pin = '1';
+        menu.parentElement.classList.add('pinned');
+        e.stopPropagation();
+        return;
+      }
       _closeMenus();
       if (!wasOpen) {
         // patch224: grey the item that doesn't apply to this turn's
@@ -1267,6 +1314,17 @@
         // spill past #chat's bottom edge (last short message was clipped).
         menu.classList.remove('flip-up');
         menu.classList.add('open');
+        menu.dataset.pin = '1';                       // patch420: click = pinned
+        menu.parentElement.classList.add('menu-open');
+        menu.parentElement.classList.add('pinned');
+        // patch420c: lift host + its top-level wrapper out of paint order.
+        const _mh = menu.closest('.msg, .think, .tool, .batch-header');
+        if (_mh) {
+          _mh.classList.add('menu-host');
+          let _mw = _mh; const _mc = document.getElementById('chat');
+          while (_mw.parentElement && _mw.parentElement !== _mc) _mw = _mw.parentElement;
+          _mw.classList.add('menu-host');
+        }
         try {
           const _mr = menu.getBoundingClientRect();
           // #chat is the inner CONTENT element (its .bottom is the bottom of

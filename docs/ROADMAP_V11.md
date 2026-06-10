@@ -9,9 +9,9 @@
 
 # Dev-Center - ROADMAP V11
 
-**Schema `user_version` 31** (patch282, `chat_turns.path`). **Frontier = Phase G / G1
-sandbox jail** - the single pre-execution tool interceptor that everything new (web,
-MCP, plugins, open-sourcing) waits on. V10 is frozen verbatim at
+**Schema `user_version` 31** (patch282, `chat_turns.path`). **Frontier = Phase G / G2
+secret hygiene** - deny-list + one-way protect tools on the now-ENFORCED G1 jail
+(411-414). V10 is frozen verbatim at
 `docs/legacy/ROADMAP_V10.md`; spent specs live there + in the patch log and are NOT
 restated. New in V11: Phase G (Security & Openness), F6-F9 (MCP/plugins, web access,
 diagnostics feed, prompt diet), the redaction extension to s0.2, the privacy identity
@@ -145,6 +145,12 @@ Skill spans ride the log as `skill_start`/`skill_end` TYPES on the session strea
   projects, password at open. Honest caveats per s0.4. (G3)
 - **Secret redaction = supersede + delete** (s0.2 extension) - the constitution
   stays intact; no substring mutation. (G2)
+- **Agent may AUTHOR skills, never ENACT them (settled 2026-06-10).** Drafts to
+  a loader-inert staging dir; install = human approval (read-only skills too - a
+  skill body is stored prompt-injection surface).
+- **Live debug seam (settled 2026-06-10).** run.sh --debug (CDP :9222) +
+  tools/jseval.py (READ_FIRST s2.1). Target shape: ONE command dispatcher, N
+  clients (terminal pyeval / in-app console / F5 scenarios).
 - **core.md stays a THIN core** - situational rule blocks migrate to skills/docs
   read on demand (the pi system-prompt pattern); direction, not a purge. (F9)
 
@@ -170,6 +176,23 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 Phase-level compression; mechanics in the patch log, models in `concepts/`. Deeper
 history: the V10 freeze.
 
+- **G1 sandbox jail - COMPLETE (411-414, 2026-06-10).** Pure
+  `core/sandbox_policy.py` (policy-bearing deny class: every SKILL.md,
+  .dev_center/{skills,ignore,agent.json} > jail allow > default deny + bash
+  inspection) wired into ToolRegistry.execute (the ONE gate, extended);
+  sandbox_jail default ON; jail_roots via agent.json (this repo:
+  test_agent+.dev_center); SimpleProjectContext root coercion (414, fails
+  CLOSED on garbage root); adversarial poke blocked live; docs/help/security.md.
+- **Per-turn copy + menu hover system - COMPLETE (415-420e, 2026-06-10).**
+  Copy / Copy turn (user msg -> next user msg) / remembered Visible-All mode on
+  ALL bubbles+containers; ONE walker (blockToText) on LIVE elements; batch
+  header+tools halves handled; hover-opens unpinned, click pins (tinted),
+  leave-closes, menu-host z-chain lift. SCARS: detached-clone innerText,
+  anonymous wrappers, top-level batch-container split, QWebEngine clipboard
+  resolves-but-never-lands.
+- **Live debug seam - COMPLETE (416/417/421, 2026-06-10).** run.sh --debug,
+  tools/jseval.py (#chat autodetect across the app's multiple web views),
+  window._copy415 test seam, READ_FIRST s2.1.
 - **Hygiene/agent-discipline sweep - COMPLETE (403-406, 2026-06-10).**
   store_compaction<->session_store back-edge DEAD (403: `_message_from_row` +
   `_serialize_tool_calls` lifted to store_db; 403b: the lifted `import json as _json`
@@ -316,22 +339,8 @@ mechanism on disk before trusting any claim. COMMIT between batches.*
 
 ### Phase G - Security & Openness (NEW; the frontier)
 
-**G1 - Sandbox jail (FRONTIER).** ONE pre-execution interceptor at the tool boundary
-(the pi `tool_call` seam shape, implemented as an extension of OUR existing gate -
-one enforcement point, N callers, s7):
-- Path policy: default-DENY writes outside the project root; embedded-agent default
-  jail = `test_agent/` + `.dev_center/` (replaces the 406 prompt-level guardrail -
-  prompt discipline is not enforcement); per-project override in config.
-- Argument inspection BEFORE execution (the interceptor sees mutable tool args:
-  block `rm -rf`-class bash, writes to denied paths, `--hard`/force git).
-- Confirm-escalation: a blocked call can raise a user confirm instead of a flat
-  deny (review-mode reuse).
-- execute_bash workdir/`file_tools._jail` root unified under the same policy.
-- Deliverable order: policy module (pure, testable) -> wire into the gate ->
-  embedded-agent default ON -> adversarial poke ("edit src/dev_center/main.py").
-- Everything downstream waits on this: F6/F7 network, G3, third-party anything.
 
-**G2 - Secret hygiene.** Three pieces, in build order:
+**G2 - Secret hygiene (FRONTIER).** Build order:
 1. **Deny-list:** `.dev_center/ignore` (gitignore syntax: `.env`, `*.pem`, `id_rsa*`,
    `*credential*`, `*.key`) honored by read/search tools at the G1 policy layer.
 2. **Boundary redaction:** entropy + known-format scan (AWS/GH/JWT/private-key
@@ -342,6 +351,16 @@ one enforcement point, N callers, s7):
 3. **Scrub:** find rows matching a given secret -> redact-as-supersede+delete
    (s0.2). UI in the Token Inspector (the natural face: "every token" -> "and
    scrub these"). Cleanup-skill awareness: the manifest flags redacted turns.
+4. **protect_paths tool (ONE-WAY):** agent APPENDS path+reason to
+   `.dev_center/ignore`; NO removal tool exists (enforcement by absence);
+   loosening is human-only (the file is policy-bearing, G1-denied).
+5. **protect-scan skill** (read-only, thinking: on): tree walk for secret shapes
+   (.env*, *.pem, id_rsa*, *credential*, keys, secrets/ dirs) + entropy peek ->
+   protect_paths. SHARES the G2-2 detection core (one algorithm, two consumers).
+   Onboarding hook; F4 hard-reset re-runs it.
+6. **propose_skill tool:** drafts -> `.dev_center/pending_skills/` (jail-writable,
+   loader-INERT by location) + pending_tasks kind='skill_install'; install =
+   human one-click via F10. Agent AUTHORS, never ENACTS (s2).
 
 **G3 - Incognito projects (ephemeral-first).**
 - **Stage 1 - ephemeral:** a project-open flag -> `db_path()` returns a tempdir
@@ -403,11 +422,9 @@ multi-level assembly (greedy fill across levels at build time).
 
 ### Phase B - Chat-render & panel polish (renderer stable)
 
-- **Copy feature (SPEC LOCKED).** Two `_msgTools` items: Copy (clicked) / Copy turn.
-  ONE remembered Visible/All switch (`copy_mode`). Visible -> DOM walk honoring
-  `.collapsed`, skip chrome. All -> STORE via a bridge @Slot (reuse
-  `serialize_conversation`). Anchors: `_msgTools` chat_render.js ~234, `.dots`
-  router ~1034, `serialize_conversation` compaction.py ~184.
+- **Modifier-key selection model** (shift+click = message; dbl-click+shift =
+  turn; ctrl additive; alt includes containers; copy-cursor while held). Prereq:
+  per-container stable IDs. (User spec 2026-06-10.)
 - **Per-container stable IDs (own session)** - blocks L2 collapsed-container,
   all-container menus, container copy. `#chat` is FLAT; containers lack stable ids
   (the 233 failure is the evidence). Own fresh session, do NOT tail-splice.
@@ -450,6 +467,9 @@ multi-level assembly (greedy fill across levels at build time).
    (unified-diff format, sandbox detail, KB conventions) into skills/docs read on
    demand; keep the always-paid core thin (pi: ~25 lines + pointers). Measure:
    system+skills baseline tokens before/after each migration.
+10. **Skill store panel.** Browse/activate/deactivate local skills; approval UI
+    for pending_skills installs (G2-6). v1 local-only (third-party install =
+    F6 supply-chain territory).
 - *(parked)* Expose dev-center itself AS an MCP server (spine/manifest/KB as tools
   for external agents) - revisit after F6.
 
@@ -508,6 +528,18 @@ injects; after `compact_now`, `#chat` holds no `in_context=0` node.
   define the one level, build no tree. (append-only-spine s7.3.)
 
 **UI / lifecycle:**
+- pyeval twin (app opens a debug socket under --debug; terminal calls bridge
+  slots/store fns live) -> then the in-app debug console as client #2 of the
+  same dispatcher (s2).
+- Copy-all batch blind spot: buildTranscript hits batch-container via the
+  generic innerText fallback - port the 419 batch-halves descent.
+- Container menus: turn-scoped ops (hide/restore/delete) - blocked on
+  per-container stable IDs (Phase B).
+- s11 stale assert: a literal WRITE_TOOLS set EXISTS on ToolRegistry - flip the
+  assert + amend skill-system s4.2 caveat.
+- session_start.sh owes G1 invoke-asserts (jailed write blocked / jail write
+  passes / agent.json jail_roots read).
+- docs/help/index.md link for security.md.
 - Restart double-open + lifecycle (ELEVATED again by F6 hot-reload): in-app Restart
   does NOT re-exec (`sys.modules` cached - edited code never reloads). Fix =
   os.execv re-exec + single-instance guard + shutdown/startup progress (#45/#47).
@@ -560,7 +592,7 @@ injects; after `compact_now`, `#chat` holds no `in_context=0` node.
   paste mangling (`insertFromMimeData`); stuck read_file spinner on reread
   (`instrStop`); `web channel attached` fires 4-5x (idempotent, collapse
   eventually).
-- **Concept sync owed (the s3 ledger debt):** engineering-lessons +~7 entries;
+- **Concept sync owed (the s3 ledger debt):** engineering-lessons +~12 entries (411-421 adds: detached-clone innerText; anonymous chat wrappers + top-level batch split; z-index host-chain lift; bash !-expansion in quoted JS; abort-on-rerun = idempotency guard; CDP wrong-view target);
   context-management L2 mechanics + G2 pointers; skill-system thinking-router +
   405 rules; append-only-spine redaction extension. Next checkout.
 
@@ -608,8 +640,12 @@ a CLAIM until verified.
 - **bounded-DOM pair BOTH present:** `folded_turn_dom_ids` AND
   `window.pruneFoldedTurns`.
 - `load_active_context` skips `in_context=0` (correct, don't "fix").
+- **G1 positive (411-414):** core/sandbox_policy.py present;
+  ToolRegistry.execute carries the patch412 block; AgentService
+  sandbox_jail=True default; agent.json jail_roots set.
 - **NEGATIVE (still-unbuilt):** `tokens_folded` absent (s8-C real build); NO
-  G1 policy module yet; NO `.dev_center/ignore`; NO MCP client; NO PluginAPI.
+  `.dev_center/ignore`; NO protect_paths/propose_skill; NO MCP client; NO
+  PluginAPI; NO pyeval socket.
 - **B1 positive:** snapshots table + create/restore code present (339-355).
 - kept probe: 236 leak-probe (chat_render.js ~409 - decide keep/revert).
 - HEAD branch durable (no orphaned shadow-only commits).

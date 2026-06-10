@@ -4330,3 +4330,45 @@ ANCHOR: per-file unique section headings + stamp lines
 - G1 sandbox jail -> ROADMAP_V11 s8 Phase G (THE frontier)
 - web-test skill rung 1 -> s8-F7 (post-jail)
 - license decision -> s8-G4 (PARKED by the human)
+
+## 2026-06-10 - patches 410..421 (G1 sandbox jail + per-turn copy + debug seam)
+
+### 410 - followup split
+ROOT:   FOLLOW_UPS.md prepended infinitely
+FIX:    per-checkout FOLLOWUP_NNN_slug.md; legacy/followups + legacy/roadmaps; s11 baton check
+ANCHOR: KEY FILES list; TOP entry line
+SMOKE:  ls docs/FOLLOWUP_*.md == 1
+
+### 411-414 - G1 sandbox jail
+ROOT:   406 guardrail was prompt-level; skills self-escalation via SKILL.md frontmatter edit
+FIX:    pure core/sandbox_policy.py (policy-bearing deny > jail allow > default deny + bash inspection); wired into ToolRegistry.execute (the ONE gate); sandbox_jail default ON; jail_roots from agent.json; 414 coerced SimpleProjectContext.project_root (str(project) was an object repr)
+ANCHOR: hooks = context.get; self.options = options
+SMOKE:  11/11 policy decisions; gate blocks jailed write/SKILL.md/--hard live (adversarial poke)
+GOTCHA: a garbage project_root fails CLOSED (jail stricter, not looser)
+LESSON: the gate must protect the gate - privilege-defining files are code-constant denied, never a mutable list
+
+### 415-419 - per-turn copy (Copy / Copy turn / Mode)
+ROOT:   no per-turn copy; then 5 DOM realities: clipboard API resolves-but-never-lands; bubbles in anonymous wrappers; detached-clone innerText==textContent (leaks collapsed bodies); batch-container is a TOP-LEVEL chat child the flatten SPLITS into header+tools halves
+FIX:    blockToText reused (one walker); live elements + .msg-tools hidden during build; wrapper-level turn walk (user msg -> next user msg); batch halves handled; execCommand unconditional
+ANCHOR: act-drop Delete; Router 2 comment; blockToText call sites
+SMOKE:  jseval VISIBLE=stubs / ALL=bodies on a live batch turn
+GOTCHA: bash !-expansion inside double-quoted JS one-liners splices history into the expression - single-quote jseval args
+LESSON: a detached clone has no layout; innerText degrades to textContent - copy from LIVE elements
+
+### 416-417 - debug seam
+FIX:    run.sh --debug (CDP :9222); tools/jseval.py with #chat autodetect (app runs MULTIPLE web views - first probe hit the wrong one); window._copy415 test seam
+LESSON: live-eval seam kills the probe-patch+relaunch cycle; READ_FIRST s2.1
+
+### 420-420e - menu hover system
+ROOT:   menu lingered as ghost transparent rows; click-only open; containers had no menu; z-index only competes within a stacking context (sibling wrappers paint in DOM order)
+FIX:    hover opens unpinned via the ONE click path; click pins (tinted dots); leave closes unpinned; copy-only menus on think/tool/batch-header; menu-host chain lift; measured -4px dots centering
+ANCHOR: _closeMenus; flip-up open path; dots:hover css
+SMOKE:  jseval event-dispatch state machine 5/5 + open=0 chrome=0 hosts=0
+GOTCHA: CSS :hover ignores synthetic events - state via jseval, look by real mouse
+
+### 421 - READ_FIRST s2.1 live debug seam
+
+### NOT done (deliberate)
+- protect_paths/protect-scan/propose_skill -> ROADMAP s8-G2
+- Copy-all batch blind spot; modifier-key selection; container turn-ops -> ROADMAP s8-B
+- pyeval twin + in-app console; s11 jail asserts; WRITE_TOOLS stale assert -> ROADMAP s9
