@@ -189,7 +189,7 @@ class ToolRegistry:
         # transform, never stored-row mutation). Off-switch: options.secret_redaction.
         if (_opts0.get("secret_redaction", True)
                 and (name in self.READ_TOOLS or name == "execute_bash")
-                and result is not None and not result.is_error
+                and result is not None
                 and isinstance(result.content, str)):
             from dev_center.core.secret_scan import redact as _redact446
             _rc, _rn = _redact446(result.content)

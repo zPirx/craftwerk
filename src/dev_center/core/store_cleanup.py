@@ -450,3 +450,75 @@ def context_manifest(session_id):
     return items
 
 
+
+
+# --- patch447: G2-3 scrub (s0.2 supersede + delete) ---
+def scrub_secret(secret, session_id):
+    """Remove a LITERAL secret from every stored chat turn: per matching row,
+    gate through _delete_eligible, DELETE the chat_turns row (the ONE
+    carve-out) and INSERT a redacted replacement on the SAME event_id - the
+    events spine row (and its seq) never moves. Append-only spirit intact:
+    no substring mutation of a stored row, ever (s0.2). delete_log records
+    the FACT + the sha1-8, never the secret. VACUUM after commit (SSD
+    honesty caveat applies - not secure-erase).
+    Returns {"scrubbed": [event_id...], "skipped": [(event_id, why)...]}."""
+    import hashlib
+    import json as _j
+    if not secret or len(secret) < 8:
+        return {"scrubbed": [], "skipped": [("-", "secret too short (<8 chars)")]}
+    tag = "[REDACTED:%s]" % hashlib.sha1(secret.encode("utf-8", "replace")).hexdigest()[:8]
+    c = connect()
+    scrubbed, skipped = [], []
+    try:
+        rows = c.execute(
+            "SELECT e.id, t.role, t.content, t.thinking, t.tool_calls_json, "
+            "t.details, t.status, t.pinned, t.token_count, t.in_context, "
+            "t.evict_stub, t.path FROM chat_turns t JOIN events e ON e.id=t.event_id "
+            "WHERE e.session_id=?", (session_id,)).fetchall()
+        for (eid, role, content, thinking, tcj, details, status, pinned,
+             tok, in_ctx, stub, path) in rows:
+            fields = (content, thinking, tcj, details, stub)
+            if not any(f and secret in f for f in fields):
+                continue
+            ok, why = _delete_eligible(c, eid, session_id)
+            if not ok:
+                skipped.append((eid, why))
+                continue
+            def _r(f):
+                return f.replace(secret, tag) if f else f
+            n_content, n_thinking, n_tcj, n_stub = _r(content), _r(thinking), _r(tcj), _r(stub)
+            n_details = _r(details)
+            try:  # flag the supersession when details is a JSON dict
+                d = _j.loads(n_details) if n_details else {}
+                if isinstance(d, dict):
+                    d["redacted"] = True
+                    d["redacted_hash"] = tag
+                    n_details = _j.dumps(d)
+            except Exception:
+                pass
+            c.execute("DELETE FROM chat_turns WHERE event_id=?", (eid,))
+            c.execute(
+                "INSERT INTO chat_turns(event_id, role, content, thinking, "
+                "tool_calls_json, details, status, pinned, token_count, "
+                "in_context, evict_stub, path) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (eid, role, n_content, n_thinking, n_tcj, n_details, status,
+                 pinned, tok, in_ctx, n_stub, path))
+            scrubbed.append(eid)
+        if scrubbed:
+            leid, _seq = append_event(c, "session", "context_scrub", session_id)
+            c.execute(
+                "INSERT INTO documents(event_id, kind, path, body) VALUES (?,?,?,?)",
+                (leid, "delete_log", None,
+                 _j.dumps({"op": "scrub", "hash": tag,
+                           "event_ids": scrubbed, "skipped": len(skipped)})))
+        c.commit()
+    finally:
+        c.close()
+    if scrubbed:
+        try:  # WHY: mirror delete_turns - fresh handle, post-commit, clears freed pages
+            v = connect(); v.execute("VACUUM"); v.close()
+        except Exception:
+            pass
+        debug.log('cleanup', 'scrub %s: %d redacted, %d skipped'
+                  % (tag, len(scrubbed), len(skipped)))
+    return {"scrubbed": scrubbed, "skipped": skipped}
