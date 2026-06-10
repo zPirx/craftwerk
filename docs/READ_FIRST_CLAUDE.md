@@ -343,7 +343,7 @@ Omit `GOTCHA:`/`LESSON:` when empty; don't write "none".
 
 First thing the next session reads, last thing this session writes. A standalone
 `docs/FOLLOWUP_<NNN>_<slug>.md`; the superseded baton moves to
-`docs/legacy/followups/` in the same fence (s10.3). A CLAIM - s11 overrides it.
+`docs/legacy/followups/` in the same fence (s10 step 3). A CLAIM - s11 overrides it.
 Exact shape:
 
 ```
@@ -404,6 +404,8 @@ unfamiliar code)
   uses the moved dependency (the 404 lesson).
 - Never pipe an interactive script through grep - the hidden prompt looks like a
   hang.
+- A merge-patch ABORTING on rerun with anchors-x0 usually means ALREADY APPLIED -
+  the idempotency guard working, not a failure; check the file before re-anchoring.
 
 ## 15. Addendum
 
