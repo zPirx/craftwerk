@@ -63,7 +63,47 @@ class WheelDelayFilter(QObject):
             self.enter_times[id(obj)] = time.time()
         elif event.type() == QEvent.Type.Leave:
             self.enter_times.pop(id(obj), None)
+        elif event.type() == QEvent.Type.FocusIn:
+            # patch434 PROBE: does clicking a guarded widget focus it?
+            try:
+                from dev_center.ui_qt.shared import global_logs as _gl
+                _gl.append("System Log", f"[FOCUSIN] {type(obj).__name__}")
+            except Exception:
+                pass
         elif event.type() == QEvent.Type.Wheel:
+            # patch432: click-to-engage. Focused widget scrolls/adjusts
+            # itself; an unfocused one FORWARDS the wheel to the enclosing
+            # scroll area, so the page keeps scrolling past it. Probe (431)
+            # findings: WheelFocus let the wheel grab focus; Enter lands on
+            # viewports, killing the old hover timer; consume froze the page.
+            from PySide6.QtWidgets import QAbstractScrollArea, QApplication
+            target = obj
+            _p = obj.parentWidget() if hasattr(obj, "parentWidget") else None
+            if _p is not None and isinstance(_p, QAbstractScrollArea) and _p.viewport() is obj:
+                target = _p
+            # patch433 PROBE v2 (stays until click-to-engage is PROVEN)
+            try:
+                _fw = QApplication.focusWidget()
+                from dev_center.ui_qt.shared import global_logs as _gl
+                _gl.append("System Log",
+                           f"[WHEEL2] obj={type(obj).__name__} target={type(target).__name__} "
+                           f"target.hasFocus={target.hasFocus()} "
+                           f"focusWidget={type(_fw).__name__ if _fw else None} "
+                           f"-> {'ENGAGED(scroll widget)' if target.hasFocus() else 'forward to page'}")
+            except Exception:
+                pass
+            _fw2 = QApplication.focusWidget()
+            if target.hasFocus() or (_fw2 is not None and target.isAncestorOf(_fw2)):
+                return False
+            anc = target.parentWidget()
+            while anc is not None and not isinstance(anc, QAbstractScrollArea):
+                anc = anc.parentWidget()
+            if anc is not None:
+                try:
+                    QApplication.sendEvent(anc.viewport(), event.clone())
+                except Exception:
+                    pass
+            return True
             if obj.hasFocus(): return False
             delay = self.cfg.get("scroll_delay_ms", 150)
             enter_t = self.enter_times.get(id(obj), time.time())

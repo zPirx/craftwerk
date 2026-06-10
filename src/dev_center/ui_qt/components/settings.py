@@ -88,9 +88,23 @@ class SettingsPanel(QWidget):
         self.build_debug_section()
 
         self.layout.addStretch()
-        from PySide6.QtWidgets import QComboBox, QSpinBox
-        for widget in self.findChildren(QComboBox) + self.findChildren(QSpinBox):
+        # patch432: guard EVERY wheel-hijacking child (the old two-class
+        # whitelist missed sliders + the command preview). StrongFocus =
+        # the wheel can never grab focus; a click engages the widget.
+        from PySide6.QtWidgets import (QComboBox, QSpinBox, QDoubleSpinBox,
+                                       QSlider, QPlainTextEdit, QAbstractScrollArea)
+        from PySide6.QtCore import Qt as _Qt
+        _guard = (self.findChildren(QComboBox) + self.findChildren(QSpinBox)
+                  + self.findChildren(QDoubleSpinBox) + self.findChildren(QSlider)
+                  + self.findChildren(QPlainTextEdit))
+        for widget in _guard:
+            widget.setFocusPolicy(_Qt.FocusPolicy.StrongFocus)
             widget.installEventFilter(self.wheel_filter)
+            if isinstance(widget, QAbstractScrollArea):
+                widget.viewport().installEventFilter(self.wheel_filter)
+        # patch442: construction is over only after the event loop spins once
+        from PySide6.QtCore import QTimer as _QT442
+        _QT442.singleShot(0, lambda: setattr(self, "_settings_built", True))
 
 
     def create_section(self, title):
@@ -102,7 +116,10 @@ class SettingsPanel(QWidget):
         toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         toggle_btn.setStyleSheet("text-align: left; font-weight: normal; color: #79c0ff; border: none; font-size: 12px; padding: 5px 0;")
         toggle_btn.setCheckable(True)
-        toggle_btn.setChecked(True)
+        # patch436: restore persisted collapse state (keyed by section title)
+        _coll = self.app_config.settings.get("settings_collapsed", {}) if self.app_config else {}
+        _open = bool(_coll.get(title, True)) if isinstance(_coll, dict) else True
+        toggle_btn.setChecked(_open)
 
         content_widget = QWidget()
         content_layout = QVBoxLayout(content_widget)
@@ -111,7 +128,59 @@ class SettingsPanel(QWidget):
         box_layout.addWidget(toggle_btn)
         box_layout.addWidget(content_widget)
 
-        toggle_btn.toggled.connect(lambda checked, w=content_widget, btn=toggle_btn, t=title: [w.setVisible(checked), btn.setText(f"▼ {t}" if checked else f"▶ {t}")])
+        def _on_toggle(checked, w=content_widget, btn=toggle_btn, t=title):
+            # patch439: suppress painting during the relayout - the 1-frame
+            # ghost was the intermediate layout state reaching the screen.
+            _top = self.window() or self
+            _top.setUpdatesEnabled(False)
+            try:
+                w.setVisible(checked)
+                btn.setText(f"▼ {t}" if checked else f"▶ {t}")
+                self.layout.activate()
+                if self.app_config:
+                    d = self.app_config.settings.setdefault("settings_collapsed", {})
+                    if d.get(t) != checked:
+                        d[t] = checked
+                        self.app_config.save()
+            finally:
+                _top.setUpdatesEnabled(True)
+                _top.update()
+                # patch442 PROBE: paint logging, settings tree + ancestors ONLY,
+                # never app-global (441 segfault), never during construction.
+                try:
+                    if getattr(self, "_settings_built", False):
+                        import time as _t442
+                        from PySide6.QtCore import QObject as _QO442, QEvent as _QE442
+                        if not hasattr(self, "_paintlog"):
+                            class _PaintLog(_QO442):
+                                until = 0.0
+
+                                def eventFilter(self, o, e):
+                                    if e.type() == _QE442.Type.Paint and _t442.time() < self.until:
+                                        try:
+                                            from dev_center.ui_qt.shared import global_logs as _gl
+                                            r = e.rect()
+                                            _gl.append("System Log",
+                                                       f"[PAINT] {type(o).__name__} "
+                                                       f"geo=({o.x()},{o.y()},{o.width()}x{o.height()}) "
+                                                       f"rect=({r.x()},{r.y()},{r.width()}x{r.height()})")
+                                        except Exception:
+                                            pass
+                                    return False
+                            self._paintlog = _PaintLog(self)
+                            from PySide6.QtWidgets import QWidget as _QW442
+                            _targets = [self] + self.findChildren(_QW442)
+                            _anc = self.parentWidget()
+                            while _anc is not None:
+                                _targets.append(_anc)
+                                _anc = _anc.parentWidget()
+                            for _w in _targets:
+                                _w.installEventFilter(self._paintlog)
+                        self._paintlog.until = _t442.time() + 0.2
+                except Exception:
+                    pass
+        toggle_btn.toggled.connect(_on_toggle)
+        _on_toggle(_open)   # apply restored state to widget + arrow
         self.layout.addWidget(box)
 
         line = QWidget(); line.setFixedHeight(1); line.setStyleSheet("background-color: #2d2d2d;")
@@ -286,6 +355,19 @@ class SettingsPanel(QWidget):
             btn.setText(("▼ " if checked else "▶ ") +
                         "When do I need to re-download Monaco?")
         _help_toggle.toggled.connect(_on_help_toggled)
+        # patch438: persist in the SAME settings_collapsed dict (one home)
+        _hk = "monaco_redownload_help"
+        if self.app_config and self.app_config.settings.get(
+                "settings_collapsed", {}).get(_hk, False):
+            _help_toggle.setChecked(True)   # fires _on_help_toggled -> shows body
+
+        def _save_help_state(v, _k=_hk):
+            if self.app_config:
+                d = self.app_config.settings.setdefault("settings_collapsed", {})
+                if d.get(_k) != v:
+                    d[_k] = v
+                    self.app_config.save()
+        _help_toggle.toggled.connect(_save_help_state)
         sec.addWidget(_help_toggle)
         sec.addWidget(_help_body)
 
@@ -338,6 +420,22 @@ class SettingsPanel(QWidget):
         font_btn.setStyleSheet("text-align: left; font-weight: normal; color: #8b949e; border: none; font-size: 13px; padding-top: 10px;")
         font_btn.setCheckable(True)
         font_btn.setChecked(True)
+        # patch439: persist Fonts state in settings_collapsed. Restore is
+        # DEFERRED (singleShot 0) so the app's own toggled handler - wired
+        # later in this builder - is connected before the state applies.
+        _fk = "fonts_subsection"
+        if self.app_config and not self.app_config.settings.get(
+                "settings_collapsed", {}).get(_fk, True):
+            from PySide6.QtCore import QTimer as _QT439
+            _QT439.singleShot(0, lambda b=font_btn: b.setChecked(False))
+
+        def _save_fonts_state(v, _k=_fk):
+            if self.app_config:
+                d = self.app_config.settings.setdefault("settings_collapsed", {})
+                if d.get(_k) != v:
+                    d[_k] = v
+                    self.app_config.save()
+        font_btn.toggled.connect(_save_fonts_state)
         sec.addWidget(font_btn)
 
         font_container = QWidget()
@@ -677,9 +775,42 @@ class SettingsPanel(QWidget):
         sec.addWidget(QLabel("Command Preview:"))
         self.cmd_preview = QPlainTextEdit()
         self.cmd_preview.setReadOnly(True)
+        self.cmd_preview.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.cmd_preview.setMinimumHeight(60)
         self.cmd_preview.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; background-color: #0d1117; color: #a5d6ff; border: 1px solid #2d2d2d;")
         sec.addWidget(self.cmd_preview)
+        # patch434: drag handle to resize the preview vertically
+        from PySide6.QtWidgets import QFrame
+        _grip = QFrame(self.cmd_preview)   # patch436: lives ON the bottom border
+        _grip.setFixedSize(64, 5)
+        _grip.setCursor(Qt.CursorShape.SizeVerCursor)
+        _grip.setStyleSheet("QFrame { background: #2d2d2d; border-radius: 2px; }"
+                            "QFrame:hover { background: #79c0ff; }")
+        _state = {"y": None, "h": None}
+
+        def _gp(e):
+            _state["y"] = e.globalPosition().y()
+            _state["h"] = self.cmd_preview.height()
+
+        def _gm(e):
+            if _state["y"] is not None:
+                _nh = int(_state["h"] + e.globalPosition().y() - _state["y"])
+                self.cmd_preview.setFixedHeight(max(60, min(800, _nh)))
+
+        def _gr(e):
+            _state["y"] = None
+        _grip.mousePressEvent = _gp
+        _grip.mouseMoveEvent = _gm
+        _grip.mouseReleaseEvent = _gr
+
+        def _place_grip(_e=None, _orig=self.cmd_preview.resizeEvent):
+            if _e is not None:
+                _orig(_e)
+            _grip.move((self.cmd_preview.width() - 64) // 2,
+                       self.cmd_preview.height() - 5)
+            _grip.raise_()
+        self.cmd_preview.resizeEvent = _place_grip
+        _place_grip()
         self.on_model_changed(self.model_combo.currentText())
 
     def _get_active_yaml_path(self):
@@ -731,7 +862,15 @@ class SettingsPanel(QWidget):
                         if isinstance(v, (str, int, float)): cmd = cmd.replace(f"{{{k}}}", str(v))
                     for k, v in data.get("server_parameters", {}).items():
                         if isinstance(v, dict) and "default" in v: cmd = cmd.replace(f"{{{k}}}", str(v["default"]))
-                    cmd_text = cmd.replace(" --", "\n  --").replace(" -", "\n  -")
+                    import re as _re
+                    _toks = _re.split(r"\s+(?=-{1,2}[a-zA-Z])", cmd)
+                    _head, _flags = _toks[0], [t.strip() for t in _toks[1:]]
+                    _long = [t for t in _flags if len(t) > 40]
+                    _short = [t for t in _flags if len(t) <= 40]
+                    _w = max((len(t) for t in _short), default=0) + 2
+                    _rows = [_short[i].ljust(_w) + (_short[i + 1] if i + 1 < len(_short) else "")
+                             for i in range(0, len(_short), 2)]
+                    cmd_text = "\n".join([_head] + _long + _rows)
                     break
             except: pass
         self.cmd_preview.setPlainText(cmd_text)

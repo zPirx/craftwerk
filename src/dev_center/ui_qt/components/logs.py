@@ -103,7 +103,46 @@ class DynamicLogPane(QWidget):
         )
         self.close_btn.clicked.connect(lambda: self.close_requested.emit(self))
 
+        # patch430: server-log source indicator, LLM channel only
+        self.src_lbl = _QLabel("")
+        self.src_lbl.setVisible(False)
+
+        def _update_src_lbl(*_a):
+            try:
+                on_llm = self.combo.currentText() == "LLM Server Log"
+            except RuntimeError:
+                # patch431: pane closed - the llm_manager singleton outlives
+                # it; sever the stale connection and bail.
+                try:
+                    from dev_center.ui_qt.shared import llm_manager as _lmx
+                    _lmx.status_changed.disconnect(self._update_src_lbl)
+                except Exception:
+                    pass
+                return
+            self.src_lbl.setVisible(on_llm)
+            if not on_llm:
+                return
+            try:
+                from dev_center.ui_qt.shared import llm_manager as _lm
+                _st = _lm.tail_source_state()
+            except Exception:
+                _st = "none"
+            _txt = {"live": "live stream", "file": "streaming from log file",
+                    "none": "no log source yet"}[_st]
+            _col = {"live": "#3fb950", "file": "#79c0ff", "none": "#6e7681"}[_st]
+            self.src_lbl.setText(_txt)
+            self.src_lbl.setStyleSheet(f"color: {_col}; font-size: 9px; padding: 0 4px;")
+        self._update_src_lbl = _update_src_lbl
+
         hdr.addWidget(self.combo)
+        hdr.addWidget(self.src_lbl)
+        self.combo.currentTextChanged.connect(self._update_src_lbl)
+        try:
+            from dev_center.ui_qt.shared import llm_manager as _lm0
+            _lm0.status_changed.connect(self._update_src_lbl)
+        except Exception:
+            pass
+        self._update_src_lbl()
         hdr.addWidget(self.filter_btn)
         hdr.addStretch()
         hdr.addWidget(self.autocopy_cb)

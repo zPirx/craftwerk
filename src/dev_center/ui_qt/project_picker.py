@@ -692,6 +692,10 @@ class WelcomeWindow(QDialog):
             llm_manager.log_emitted.disconnect(_append)
 
         self.btn_enlarge_term.clicked.connect(_pop_out_terminal)
+        from PySide6.QtWidgets import QLabel as _QL
+        self.lbl_term_src = _QL("")
+        self.lbl_term_src.setStyleSheet("color: #6e7681; font-size: 9px; padding: 0 4px;")
+        mini_term_hdr.addWidget(self.lbl_term_src)
         mini_term_hdr.addWidget(self.btn_enlarge_term)
 
         self.mini_term = QPlainTextEdit()
@@ -767,6 +771,23 @@ class WelcomeWindow(QDialog):
             sb = self.mini_term.verticalScrollBar()
             sb.setValue(sb.maximum())
         llm_manager.log_emitted.connect(_append_and_scroll)
+
+        # patch427: live-vs-file source indicator (green = attached QProcess
+        # stdout; blue = tailing llama-server.log from a detached server).
+        def _update_term_src(*_a):
+            _st = llm_manager.tail_source_state()
+            if _st == "live":
+                self.lbl_term_src.setText("live stream")
+                self.lbl_term_src.setStyleSheet("color: #3fb950; font-size: 9px; padding: 0 4px;")
+            elif _st == "file":
+                self.lbl_term_src.setText("streaming from log file")
+                self.lbl_term_src.setStyleSheet("color: #79c0ff; font-size: 9px; padding: 0 4px;")
+            else:
+                self.lbl_term_src.setText("no log source yet")
+                self.lbl_term_src.setStyleSheet("color: #6e7681; font-size: 9px; padding: 0 4px;")
+        llm_manager.status_changed.connect(_update_term_src)
+        _update_term_src()
+        llm_manager.ensure_tail()   # patch428: GUI side = app exists, timer can start
 
         # Check initial state
         from PySide6.QtCore import QProcess

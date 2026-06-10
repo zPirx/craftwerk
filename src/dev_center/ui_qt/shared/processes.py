@@ -85,6 +85,24 @@ class LLMProcessManager(QObject):
         from PySide6.QtCore import QTimer
         self._log_path = Path.home() / ".config" / "dev_center" / "logs" / "llama-server.log"
         self._tail_offset = None
+        self._tail_timer = None   # patch428: started lazily via ensure_tail()
+
+    def tail_source_state(self):
+        """patch430: 'live' | 'file' | 'none'. ONE decision, every label."""
+        from PySide6.QtCore import QProcess as _QP
+        if self.process is not None and self.process.state() == _QP.ProcessState.Running:
+            return "live"
+        if self._log_path.exists():
+            return "file"
+        return "none"
+
+    def ensure_tail(self):
+        """patch428: must run AFTER QApplication exists. The singleton is
+        constructed at import time (shared/__init__), pre-app - a QTimer
+        created there never fires (event-dispatcher warning at startup)."""
+        if self._tail_timer is not None:
+            return
+        from PySide6.QtCore import QTimer
         self._tail_timer = QTimer(self)
         self._tail_timer.setInterval(500)
         self._tail_timer.timeout.connect(self._tail_tick)
@@ -100,7 +118,22 @@ class LLMProcessManager(QObject):
                 return
             size = self._log_path.stat().st_size
             if self._tail_offset is None:
-                self._tail_offset = size  # attach at end: new lines only
+                # patch426: replay the tail of an existing log on first attach
+                # (bounded read: last 64KB, last 200 lines - never the whole file).
+                _n = 0
+                if size > 0:
+                    with open(self._log_path, "r", encoding="utf-8", errors="replace") as f:
+                        f.seek(max(0, size - 65536))
+                        lines = f.read().splitlines()[-200:]
+                    if lines:
+                        self.log_emitted.emit(
+                            "[SYSTEM] re-attached to llama-server.log; replaying last "
+                            + str(len(lines)) + " lines\n")
+                        for line in lines:
+                            if line.strip():
+                                self.log_emitted.emit(line + "\n")
+                        _n = len(lines)
+                self._tail_offset = size
                 return
             if self._tail_offset > size:  # file truncated/rotated under us
                 self._tail_offset = 0

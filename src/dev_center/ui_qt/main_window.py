@@ -207,6 +207,10 @@ class DevCenterWindow(QMainWindow):
         # patch131: persist the active central tab. Save on change;
         # restore_active_tab() is called after setup_ui (see __init__).
         self.central_tabs.currentChanged.connect(self._on_central_tab_changed)
+        # patch429: arm the server-log file tail on the main-window path too
+        # (428 armed it in the picker only; straight-to-project skipped it).
+        from dev_center.ui_qt.shared import llm_manager as _lm
+        _lm.ensure_tail()
 
 
     def _build_dock_panels(self):
