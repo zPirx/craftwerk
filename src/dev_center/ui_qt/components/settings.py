@@ -102,9 +102,6 @@ class SettingsPanel(QWidget):
             widget.installEventFilter(self.wheel_filter)
             if isinstance(widget, QAbstractScrollArea):
                 widget.viewport().installEventFilter(self.wheel_filter)
-        # patch442: construction is over only after the event loop spins once
-        from PySide6.QtCore import QTimer as _QT442
-        _QT442.singleShot(0, lambda: setattr(self, "_settings_built", True))
 
 
     def create_section(self, title):
@@ -149,40 +146,6 @@ class SettingsPanel(QWidget):
                 from PySide6.QtCore import QTimer as _QT443
                 _QT443.singleShot(0, lambda t=_top: (t.setUpdatesEnabled(True),
                                                      t.update()))
-                # patch442 PROBE: paint logging, settings tree + ancestors ONLY,
-                # never app-global (441 segfault), never during construction.
-                try:
-                    if getattr(self, "_settings_built", False):
-                        import time as _t442
-                        from PySide6.QtCore import QObject as _QO442, QEvent as _QE442
-                        if not hasattr(self, "_paintlog"):
-                            class _PaintLog(_QO442):
-                                until = 0.0
-
-                                def eventFilter(self, o, e):
-                                    if e.type() == _QE442.Type.Paint and _t442.time() < self.until:
-                                        try:
-                                            from dev_center.ui_qt.shared import global_logs as _gl
-                                            r = e.rect()
-                                            _gl.append("System Log",
-                                                       f"[PAINT] {type(o).__name__} "
-                                                       f"geo=({o.x()},{o.y()},{o.width()}x{o.height()}) "
-                                                       f"rect=({r.x()},{r.y()},{r.width()}x{r.height()})")
-                                        except Exception:
-                                            pass
-                                    return False
-                            self._paintlog = _PaintLog(self)
-                            from PySide6.QtWidgets import QWidget as _QW442
-                            _targets = [self] + self.findChildren(_QW442)
-                            _anc = self.parentWidget()
-                            while _anc is not None:
-                                _targets.append(_anc)
-                                _anc = _anc.parentWidget()
-                            for _w in _targets:
-                                _w.installEventFilter(self._paintlog)
-                        self._paintlog.until = _t442.time() + 0.2
-                except Exception:
-                    pass
         toggle_btn.toggled.connect(_on_toggle)
         _on_toggle(_open)   # apply restored state to widget + arrow
         self.layout.addWidget(box)
