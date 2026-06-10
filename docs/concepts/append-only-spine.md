@@ -4,7 +4,7 @@
 > monotonic `seq` clock across three streams, where every system-initiated reduction is an
 > *appended flag the assembler honors* — never a row mutation or deletion. The one
 > sanctioned exception is deliberate user deletion.
-> **Roadmap home:** ROADMAP_V10 §0.1 (the one principle), §0.2 (deletion carve-out), §1
+> **Roadmap home:** ROADMAP_V11 §0.1 (the one principle), §0.2 (deletion carve-out), §1
 > (three streams), §5 (schema), §7 (invariants); READ_FIRST_CLAUDE §6.
 > **Code anchors:** `core/store_db.py` — the spine base module (extracted patch329):
 > `events`/`seq_counter`/`snapshots` schema, `connect`, `_migrate`, `next_seq`,
@@ -17,7 +17,7 @@
 > repair), 99 (segmented summaries), 100 (eviction), 145–148 (L2 roll-up), 218–224
 > (user-drop axis), 282 (schema 30→31, `chat_turns.path`), 308 (git_tools extraction), 329
 > (store_db base extraction, store_* cycle killed), 332 (`delete_turns` carve-out on disk).
-> **Patches (last-verified):** patch332.
+> **Patches (last-verified):** patch406.
 > **Status:** spine + chat + fs streams BUILT; schema `user_version` **31**. Git fns
 > EXTRACTED to `core/git_tools.py` (patch308) — a git failure is now structurally isolable
 > from a DB-txn failure. The user-deletion carve-out is BUILT: `delete_turns` is on disk
@@ -205,6 +205,13 @@ additionally gated by `allow_agent_delete` (off by default, 332/333). Keep the `
 the DB but does not guarantee physical erasure (wear-levelling); encrypt-at-rest is the
 separate future feature — do not market delete as secure-erase. (Full treatment in
 context-management §6.2–6.3.)
+
+**Redaction extension (settled 2026-06-10; ROADMAP_V11 s0.2):** redacting a
+leaked secret = SUPERSEDE + DELETE - append a redacted copy of the turn
+(placeholder where the secret was) that supersedes the original, then
+hard-delete the original row through this same L3 machinery (user-initiated,
+eligibility-gated, delete_log'd). No substring mutation of a stored row, ever;
+no second carve-out. Builds in Phase G2.
 
 ### 6.3 One clock, three streams (not three logs)
 **Decision:** one `seq_counter`, one `events` spine, `stream` distinguishes. **Rejected:**

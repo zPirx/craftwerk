@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # session_start.sh (V10) — checkout hygiene, three gated phases:
-#   1) GIT  2) CLEAN .bak  3) VERIFY (paths + ROADMAP_V10 §11 reconcile)
+#   1) GIT  2) CLEAN .bak  3) VERIFY (paths + ROADMAP_V11 §11 reconcile)
 # §11 imports the moved store_* families (322-329) so shims are tested, not
 # file-local greps; then INVOKE-asserts the keystones (337: import-resolves !=
 # call-resolves, the 335 class). Frontier = Phase E / B1 Snapshots.
@@ -57,7 +57,7 @@ echo
 
 echo "=== KEY FILES (exists? lines) ==="
 for f in \
-  docs/ROADMAP_V10.md docs/READ_FIRST_CLAUDE.md docs/FOLLOW_UPS.md docs/USER_TODO.md \
+  docs/ROADMAP_V11.md docs/READ_FIRST_CLAUDE.md docs/FOLLOW_UPS.md docs/USER_TODO.md \
   docs/concepts/append-only-spine.md docs/concepts/context-management.md \
   docs/concepts/skill-system.md docs/concepts/engineering-lessons.md \
   docs/concepts/README.md patches/README_patches.md \
@@ -165,7 +165,7 @@ echo
 echo "=== REMAINING .bak (expect none if cleaned) ==="
 find "$SRC" docs/.bak -name '*.bak' 2>/dev/null | head
 echo
-echo ">> Step-zero complete. FRONTIER: PRIORITY ZERO persistence confirm, then 387 retest (ROADMAP §9)."
+echo ">> Step-zero complete. FRONTIER: G1 sandbox jail (ROADMAP_V11 s8 Phase G)."
 echo ">> Then the harness ladder: sandbox jail -> verify-run -> eval harness -> git-ops/code-debug."
 echo ">> Read the FOLLOW_UPS.md top baton for retest expectations + greps."
 

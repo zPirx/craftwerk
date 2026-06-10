@@ -20,7 +20,7 @@ different read-frequency.
 
 | Home | Path | Answers | Read pattern |
 |---|---|---|---|
-| **Roadmap** | `docs/ROADMAP_V10.md` | *What do I build next, and what's already built?* | Pasted every session; the picture + the frontier |
+| **Roadmap** | `docs/ROADMAP_V11.md` | *What do I build next, and what's already built?* | Pasted every session; the picture + the frontier |
 | **Working agreement** | `docs/READ_FIRST_CLAUDE.md` | *How do I work — the hard rules?* | Always present; enforced behaviours |
 | **Baton** | `docs/FOLLOW_UPS.md` | *What is THIS session's handoff?* | Top entry pasted; the next-session claim |
 | **Concept docs** | `docs/concepts/*.md` | *What is this system, fully — the model and the why?* | Grepped on demand; the complete picture |
@@ -49,10 +49,10 @@ roadmap to point, not to restate.
 
 | Doc | Concept | Roadmap home | Last-verified | Status |
 |---|---|---|---|---|
-| [`append-only-spine.md`](./append-only-spine.md) | The event log, three streams, one `seq` clock, overlay-not-mutation, the deletion carve-out, snapshots-as-pointers | §0.1, §0.2, §1, §5, §7 | patch332 | spine/chat/fs BUILT; schema 31; git extracted (308); delete carve-out on disk (332); snapshots = the B1 frontier |
-| [`context-management.md`](./context-management.md) | Context as curated short-term memory: the manifest, fold/evict/drop, the three removal levels, deletion ethics, dedup-vs-staleness | §0.1, §0.2, §0.3, §2, §8-A, §8-C | patch337 | Phase-A pillar COMPLETE (manifest, Inspector, cleanup primitives, dedup, cleanup skill); semantic compaction + L3 digest unbuilt |
-| [`skill-system.md`](./skill-system.md) | Governed bracketed spans, `write_authority`, the one gate, span attribution, active-skill injection | §2, §7, §8-F1 | patch325 | COMPLETE; family extracted to `store_skills.py` (325); the WRITE_TOOLS-not-a-constant caveat is current |
-| [`engineering-lessons.md`](./engineering-lessons.md) | Probe-first, one-algorithm-not-one-call-site, the assembled-view-lies, the named traps; "how we debug here" | §6, §7 | patch338 | living discipline — append new lessons as paid for |
+| [`append-only-spine.md`](./append-only-spine.md) | The event log, three streams, one `seq` clock, overlay-not-mutation, the deletion carve-out, snapshots-as-pointers | §0.1, §0.2, §1, §5, §7 | patch406 | spine/chat/fs BUILT; schema 31; git extracted (308); delete carve-out on disk (332); snapshots = the B1 frontier |
+| [`context-management.md`](./context-management.md) | Context as curated short-term memory: the manifest, fold/evict/drop, the three removal levels, deletion ethics, dedup-vs-staleness | §0.1, §0.2, §0.3, §2, §8-A, §8-C | patch406 | Phase-A pillar COMPLETE (manifest, Inspector, cleanup primitives, dedup, cleanup skill); semantic compaction + L3 digest unbuilt |
+| [`skill-system.md`](./skill-system.md) | Governed bracketed spans, `write_authority`, the one gate, span attribution, active-skill injection | §2, §7, §8-F1 | patch406 | COMPLETE; family extracted to `store_skills.py` (325); the WRITE_TOOLS-not-a-constant caveat is current |
+| [`engineering-lessons.md`](./engineering-lessons.md) | Probe-first, one-algorithm-not-one-call-site, the assembled-view-lies, the named traps; "how we debug here" | §6, §7 | patch406 | living discipline — append new lessons as paid for |
 
 *All four pillars are written. Future concept docs (e.g. a dedicated snapshot/persistence doc once
 Phase E lands) reuse the §3 skeleton.*
@@ -71,7 +71,7 @@ presumptively stale — grep + check, then bump the stamp (READ_FIRST_CLAUDE §1
 # <Concept> — Concept Reference
 
 > **What:** one sentence — the concept in plain language.
-> **Roadmap home:** the ROADMAP_V10 §refs this concept is governed by.
+> **Roadmap home:** the ROADMAP_V11 §refs this concept is governed by.
 > **Code anchors:** file(s) + key functions an agent greps to find it.
 > **Patches:** the patch numbers that built it (ranges OK).
 > **Patches (last-verified):** the patch through which this doc is true on disk.

@@ -3,7 +3,7 @@
 > **What:** A skill is a *governed, bracketed span* of the conversation — explicitly opened and
 > closed — within which the agent operates under a declared authority level (read / write / shell)
 > that is enforced by a hard tool gate, not a prompt promise.
-> **Roadmap home:** ROADMAP_V10 §2 (skill settled decisions), §7 (invariants); READ_FIRST_CLAUDE §6.
+> **Roadmap home:** ROADMAP_V11 §2 (skill settled decisions), §7 (invariants); READ_FIRST_CLAUDE §6.
 > **Code anchors:** `core/skills.py` (`Skill` dataclass, `discover_skills`, folder-home glob
 > `*/SKILL.md`); `core/tool_registry.py` (`UseSkillTool` sets `context['active_skill']`,
 > `EndSkillTool` clears it); `core/ai_client.py` (the `## ACTIVE SKILL` injection — active + NONE
@@ -16,7 +16,7 @@
 > container + CSS), 194a–203 (skill-log panel + LIFO pairing), 204/213 (active-skill injection fix),
 > 215/216 (scripts + name hard-fail), 217 (panel column persist); 325 (skill family extracted to
 > `store_skills.py`); 270/271 (skill-body whole-turn dedup — see context-management §8.5).
-> **Patches (last-verified):** patch325.
+> **Patches (last-verified):** patch406.
 > **Status:** COMPLETE — the pillar is built (ROADMAP §4 DONE ledger). The skill family was
 > extracted to `core/store_skills.py` (patch325) behind re-export shims (the store-decomposition);
 > the `context-cleanup` skill (patch331) is the first dogfooded agent-curation skill authored on
@@ -76,6 +76,18 @@ otherwise trust stale "already active" narration (the patch-213 gamebreaker; §5
 
 ---
 
+### 2.6 Thinking routing rides the span (387/388)
+A skill's frontmatter may declare `thinking: on|off`. On `use_skill` the router
+sets per-request enable_thinking and (for off) a non-thinking sampling preset;
+`end_skill` restores normal sampling via the `_skill_sampling` flag. Routing
+fires ONLY on use_skill - bare edits still think. VERIFIED live 2026-06-10:
+zero thinking blocks inside both a shell-sed-edit and a text-edit span; the
+blocks before use_skill (deciding to enter) and after end_skill (restored) are
+expected. Procedural skills (shell-sed-edit, text-edit, onboarding family)
+declare `thinking: off`; investigative ones stay `on`.
+
+---
+
 ## 3. DATA SHAPE
 
 ### 3.1 The `Skill` dataclass (`core/skills.py`)
@@ -88,6 +100,7 @@ otherwise trust stale "already active" narration (the patch-213 gamebreaker; §5
 | `has_references` | bool | sibling `references/` dir present |
 | `has_scripts` | bool | sibling `scripts/` dir present AND `source == "project"` |
 | `script_paths` | list | project-local runnable script paths (patch210) |
+| `thinking` | str | "on" \| "off" (387) - span-scoped thinking routing (s2.6) |
 | `warnings` | (carried) | soft-validation messages |
 
 ### 3.2 The `skill_spans` table (`store_db` schema)
@@ -204,6 +217,16 @@ active-skill line in prompt history — a fold can remove the `skill_start` turn
 narration that lies (§5.3).
 
 ---
+
+### 6.7 Skills are entered ONLY via use_skill (core.md, patch405)
+**Decision:** the agent acts on a skill body only inside its span - core.md now
+states that reading a SKILL.md via read_file does NOT activate governance, and
+use_skill is the sole entry. **Rejected:** the pre-span core.md instruction to
+read_file the body and act on it (ungoverned: no gate, no attribution, no
+thinking routing). 405 also added: one closing reply after end_skill (no
+double-confirm), and the rule-4 intent carve-out (requested state already
+holds / ambiguous target -> ask, never guess a write - the live trace's silent
+reverse-translation was the trigger).
 
 ## 7. OPEN QUESTIONS (deferred — with where they resolve)
 

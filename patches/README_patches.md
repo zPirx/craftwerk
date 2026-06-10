@@ -4282,3 +4282,51 @@ FIX:    self-activates venv/ when not active; Phase-3 checks pinned to active ve
 - store_compaction<->session_store decouple (twice-due) -> §9
 - core.md post-tool one-line-confirmation rule -> next session
 - text-edit skill no-think retest STILL PENDING (392-401 session tested a bare edit only)
+
+## 2026-06-10 - patches 403..409 (hygiene sweep + V10->V11 restructure)
+
+### 403 - store_compaction back-edge decoupled
+ROOT:   store_compaction line-8 imported _message_from_row/_serialize_tool_calls FROM session_store (order-dependent explosion; bit twice)
+FIX:    both codecs lifted to store_db via runtime ast-extraction; session_store re-exports; store_compaction imports from base
+ANCHOR: the OLD import line + ast FunctionDef spans
+SMOKE:  compaction-FIRST import resolves + _message_from_row invoke + no back-edge ast walk
+GOTCHA: the smoke invoked only the user branch - the one branch not using _json (see 403b)
+LESSON: an invoke-assert must exercise the branch that uses the moved dependency (eng-lessons 5.18)
+
+### 403b - store_db _json import was docstring text (inline sed, no patch file)
+ROOT:   403's "first import-like line" insertion heuristic matched import-looking TEXT in store_db's module docstring; the insert was valid AST, greppable, inert -> assistant/tool_result/compaction codec branches NameError'd, tokens 0
+FIX:    real `import json as _json` after `import sqlite3`; docstring artifact removed
+SMOKE:  all three codec branches invoke + manifest reconciles exactly (turn n=28 tok=7167 + 13 summaries 5479)
+LESSON: anchor insertions on real STATEMENTS; assert imports by ast Import-node walk, never grep (eng-lessons 5.17)
+
+### 404 - s11 rollup_summaries invoke-assert in session_start.sh
+ROOT:   the 399 class (NameError eaten inside rollup) was invisible to import-asserts; no keystone invoke existed
+FIX:    appended block: tmp DB copy, db_path monkeypatch, stubbed summarize_with_llm, 2 oldest L1s, assert no error + summary_tokens>0; timeout 20 wrap
+SMOKE:  session_start tail shows "OK rollup_summaries invoked: folded 2"
+GOTCHA: never pipe session_start.sh through grep - the interactive commit prompt lands in the pipe and the run looks hung
+LESSON: every keystone path gets a stubbed invoke at step zero (eng-lessons 5.16)
+
+### 405 - core.md refinements (skill spans / intent / one reply)
+ROOT:   core.md taught the PRE-SPAN skill mechanism (read_file the body = act ungoverned); live trace showed post-end_skill double-confirm + a silent reverse-translation on an ambiguous request
+FIX:    skills entered ONLY via use_skill (+ write_authority legend); rule-4 intent carve-out (state already holds / ambiguous -> ask, never guess a write); one closing reply per task incl. after end_skill
+SMOKE:  prompt file - verified by the next agent session's behavior
+
+### 406 - agent_instructions.md rewritten
+ROOT:   architect_service.py ghost (module renamed agent_service), false "no tests/" claim (27 files exist), empty Current-focus wasted per-turn tokens
+FIX:    full rewrite: real layout/tests/skills index, agent_service terminology, interim WRITE GUARDRAIL (test_agent/ + .dev_center/ only) until G1 ships
+
+### 409 - concept-doc sync (the s3 ledger debt)
+FIX:    eng-lessons +5.13..5.18 (sampling loops, coalesced debounce, error-paths-close-UI, invoke-the-keystone, docstring insertion, branch-blind asserts) + gate/secrets invariants; skill-system +2.6 thinking router +6.7 use_skill-only + thinking field row; context-mgmt +5.8 L2 mechanics +7.6 secret hygiene; spine +6.2 redaction extension; all stamps -> patch406; ROADMAP_V10 -> V11 sweep incl. README index
+ANCHOR: per-file unique section headings + stamp lines
+
+### Checkout notes (not patches)
+- ROADMAP V10 -> V11: frozen verbatim to docs/legacy/; V11 shipped as an ARTIFACT (new Phase G security/openness, F6-F9 MCP/web/diagnostics/prompt-diet, s0.2 redaction extension, s0.4 privacy identity, s9 pruned to live debt, ASCII-only).
+- READ_FIRST_CLAUDE rewritten (artifact): fenced-command rule (s5 HARD), artifact-vs-heredoc delivery split, doc taxonomy, 3 new scars; old version archived to docs/legacy/.
+- USER_TODO archived to docs/legacy/USER_TODO_2026-06-10.md; fresh inbox; [PARKED] #2/#42 live only in the archive.
+- 407 superseded by the V11 cut (its KB body salvaged to .dev_center/knowledge/RESEARCH_pi_harness.md at checkout; file removed). 408 number skipped (the interrupted heredoc became the V11 artifact).
+- 387/383 retest CLOSED on a live trace: zero thinking inside both skill spans; echo-trust held; residuals fixed by 405.
+
+### NOT done (deliberate)
+- G1 sandbox jail -> ROADMAP_V11 s8 Phase G (THE frontier)
+- web-test skill rung 1 -> s8-F7 (post-jail)
+- license decision -> s8-G4 (PARKED by the human)

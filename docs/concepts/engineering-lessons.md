@@ -3,7 +3,7 @@
 > **What:** The hard-won discipline of building Dev-Center — how to debug (probe first), how to
 > avoid the drift that one-quantity-two-algorithms creates, and the specific traps that have each
 > cost multiple sessions. The "how we work here" doc; read it before touching unfamiliar code.
-> **Roadmap home:** ROADMAP_V10 §6 (lessons pointer), §7 (invariants); READ_FIRST_CLAUDE §4, §4a,
+> **Roadmap home:** ROADMAP_V11 §6 (lessons pointer), §7 (invariants); READ_FIRST_CLAUDE §4, §4a,
 > §6, §7, §14.
 > **Code anchors (illustrative, not exhaustive):** `core/compaction.py`
 > (`compute_context_tokens`, `estimate_tokens` — the one token algorithm); `core/debug.py`
@@ -17,7 +17,7 @@
 > NameError), 233→234→235 (whitelist→blacklist OOM), 218–224 (hide/restore ~12 rounds), 290–298
 > (the freeze chased wrong across 6 sessions), 329/335/336 (verbatim-extraction call-resolution),
 > 313–319/338 (the D1b multi-writer source-of-truth).
-> **Patches (last-verified):** patch338.
+> **Patches (last-verified):** patch406.
 > **Status:** living discipline — append new lessons here as they're paid for.
 
 ---
@@ -200,6 +200,48 @@ per tool event). Cured by threading the store/compute layer via the reusable `_S
 primitive — panels receive DATA via a queued signal and only RENDER. Refresh by ONE chokepoint, gated +
 debounced; scattered manual refreshes caused BOTH the freeze AND a stale-panel bug.
 
+### 5.13 Near-greedy sampling makes a thinking model loop (383/384)
+The re-read/one-minute loop was NOT a prompt problem: stream_llama hardcoded
+temperature 0.3, and Qwen3 thinking mode degenerates into "Done. Wait." churn
+under near-greedy sampling (~80% of the lost minute in the captured trace).
+Fix: model-spec sampling (overridable) + an after-edit ground-truth echo so the
+model trusts its own edit. The hypothesized prompt-only fix was wrong - capture
+a trace and MEASURE before blaming prompts.
+
+### 5.14 A per-signal debounce is not a coalesced debounce (386)
+QFileSystemWatcher fired twice; each got its own debounce timer, so a second
+reload ran mid-typewriter and typed stale-offset fragments into new text.
+Coalesce the debounce, suppress self-echo (old==new -> skip), and cancel any
+live animation before a plain reload. A debounce that doesn't coalesce across
+signals only delays the race.
+
+### 5.15 Error paths must close UI state (394)
+The L2 bar stayed open forever because the error return skipped the
+compaction_end emit - the begin/end envelope only closed on success. Every UI
+begin/end pair must emit the end on EVERY exit path (ride the error on the same
+end event).
+
+### 5.16 The extraction class repeats - INVOKE the keystone (399)
+The 335 class struck again: store_compaction's 323 extraction left `_json`
+unimported, the function's own except ate the NameError, and live L2 rollups
+failed silently for sessions. Found only by a headless probe with a STUBBED
+LLM. Rule: every keystone path gets a stubbed invoke-assert in the s11 block
+(rollup_summaries added by 404, tmp-DB, timeout-wrapped) - the class surfaces
+at step zero, not in production.
+
+### 5.17 Insertion heuristics can land inside a module docstring (403b)
+A patch inserting `import json as _json` after "the first import-like line"
+matched import-looking TEXT inside store_db's module docstring: the insert was
+valid AST, grep-matchable, and completely inert - ast.parse, the idempotency
+grep, and the smoke were all blind. Anchor insertions on real STATEMENTS;
+verify an import exists by ast Import-node walk, never by grep.
+
+### 5.18 An invoke-assert is only as good as the branch it exercises (404)
+The 403 smoke invoked `_message_from_row` with role='user' - the one codec
+branch that never touches `_json` - so the 403b breakage passed its own
+verification. Smoke the branch that USES the moved dependency (assistant/
+tool_result here); a dependency-free branch proves nothing.
+
 ---
 
 ## 6. DESIGN DECISIONS & RATIONALE
@@ -254,7 +296,11 @@ these lessons protect (ROADMAP §7, do not regress):
 - the shared skill/agent-mode gate (never a second gate);
 - the debug-channel chokepoint (no raw `global_logs.append("[TAG]")` creep);
 - the bounded-DOM invariant (after a fold, no `in_context=0` node in `#chat`; store-resolved removals);
-- the store_* base-module dependency (siblings import from `store_db`, never re-export-cycle back).
+- the store_* base-module dependency (siblings import from `store_db`, never re-export-cycle back). 403 killed the LAST back-edge
+  (store_compaction; s11 asserts compaction-first import resolves);
+- the G1 jail and F6 plugin/MCP tools EXTEND the one gate - never a second
+  gate; post-G2, secrets never enter the spine (boundary redaction is the
+  design, scrub the remedy).
 
 ---
 

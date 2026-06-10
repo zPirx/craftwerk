@@ -3,7 +3,7 @@
 > **What:** How Dev-Center treats the LLM context window as curated short-term memory — an
 > append-only event log where every reduction is a reversible, inspectable overlay, plus the
 > one sanctioned user-deletion carve-out.
-> **Roadmap home:** ROADMAP_V10 §0.1, §0.2, §0.3, §2 (settled compaction/curation), §8-Phase-A
+> **Roadmap home:** ROADMAP_V11 §0.1, §0.2, §0.3, §2 (settled compaction/curation), §8-Phase-A
 > (DONE) / §8-C (semantic compaction).
 > **Code anchors:** `core/store_cleanup.py` (`context_manifest`, `drop_turns`,
 > `collect_dropped`, `delete_turns`, `_delete_eligible` — extracted patch322);
@@ -16,7 +16,7 @@
 > 218–224 (hide/drop), 234/235 (bounded DOM), 237/237b (the manifest keystone), 238–263 (Token
 > Inspector), 264/268 (cleanup primitives), 270/271/270b (skill-body dedup), 329–333 (cleanup
 > skill + gated agent delete), 335/336 (the inspector render-bug fix), 337 (invoke-assert guard).
-> **Patches (last-verified):** patch337.
+> **Patches (last-verified):** patch406.
 > **Status:** the context-curation pillar (Phase A) is COMPLETE and on disk. Manifest BUILT
 > (237/237b, reconciles delta 0). Token Inspector BUILT (238–263, reconciles to the chat counter
 > delta 0). Cleanup primitives drop/collect/delete BUILT (264/268; L3 delete is on disk, gated).
@@ -265,6 +265,17 @@ imports but never invokes is blind" case.
 
 ---
 
+### 5.8 L2 roll-up mechanics as shipped (392-401)
+The bar ALWAYS closes - an error rides the same compaction_end emit (394). L2
+level styling/label applied at BIRTH; `summary_tokens` counted via count_text
+(count_message cannot read `.summary`) (397). The L2 bar is born IN PLACE
+(insertBefore the first selected L1 bar; superseded L1 bars removed from the
+live DOM on success; append-to-end stays the no-anchor fallback) (401). Live
+ticker accumulates (400); the rollup button sums data-tokens (398). The live
+L2 failure root cause was a missing `import json as _json` in store_compaction
+(399) - see engineering-lessons s5.16; the s11 block now invokes
+rollup_summaries with a stubbed LLM every session (404).
+
 ## 6. DESIGN DECISIONS & RATIONALE
 
 ### 6.1 Append-only for SYSTEM reduction (constitution — never superseded)
@@ -353,6 +364,14 @@ or summary count). The §9.1 delta-0 check is the authority; eyeball Workshop an
 accounting before trusting the inspector's headline total. (ROADMAP §8 verify-first.)
 
 ---
+
+### 7.6 Secret hygiene & redaction - resolve in Phase G2 (ROADMAP_V11 s8-G2)
+Boundary redaction (entropy + known-format scan on tool OUTPUT before it enters
+context or the spine) is the design; scrub is the remedy for already-leaked
+secrets and = SUPERSEDE + DELETE through the existing L3 machinery (ROADMAP_V11
+s0.2 extension - no substring mutation, no second carve-out). The manifest will
+flag redacted turns; the Token Inspector is the natural scrub UI. Deny-list:
+`.dev_center/ignore` at the G1 policy layer.
 
 ## 8. INTERACTIONS
 
