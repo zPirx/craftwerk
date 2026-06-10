@@ -148,6 +148,10 @@ Skill spans ride the log as `skill_start`/`skill_end` TYPES on the session strea
 - **Agent may AUTHOR skills, never ENACT them (settled 2026-06-10).** Drafts to
   a loader-inert staging dir; install = human approval (read-only skills too - a
   skill body is stored prompt-injection surface).
+- **pending_tasks = machine continuations (settled 2026-06-11)** - surfaced
+  per-kind inside the owning feature's UI (skill_install -> Skill store;
+  pending_diffs -> B2 diff UI); NEVER a generic panel. User-facing checklist =
+  the B6 `tasks` board.
 - **Live debug seam (settled 2026-06-10).** run.sh --debug (CDP :9222) +
   tools/jseval.py (READ_FIRST s2.1). Target shape: ONE command dispatcher, N
   clients (terminal pyeval / in-app console / F5 scenarios).
@@ -420,7 +424,9 @@ multi-level assembly (greedy fill across levels at build time).
   (likely one parameterized manifest) BEFORE the second consumer.
 - **Guarded compaction-delete + backup LOAD** (backups exist; no load fn).
 - Batch apply/discard diffs; recently-modified tab (50 latest, #33); Workshop
-  QSplitter; settings soft/hard limits panel (+ est. tokens for max_read_char, #38);
+  QSplitter BUILT (454: vertical rows + beside= horizontal nesting, thin
+  hover handles, persisted sizes, activity row moved last, dock renamed
+  'pending approvals'); settings soft/hard limits panel (+ est. tokens for max_read_char, #38);
   editor file-header token counter (#8); per-file token export.
 
 ### Phase B - Chat-render & panel polish (renderer stable)
@@ -470,9 +476,14 @@ multi-level assembly (greedy fill across levels at build time).
    (unified-diff format, sandbox detail, KB conventions) into skills/docs read on
    demand; keep the always-paid core thin (pi: ~25 lines + pointers). Measure:
    system+skills baseline tokens before/after each migration.
-10. **Skill store panel.** Browse/activate/deactivate local skills; approval UI
-    for pending_skills installs (G2-6). v1 local-only (third-party install =
-    F6 supply-chain territory).
+10. **Skill store panel (frontier; home SETTLED 2026-06-11).** A Workshop
+    section LEFT of the skill log (splitters BUILT 454). Two sections:
+    PENDING INSTALLS (rows over pending_tasks kind='skill_install'; Install
+    button = the human approval -> skills.install_pending_skill; Discard =
+    status flip ONLY, staged folder stays - rm is human) and INSTALLED
+    (discover_skills browse, read-only v1 - NO activate toggle: skills are
+    spans, not switches). Plus list_pending_tasks SELECT helper in store_db +
+    controller read method + headless pytest. v1 local-only (third-party = F6).
 - *(parked)* Expose dev-center itself AS an MCP server (spine/manifest/KB as tools
   for external agents) - revisit after F6.
 
@@ -542,6 +553,13 @@ discard-pending-skill is human-side rm (no tool by design).
   define the one level, build no tree. (append-only-spine s7.3.)
 
 **UI / lifecycle:**
+- Skill-log per-name grouping = patch 455 (absorbs the #39/#43/#44 cluster:
+  one container per skill name, active pinned, spans as children).
+- session_start.sh tail prints stale 'FRONTIER: G2' banner - update wording.
+- session_start.sh owes 451 POSITIVE asserts (carve-out, propose_skill tool,
+  install_pending_skill) - fold into the 454-456 checkout.
+- Workshop splitter handle: pure-QSS has no grab-dot mark; custom
+  createHandle paint if the invisible-until-hover strip annoys.
 - pyeval twin (app opens a debug socket under --debug; terminal calls bridge
   slots/store fns live) -> then the in-app debug console as client #2 of the
   same dispatcher (s2).

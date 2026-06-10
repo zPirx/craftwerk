@@ -287,7 +287,6 @@ class DevCenterWindow(QMainWindow):
             self.library_panel.open_topic(anchor)
             self.central_tabs.setCurrentWidget(self.library_panel)
         _set_help(_open_help)
-        self.workshop_panel.add_section("Recent activity", self.activity_panel)
         # patch106: active-context files panel — the eviction engine made
         # visible. Built here (workshop_panel + controller both exist) and
         # handed to the controller so its refresh/evict/restore can reach it.
@@ -319,7 +318,10 @@ class DevCenterWindow(QMainWindow):
         except Exception:
             pass
 
-        self.dock_approval = QDockWidget("⏳ pending tasks", self)
+        # patch454: activity row moved to the BOTTOM of the workshop stack.
+        self.workshop_panel.add_section("Recent activity", self.activity_panel)
+
+        self.dock_approval = QDockWidget("⏳ pending approvals", self)
         self.dock_approval.setObjectName("DockApproval")
         self.approval_panel = ApprovalQueuePanel(self)
         self.dock_approval.setWidget(self.approval_panel)
@@ -331,7 +333,7 @@ class DevCenterWindow(QMainWindow):
         # Header amber when items appear — also bump the dock title.
         self.approval_panel.count_changed.connect(
             lambda n: self.dock_approval.setWindowTitle(
-                f"⏳ Pending Tasks ({n})" if n > 0 else "⏳ pending tasks"
+                f"⏳ Pending Approvals ({n})" if n > 0 else "⏳ pending approvals"
             )
         )
 

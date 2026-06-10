@@ -31,6 +31,7 @@ class ApprovalQueuePanel(QWidget):
         self.hdr = QLabel("PENDING APPROVALS (0)")
         self.hdr.setStyleSheet("color: #6e7681; font-size: 11px; font-weight: bold;")
         root.addWidget(self.hdr)
+        self.hdr.setVisible(False)  # patch454: dock title carries the count
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)

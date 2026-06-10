@@ -86,3 +86,14 @@ Protection only tightens automatically; it loosens only through you.
 - **Incognito projects (G3):** ephemeral sessions whose store is destroyed on
   close; later, password-encrypted project stores. Encryption protects data
   at rest only; context is plaintext in the inference process's RAM.
+
+## Protect-scan transparency
+
+Dev-Center ships a `protect-scan` skill that walks your project tree looking
+for secret-SHAPED filenames (.env, *.pem, id_rsa*, credentials/, ...) and adds
+them to the read deny-list so they can never enter the AI context. This scan
+is deliberate and protective: it matches on NAMES, does not open the files it
+protects, and can only TIGHTEN protection (removal is human-only, by editing
+.dev_center/ignore). If you see it running, that is the feature working - not
+surveillance. Boundary redaction additionally replaces any secret that does
+slip into tool output with [REDACTED:<hash>] before the model sees it.
