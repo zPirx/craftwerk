@@ -250,6 +250,9 @@
       '<span class="msg-menu">' +
         '<div class="item act-hide">Hide from context</div>' +
         '<div class="item act-show">Restore to context</div>' +
+        '<div class="item act-copy">Copy</div>' +
+        '<div class="item act-copyturn">Copy turn</div>' +
+        '<div class="item act-copymode">Mode: visible</div>' +
         '<div class="item danger act-drop">Delete</div>' +
       '</span></span>';
   }
@@ -1134,6 +1137,113 @@
       return;
     }
   });
+
+  // patch415: per-turn copy. ONE walker (blockToText), second consumer (s6).
+  // Visible honors .collapsed; All expands containers. Mode remembered per
+  // session in window._copyMode.
+  window._copyMode = window._copyMode || 'visible';
+  function _copyText415(t) {
+    function _fb() {
+      const ta = document.createElement('textarea');
+      ta.value = t; ta.style.cssText = 'position:fixed;left:-9999px';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (_e) {}
+      ta.remove();
+    }
+    // patch415b: QWebEngine's clipboard API resolves but never lands the
+    // write (probe-proven) - synchronous execCommand path, unconditionally.
+    _fb();
+  }
+  function _turnBlocks415(msgEl) {
+    // A turn = the owning user message through everything before the NEXT
+    // user message. Bubbles/containers each live in an ANONYMOUS wrapper div
+    // under #chat (probe 415b) - walk siblings at wrapper level, then flatten
+    // each wrapper exactly like buildTranscript does.
+    const chat = document.getElementById('chat');
+    let w = msgEl;
+    while (w.parentElement && w.parentElement !== chat) w = w.parentElement;
+    function hasUser(x) {
+      return !!(x.classList && x.classList.contains('msg-user')) ||
+             !!(x.querySelector && x.querySelector('.msg-user'));
+    }
+    let start = w;
+    while (start && !hasUser(start)) start = start.previousElementSibling;
+    if (!start) start = w;
+    const wrappers = [start];
+    let n = start.nextElementSibling;
+    while (n && !hasUser(n)) { wrappers.push(n); n = n.nextElementSibling; }
+    const out = [];
+    wrappers.forEach(function (ch) {
+      const inner = ch.children && ch.children.length ? ch.children : [ch];
+      for (let i = 0; i < inner.length; i++) out.push(inner[i]);
+    });
+    return out;
+  }
+  function _blockCopyText415(els, expand) {
+    // LIVE elements only: a detached clone has no layout, so innerText
+    // degrades to textContent and leaks display:none (collapsed) bodies.
+    // Chrome is suppressed by hiding .msg-tools for the build's duration.
+    const hidden = [];
+    els.forEach(function (el) {
+      (el.querySelectorAll ? el.querySelectorAll('.msg-tools') : []).forEach(function (x) {
+        hidden.push([x, x.style.display]); x.style.display = 'none';
+      });
+    });
+    let out;
+    try {
+      const parts = [];
+      els.forEach(function (el) {
+        if (!el.classList) { return; }
+        // The wrapper flatten splits batch-container into its TWO halves
+        // (jseval probe, patch419) - handle them, not the container.
+        if (el.classList.contains('batch-header')) {
+          const t = el.innerText.trim();
+          if (t) parts.push(t);
+          return;
+        }
+        if (el.classList.contains('batch-tools')) {
+          // Live-element visibility: a collapsed batch's tools have no
+          // layout (offsetParent null) - visible mode skips them, matching
+          // the screen; all mode includes them regardless.
+          if (!expand && el.offsetParent === null) return;
+          el.querySelectorAll('.tool').forEach(function (tl) {
+            const t = blockToText(tl, expand);
+            if (t) parts.push(t);
+          });
+          return;
+        }
+        const t = blockToText(el, expand);
+        if (t) parts.push(t);
+      });
+      out = parts.filter(Boolean).join('\n\n');
+    } finally {
+      hidden.forEach(function (h) { h[0].style.display = h[1]; });
+    }
+    return out;
+  }
+  // patch417: test seam for tools/jseval.py (CDP lives outside the IIFE).
+  window._copy415 = { turn: _turnBlocks415, text: _blockCopyText415 };
+  document.addEventListener('click', function (e) {
+    const isC = e.target.matches('.act-copy');
+    const isT = e.target.matches('.act-copyturn');
+    const isM = e.target.matches('.act-copymode');
+    if (!isC && !isT && !isM) return;
+    e.stopPropagation(); e.preventDefault();
+    if (isM) {
+      window._copyMode = (window._copyMode === 'visible') ? 'all' : 'visible';
+      document.querySelectorAll('.act-copymode').forEach(function (x) {
+        x.innerText = 'Mode: ' + window._copyMode;
+      });
+      return;
+    }
+    const bubble = e.target.closest('.msg');
+    if (!bubble) return;
+    const expand = (window._copyMode === 'all');
+    const els = isT ? _turnBlocks415(bubble) : [bubble];
+    const txt = _blockCopyText415(els, expand);
+    _copyText415(txt);
+    if (typeof _closeMenus === 'function') _closeMenus();
+  }, true);
 
   // Router 2: hover-menu (hide/delete) + structural toggles + code-block btns.
   document.addEventListener('click', function (e) {

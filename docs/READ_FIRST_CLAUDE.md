@@ -1,7 +1,9 @@
+
 <!-- The working agreement: human + Claude building Dev-Center. NOT
      read_first_dev-center.md (that onboards Dev-Center's OWN embedded agent).
      Cite this file as `READ_FIRST_CLAUDE sN`, never bare "read_first".
-     grep "^## " for the section map; "(HARD)" for every hard rule. ASCII-only. -->
+     grep "^## " for the section map; "(HARD)" for every hard rule. ASCII-only -
+     sole exception: the s1.2 verdict glyphs inside runtime print strings. -->
 
 # READ_FIRST_CLAUDE - Working Agreement
 
@@ -20,8 +22,9 @@ Repo root = git toplevel. Source lives under `src/dev_center/`; doc paths starti
 
 **"Continue the work" is fully specified - never a question:**
 1. Run `./session_start.sh`, paste full output (commits prior work on confirm, cleans
-   `.bak`s, runs the ROADMAP s11 reconcile).
-2. Read the TOP entry of `FOLLOW_UPS.md` - the baton. It's a CLAIM, not authority.
+   `.bak`s, runs the ROADMAP s11 reconcile - including the baton check: exactly ONE
+   `docs/FOLLOWUP_*.md`).
+2. Read the single `docs/FOLLOWUP_*.md` - the baton. It's a CLAIM, not authority.
 3. Open `ROADMAP_V11.md`; confirm the baton's FRONTIER against s8 + the s11 output.
    **s11 contradicts the baton -> s11 wins; first task is to fix the baton.**
 4. Read `USER_TODO.md` (s9). State the frontier. Proceed.
@@ -34,6 +37,10 @@ patch log, the baton, this file, and `docs/concepts/`. `.dev_center/knowledge/` 
 the EMBEDDED agent's project memory - external research may be archived there as an
 artifact, but every workflow-relevant actionable goes into the roadmap. Never confuse
 the two homes.
+
+**Doc homes (settled 2026-06-10):** live baton = the single `docs/FOLLOWUP_*.md`;
+superseded batons = `docs/legacy/followups/`; frozen roadmaps =
+`docs/legacy/roadmaps/`; archived inboxes = `docs/legacy/`. s11 asserts the layout.
 
 ---
 
@@ -72,11 +79,38 @@ python patches/NN_name.py --dry-run
 Then provide the bare apply line in its own fenced block (s5). Workflow every time:
 paste -> auto dry-run -> drop `--dry-run` -> apply.
 
-### 1.2 Verdict symbols (HARD)
+### 1.2 Verdict symbols (HARD - applies to EVERY mutating command, not only patches)
 
-Final line of each mode: `DRY RUN OK` (magnifier) - `APPLIED` (check) - `REVERTED`
-(arrow) - `ABORT (nothing written): <reason>` (cross). Per-line actions may use
-check/dot marks.
+Final line of each mode, glyph INCLUDED in the print string:
+
+```
+print("🔍 DRY RUN OK")
+print("✅ APPLIED")
+print("↩️ REVERTED")
+print("❌ ABORT (nothing written): <reason>")
+```
+
+Per-line actions use `✅` / `.` marks. These glyphs are the ONLY sanctioned
+non-ASCII bytes in the workflow - they live in runtime print strings ONLY, never
+in doc prose or anchors (the V10 anchor trap stays dead).
+
+### 1.3 Confirmation prints (HARD)
+
+**Every heredoc or fenced command that MUTATES state - appends a patch-log block,
+writes/moves a baton, archives a doc, deletes, duplicates - must print a
+confirmation naming the file and the action, plus one countable fact** (line
+count, block count, file list) the human can eyeball. A silent heredoc is
+indistinguishable from a dropped one (the stray-tag trap). Shape:
+
+```bash
+cat >> patches/README_patches.md << 'EOF'
+... block ...
+EOF
+echo "✅ APPENDED patches/README_patches.md ($(grep -c '^## ' patches/README_patches.md) blocks, $(wc -l < patches/README_patches.md) lines)"
+```
+
+Same for baton moves (`echo "✅ MOVED <old> -> docs/legacy/followups/"`), archive
+ops, and rm/mv lines. No mutation without an echo.
 
 ---
 
@@ -114,7 +148,7 @@ only. Trivial -> inline edit. Complex (real logic) -> full patch.
 ## 4. PRE-FLIGHT - NO TEST-GATED PATCHES (HARD)
 
 - `--dry-run`: match every anchor its exact expected count, `ast.parse` each `.py`,
-  write nothing -> DRY RUN OK or ABORT (nothing written): <reason>.
+  write nothing -> `🔍 DRY RUN OK` or `❌ ABORT (nothing written): <reason>`.
 - **Short ASCII-only anchors.** Wraps/indents drift and break long anchors; legacy
   docs still carry em-dashes/arrows (`cat -A` when a match fails; paste normalizes
   whitespace). New docs are ASCII-only by rule - written so anchors can't drift
@@ -156,6 +190,8 @@ Acute hunt = one-shot probe; subsystem watched for weeks = debug channel.
 - Patch docstring = one line (what + gotcha). Inline comments = an anchor marker or
   a single `# WHY`. **Patch-anchor lines and `# ---` markers are LOAD-BEARING -
   never strip them.** Tokens are a budget; spend on code.
+- After every patch: a compacted list of what changed in the UI/behavior so the
+  human can check the outcome; logic-only change -> one or two sentences (s15).
 
 ---
 
@@ -218,18 +254,22 @@ The human's space for todos/ideas dropped between sessions. Contract:
 ## 10. CHECKOUT RITUAL (HARD)
 
 Leave the next session a verifiable state. Every checkout artifact is a CLAIM
-re-checked by s11. Five artifacts, in order:
+re-checked by s11. Every checkout heredoc prints its s1.3 confirmation. Five
+artifacts, in order:
 
 1. **Patch-log block** -> append to `patches/README_patches.md` in the s11 format
-   (heredoc).
+   (heredoc + `✅ APPENDED` echo with block/line counts).
 2. **Roadmap update** -> amend `ROADMAP_V11.md` in place (merge-patch: short ASCII
    anchors, `.bak`-guarded, idempotent, dry-run-first):
    - SHIPPED s8 item -> out of s8, into s4 DONE as ONE line + patch ref. **Delete
      the spent build-spec** (not archived - code + patch log preserve it; s10.3).
    - grow s8 with the next item's detail; update s9 (clear done, add new debt);
    - bump the s3 concept-ledger row for any concept touched (s10.2).
-3. **Baton** -> PREPEND a new entry atop `FOLLOW_UPS.md` in the s12 format (heredoc,
-   newest first).
+3. **Baton** -> write a NEW `docs/FOLLOWUP_<NNN>_<slug>.md` in the s12 format
+   (heredoc): NNN = highest number in `docs/legacy/followups/` + 1, zero-padded to
+   3; slug = short kebab-case frontier name. In the SAME fence, MOVE the previous
+   baton to `docs/legacy/followups/` and echo both actions (s1.3). Exactly ONE
+   `FOLLOWUP_*.md` lives in `docs/` - s11 asserts it.
 4. **Preset** -> the <=4 files the next session opens; named in the baton (s13).
 5. **Commit message** -> ALWAYS hand the human a ready-to-run line, in a fenced
    block: `./session_start.sh "<msg>"`. Never make the human write it. The message
@@ -251,10 +291,10 @@ ledger surfaces the signal.
 Only when a whole phase is complete AND the file is heavy (~900+ lines), OR at a
 genuine direction-setting restructure the human calls for (the V10->V11 precedent:
 new phase + pruned debt + new constitution entries). Freeze current `ROADMAP_V11.md`
-VERBATIM -> `docs/legacy/ROADMAP_V11.md` (the frozen snapshot IS the history). Write
-the compressed successor as the new active `docs/` file, as an ARTIFACT (s1). Spent
-specs aren't migrated - they're already verbatim in the frozen snapshot, free.
-Update this file's version references in the same checkout.
+VERBATIM -> `docs/legacy/roadmaps/ROADMAP_V11.md` (the frozen snapshot IS the
+history). Write the compressed successor as the new active `docs/` file, as an
+ARTIFACT (s1). Spent specs aren't migrated - they're already verbatim in the frozen
+snapshot, free. Update this file's version references in the same checkout.
 
 ---
 
@@ -284,11 +324,14 @@ Omit `GOTCHA:`/`LESSON:` when empty; don't write "none".
 
 ## 12. BATON FORMAT (locked handoff)
 
-First thing the next session reads, last thing this session writes. PREPENDED to
-`FOLLOW_UPS.md` (newest atop). A CLAIM - s11 overrides it. Exact shape:
+First thing the next session reads, last thing this session writes. A standalone
+`docs/FOLLOWUP_<NNN>_<slug>.md`; the superseded baton moves to
+`docs/legacy/followups/` in the same fence (s10.3). A CLAIM - s11 overrides it.
+Exact shape:
 
 ```
 ## CHECKOUT <N..M> - <YYYY-MM-DD> - <frontier name>
+FOLLOWUP_ID: <NNN_slug>   PREV: <NNN_slug of predecessor>
 BATON IS A CLAIM. Run ./session_start.sh (s11) FIRST.
 s11 contradicts this -> s11 WINS; fix this baton before building.
 
@@ -309,7 +352,8 @@ ACTED ON USER_TODO:
            <items acted on, or "none">
 ```
 
-`grep "^## CHECKOUT" FOLLOW_UPS.md` -> every baton, newest first.
+`ls docs/legacy/followups/` + the live `docs/FOLLOWUP_*.md` -> the full chain,
+oldest first by NNN; `PREV:` makes it walkable without ls.
 
 ---
 
@@ -330,6 +374,8 @@ unfamiliar code)
 - A bare `except: pass` hid a crash two rounds - log the traceback (s5.2).
 - `cat -A` before anchoring; short ASCII substrings; a stray tag after `EOF` drops
   the command silently (s5.8).
+- A SILENT mutation looks identical to a dropped one - every mutating command
+  echoes file + action + a countable fact (s1.3).
 - Stacked-`.bak` corruption -> `git stash` to clean HEAD, rebuild small (s4.4).
 - Missing test plugin = silently inert guard (`pytest-qt`).
 - Verbatim-extraction breaks CALL resolution while passing IMPORT resolution -
@@ -349,3 +395,6 @@ within the UI or the behavior of the app so the user can check the outcome of th
 patch. If it is code logic only, just tell in one or two sentences what has changed.
 
 Settings Path is `ui_qt/components/settings.py`, not `ui_qt/settings.py`.
+
+
+

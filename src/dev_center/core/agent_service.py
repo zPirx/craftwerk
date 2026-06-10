@@ -13,6 +13,20 @@ class AgentService:
         self.project = project
         self.model_config = model_config
         self.options = options
+        # patch412/413: G1 jail ON by default; jail_roots from project config.
+        self.options.setdefault("sandbox_jail", True)
+        _proot = getattr(project, "project_root", project)
+        self.options.setdefault("project_root", str(_proot))
+        if "jail_roots" not in self.options:
+            try:
+                import json as _j
+                _cfg = Path(str(_proot)) / ".dev_center" / "agent.json"
+                _jr = _j.loads(_cfg.read_text()).get("jail_roots") if _cfg.exists() else None
+            except Exception:
+                import logging as _lg
+                _lg.exception("agent.json jail_roots read failed")
+                _jr = None
+            self.options["jail_roots"] = _jr   # None = whole project writable
         self.hooks = hook_registry or HookRegistry()
         self.confirm_ui_callback = confirm_ui_callback
         self.review_ui_callback = review_ui_callback

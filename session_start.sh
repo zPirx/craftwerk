@@ -55,9 +55,18 @@ PYTHONPATH=src "$PY" -c "import pytestqt; print('  OK  pytest-qt installed')" \
   2>/dev/null || echo "  !!  pytest-qt MISSING — test_agent_review will ERROR at setup, not fail"
 echo
 
+echo "=== BATON (expect exactly ONE docs/FOLLOWUP_*.md) ==="
+mapfile -t FUS < <(ls docs/FOLLOWUP_*.md 2>/dev/null)
+if [ "${#FUS[@]}" -eq 1 ]; then printf "  OK  baton: %s\n" "${FUS[0]}"
+elif [ "${#FUS[@]}" -eq 0 ]; then echo "  !!  NO baton in docs/ - checkout broken"
+else printf "  !!  %s batons in docs/ - archive the older to docs/legacy/followups/\n" "${#FUS[@]}"; fi
+[ -d docs/legacy/followups ] && echo "  OK  docs/legacy/followups/" || echo "  !!  docs/legacy/followups/ MISSING"
+[ -d docs/legacy/roadmaps ]  && echo "  OK  docs/legacy/roadmaps/"  || echo "  !!  docs/legacy/roadmaps/ MISSING"
+echo
+
 echo "=== KEY FILES (exists? lines) ==="
 for f in \
-  docs/ROADMAP_V11.md docs/READ_FIRST_CLAUDE.md docs/FOLLOW_UPS.md docs/USER_TODO.md \
+  docs/ROADMAP_V11.md docs/READ_FIRST_CLAUDE.md docs/USER_TODO.md \
   docs/concepts/append-only-spine.md docs/concepts/context-management.md \
   docs/concepts/skill-system.md docs/concepts/engineering-lessons.md \
   docs/concepts/README.md patches/README_patches.md \
@@ -167,7 +176,7 @@ find "$SRC" docs/.bak -name '*.bak' 2>/dev/null | head
 echo
 echo ">> Step-zero complete. FRONTIER: G1 sandbox jail (ROADMAP_V11 s8 Phase G)."
 echo ">> Then the harness ladder: sandbox jail -> verify-run -> eval harness -> git-ops/code-debug."
-echo ">> Read the FOLLOW_UPS.md top baton for retest expectations + greps."
+echo ">> Read the docs/FOLLOWUP_*.md baton for retest expectations + greps."
 
 echo ""
 echo "=== INVOKE-CHECK 403 (rollup_summaries, stubbed LLM, tmp DB copy) ==="

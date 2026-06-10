@@ -115,6 +115,27 @@ class ToolRegistry:
                 is_error=True,
             )
 
+        # patch412: G1 sandbox jail - pure policy, ONE gate (s7). Fires only
+        # when the session runs jailed (options.sandbox_jail, embedded default).
+        _opts = (context.get("options", {}) or {})
+        if _opts.get("sandbox_jail") and name in self.WRITE_TOOLS:
+            from dev_center.core import sandbox_policy as _sp
+            _root = context.get("project_root") or _opts.get("project_root") or "."
+            _jr = _opts.get("jail_roots") or _sp.DEFAULT_JAIL_ROOTS
+            _d = None
+            if name == "execute_bash":
+                _d = _sp.check_bash(str((args_dict or {}).get("command", "")), _root)
+            else:
+                _p = (args_dict or {}).get("path") or (args_dict or {}).get("file_path")
+                if _p:
+                    _d = _sp.check_write(str(Path(_root) / _p) if not str(_p).startswith("/") else _p,
+                                         _root, jail_roots=_jr)
+            if _d is not None and not _d.allowed:
+                return ToolResult(
+                    content=f"Blocked by sandbox policy [{_d.rule}]: {_d.reason}",
+                    is_error=True,
+                )
+
         hooks = context.get("hooks")
         if hooks:
             from dev_center.core.hooks import HookEvent
