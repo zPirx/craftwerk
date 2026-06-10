@@ -8,7 +8,7 @@ gate, never a second). Precedence, highest first:
      by dedicated one-way tools (protect_paths, G2) or the human.
   2. Jail allow           - writes inside the configured jail roots.
   3. Default DENY         - everything else outside the jail.
-Reads are NOT restricted here (G2 deny-list handles read hygiene later).
+Reads ARE filtered by the G2 deny-list (check_read over .dev_center/ignore).
 """
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -106,3 +106,49 @@ def check_bash(command: str, project_root=None) -> Decision:
         return Decision(False, "policy-bearing",
                         "mutating command touches a policy-bearing path")
     return Decision(True, "ok", "no denied pattern")
+
+
+# --- patch423: G2 deny-list (read hygiene) ---
+DEFAULT_IGNORE_PATTERNS = (
+    ".env", ".env.*", "*.pem", "*.key", "id_rsa*", "*credential*",
+    "*.p12", "*.pfx", "secrets",
+)
+
+
+def load_ignore_patterns(project_root):
+    """gitignore-LITE: one pattern per line, '#' comments, NO negation by
+    design (a '!' line the agent could append would be a removal tool through
+    the back door - loosening is human-only, by deleting lines)."""
+    f = Path(project_root) / ".dev_center" / "ignore"
+    pats = []
+    try:
+        if f.exists():
+            for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = line.strip()
+                if line and not line.startswith("#") and not line.startswith("!"):
+                    pats.append(line.rstrip("/"))
+    except OSError:
+        pass
+    return tuple(pats)
+
+
+def check_read(path, project_root, patterns=None) -> Decision:
+    """Gate call for read/search tools. Pattern matches basename, the
+    project-relative posix path, or ANY single path part (so 'secrets'
+    denies the whole dir; '.env' denies it at any depth)."""
+    import fnmatch
+    if patterns is None:
+        patterns = load_ignore_patterns(project_root)
+    if not patterns:
+        return Decision(True, "ok", "no deny-list")
+    p = Path(path)
+    rel = _rel(path, project_root)
+    parts = rel.parts if rel is not None else p.parts
+    rels = str(PurePosixPath(*parts)) if parts else str(p)
+    for pat in patterns:
+        if (fnmatch.fnmatch(p.name, pat) or fnmatch.fnmatch(rels, pat)
+                or any(fnmatch.fnmatch(part, pat) for part in parts)):
+            return Decision(False, "ignore-deny",
+                            f"'{rels}' matches deny-list pattern '{pat}' "
+                            "(.dev_center/ignore; loosening is human-only)")
+    return Decision(True, "ok", "not denied")

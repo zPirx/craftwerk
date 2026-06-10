@@ -79,6 +79,9 @@ class ToolRegistry:
 
     # Tools that mutate the filesystem, the selection, or run code.
     # Blocked when agent_mode != 'agent'.
+    # patch423: tools subject to the G2 deny-list (.dev_center/ignore)
+    READ_TOOLS = {"read_file", "search_file_content", "search_files"}
+
     WRITE_TOOLS = {
         "write_file", "apply_patch", "replace_text", "replace_regex",
         "execute_bash", "select_files", "clear_selection",
@@ -114,6 +117,22 @@ class ToolRegistry:
                         f"first if this skill's work is complete and you must write.",
                 is_error=True,
             )
+
+        # patch423: G2 deny-list - read/search hygiene, SAME gate, fires first.
+        _opts0 = (context.get("options", {}) or {})
+        if _opts0.get("sandbox_jail") and name in self.READ_TOOLS:
+            from dev_center.core import sandbox_policy as _sp0
+            _root0 = context.get("project_root") or _opts0.get("project_root") or "."
+            _p0 = ((args_dict or {}).get("path") or (args_dict or {}).get("file_path")
+                   or (args_dict or {}).get("directory"))
+            if _p0:
+                _d0 = _sp0.check_read(
+                    str(Path(_root0) / _p0) if not str(_p0).startswith("/") else str(_p0),
+                    _root0)
+                if not _d0.allowed:
+                    return ToolResult(
+                        content=f"Blocked by deny-list [{_d0.rule}]: {_d0.reason}",
+                        is_error=True)
 
         # patch412: G1 sandbox jail - pure policy, ONE gate (s7). Fires only
         # when the session runs jailed (options.sandbox_jail, embedded default).
@@ -800,6 +819,13 @@ class SearchFileContentTool(Tool):
 
         matches = []
         root_p = _P(".").resolve()
+        # patch424: G2 deny-list filter inside the walk (the 423 hole: an
+        # allowed-dir search still descended into ignored files).
+        _opts0 = (context.get("options", {}) or {})
+        _ign = ()
+        if _opts0.get("sandbox_jail"):
+            from dev_center.core import sandbox_policy as _sp0
+            _ign = _sp0.load_ignore_patterns(str(root_p))
 
         for rel_path in tree_view.file_cache:
             p_str = rel_path.as_posix()
@@ -809,6 +835,8 @@ class SearchFileContentTool(Tool):
             if args.file_pattern and not _fnmatch.fnmatch(rel_path.name, args.file_pattern): continue
 
             full_path = root_p / rel_path
+            if _ign and not _sp0.check_read(str(full_path), str(root_p), patterns=_ign):
+                continue
             if not full_path.exists() or not full_path.is_file(): continue
 
             try:

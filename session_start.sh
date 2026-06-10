@@ -130,8 +130,10 @@ has("dev_center.core.tool_registry",
     "DropTurnsTool","CollectDroppedTool","DeleteTurnsTool","ContextManifestTool")
 # no literal WRITE_TOOLS constant (skill-system §4.2 caveat)
 import subprocess
-r = subprocess.run(["grep","-rln","WRITE_TOOLS","src/dev_center"],capture_output=True,text=True)
-(bad if r.stdout.strip() else ok)("no literal WRITE_TOOLS constant (gate = _jail/agent_mode)")
+r = subprocess.run(["grep","-c","WRITE_TOOLS = {","src/dev_center/core/tool_registry.py"],capture_output=True,text=True)
+(ok if r.stdout.strip()=="1" else bad)("WRITE_TOOLS set on ToolRegistry (one gate; 424 flipped stale assert)")
+r = subprocess.run(["grep","-c","READ_TOOLS = {","src/dev_center/core/tool_registry.py"],capture_output=True,text=True)
+(ok if r.stdout.strip()=="1" else bad)("READ_TOOLS set (G2 deny-list wired, 423)")
 PY
 echo
 
