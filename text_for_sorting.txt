@@ -1,6 +1,6 @@
-## 2. Tokenizer Heuristic Fix
+## 2. Correction de l'heuristique du tokenizer
 
-Swap the rough len//4 token estimate for the actual tokenizer's precise count. Both the inspector and panel will then align perfectly because the panel's tokens field will reflect the genuine count, matching what the inspector already computes. This single change at the data source eliminates the numerical discrepancy entirely.
+Remplacez l'estimation approximative len//4 par le compte précis du tokenizer réel. L'inspecteur et le panneau s'aligneront alors parfaitement, car le champ tokens du panneau reflétera le vrai compte, correspondant à ce que l'inspecteur calcule déjà. Ce changement unique à la source élimine entièrement la divergence numérique.
 
 
 
@@ -33,6 +33,6 @@ El panel necesita los campos role y tcj. Basta con construir un ToolResultMessag
 
 
 
-## 4. Vorgeschlagene Lösung: Token-Schätzung und Filterung
+## 4. Proposed Solution: Token Estimation and Filtering
 
 Ersetze die len//4-Heuristik im Panel durch estimate_tokens(content). Der Tokenizer stimmt dann mit dem des Inspektors überein und schließt den größten Teil der numerischen Lücke. Zusätzlich sollte die Dateiliste gefiltert werden.
