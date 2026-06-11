@@ -4456,3 +4456,28 @@ ROOT:   three concept docs lagged G2 reality (s3 ledger flagged it).
 FIX:    regex stamp bump -> patch451 + appended addenda: context-management (boundary redaction + scrub), append-only-spine (same-event_id supersede+delete; pending_task events), skill-system (author-vs-enact, staging carve-out, description-frontmatter loader fact).
 ANCHOR: regex on the formulaic stamp line (count==1 per file); content APPENDED (anchor-free).
 SMOKE:  dry-run plan lines + per-file line counts.
+
+## 2026-06-11 - patches 454..456b (Workshop splitters + F10 skill store)
+
+### 454 - Workshop QSplitter rows + dock rename
+ROOT:   sections were a plain VBox - nothing resizable; F10 needed a beside-slot
+FIX:    vertical QSplitter of rows, add_section(beside=) nests horizontal; thin hover handles; persisted sizes (debounced); activity row moved last; dock '⏳ pending approvals'; inner header hidden; roadmap merge (4 edits, replaced aborted 453b)
+ANCHOR: 'skill body is stored prompt-injection surface).' and 3 more (disk-true)
+SMOKE:  offscreen construct + beside + idempotent-replace assert
+GOTCHA: pure-QSS has no grab-dot; 453b anchor died on a line WRAP - re-grep from disk
+LESSON: splitter-in-scrollarea redistributes within viewport height; fine, documented
+
+### 456 - F10 skill store panel v1
+ROOT:   pending skill installs had no human approval surface
+FIX:    store_db.list_pending_tasks; controller pending_skill_installs/install_skill/discard_skill_install; SkillStorePanel (pending+installed) mounted beside Skill log; headless pytest
+ANCHOR: '# --- 403: row<->message codecs', 'def skill_spans_rows', Skill-log add_section line
+SMOKE:  pytest test_pending_tasks + offscreen refresh (2 groups)
+GOTCHA: install_pending_skill does its OWN task bookkeeping - controller must not double-flip
+
+### 456b - inline: 1px tree-row spacing (layout test) + test DDL fix
+ROOT:   test called _migrate on an empty :memory: DB (no chat_turns)
+FIX:    test ships its minimal DDL; QTreeWidget::item margin 1px in skill_store
+
+### NOT done (deliberate)
+- 455 skill-log per-name grouping -> ROADMAP s9 (next session)
+- 1px spacing rollout to inspector/skill-log + context-files table redesign -> s9

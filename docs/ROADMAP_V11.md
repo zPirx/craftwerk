@@ -180,6 +180,10 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 Phase-level compression; mechanics in the patch log, models in `concepts/`. Deeper
 history: the V10 freeze.
 
+- **F10 skill store v1 + Workshop splitters - COMPLETE (454-456b, 2026-06-11).**
+  QSplitter rows + beside= nesting + persisted sizes; SkillStorePanel (pending
+  installs approval UI -> install_pending_skill; Discard = status flip only) +
+  browse; list_pending_tasks; dock renamed 'pending approvals'; headless test.
 - **G2-6 propose_skill - COMPLETE (451, 2026-06-11).** is_policy_bearing
   carve-out for .dev_center/pending_skills/ (jail still applies; bash writes
   stay token-blocked - deliberate); store_db pending_tasks primitives;
@@ -476,7 +480,7 @@ multi-level assembly (greedy fill across levels at build time).
    (unified-diff format, sandbox detail, KB conventions) into skills/docs read on
    demand; keep the always-paid core thin (pi: ~25 lines + pointers). Measure:
    system+skills baseline tokens before/after each migration.
-10. **Skill store panel (frontier; home SETTLED 2026-06-11).** A Workshop
+10. **Skill store panel - BUILT (456; see s4).** v2 ideas only: A Workshop
     section LEFT of the skill log (splitters BUILT 454). Two sections:
     PENDING INSTALLS (rows over pending_tasks kind='skill_install'; Install
     button = the human approval -> skills.install_pending_skill; Discard =
@@ -553,6 +557,10 @@ discard-pending-skill is human-side rm (no tool by design).
   define the one level, build no tree. (append-only-spine s7.3.)
 
 **UI / lifecycle:**
+- Workshop density pass: 1px row-spacing test LIVE in skill store (456b) -
+  if it reads well, roll out to Token Inspector + Skill log trees.
+- Context-files redesign: borderless inspector-style table, denser + the 1px
+  spacing; containers for folded vs active groups.
 - Skill-log per-name grouping = patch 455 (absorbs the #39/#43/#44 cluster:
   one container per skill name, active pinned, spans as children).
 - session_start.sh tail prints stale 'FRONTIER: G2' banner - update wording.

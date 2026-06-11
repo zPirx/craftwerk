@@ -381,6 +381,38 @@ class AgentSessionController(QObject):
         except Exception:
             pass
 
+    def pending_skill_installs(self):
+        """patch456: pending_tasks kind='skill_install' for the Skill store."""
+        from dev_center.core import store_db as _db
+        import json as _j
+        out = []
+        try:
+            c = _db.connect()
+            for r in _db.list_pending_tasks(c, kind="skill_install"):
+                try:
+                    p = _j.loads(r["payload_json"]) or {}
+                except Exception:
+                    p = {}
+                r["name"] = p.get("name") or p.get("skill") or "(unknown)"
+                r["payload"] = p
+                out.append(r)
+        except Exception:
+            pass
+        return out
+
+    def install_skill(self, name):
+        """patch456: HUMAN approval path - the button IS the approval.
+        install_pending_skill does its own task bookkeeping."""
+        from dev_center.core.skills import install_pending_skill
+        return install_pending_skill(self.window.project_path, name)
+
+    def discard_skill_install(self, event_id):
+        """patch456: status flip ONLY - staged folder stays (rm is human)."""
+        from dev_center.core import store_db as _db
+        c = _db.connect()
+        _db.set_pending_task_status(c, event_id, "dismissed")
+        c.commit()
+
     def skill_spans_rows(self):
         """patch194b: thin pass-through to session_store.skill_spans for the
         Workshop skill panel (panel never touches the store directly)."""

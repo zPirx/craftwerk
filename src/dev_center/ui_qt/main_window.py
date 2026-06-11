@@ -300,6 +300,15 @@ class DevCenterWindow(QMainWindow):
         self.skill_panel = _SkillSpanPanel(self.agent_controller, self)
         self.agent_controller.skill_panel = self.skill_panel
         self.workshop_panel.add_section("Skill log", self.skill_panel)
+        # patch456: skill store LEFT of the skill log (F10).
+        from dev_center.ui_qt.components.skill_store import SkillStorePanel as _SkillStorePanel
+        self.skill_store_panel = _SkillStorePanel(self.agent_controller, self)
+        self.workshop_panel.add_section("Skill store", self.skill_store_panel, beside="Skill log")
+        try:
+            self.skill_store_panel.refresh()
+        except Exception:
+            pass
+
 
         from dev_center.ui_qt.components.token_inspector import TokenInspectorPanel as _TokenInspectorPanel
         self.token_inspector = _TokenInspectorPanel(self.agent_controller, self)

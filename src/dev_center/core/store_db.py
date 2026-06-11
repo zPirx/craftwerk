@@ -293,6 +293,23 @@ def set_pending_task_status(conn, event_id, status):
                  (status, event_id))
 
 
+# --- patch456: pending_tasks read primitive (F10) ---
+def list_pending_tasks(conn, kind=None, status="pending"):
+    """Rows as dicts, seq order. kind/status None = no filter."""
+    q = ("SELECT p.event_id, p.kind, p.payload_json, p.status, e.seq "
+         "FROM pending_tasks p JOIN events e ON e.id = p.event_id")
+    cond, args = [], []
+    if kind is not None:
+        cond.append("p.kind=?"); args.append(kind)
+    if status is not None:
+        cond.append("p.status=?"); args.append(status)
+    if cond:
+        q += " WHERE " + " AND ".join(cond)
+    q += " ORDER BY e.seq"
+    return [{"event_id": r[0], "kind": r[1], "payload_json": r[2],
+             "status": r[3], "seq": r[4]} for r in conn.execute(q, args)]
+
+
 # --- 403: row<->message codecs lifted from session_store (base home) ---
 def _serialize_tool_calls(tool_calls):
     out = []
