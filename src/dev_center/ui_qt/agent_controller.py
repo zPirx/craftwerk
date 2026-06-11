@@ -1016,6 +1016,10 @@ class AgentSessionController(QObject):
                 self._refresh_token_counter(use_server_exact=False)
             except Exception:
                 pass
+            try:
+                self.refresh_token_inspector()  # patch496
+            except Exception:
+                pass
         except Exception as _e:
             global_logs.append("System Log",
                 f"[RELOAD] failed for {path}: {_e}")
@@ -1073,6 +1077,16 @@ class AgentSessionController(QObject):
                 pass
             global_logs.append("System Log",
                 f"[RESTORE] '{snap['name']}' -> seq<={snap['chat_until_seq']}")
+            # patch496: restore changes context wholesale - refresh all views
+            try:
+                self._refresh_token_counter(use_server_exact=False)
+            except Exception:
+                pass
+            self.refresh_active_files()
+            try:
+                self.refresh_token_inspector()  # patch496
+            except Exception:
+                pass
             return True
         except Exception as _e:
             global_logs.append("System Log", f"[RESTORE] failed: {_e}")
@@ -1157,6 +1171,10 @@ class AgentSessionController(QObject):
                 self._refresh_token_counter(use_server_exact=False)
             except Exception:
                 pass
+            try:
+                self.refresh_token_inspector()  # patch496
+            except Exception:
+                pass
         except Exception as _e:
             global_logs.append("System Log",
                 f"[EVICT] manual evict failed for {path}: {_e}")
@@ -1220,6 +1238,10 @@ class AgentSessionController(QObject):
             # patch108: context grew back — refresh the chat token counter.
             try:
                 self._refresh_token_counter(use_server_exact=False)
+            except Exception:
+                pass
+            try:
+                self.refresh_token_inspector()  # patch496
             except Exception:
                 pass
         except Exception as _e:
@@ -1815,6 +1837,10 @@ class AgentSessionController(QObject):
             # system/skills). The old private sum omitted the ~5k system cost
             # and overwrote the correct total on every compact-now (10k -> 4k).
             self._refresh_token_counter(use_server_exact=False)
+            try:
+                self.refresh_token_inspector()  # patch496
+            except Exception:
+                pass
             # patch234: detach folded turns from the DOM (OOM fix). Remove
             # exactly the in_context=0 turn nodes by store-resolved id —
             # idempotent, self-limiting; bars/survivors are never in the set.
@@ -1893,6 +1919,10 @@ class AgentSessionController(QObject):
             self._refresh_token_counter(use_server_exact=False)
         except Exception:
             pass
+            try:
+                self.refresh_token_inspector()  # patch496
+            except Exception:
+                pass
 
     def _context_opts(self):
         s = self.window.app_config.settings

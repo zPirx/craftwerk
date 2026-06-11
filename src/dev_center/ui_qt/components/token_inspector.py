@@ -106,8 +106,11 @@ class TokenInspectorPanel(QWidget):
         lay.addLayout(top)
 
         self._tree = QTreeWidget()
-        self._tree.setColumnCount(4)
-        self._tree.setHeaderLabels(["source", "tokens", "%", "restore"])
+        # patch497: restore col removed (always empty pre-A3). Future options:
+        # right-click menu entry OR a button enabled on folded-row select -
+        # per-file restore likely belongs in the ctx-files panel anyway.
+        self._tree.setColumnCount(3)
+        self._tree.setHeaderLabels(["source", "tokens", "%"])
         self._tree.setStyleSheet(
             "QTreeWidget { background: #0d1117; color: #c9d1d9; "
             "border: 1px solid #2d2d2d; font-size: 12px; }"
@@ -117,7 +120,6 @@ class TokenInspectorPanel(QWidget):
         self._tree.setColumnWidth(0, 300)
         self._tree.setColumnWidth(1, 70)
         self._tree.itemDoubleClicked.connect(self._on_double)
-        self._tree.setColumnWidth(3, 70)
         self._sort_col = None      # None=default per-section order
         self._sort_desc = True
         self._tree.header().setSectionsClickable(True)
@@ -194,9 +196,7 @@ class TokenInspectorPanel(QWidget):
                  restore=None):
         pct = (f"{100.0 * tokens / total:.1f}%" if total else "")
         label = f"{title}  {note}".rstrip()
-        rst = tokens if restore is None else restore
-        _rcell = _fmt(rst) if (restore is not None and rst != tokens) else ""
-        sec = QTreeWidgetItem([label, _fmt(tokens), pct, _rcell])
+        sec = QTreeWidgetItem([label, _fmt(tokens), pct])
         sec.setForeground(0, QColor(head_color or "#c9d1d9"))
         self._tree.addTopLevelItem(sec)
         return sec
@@ -204,12 +204,9 @@ class TokenInspectorPanel(QWidget):
     def _row(self, parent, label, tokens, total, path=None, color=None,
              dim=False, restore=None):
         pct = (f"{100.0 * tokens / total:.1f}%" if total else "")
-        rst = tokens if restore is None else restore
-        _rcell = _fmt(rst) if (restore is not None and rst != tokens) else ""
-        it = QTreeWidgetItem([str(label), _fmt(tokens), pct, _rcell])
+        it = QTreeWidgetItem([str(label), _fmt(tokens), pct])
         it.setForeground(1, QColor(_DIM if dim else _MUTE))
         it.setForeground(2, QColor(_DIM if dim else _MUTE))
-        it.setForeground(3, QColor(_DIM if dim else _MUTE))
         if color:
             it.setForeground(0, QColor(color))
         elif dim:
@@ -248,9 +245,6 @@ class TokenInspectorPanel(QWidget):
             return rows
         if c == 0:
             key = lambda r: (label_fn(r) or "").lower()
-        elif c == 3:
-            rf = restore_fn or tok_fn
-            key = lambda r: int(rf(r) or 0)
         else:                # 1 tokens, 2 pct (pct monotonic in tokens)
             key = lambda r: int(tok_fn(r) or 0)
         try:
@@ -404,7 +398,10 @@ class TokenInspectorPanel(QWidget):
         # patch244: header with the active count in green (HTML, col-0 delegate).
         sec_files.setData(0, _HTML_ROLE,
                           f"Files  (<span style='color:#3fb950'>{active_n}</span>"
-                          f" / {len(files) - active_n})")
+                          f" / <span style='color:{_DIM}'>{len(files) - active_n}</span>)"
+                          f"  <span style='font-size:11px;'>"
+                          f"<span style='color:#3fb950'>active</span>"
+                          f" / <span style='color:{_DIM}'>folded</span></span>")
         _files_default = sorted(files, key=lambda x: (
             _state.get(x.get("path")) != "active", x.get("path") or ""))
         for f in self._sorted(_files_default,
@@ -414,9 +411,7 @@ class TokenInspectorPanel(QWidget):
             st = _state.get(p, "")
             is_active = (st == "active")
             tok = int(live_tok_by_path.get(p, 0))
-            flags = []
-            if st in ("folded", "evicted"):
-                flags.append(st)
+            flags = []  # patch497: state shown by dim color, no [folded] tag
             if f.get("has_finding"):
                 flags.append("finding")
             suffix = (f"  [{', '.join(flags)}]" if flags else "")
