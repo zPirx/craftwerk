@@ -1,0 +1,68 @@
+"""ONE theming home (patch484). Pure: constants + QSS strings + widget
+factories reading settings dicts. No store, no controller, no project_path."""
+from PySide6.QtWidgets import QPushButton, QWidget, QLabel
+from PySide6.QtCore import Qt
+
+# --- palette constants (the de-facto colors swept from the census) ---
+BG          = "#0d1117"
+BG_HEADER   = "#161b22"
+FG          = "#c9d1d9"
+FG_MUTE     = "#8b949e"
+FG_FAINT    = "#6e7681"
+HAIRLINE    = "#2d2d2d"
+LINK        = "#58a6ff"
+LINK_ALT    = "#79c0ff"
+GOOD        = "#3fb950"
+BAD         = "#f85149"
+
+# --- density constants ---
+ROW_H       = 18          # probe484: QTreeWidget floor with 16px buttons
+SEC_PAD     = "1px 4px"
+
+# --- sort glyph convention (patch479/481: native indicator dies under ::section QSS) ---
+ARROW_ASC, ARROW_DESC = " \u25b4", " \u25be"   # small up/down triangles
+def sort_label(text, active, desc):
+    return text + ((ARROW_DESC if desc else ARROW_ASC) if active else "")
+
+# --- QSS templates ---
+def tree_qss(font_px=11):
+    return (
+        "QTreeWidget { background: %s; color: %s; font-size: %dpx; border: none; } "
+        "QTreeWidget::item { padding: %s; margin: 1px 0; } "
+        "QHeaderView::section { background: %s; color: %s; font-size: %dpx; "
+        "border: none; padding: 2px 4px; }"
+        % (BG, FG, font_px, SEC_PAD, BG_HEADER, FG_MUTE, font_px))
+
+def sortbar_qss():
+    return ("QPushButton { border: none; background: transparent; color: %s; "
+            "font-size: 10px; text-align: left; padding: 2px 4px; }"
+            % FG_MUTE)
+
+def title_qss(px=12):
+    return "color: %s; font-size: %dpx; font-weight: 600;" % (FG, px)
+
+def hairline(parent=None):
+    """True 1px line (QFrame HLine draws 2 - patch481 scar)."""
+    s = QWidget(parent)
+    s.setFixedHeight(1)
+    s.setStyleSheet("background: %s;" % HAIRLINE)
+    return s
+
+def section_color():
+    """ctx-files/store section headers: grey, not accent (user req 2026-06-11)."""
+    return FG_MUTE
+
+def link_button(text, color=LINK, settings=None, px=10):
+    """ONE button factory. settings['button_style']: 'text' (default) | 'standard'.
+    'standard' variant reserved - sized in the sweep session, NOT here, so the
+    current text-only layout cannot break."""
+    b = QPushButton(text)
+    style = (settings or {}).get("button_style", "text")
+    if style == "standard":
+        # deliberately same skin for now; real chrome lands in sweep session
+        pass
+    b.setStyleSheet("QPushButton { border: none; background: transparent; "
+                    "color: %s; font-size: %dpx; padding: 0px 2px; }" % (color, px))
+    b.setCursor(Qt.PointingHandCursor)
+    b.setFixedHeight(16)
+    return b
