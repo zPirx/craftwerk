@@ -1991,6 +1991,42 @@ class AgentSessionController(QObject):
         except Exception:
             pass
 
+    def _on_tool_end_refresh(self, name):
+        """patch502: per-tool live updates. Skill span edges refresh the
+        skill panels NOW (the stale [active] bug); other tools coalesce
+        into ONE ctx-files+counter refresh via a 300ms debounce."""
+        if name in ("use_skill", "end_skill"):
+            from dev_center.ui_qt.shared import global_logs
+            try:
+                self.refresh_skill_panel()
+                sp = getattr(getattr(self, "window", None),
+                             "skill_store_panel", None)
+                if sp is not None:
+                    sp.refresh()
+                global_logs.append("System Log",
+                    f"[PANELS] span edge '{name}' -> skill panels refreshed")
+            except Exception:
+                pass
+            return
+        if not hasattr(self, "_panel_debounce"):
+            from PySide6.QtCore import QTimer
+            _t = QTimer(self)
+            _t.setSingleShot(True)
+            _t.setInterval(300)
+            _t.timeout.connect(self._panel_debounce_fire)
+            self._panel_debounce = _t
+        self._panel_debounce.start()
+
+    def _panel_debounce_fire(self):
+        try:
+            self.refresh_active_files()
+        except Exception:
+            pass
+        try:
+            self._refresh_token_counter(use_server_exact=False)
+        except Exception:
+            pass
+
     def refresh_token_inspector(self):
         """patch301: compute the inspector data (manifest rebuild + per-message
         tokenize, the Workshop-open freeze) on a worker thread via the 300
@@ -2236,6 +2272,11 @@ class AgentSessionController(QObject):
             js(f"if(window.updateToolArgs) window.updateToolArgs({json.dumps(tid)}, {json.dumps(json.dumps(args, indent=2))});")
 
         elif t == "tool_execution_end":
+            # patch502: live panel feeds (debounced; keeps the 292 economy)
+            try:
+                self._on_tool_end_refresh(d.get("name", ""))
+            except Exception:
+                pass
             if self._reading_path is not None:
                 self._set_reading(None)
             # patch292: skill_panel moved to _on_finish (130ms SQL/tool)

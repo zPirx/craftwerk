@@ -42,6 +42,10 @@ class SkillStorePanel(QWidget):
         self._tree.setColumnCount(1)
         self._tree.setHeaderLabels(["skill"])
         self._tree.setHeaderHidden(True)  # patch483: custom header bar below
+        from dev_center.ui_qt.components.token_inspector import (  # patch500
+            _HtmlCol0Delegate as _HtmlD, _HTML_ROLE as _HROLE)
+        self._tree.setItemDelegateForColumn(0, _HtmlD(self._tree))
+        self._html_role = _HROLE
 
         self._tree.setStyleSheet(
             "QTreeWidget { background: #0d1117; color: #c9d1d9; "
@@ -176,16 +180,29 @@ class SkillStorePanel(QWidget):
         keyf = {"name": lambda s: s.name,
                 "authority": lambda s: (s.write_authority, s.name),
                 "source": lambda s: (s.source, s.name)}[self._sort_key]
+        # patch499: open spans (active=True) -> [active] marker
+        try:
+            _act_names = {sp.get("name") for sp in (self._c.skill_spans_rows() or [])
+                          if sp.get("active")}
+        except Exception:
+            _act_names = set()
         for s in sorted(skills, key=keyf, reverse=self._sort_desc):
             grp = "system" if s.source == "default" else "project"
             agent_flag = str(s.raw_frontmatter.get("authored_by", "")).lower() == "agent"
             it = QTreeWidgetItem([s.name + (" [A]" if agent_flag else "")])
             it.setIcon(0, self._icon_lock() if grp == "system" else self._icon_led(s.enabled))
+            if s.name in _act_names:  # patch500: same-column grey marker
+                _auth = _AUTH_COLOR.get(s.write_authority, "#c9d1d9")
+                it.setData(0, self._html_role,
+                           '<span style="color:%s;">%s</span>'
+                           ' <span style="color:#8b949e; font-size:11px;">[active]</span>'
+                           % (_auth, s.name + (" [A]" if agent_flag else "")))
             it.setForeground(0, QColor(_AUTH_COLOR.get(s.write_authority, "#c9d1d9")))
             it.setData(0, Qt.ItemDataRole.UserRole, {
                 "name": s.name, "grp": grp, "agent": agent_flag, "enabled": s.enabled,
                 "desc": s.description, "wa": s.write_authority, "think": s.thinking,
-                "path": str(s.path), "rel": s.relative_path})
+                "path": str(s.path), "rel": s.relative_path,
+                "span_active": s.name in _act_names})  # patch499
             inst.addChild(it)
         pend.setExpanded(True); inst.setExpanded(True)
         try:
@@ -236,17 +253,22 @@ class SkillStorePanel(QWidget):
             badges.append('<span style="color:#d29922;">[agent-authored]</span>')
         badges.append('<span style="color:%s;">[%s]</span>' % (
             "#3fb950" if d["enabled"] else "#f85149",
-            "active" if d["enabled"] else "deactivated"))
+            "enabled" if d["enabled"] else "disabled"))  # patch499: rename
+        if d.get("span_active"):
+            badges.append('<span style="color:#8b949e;">[active]</span>')
         self._d_name.setText(
             '<span style="color:%s;">%s</span>'
             '<span style="font-weight:normal; font-size:11px;"> &nbsp; %s</span>'
             % (_AUTH_COLOR.get(d["wa"], "#c9d1d9"), d["name"], " ".join(badges)))
         self._d_desc.setText(d["desc"])
         n_spans, last = 0, None  # patch480: live usage from spans, no new storage
+        _open_sp = None  # patch501
         try:
             for sp in (self._c.skill_spans_rows() or []):
                 if sp.get("name") == d["name"]:
                     n_spans += 1
+                    if sp.get("active"):
+                        _open_sp = sp
                     fs = sp.get("from_seq")
                     if fs is not None and (last is None or fs > last):
                         last = fs
@@ -255,11 +277,23 @@ class SkillStorePanel(QWidget):
         used = "%d span%s" % (n_spans, "" if n_spans == 1 else "s")
         if last is not None:
             used += " \u00b7 last seq %s" % last
+        _meta = [  # patch501: span row only while a span is open
+        ]
+        if _open_sp is not None:
+            _meta.append(("span",
+                "active since seq %s \u00b7 %d tool call%s \u00b7 %d file%s" % (
+                    _open_sp.get("from_seq"),
+                    len(_open_sp.get("tools") or []),
+                    "" if len(_open_sp.get("tools") or []) == 1 else "s",
+                    len(_open_sp.get("files") or []),
+                    "" if len(_open_sp.get("files") or []) == 1 else "s"),
+                "#8b949e"))
         self._set_meta([
             ("source", d["grp"], "#c9d1d9"),
             ("authority", d["wa"], _AUTH_COLOR.get(d["wa"], "#c9d1d9")),
             ("thinking", str(d["think"]), "#c9d1d9"),
             ("used", used, "#c9d1d9"),
+        ] + _meta + [
             ("folder", d["rel"], "#6e7681"),
         ])
         self._b_tog.setText("Deactivate" if d["enabled"] else "Activate")

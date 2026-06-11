@@ -574,6 +574,24 @@ class DevCenterWindow(QMainWindow):
             for name in list(self.services_btn._procs.keys()):
                 self.services_btn._stop_service(name)
 
+        # patch502: wait out scan threads (QThread destroyed-while-running abort)
+        try:
+            ac = getattr(self, "agent_controller", None)
+            _ths = []
+            for _a in ("_insp_threads", "_tok_threads"):
+                _ths += list(getattr(ac, _a, []) or [])
+            for _a in ("_tail_thread", "_warm_thread"):
+                _t = getattr(ac, _a, None)
+                if _t is not None:
+                    _ths.append(_t)
+            for _t in _ths:
+                try:
+                    if _t.isRunning():
+                        _t.wait(2000)
+                except Exception:
+                    pass
+        except Exception:
+            pass
         event.accept()
 
     def restore_layout(self):

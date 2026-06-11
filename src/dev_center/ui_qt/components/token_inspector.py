@@ -388,7 +388,7 @@ class TokenInspectorPanel(QWidget):
             if p:
                 lbl = f"{lbl}  · {Path(p).name}"
             self._row(sec_instr, lbl, int(seg.get("tokens") or 0), total,
-                      path=p, dim=True)
+                      path=p)  # patch498: dim read as folded
 
         # Files — tokens from the manifest (file_turns, in the reconciling total);
         # state from loaded_files. Active green, folded/evicted grey. Header

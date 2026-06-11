@@ -2,6 +2,7 @@
 file/tool attribution. Extracted from session_store.py (patch325). Spans
 ride the events spine (skill_start/skill_end types, paired LIFO); this
 module is the detail-table CRUD. One-way dep on the spine, no cycle."""
+import json as _json503  # patch503b: line-38 _j270 is function-LOCAL
 from dev_center.core.store_db import connect, next_seq, _now
 
 
@@ -154,6 +155,15 @@ def skill_spans(session_id):
                 "AND fc.chat_seq > ? AND fc.chat_seq <= ? "
                 "AND fc.file_path IS NOT NULL "
                 "ORDER BY fc.file_path", (from_seq, hi)).fetchall()]
+            # patch503: fs_commits = WRITES only; a read-authority span
+            # showed files=0 forever. Union in read paths (chat_turns.path).
+            _reads = [r[0] for r in c.execute(
+                "SELECT DISTINCT t.path FROM chat_turns t "
+                "JOIN events e ON e.id=t.event_id "
+                "WHERE e.session_id=? AND t.path IS NOT NULL AND t.path != '' "
+                "AND e.seq > ? AND e.seq <= ?",
+                (session_id, from_seq, hi)).fetchall()]
+            files = sorted(set(files) | set(_reads))
             tools = []
             arows = c.execute(
                 "SELECT t.tool_calls_json FROM chat_turns t "
@@ -164,11 +174,13 @@ def skill_spans(session_id):
                 "ORDER BY e.seq ASC", (session_id, from_seq, hi)).fetchall()
             for (tcj,) in arows:
                 try:
-                    for tc in _json194.loads(tcj or "[]"):
+                    for tc in _json503.loads(tcj or "[]"):  # patch503b: module-level alias
                         _n = tc.get("name")
                         if _n and _n not in ("use_skill", "end_skill"):
                             tools.append(_n)
-                except Exception:
+                except Exception as _pe:
+                    import logging as _lg  # patch503: never swallow silently (489)
+                    _lg.warning("[SPANS] tool_calls_json parse failed: %s", _pe)
                     continue
             out.append({
                 "event_id": start_eid, "name": nm or "(unnamed)",
