@@ -184,6 +184,10 @@ only. Trivial -> inline edit. Complex (real logic) -> full patch.
   name/class/signature by grep/read before writing. If a fact truly needs running
   code, ask for ONE probe and WAIT.
 - A bare `except: pass` hides the failure - let it raise loud; log the traceback.
+- **A persistence-path failure must surface where the human LOOKS** (System
+  Log channel), never only `logging.warning` - a swallowed warning hid a
+  total write failure for ~160 patches (489). Deliberate keep-the-UI-alive
+  catches still REPORT.
 
 ### 4a. PROBE-FIRST (HARD)
 
@@ -291,6 +295,12 @@ artifacts, in order:
 5. **Commit message** -> ALWAYS hand the human a ready-to-run line, in a fenced
    block: `./session_start.sh "<msg>"`. Never make the human write it. The message
    names the frontier touched + the patch range.
+6. **READ_FIRST self-evaluation (added 2026-06-11).** Ask at every checkout:
+   did this session surface a workflow rule, trap, or agreement gap worth a
+   line in THIS file? Yes -> merge-patch it now (a one-liner in the right
+   section + a s14 scar if it cost real time). No -> say "READ_FIRST: nothing
+   owed" in the reply. This file is on the same staleness clock as the
+   concept docs (s10.2).
 
 ### 10.1 Roadmap-merge gotcha
 `ROADMAP_V11.md` is a LIVE doc edited mid-phase by merge-patch, NOT a rewrite.
@@ -406,6 +416,11 @@ unfamiliar code)
   hang.
 - A merge-patch ABORTING on rerun with anchors-x0 usually means ALREADY APPLIED -
   the idempotency guard working, not a failure; check the file before re-anchoring.
+- A probe that queries through the SAME filter as the broken consumer proves
+  nothing - PROBE488 filtered by path like the panel and measured the wrong
+  row. Ground-truth queries drop the consumer's WHERE clauses (489).
+- Verdict glyphs embedded in a heredoc-carried BODY string need single
+  escapes; double-escaped \\u prints literally (484).
 
 ## 15. Addendum
 
