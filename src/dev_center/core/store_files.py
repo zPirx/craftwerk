@@ -37,7 +37,8 @@ def stage_or_load_file(path, content, session_id, load=True, notify=True):
             "not yet loaded into context. Read it if it becomes relevant."))
         turns.append(note)
     try:
-        save_turns(turns, session_id)
+        from dev_center.core.session_store import save_turns as _save_turns489  # patch489: lazy - session_store imports store_files (329 rule)
+        _save_turns489(turns, session_id)
     except Exception as _e:
         try:
             import logging

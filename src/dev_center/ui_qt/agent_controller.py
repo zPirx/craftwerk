@@ -664,9 +664,24 @@ class AgentSessionController(QObject):
                 _store.mark_out_of_context(old, self.chat_session_id)
             # now stage fresh bytes as a live load (reuses stage path).
             self.stage_file_from_path(path, load=True)
+            # --- patch488 PROBE: who folds the fresh copy? ---
+            try:
+                from dev_center.core import store_db as _sdb488
+                _c488 = _sdb488.connect()
+                _r = _c488.execute(
+                    "SELECT e.seq, t.in_context FROM chat_turns t "
+                    "JOIN events e ON e.id=t.event_id "
+                    "WHERE e.session_id=? AND t.path=? AND t.role='tool_result' "
+                    "ORDER BY e.seq DESC LIMIT 1",
+                    (self.chat_session_id, str(path))).fetchone()
+                global_logs.append("System Log",
+                    f"[PROBE488] post-stage newest row for {path}: seq={_r[0] if _r else None} in_context={_r[1] if _r else None} (folded-old-ids: {old})")
+            except Exception as _pe:
+                global_logs.append("System Log", f"[PROBE488] failed: {_pe}")
+            # --- end probe ---
             global_logs.append("System Log",
-                f"[REFRESH] re-read {path} (folded {len(old)} stale "
-                f"result(s)).")
+                f"[REFRESH] {path}: fresh bytes now live in context "
+                f"({len(old)} stale copy(ies) folded, recoverable).")
         except Exception as _e:
             global_logs.append("System Log",
                 f"[REFRESH] failed for {path}: {_e}")
