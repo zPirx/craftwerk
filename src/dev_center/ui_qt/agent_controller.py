@@ -91,6 +91,8 @@ class AgentSessionController(QObject):
             _QTimer.singleShot(0, self._arm_channel)
             _QTimer.singleShot(0, self._install_ui_watchdog)
             _QTimer.singleShot(0, self._warm_tokenizer)  # patch301
+            _QTimer.singleShot(0, self._ensure_ctx_watcher)  # patch491
+            _QTimer.singleShot(0, self._ensure_skill_watcher)  # patch493
         except Exception:
             pass
 
@@ -262,6 +264,100 @@ class AgentSessionController(QObject):
                 self._run_finish_tail()
         self.agent_thread.finished_stream.connect(_on_finish)
         self.agent_thread.start()
+
+    # --- patch493: skills filesystem watcher ------------------------------
+    def _ensure_skill_watcher(self):
+        """Lazy init (s16 scar). Watches project skills + pending_skills:
+        dirs (add/remove) AND each SKILL.md (edits)."""
+        if getattr(self, "_skill_watcher", None) is not None:
+            return
+        try:
+            from PySide6.QtCore import QFileSystemWatcher, QTimer
+            self._skill_watcher = QFileSystemWatcher(self)
+            self._skill_watch_timer = QTimer(self)
+            self._skill_watch_timer.setSingleShot(True)
+            self._skill_watch_timer.setInterval(300)
+            self._skill_watch_timer.timeout.connect(self._skill_watch_fire)
+            self._skill_changed = set()
+            self._skill_watcher.fileChanged.connect(self._on_skill_fs_changed)
+            self._skill_watcher.directoryChanged.connect(self._on_skill_fs_changed)
+            self._rebuild_skill_watch_set()
+        except Exception:
+            import logging
+            logging.exception("patch493: skill watcher init failed")
+
+    def _skill_watch_roots(self):
+        import os
+        roots = []
+        try:
+            base = Path(str(self._project_root())) / ".dev_center"
+            for d in (base / "skills", base / "pending_skills"):
+                if d.is_dir():
+                    roots.append(d)
+        except Exception:
+            pass
+        return roots
+
+    def _rebuild_skill_watch_set(self):
+        w = getattr(self, "_skill_watcher", None)
+        if w is None:
+            return
+        try:
+            want = set()
+            for d in self._skill_watch_roots():
+                want.add(str(d))
+                for f in d.glob("*/SKILL.md"):
+                    want.add(str(f))
+                for sub in d.iterdir():
+                    if sub.is_dir():
+                        want.add(str(sub))  # catch SKILL.md create/delete
+            have = set(w.files()) | set(w.directories())
+            if have - want:
+                w.removePaths(sorted(have - want))
+            if want - have:
+                w.addPaths(sorted(want - have))
+        except Exception:
+            import logging
+            logging.exception("patch493: skill watch-set rebuild failed")
+
+    def _on_skill_fs_changed(self, path):
+        try:
+            self._skill_changed.add(str(path))
+        except Exception:
+            pass
+        try:
+            import os
+            w = self._skill_watcher
+            if os.path.exists(path) and path not in (set(w.files()) | set(w.directories())):
+                w.addPath(path)  # replace-on-save re-add
+        except Exception:
+            pass
+        try:
+            self._skill_watch_timer.start()
+        except Exception:
+            pass
+
+    def _skill_watch_fire(self):
+        try:
+            from dev_center.ui_qt.shared import global_logs
+            changed = sorted(getattr(self, "_skill_changed", set()) or [])
+            self._skill_changed = set()
+            names = sorted({Path(p).parent.name if p.endswith("SKILL.md")
+                            else Path(p).name for p in changed})
+            if names:
+                global_logs.append("System Log",
+                    "[SKILLS] changed on disk: %s - store/panel refreshed. "
+                    "Note: an ACTIVE span keeps its injected body; the next "
+                    "use_skill picks up the new bytes." % ", ".join(names))
+            self._rebuild_skill_watch_set()  # new/removed folders + re-adds
+            self.refresh_skill_panel()
+            sp = getattr(getattr(self, "window", None), "skill_store_panel", None)
+            if sp is not None:
+                sp.refresh()
+        except Exception:
+            import logging
+            logging.exception("patch493: skill watch-fire failed")
+    # --- end patch493 ------------------------------------------------------
 
     def refresh_skill_panel(self):
         panel = getattr(self, "skill_panel", None)
@@ -685,6 +781,78 @@ class AgentSessionController(QObject):
                 panel.refresh()
             except Exception:
                 pass
+        self._rebuild_ctx_watch_set()  # patch491: watch set follows the rows
+
+    # --- patch491: ctx-files filesystem watcher -------------------------
+    def _ensure_ctx_watcher(self):
+        """Lazy init (NEVER at import time - s16 pre-QApplication scar)."""
+        if getattr(self, "_ctx_watcher", None) is not None:
+            return
+        try:
+            from PySide6.QtCore import QFileSystemWatcher, QTimer
+            self._ctx_watcher = QFileSystemWatcher(self)
+            self._ctx_watch_timer = QTimer(self)
+            self._ctx_watch_timer.setSingleShot(True)
+            self._ctx_watch_timer.setInterval(300)  # debounce
+            self._ctx_watch_timer.timeout.connect(self._ctx_watch_fire)
+            self._ctx_watcher.fileChanged.connect(self._on_ctx_file_changed)
+            self._rebuild_ctx_watch_set()
+        except Exception:
+            import logging
+            logging.exception("patch491: ctx watcher init failed")
+
+    def _ctx_abs(self, path):
+        import os
+        p = str(path or "")
+        if os.path.isabs(p):
+            return p
+        try:
+            return os.path.join(str(self._project_root()), p)
+        except Exception:
+            return p
+
+    def _rebuild_ctx_watch_set(self):
+        """Watch exactly the active ctx-file paths (abs, existing)."""
+        w = getattr(self, "_ctx_watcher", None)
+        if w is None:
+            return
+        try:
+            import os
+            from dev_center.core import session_store as _store
+            rows = _store.loaded_files_in_context(self.chat_session_id) or []
+            want = {self._ctx_abs(r.get("path")) for r in rows
+                    if r.get("status") == "active"}
+            want = {p for p in want if p and os.path.isfile(p)}
+            have = set(w.files())
+            if have - want:
+                w.removePaths(sorted(have - want))
+            if want - have:
+                w.addPaths(sorted(want - have))
+        except Exception:
+            import logging
+            logging.exception("patch491: watch-set rebuild failed")
+
+    def _on_ctx_file_changed(self, path):
+        # replace-on-save (rename+create) drops the watch - re-add if back.
+        try:
+            import os
+            w = self._ctx_watcher
+            if os.path.isfile(path) and path not in w.files():
+                w.addPath(path)
+        except Exception:
+            pass
+        try:
+            self._ctx_watch_timer.start()  # coalesce bursts
+        except Exception:
+            pass
+
+    def _ctx_watch_fire(self):
+        try:
+            self.refresh_active_files()
+        except Exception:
+            import logging
+            logging.exception("patch491: watch-fire refresh failed")
+    # --- end patch491 ----------------------------------------------------
 
     def refresh_file_manual(self, path):
         """patch129: re-read fresh bytes for `path`, fold the PRIOR

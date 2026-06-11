@@ -4612,3 +4612,36 @@ LESSON: anchor multi-line except/try blocks with EXACT leading whitespace verifi
 - filesystem watcher (stale glyph only useful live; user verdict) -> ROADMAP s8/s9, 491 frontier
 - refresh-button removal sweep across panels -> s9 audit item (needs per-panel signal source)
 - _disk_delta reads disk per active row on GUI thread -> s9 (move behind _StoreScanThread pattern if it stutters)
+## 2026-06-11 - patches 491..494 (fs watchers + ctx-files sort/menu)
+
+### 491 - ctx-files filesystem watcher
+ROOT:   490 verdict: stale glyph useless without live detection.
+FIX:    controller-owned QFileSystemWatcher, lazy _ensure_ctx_watcher (s16), watch set rebuilt after every refresh_active_files, 300ms debounce, re-add on replace-on-save.
+ANCHOR: _warm_tokenizer)  # patch301 / refresh_active_files body / def refresh_file_manual
+SMOKE:  ast walk methods+hooks, test_agent_review 2 passed; live: glyph appeared on external edit.
+GOTCHA: _disk_delta per row on GUI thread - watch for stutter (threads.py escape hatch).
+
+### 492 - displayed-name sort + per-type default dir + glyph off + col menu
+ROOT:   _keys[0] sorted full relative path while cell shows basename (490-carried).
+FIX:    sort key = DISPLAYED name (case-insensitive); first-click desc on tokens/reads/finding; stale GLYPH deactivated (code kept for color-blind mode); re-read col hideable; one-shot fit/stretch menu actions.
+ANCHOR: _keys = {0: lambda / col, False / m.exec(self.sender() / def _copy
+SMOKE:  string asserts + ast.parse OK.
+LESSON: sort what is SHOWN - a display transform (basename) must be mirrored in the sort key.
+
+### 493 - skills filesystem watcher + System Log note
+ROOT:   skill store/panel stale on external SKILL.md edits; refresh-button-removal prerequisite.
+FIX:    watcher on project skills + pending_skills (dirs + SKILL.md files), debounced refresh of skill store+panel, System Log line incl. active-span nuance. Shipped skills unwatched BY DESIGN (copy-on-write item).
+ANCHOR: _ensure_ctx_watcher)  # patch491 / def refresh_skill_panel
+SMOKE:  ast walk + pytest; live: [SKILLS] changed on disk fired on project-skill edit.
+GOTCHA: double-fire when file+dir events straddle the debounce window - cosmetic, dedupe in sweep.
+
+### probe494 - watcher truth-test (REMOVED after proof)
+ROOT:   "no System Log on skill edit" report.
+FIX:    headless tmpdir probe (plain edit / os.replace / new folder) + live arm-diagnostic. FINDING: OS layer fine; user edited a SHIPPED skill (unwatched by design). Diagnostic stripped post-proof.
+LESSON: probe the DESIGN boundary before the code - "not firing" included a path that was never supposed to fire.
+
+### NOT done (deliberate)
+- copy-on-write "edit a copy" for shipped skills -> ROADMAP s8-F10
+- skill categories/tags frontmatter -> ROADMAP s8-F10 (naming Q open: category vs tags)
+- probe/debug cleanup sweep (leak-probe 236, WHEEL2, FOCUSIN) -> ROADMAP s9
+- auto fit/stretch table modes -> theming sweep (s9)

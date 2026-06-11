@@ -1,6 +1,6 @@
 ## 2. Correction de l'heuristique du tokenizer
 
-Remplacez l'estimation approximative len//4 par le compte précis du tokenizer réel. L'inspecteur et le panneau s'aligneront alors parfaitement, car le champ tokens du panneau reflétera le vrai compte, correspondant à ce que l'inspecteur calcule déjà. Ce changement unique à la source élimine entièrement la divergence numérique.
+Remplacez l'estimation approximative len//4 par le compte précis du tokenizer réel. L'inspecteur et le panneau s'aligneront alors parfaitement, car le champ tokens du panneau refléterrai compte, correspondant à ce que l'inspecteur calcule déjà. Ce changement unique à la source élimine entièrement la divergence numérique.
 
 
 
@@ -14,7 +14,7 @@ The inspector currently records four separate turns: three files that loaded suc
 
 ## 6. Semantic Difference Between Inspector and Panel
 
-The concept of "tokens in context" is arguably designed to produce different results between the two views. A failed file read still consumes context tokens (making the inspector correct), but it doesn't represent a successfully loaded file (making the panel correct). The two views intentionally measure different of context usage by design.
+The concept of "tokens in context" is arguably designed to produce different results between the two views. A failed file read still consumes context tokens (making the inspeorrect), but it doesn't represent a successfully loaded file (making the panel correct). The two views intentionally measure different of context usage by design.
 
 
 

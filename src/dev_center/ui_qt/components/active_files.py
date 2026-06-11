@@ -54,7 +54,7 @@ class ActiveFilesPanel(QWidget):
         self._stale_lbl.setToolTip("Files whose in-context copy differs from disk.")
         self._stale_lbl.setVisible(False)
         btn_reread_all = theme.link_button("re-read all", color=theme.LINK_ALT, px=11)
-        btn_reread_all.setToolTip("Re-read only files marked stale (\u25cf) from disk.")
+        btn_reread_all.setToolTip("Re-read only files marked stale from disk.")
         btn_reread_all.clicked.connect(self._reread_all_stale)
         top.addWidget(self._total)
         top.addStretch()
@@ -89,7 +89,7 @@ class ActiveFilesPanel(QWidget):
             self._sort_desc = bool((self._cfg or {}).get("ctxfiles_sort_desc", False))
         except Exception:
             self._sort_col, self._sort_desc = 1, False
-        self._optional_cols = {2: "tokens", 3: "reads", 4: "rating", 5: "kb finding"}
+        self._optional_cols = {2: "tokens", 3: "reads", 4: "rating", 5: "kb finding", 6: "re-read"}  # patch492
         try:
             _hidden = set((self._cfg or {}).get("ctxfiles_hidden_cols", []))
         except Exception:
@@ -167,7 +167,10 @@ class ActiveFilesPanel(QWidget):
 
         _act = [x for x in rows if x.get("status") in ("active", "reading")]
         _rest = [x for x in rows if x.get("status") not in ("active", "reading")]
-        _keys = {0: lambda x: x.get("path", ""), 1: lambda x: x.get("status", ""),
+        _full_sort = bool(self._cb_fullpath.isChecked())  # patch492: sort what is SHOWN
+        _keys = {0: lambda x: (x.get("path", "") if _full_sort
+                               else Path(x.get("path", "")).name).lower(),
+                 1: lambda x: x.get("status", ""),
                  2: lambda x: int(x.get("tokens", 0) or 0),
                  3: lambda x: int(x.get("reads", 0) or 0),
                  4: lambda x: (x.get("car") or {}).get("rating", ""),
@@ -205,7 +208,7 @@ class ActiveFilesPanel(QWidget):
                 rating = car.get("rating", "")
                 it = QTreeWidgetItem([
                     path if _full else Path(path).name,
-                    status + (" \u25cf" if rec.get("stale") else ""),  # patch490
+                    status,  # patch492: stale GLYPH deactivated (color-blind mode later, s9); amber color stays
                     f"{shown_tok:,}", str(rec.get("reads", 0)), rating,
                     "\u2713" if rec.get("has_finding") else "", "", ""])
                 it.setToolTip(0, path)
@@ -245,7 +248,7 @@ class ActiveFilesPanel(QWidget):
             f"{active_tok:,} tokens")
         self._total.setTextFormat(Qt.RichText)
         _n_stale = sum(1 for x in (_act + _rest) if x.get("stale"))  # patch490
-        self._stale_lbl.setText("\u25cf %d stale" % _n_stale)
+        self._stale_lbl.setText("%d stale" % _n_stale)  # patch492: glyph off
         self._stale_lbl.setVisible(_n_stale > 0)
 
     def _reread_all_stale(self):  # patch490: stateless (s16 - no persistence)
@@ -272,7 +275,7 @@ class ActiveFilesPanel(QWidget):
         if getattr(self, "_sort_col", None) == col:
             self._sort_desc = not getattr(self, "_sort_desc", False)
         else:
-            self._sort_col, self._sort_desc = col, False
+            self._sort_col, self._sort_desc = col, (col in (2, 3, 5))  # patch492: numeric default high->low
         if self._cfg is not None:
             self._cfg["ctxfiles_sort_col"] = self._sort_col
             self._cfg["ctxfiles_sort_desc"] = self._sort_desc
@@ -289,6 +292,9 @@ class ActiveFilesPanel(QWidget):
             a.setCheckable(True)
             a.setChecked(not self._tree.isColumnHidden(ci))
             a.toggled.connect(lambda on, c=ci: self._toggle_col(c, on))
+        m.addSeparator()  # patch492: one-shot layout helpers (theming spec item 6)
+        m.addAction("fit columns to content").triggered.connect(self._fit_cols)
+        m.addAction("stretch to panel width").triggered.connect(self._stretch_cols)
         m.exec(self.sender().mapToGlobal(pos) if self.sender() else
                self._tree.mapToGlobal(pos))
 
@@ -299,6 +305,21 @@ class ActiveFilesPanel(QWidget):
         if self._cfg is not None:
             self._cfg["ctxfiles_hidden_cols"] = hidden
             self._save_cfg()
+
+    def _fit_cols(self):  # patch492: one-shot, never a mode
+        for i in range(len(self._cols)):
+            if not self._tree.isColumnHidden(i):
+                self._tree.resizeColumnToContents(i)
+
+    def _stretch_cols(self):  # patch492: one-shot proportional stretch
+        vis = [i for i in range(len(self._cols)) if not self._tree.isColumnHidden(i)]
+        if not vis:
+            return
+        avail = max(200, self._tree.viewport().width() - 4)
+        cur = [max(24, self._tree.columnWidth(i)) for i in vis]
+        total = sum(cur) or 1
+        for i, w in zip(vis, cur):
+            self._tree.setColumnWidth(i, int(avail * w / total))
 
     def _copy(self):
         cols = self._cols[:-2]  # patch486

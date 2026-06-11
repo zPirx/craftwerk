@@ -182,6 +182,13 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 Phase-level compression; mechanics in the patch log, models in `concepts/`. Deeper
 history: the V10 freeze.
 
+- **491-493 fs watchers + ctx-files sort/menu - COMPLETE (2026-06-11).**
+  Controller-owned watchers (lazy, 300ms debounce, replace-on-save re-add):
+  491 ctx-files (watch set follows rows; stale color live), 493 skills
+  (project+pending dirs+SKILL.md -> store/panel auto-refresh + System Log
+  note; shipped skills unwatched BY DESIGN). 492: sort key = DISPLAYED name,
+  numeric cols first-click desc, stale GLYPH off (code kept, color-blind
+  mode later), re-read col hideable, one-shot fit/stretch col-menu.
 - **490 ctx-files re-read batch - COMPLETE (2026-06-11).** PROBE488 removed;
   ONE _disk_delta (unchanged-skip + stale indicator, computed never stored);
   reread_stale_files + panel re-read-all (stale rows only); amber glyph +
@@ -513,7 +520,19 @@ multi-level assembly (greedy fill across levels at build time).
    (unified-diff format, sandbox detail, KB conventions) into skills/docs read on
    demand; keep the always-paid core thin (pi: ~25 lines + pointers). Measure:
    system+skills baseline tokens before/after each migration.
-10. **Skill store panel - BUILT (456; see s4).** v2 ideas only: A Workshop
+10. **Skill store panel - BUILT (456; see s4).** v2 ideas only: COPY-ON-WRITE
+    'edit a copy' (settled 2026-06-11): shipped skills are READ-ONLY (app dir,
+    clobbered on update); Edit on a shipped skill copies the folder to
+    <project>/.dev_center/skills/<name>/ and opens the editor - the existing
+    discover_skills name-override does the rest; store badge 'overrides
+    shipped'; delete project copy = revert to shipped. Skills fs-watcher BUILT
+    493; skill CATEGORIES/TAGS spec: a frontmatter field (like thinking:),
+    store group/filter via the existing sort-bar machinery, prompt catalog
+    grouping later; NAMING Q OPEN: single category vs tags list (tags age
+    better for F6 third-party skills). 493 watcher detail: (project+pending
+    dirs + SKILL.md files -> auto-refresh + System Log
+    note; disk edits are NOT spine events, so NOT recent-activity - B3 shows
+    propose/install natively). A Workshop
     section LEFT of the skill log (splitters BUILT 454). Two sections:
     PENDING INSTALLS (rows over pending_tasks kind='skill_install'; Install
     button = the human approval -> skills.install_pending_skill; Discard =
@@ -590,7 +609,11 @@ discard-pending-skill is human-side rm (no tool by design).
   define the one level, build no tree. (append-only-spine s7.3.)
 
 **UI / lifecycle:**
-- **491 NEXT (frontier): ctx-files filesystem watcher.** ONE controller-owned
+- **FRONTIER: refresh-button removal AUDIT** (491/493 watchers DONE, s4;
+  DB-backed panels need controller SIGNALS, not watchers: snapshots,
+  token inspector, pending approvals - verify each signal source before
+  its button dies). Watcher double-fire dedupe = cosmetic, fold into the
+  probe sweep. Original 491 spec (built):
   QFileSystemWatcher; path set rebuilt from active_files_rows() after each
   refresh; fileChanged -> debounced ~300ms singleShot -> refresh_active_files
   (stale glyph appears live - 490 verdict: useless without this). Then the
@@ -598,7 +621,15 @@ discard-pending-skill is human-side rm (no tool by design).
   source before its button dies; user req 2026-06-11: drop them ALL).
   s16 scars apply: no watcher at import time; guard deleted-widget slots.
   NOT done in 490: displayed-name sort keys (basename when full-path off) -
-  carry into 491 or the theming session.
+  carry into 491: DONE 492 (sort key = DISPLAYED name; numeric cols default
+  desc on first click; re-read col hideable; one-shot fit/stretch in the col
+  menu - theming item 6 prototype). Theming sweep upgrade (user req
+  2026-06-11): per-table AUTO layout mode in the theme.py template - numeric/
+  action cols QHeaderView.ResizeToContents, file col Stretch (elastic), plus a
+  manual mode (current persisted widths); auto modes disable hand-resize, hence
+  a per-panel toggle, not a default. Cost negligible at panel row counts. Stale GLYPH deactivated 492: status-cell
+  amber + "N stale" count kept; glyph CODE retained in active_files.py for a
+  future color-blind mode (re-enable = revert the three patch492 glyph lines).
 - Terminal: execution-output HISTORY - per-command output ring + back/
   forward paging arrows in the terminal header (today a new command loses
   the old output). Pairs with the shell-respawn lockup item. (user req
@@ -690,6 +721,13 @@ discard-pending-skill is human-side rm (no tool by design).
 - GPU-state + docker checks block GUI thread 150ms+ at startup (watchdog,
   live) - same infra-in-UI extraction (core/system_ops.py).
 - "New chat" button (home = chat panel).
+- PROBE/DEBUG cleanup sweep (user req 2026-06-11): leak-probe 236 in
+  chat_render.js ~424 - DECIDED: remove or gate behind a 'render' debug
+  channel (it spams every System Log view); [WHEEL2] prints in the wheel
+  guard - promote to a 'wheel' channel or strip (the debug.py policy:
+  long-lived probe -> channel, acute -> delete); PROBE494 arm-diagnostic in
+  _ensure_skill_watcher - strip once the skill watcher is proven live; then
+  flip the s11 kept-probe note. [FOCUSIN] prints join the sweep. ONE sweep session, all four.
 - Dead skip-next plumbing sweep (393 leftovers); suspend-button tooltip.
 - Chat-panel expand arrow grows downward; seq badges behind a debug channel.
 - GPU-render force/disable toggle (diagnostic, #25).
