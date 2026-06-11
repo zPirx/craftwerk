@@ -185,7 +185,7 @@ echo
 echo "=== REMAINING .bak (expect none if cleaned) ==="
 find "$SRC" docs/.bak -name '*.bak' 2>/dev/null | head
 echo
-echo ">> Step-zero complete. FRONTIER: skill store UX + Workshop layout (ROADMAP_V11 s8 F10 v2 / s9)."
+echo ">> Step-zero complete. FRONTIER: skill-log per-name grouping (ROADMAP_V11 s9)."
 echo ">> Then: read the docs/FOLLOWUP_*.md baton for frontier detail + greps."
 echo ">> Read the docs/FOLLOWUP_*.md baton for retest expectations + greps."
 
