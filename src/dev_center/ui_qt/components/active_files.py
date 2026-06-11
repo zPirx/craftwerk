@@ -55,7 +55,7 @@ class ActiveFilesPanel(QWidget):
         lay.addLayout(top)
 
         self._cols = ["file", "status", "tokens", "reads", "rating",
-                      "kb finding", ""]
+                      "kb finding", "re-read", "remove"]  # patch486: dedicated action cols
         self._tree = QTreeWidget()
         self._tree.setColumnCount(len(self._cols))
         self._tree.setHeaderLabels(self._cols)
@@ -68,9 +68,10 @@ class ActiveFilesPanel(QWidget):
         hh = self._tree.header()
         hh.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         hh.setStretchLastSection(False)
-        for col in range(len(self._cols) - 1):
+        for col in range(len(self._cols) - 2):
             hh.setSectionResizeMode(col, QHeaderView.Interactive)
-        hh.setSectionResizeMode(len(self._cols) - 1, QHeaderView.ResizeToContents)
+        hh.setSectionResizeMode(len(self._cols) - 2, QHeaderView.Interactive)  # patch486b: user-resizable
+        hh.setSectionResizeMode(len(self._cols) - 1, QHeaderView.Interactive)  # patch486b
         hh.setSectionsClickable(True)
         hh.sectionClicked.connect(self._on_sort_click)
         try:
@@ -178,9 +179,7 @@ class ActiveFilesPanel(QWidget):
                                           ("Folded", theme.section_color(), _rest)):
             sec = QTreeWidgetItem([f"{sec_name} ({len(recs)})"] + [""] * (len(self._cols) - 1))
             sec.setFlags(Qt.ItemFlag.ItemIsEnabled)
-            sec.setForeground(0, QColor(sec_color))
-            for c in range(len(self._cols)):
-                sec.setBackground(c, QColor(theme.BG_HEADER))
+            sec.setForeground(0, QColor(sec_color))  # patch486: no bg fill
             sec.setData(0, Qt.ItemDataRole.UserRole, ("__section__", sec_name))
             self._tree.addTopLevelItem(sec)
             for rec in recs:
@@ -197,7 +196,7 @@ class ActiveFilesPanel(QWidget):
                 it = QTreeWidgetItem([
                     path if _full else Path(path).name, status,
                     f"{shown_tok:,}", str(rec.get("reads", 0)), rating,
-                    "\u2713" if rec.get("has_finding") else "", ""])
+                    "\u2713" if rec.get("has_finding") else "", "", ""])
                 it.setToolTip(0, path)
                 if status != "active":
                     it.setForeground(0, QColor(theme.FG_FAINT))
@@ -221,14 +220,8 @@ class ActiveFilesPanel(QWidget):
                 rb.setToolTip("Re-read this file from disk (replaces the in-context "
                               "copy with current bytes; the old copy is kept, recoverable).")
                 rb.clicked.connect(lambda _=False, p=path: self._refresh_file(p))
-                cell = QWidget()
-                cl = QHBoxLayout(cell)
-                cl.setContentsMargins(0, 0, 0, 0)
-                cl.setSpacing(0)
-                cl.addWidget(rb)
-                cl.addWidget(btn)
-                cl.addStretch()
-                self._tree.setItemWidget(it, 6, cell)
+                self._tree.setItemWidget(it, 6, rb)   # patch486: own column
+                self._tree.setItemWidget(it, 7, btn)  # patch486: own column
             sec.setExpanded(sec_name not in _coll)
         self._building = False
 
@@ -252,8 +245,8 @@ class ActiveFilesPanel(QWidget):
             self._save_cfg()
 
     def _on_sort_click(self, col):
-        if col >= len(self._cols) - 1:
-            return
+        if col >= len(self._cols) - 2:
+            return  # patch486: action columns not sortable
         if getattr(self, "_sort_col", None) == col:
             self._sort_desc = not getattr(self, "_sort_desc", False)
         else:
@@ -286,7 +279,7 @@ class ActiveFilesPanel(QWidget):
             self._save_cfg()
 
     def _copy(self):
-        cols = self._cols[:-1]
+        cols = self._cols[:-2]  # patch486
         lines = ["\t".join(cols)]
         for si in range(self._tree.topLevelItemCount()):
             sec = self._tree.topLevelItem(si)
