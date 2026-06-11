@@ -35,10 +35,6 @@ class SkillSpanPanel(QWidget):
         link = ("QPushButton { background: transparent; color: #79c0ff; "
                 "font-size: 11px; border: none; padding: 2px 6px; } "
                 "QPushButton:hover { color: #a5d6ff; }")
-        btn_refresh = QPushButton("refresh")
-        btn_refresh.setStyleSheet(link)
-        btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_refresh.clicked.connect(self.refresh)
         top.addWidget(self._summary)
         top.addStretch()
         # patch479: header-click sorting (replaces the 478 button)
@@ -50,7 +46,6 @@ class SkillSpanPanel(QWidget):
             self._sort_desc = bool(_s.get("skill_log_sort_desc", False))
         except Exception:
             pass
-        top.addWidget(btn_refresh)
         lay.addLayout(top)
 
         self._tree = QTreeWidget()

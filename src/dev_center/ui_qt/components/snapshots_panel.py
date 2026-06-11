@@ -24,7 +24,6 @@ class _SnapshotSection(QWidget):
         bar = QHBoxLayout(); bar.setSpacing(8)
         self.btn_create = QPushButton("+  Create snapshot")
         self.btn_restore = QPushButton(">  Restore")
-        self.btn_refresh = QPushButton("Refresh")
         self.btn_restore.setEnabled(False)
         self.btn_create.setStyleSheet(
             "QPushButton { background:#1b2230; color:#c9d1d9; border:1px solid #2d3343; "
@@ -34,11 +33,8 @@ class _SnapshotSection(QWidget):
             "  border-radius:5px; padding:6px 16px; font-weight:600; } "
             "QPushButton:hover:enabled { border-color:#3fb950; } "
             "QPushButton:disabled { color:#5c6370; border-color:#21262d; background:#161b22; }")
-        self.btn_refresh.setStyleSheet(
-            "QPushButton { background:transparent; color:#8b949e; border:none; padding:6px 10px; } "
-            "QPushButton:hover { color:#c9d1d9; }")
         bar.addWidget(self.btn_create); bar.addWidget(self.btn_restore)
-        bar.addStretch(1); bar.addWidget(self.btn_refresh)
+        bar.addStretch(1)
         root.addLayout(bar)
 
         self.split = QSplitter(Qt.Horizontal)
@@ -67,7 +63,6 @@ class _SnapshotSection(QWidget):
 
         self.btn_create.clicked.connect(self._on_create)
         self.btn_restore.clicked.connect(self._on_restore)
-        self.btn_refresh.clicked.connect(self.refresh)
         self.list.currentItemChanged.connect(self._on_select)
         self.split.splitterMoved.connect(lambda *_: self._save_sizes())
         self.refresh()

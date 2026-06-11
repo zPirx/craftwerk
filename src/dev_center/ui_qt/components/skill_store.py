@@ -29,11 +29,7 @@ class SkillStorePanel(QWidget):
         top = QHBoxLayout()
         self._summary = QLabel("")
         self._summary.setStyleSheet("color: #8b949e; font-size: 11px;")
-        btn = QPushButton("refresh")
-        btn.setStyleSheet(_LINK + "QPushButton { color: #79c0ff; }")
-        btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn.clicked.connect(self.refresh)
-        top.addWidget(self._summary); top.addStretch(); top.addWidget(btn)
+        top.addWidget(self._summary); top.addStretch()
         lay.addLayout(top)
         try:
             _s = controller.window.app_config.settings

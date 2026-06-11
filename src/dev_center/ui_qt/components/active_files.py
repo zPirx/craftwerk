@@ -46,8 +46,6 @@ class ActiveFilesPanel(QWidget):
         self._cb_fullpath.setChecked(bool(self._cfg.get(
             "ctxfiles_full_path", False)) if self._cfg else False)
         self._cb_fullpath.toggled.connect(self._on_fullpath_toggled)
-        btn_refresh = theme.link_button("refresh", color=theme.LINK_ALT, px=11)
-        btn_refresh.clicked.connect(self.refresh)
         # patch490: stale legend + batch re-read (stale rows only)
         self._stale_lbl = QLabel("")
         self._stale_lbl.setStyleSheet("color: #e0af68; font-size: 11px;")
@@ -61,7 +59,6 @@ class ActiveFilesPanel(QWidget):
         top.addWidget(self._stale_lbl)
         top.addWidget(btn_reread_all)
         top.addWidget(self._cb_fullpath)
-        top.addWidget(btn_refresh)
         lay.addLayout(top)
 
         self._cols = ["file", "status", "tokens", "reads", "rating",

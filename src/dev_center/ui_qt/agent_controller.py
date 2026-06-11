@@ -1559,6 +1559,7 @@ class AgentSessionController(QObject):
             # patch224: hide/restore changes active context — re-sum
             # (server-exact predates the edit, so estimate).
             self._refresh_token_counter(use_server_exact=False)
+            self.refresh_token_inspector()  # patch495: hide/show feeds the inspector too
             try:
                 _fn = "_ungreyTurn" if status == "active" else "_greyTurn"
                 _js = ";".join(
