@@ -89,12 +89,16 @@ class ActiveFilesPanel(QWidget):
         self._table = QTableWidget(0, len(self._cols))
         self._table.setHorizontalHeaderLabels(self._cols)
         self._table.verticalHeader().setVisible(False)
+        self._table.verticalHeader().setDefaultSectionSize(20)  # patch470: inspector density
+        self._table.verticalHeader().setSectionResizeMode(QHeaderView.Fixed)  # patch471: cellWidget sizeHint must not win
         self._table.setEditTriggers(QTableWidget.NoEditTriggers)
         self._table.setSelectionBehavior(QTableWidget.SelectRows)
-        self._table.setSortingEnabled(True)
+        self._table.setSortingEnabled(False)  # patch472: Python-side sort (Qt sort scrambles section spans)
+        self._table.setShowGrid(False)  # patch469: inspector-style, no grid
         self._table.setStyleSheet(
             "QTableWidget { background: #0d1117; color: #c9d1d9; "
             "gridline-color: #21262d; font-size: 11px; border: none; } "
+            "QTableWidget::item { padding: 1px 4px; border: none; } "
             "QHeaderView::section { background: #161b22; color: #8b949e; "
             "border: none; padding: 3px 6px; font-size: 10px; }")
         hh = self._table.horizontalHeader()
@@ -105,6 +109,28 @@ class ActiveFilesPanel(QWidget):
             hh.setSectionResizeMode(col, QHeaderView.Interactive)
         hh.setSectionResizeMode(
             len(self._cols) - 1, QHeaderView.ResizeToContents)
+        # patch472: header-click sorting (Python-side), state persisted.
+        hh.setSectionsClickable(True)
+        hh.sectionClicked.connect(self._on_sort_click)
+        try:
+            self._sort_col = (self._cfg or {}).get("ctxfiles_sort_col", 1)
+            self._sort_desc = bool((self._cfg or {}).get("ctxfiles_sort_desc", False))
+        except Exception:
+            self._sort_col, self._sort_desc = 1, False
+        # patch470: right-click (table or header) -> toggle optional columns; persisted.
+        self._optional_cols = {2: "tokens", 3: "reads", 4: "rating", 5: "kb finding"}
+        try:
+            _hidden = set((self._cfg or {}).get("ctxfiles_hidden_cols", []))
+        except Exception:
+            _hidden = set()
+        for _ci, _cn in self._optional_cols.items():
+            if _cn in _hidden:
+                self._table.setColumnHidden(_ci, True)
+        self._table.setContextMenuPolicy(Qt.CustomContextMenu)
+        self._table.customContextMenuRequested.connect(self._col_menu)
+        self._table.cellClicked.connect(self._on_cell_clicked)  # patch473: section fold
+        hh.setContextMenuPolicy(Qt.CustomContextMenu)
+        hh.customContextMenuRequested.connect(self._col_menu)
         self._table.setColumnWidth(0, 320)  # initial file-col width
         # patch128: persist + restore column widths.
         try:
@@ -174,11 +200,43 @@ class ActiveFilesPanel(QWidget):
                 rows = [{"path": _reading, "status": "reading", "tokens": 0,
                          "orig_tokens": 0, "reads": 0, "has_finding": False}] + rows
             rows = sorted(rows, key=lambda x: 0 if x.get("status") == "reading" else 1)
-        self._table.setSortingEnabled(False)  # don't reorder mid-fill
         self._table.setRowCount(0)
         active_tok = 0
         active_count = 0
+        # patch472: two sections - Active (incl. reading) and Folded (the rest).
+        _act = [x for x in rows if x.get("status") in ("active", "reading")]
+        _rest = [x for x in rows if x.get("status") not in ("active", "reading")]
+        _keys = {0: lambda x: x.get("path", ""), 1: lambda x: x.get("status", ""),
+                 2: lambda x: int(x.get("tokens", 0) or 0),
+                 3: lambda x: int(x.get("reads", 0) or 0)}
+        _sc = getattr(self, "_sort_col", 1)
+        if _sc in _keys:
+            _act.sort(key=_keys[_sc], reverse=bool(getattr(self, "_sort_desc", False)))
+            _rest.sort(key=_keys[_sc], reverse=bool(getattr(self, "_sort_desc", False)))
+        def _section(name, count, color):
+            sr = self._table.rowCount()
+            self._table.insertRow(sr)
+            _arr = "\u25b8" if name in _coll else "\u25be"
+            si = QTableWidgetItem(f"{_arr} {name} ({count})")
+            si.setFlags(Qt.ItemFlag.ItemIsEnabled)
+            si.setForeground(QColor(color))
+            si.setBackground(QColor("#161b22"))
+            self._table.setItem(sr, 0, si)
+            for c in range(1, len(self._cols)):
+                pad = QTableWidgetItem("")
+                pad.setFlags(Qt.ItemFlag.NoItemFlags)
+                pad.setBackground(QColor("#161b22"))
+                self._table.setItem(sr, c, pad)
+            self._table.setSpan(sr, 0, 1, len(self._cols))
+        _coll = set((self._cfg or {}).get("ctxfiles_collapsed", []) if self._cfg else [])
+        self._sec_meta = {0: ("Active", len(_act)),
+                          len(_act) + 1: ("Folded", len(_rest))}
+        _section("Active", len(_act), "#3fb950")
+        rows = _act + [{"__section__": ("Folded", len(_rest), "#8b949e")}] + _rest
         for rec in rows:
+            if "__section__" in rec:
+                _section(*rec["__section__"])
+                continue
             r = self._table.rowCount()
             self._table.insertRow(r)
             path = rec.get("path", "")
@@ -224,11 +282,13 @@ class ActiveFilesPanel(QWidget):
             btn = QPushButton("restore" if evicted else "\u00d7")
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setFixedWidth(54 if evicted else 22)
+            btn.setFixedHeight(18)  # patch471
             btn.setStyleSheet(
                 "QPushButton { background: transparent; color: #8b949e; "
                 "border: none; font-size: 11px; padding: 0 6px; } "
                 "QPushButton:hover { color: #f85149; }")
             if evicted:
+                btn.setToolTip("Restore this file's evicted bytes into context.")
                 btn.clicked.connect(lambda _=False, p=path: self._reload(p))
             else:
                 btn.setToolTip("Evict this file's bytes (reclaim tokens; recoverable).")
@@ -237,6 +297,7 @@ class ActiveFilesPanel(QWidget):
             refresh_btn = QPushButton("\u21bb")
             refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             refresh_btn.setFixedWidth(22)
+            refresh_btn.setFixedHeight(18)  # patch471
             refresh_btn.setToolTip(
                 "Re-read this file from disk (replaces the in-context copy "
                 "with current bytes; the old copy is kept, recoverable).")
@@ -255,21 +316,85 @@ class ActiveFilesPanel(QWidget):
             cl.addStretch()
             self._table.setCellWidget(r, 6, cell)
 
-        self._table.setSortingEnabled(True)
-        try:
-            from PySide6.QtCore import Qt as _Qt181c
-            self._table.sortItems(
-                getattr(self, "_sort_col", 1),
-                _Qt181c.SortOrder.DescendingOrder if getattr(self, "_sort_desc", False)
-                else _Qt181c.SortOrder.AscendingOrder)
-        except Exception:
-            pass
+        # patch472: Qt sorting stays OFF - order set Python-side above.
+        # patch473: hide member rows of collapsed sections.
+        for _hr, (_nm, _cnt) in self._sec_meta.items():
+            _hide = _nm in _coll
+            for _r in range(_hr + 1, _hr + 1 + _cnt):
+                self._table.setRowHidden(_r, _hide)
         # patch108: total files, ACTIVE count in green, active tokens.
         self._total.setText(
             f"{self._table.rowCount()} files \u00b7 "
             f"<span style='color:#3fb950'>{active_count} active</span> \u00b7 "
             f"{active_tok:,} tokens")
         self._total.setTextFormat(Qt.RichText)
+
+    def _on_cell_clicked(self, row, _col):
+        meta = getattr(self, "_sec_meta", {})
+        if row not in meta:
+            return
+        name = meta[row][0]
+        try:
+            coll = set((self._cfg or {}).get("ctxfiles_collapsed", []) if self._cfg else [])
+            if name in coll:
+                coll.discard(name)
+            else:
+                coll.add(name)
+            if self._cfg is not None:
+                self._cfg["ctxfiles_collapsed"] = sorted(coll)
+                w = getattr(self._c, "window", None)
+                ac = getattr(w, "app_config", None)
+                if ac and hasattr(ac, "save"):
+                    ac.save()
+        except Exception:
+            pass
+        self.refresh()
+
+    def _on_sort_click(self, col):
+        if col >= len(self._cols) - 1:
+            return  # action column
+        if getattr(self, "_sort_col", None) == col:
+            self._sort_desc = not getattr(self, "_sort_desc", False)
+        else:
+            self._sort_col, self._sort_desc = col, False
+        try:
+            if self._cfg is not None:
+                self._cfg["ctxfiles_sort_col"] = self._sort_col
+                self._cfg["ctxfiles_sort_desc"] = self._sort_desc
+                w = getattr(self._c, "window", None)
+                ac = getattr(w, "app_config", None)
+                if ac and hasattr(ac, "save"):
+                    ac.save()
+        except Exception:
+            pass
+        self.refresh()
+
+    def _col_menu(self, pos):
+        from PySide6.QtWidgets import QMenu
+        m = QMenu(self)
+        m.setStyleSheet("background-color: #1e1e1e; color: #d4d4d4; "
+                        "border: 1px solid #2d2d2d;")
+        for ci, cn in self._optional_cols.items():
+            a = m.addAction(cn)
+            a.setCheckable(True)
+            a.setChecked(not self._table.isColumnHidden(ci))
+            a.toggled.connect(lambda on, c=ci: self._toggle_col(c, on))
+        m.exec(self.sender().mapToGlobal(pos) if self.sender() else
+               self._table.mapToGlobal(pos))
+
+    def _toggle_col(self, ci, on):
+        self._table.setColumnHidden(ci, not on)
+        try:
+            hidden = [cn for c, cn in self._optional_cols.items()
+                      if self._table.isColumnHidden(c)]
+            if self._cfg is not None:
+                self._cfg["ctxfiles_hidden_cols"] = hidden
+                w = getattr(self._c, "window", None)
+                ac = getattr(w, "app_config", None)
+                if ac and hasattr(ac, "save"):
+                    ac.save()
+        except Exception:
+            pass
 
     def _copy(self):
         cols = self._cols[:-1]  # drop the action column

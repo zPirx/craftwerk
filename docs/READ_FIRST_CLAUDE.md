@@ -449,3 +449,10 @@ Scars:
   tests/ (test_sandbox_policy.py is the template).
 - Fixes-by-memory of own recent patches still drift (428 anchor miss):
   re-grep anchors even for code Claude itself wrote this session.
+- NEW RULE (HARD, patch467 - the third reminder this session): every new
+  stateful UI element (sort order, selection, splitter sizes, collapse,
+  toggle, active tab) ships WITH persistence in the SAME patch - saved to
+  app_config.settings on change, restored in __init__. The settings home is
+  `controller.window.app_config.settings` (+ best-effort .save()); the
+  pattern template is skill_store sort/selection (464/467). No naked UI
+  state.

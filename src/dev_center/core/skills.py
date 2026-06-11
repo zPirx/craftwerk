@@ -44,6 +44,7 @@ class Skill:
     has_scripts: bool = False       # sibling scripts/ dir (project-local runnable)
     script_paths: list = field(default_factory=list)  # project-local runnable script paths (patch210)
     warnings: list = field(default_factory=list)  # soft-validation findings (panel surfaces)
+    enabled: bool = True            # patch459: discovery-level overlay (agent.json disabled_skills)
 
 
 def _parse_frontmatter(text: str) -> tuple[dict, str]:
@@ -135,7 +136,7 @@ def _load_skill_file(skill_file: Path, source: str, base_for_relpath: Path) -> S
     # skill panel surfaces with an inspect/repair action. Hard fails (no
     # description, unreadable) already returned None above.
     _warn = []
-    _known = {"name", "description", "requires_confirmation", "write_authority", "thinking"}
+    _known = {"name", "description", "requires_confirmation", "write_authority", "thinking", "authored_by"}
     for _k in meta.keys():
         if _k not in _known:
             _warn.append(f"unknown frontmatter key: {_k!r}")
@@ -188,6 +189,18 @@ def install_pending_skill(project_root, name: str) -> Path:
         raise FileExistsError(f"skill '{name}' already installed")
     dst.parent.mkdir(parents=True, exist_ok=True)
     _sh.move(str(src), str(dst))
+    # patch459: provenance stamp - this path IS the agent-authored install.
+    try:
+        _sf = dst / "SKILL.md"
+        _txt = _sf.read_text(encoding="utf-8")
+        if "authored_by:" not in _txt:
+            if _txt.startswith("---"):
+                _txt = _txt.replace("---", "---\nauthored_by: agent", 1)
+            else:
+                _txt = "---\nauthored_by: agent\n---\n" + _txt
+            _sf.write_text(_txt, encoding="utf-8")
+    except Exception as e:
+        print(f"install_pending_skill: authored_by stamp failed: {e}")
     try:
         from dev_center.core import store_db as _db
         conn = _db.connect()
@@ -206,7 +219,43 @@ def install_pending_skill(project_root, name: str) -> Path:
     return dst
 
 
-def discover_skills(project_root: Path | None, app_root: Path | None = None) -> list[Skill]:
+# --- patch459: discovery-level enable/disable overlay + human-only delete ---
+def _agent_json(project_root) -> Path:
+    return Path(project_root) / ".dev_center" / "agent.json"
+
+def load_disabled_skills(project_root) -> set:
+    import json
+    try:
+        return set(json.loads(_agent_json(project_root).read_text()).get("disabled_skills", []))
+    except Exception:
+        return set()
+
+def set_skill_enabled(project_root, name: str, enabled: bool) -> None:
+    """HUMAN-ONLY (UI). Overlay in agent.json disabled_skills; folder untouched."""
+    import json
+    p = _agent_json(project_root)
+    try:
+        cfg = json.loads(p.read_text()) if p.exists() else {}
+    except Exception:
+        cfg = {}
+    d = set(cfg.get("disabled_skills", []))
+    (d.discard if enabled else d.add)(name)
+    cfg["disabled_skills"] = sorted(d)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(cfg, indent=2))
+
+def delete_skill(project_root, name: str) -> None:
+    """HUMAN-ONLY. Project skills only; system (shipped) skills are locked."""
+    import shutil as _sh
+    d = Path(project_root) / ".dev_center" / "skills" / name
+    if not (d / "SKILL.md").exists():
+        raise FileNotFoundError(f"no project skill '{name}' (system skills are locked)")
+    _sh.rmtree(d)
+    set_skill_enabled(project_root, name, True)  # drop stale disabled entry
+
+
+def discover_skills(project_root: Path | None, app_root: Path | None = None,
+                    include_disabled: bool = False) -> list[Skill]:
     """Return the merged skill catalog for the current session.
 
     Project-local skills (`<project>/.dev_center/skills/*.md`) override
@@ -238,7 +287,13 @@ def discover_skills(project_root: Path | None, app_root: Path | None = None) -> 
                 if skill:
                     catalog[skill.name] = skill
 
-    return sorted(catalog.values(), key=lambda s: s.name)
+    disabled = load_disabled_skills(project_root) if project_root else set()
+    out = []
+    for s in sorted(catalog.values(), key=lambda s: s.name):
+        s.enabled = s.name not in disabled
+        if s.enabled or include_disabled:
+            out.append(s)
+    return out
 
 
 def format_skills_for_prompt(skills: list[Skill]) -> str:

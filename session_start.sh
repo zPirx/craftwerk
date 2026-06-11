@@ -134,6 +134,16 @@ r = subprocess.run(["grep","-c","WRITE_TOOLS = {","src/dev_center/core/tool_regi
 (ok if r.stdout.strip()=="1" else bad)("WRITE_TOOLS set on ToolRegistry (one gate; 424 flipped stale assert)")
 r = subprocess.run(["grep","-c","READ_TOOLS = {","src/dev_center/core/tool_registry.py"],capture_output=True,text=True)
 (ok if r.stdout.strip()=="1" else bad)("READ_TOOLS set (G2 deny-list wired, 423)")
+r = run([sys.executable, "-c", "import importlib;m=importlib.import_module('dev_center.core.tool_registry');print(1 if hasattr(m,'ProposeSkillTool') else 0)"])
+(ok if r.stdout.strip()=="1" else bad)("ProposeSkillTool registered (451)")
+r = run([sys.executable, "-c", "from dev_center.core.skills import install_pending_skill;print(1)"])
+(ok if r.stdout.strip()=="1" else bad)("install_pending_skill present (451, HUMAN-ONLY)")
+r = run([sys.executable, "-c", "from dev_center.core.sandbox_policy import is_policy_bearing;from pathlib import Path;print(0 if is_policy_bearing(Path('.dev_center/pending_skills/x/SKILL.md'), Path('.')) else 1)"])
+(ok if r.stdout.strip()=="1" else bad)("pending_skills carve-out in is_policy_bearing (451)")
+r = run([sys.executable, "-c", "from dev_center.ui_qt.components.skill_store import SkillStorePanel;print(1)"])
+(ok if r.stdout.strip()=="1" else bad)("SkillStorePanel imports (456)")
+r = run([sys.executable, "-c", "from dev_center.core.store_db import list_pending_tasks;print(1)"])
+(ok if r.stdout.strip()=="1" else bad)("list_pending_tasks in store_db (456)")
 PY
 echo
 
@@ -176,8 +186,8 @@ echo
 echo "=== REMAINING .bak (expect none if cleaned) ==="
 find "$SRC" docs/.bak -name '*.bak' 2>/dev/null | head
 echo
-echo ">> Step-zero complete. FRONTIER: G2 secret hygiene (ROADMAP_V11 s8 Phase G)."
-echo ">> Then: protect_paths -> boundary redaction -> protect-scan skill -> scrub."
+echo ">> Step-zero complete. FRONTIER: skill store UX + Workshop layout (ROADMAP_V11 s8 F10 v2 / s9)."
+echo ">> Then: read the docs/FOLLOWUP_*.md baton for frontier detail + greps."
 echo ">> Read the docs/FOLLOWUP_*.md baton for retest expectations + greps."
 
 echo ""

@@ -170,7 +170,9 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 |---|---|---|---|
 | `append-only-spine.md` | event log, 3 streams, one seq clock, overlay-not-mutation, the carve-out, snapshots | patch356 | **MED** - owes the s0.2 redaction extension (supersede+delete) + V11 ref sweep. |
 | `context-management.md` | curated memory, the manifest, fold/evict/drop, 3 removal levels, deletion ethics, dedup-vs-staleness | patch337 | **MED** - owes A2-A5 patch refs 329-337, L2 mechanics 397-401, redaction/secret-hygiene pointers (G2), 'hidden'->'dropped' still pending (accurate). |
-| `skill-system.md` | governed spans, write_authority, the one gate, attribution, injection, thinking routing | patch217 | **MED** - owes the thinking-router section (387/388) + the 405 core.md span-entry rules + text-edit/shell-sed-edit skills. |
+| `skill-system.md` | governed spans, write_authority, the one gate, attribution, injection, thinking routing | patch217 | **MED** - owes thinking-router (387/388), 405 span-entry rules, text-edit/
+  shell-sed-edit, AND 459 enable/disable overlay + authored_by provenance +
+  456-473 store UI. |
 | `engineering-lessons.md` | probe-first, one-algorithm, assembled-view-lies, the named traps | patch338 | **HIGH** (+423-444: pre-app QTimer, app-global filter segfault, LayoutRequest paint fence, click-to-engage wheel, READ_FIRST s16) - owes ~7 entries: 383/384 (greedy-sampling loops, self-defeating smoke), 386 (watcher race), 394 (error paths close UI state), 399 (extraction class repeat; invoke-the-keystone), 403b (insert-inside-docstring passes every static check), 404 (an invoke-assert is only as good as the branch it exercises). |
 
 ---
@@ -180,6 +182,14 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 Phase-level compression; mechanics in the patch log, models in `concepts/`. Deeper
 history: the V10 freeze.
 
+- **Skill-store UX + context-files redesign - COMPLETE (458-473, 2026-06-11).**
+  Master-detail store (splitter, painted lock/LED icons, sort buttons, per-skill
+  actions incl. Start/Explain via input-box send); skills enable/disable =
+  agent.json overlay (discover filters; folder untouched); authored_by stamped
+  at install; delete_skill HUMAN-ONLY (system locked); Workshop order CF-TI-
+  Store-RA|SL; global dark scrollbar QSS; ctx-files: gridless, 20px Fixed rows,
+  optional-column menu, collapsible Active/Folded sections, Python-side sort
+  (Qt sort scrambles spans). ALL new UI state persisted (READ_FIRST s16 rule).
 - **F10 skill store v1 + Workshop splitters - COMPLETE (454-456b, 2026-06-11).**
   QSplitter rows + beside= nesting + persisted sizes; SkillStorePanel (pending
   installs approval UI -> install_pending_skill; Discard = status flip only) +
@@ -557,15 +567,26 @@ discard-pending-skill is human-side rm (no tool by design).
   define the one level, build no tree. (append-only-spine s7.3.)
 
 **UI / lifecycle:**
-- Workshop density pass: 1px row-spacing test LIVE in skill store (456b) -
-  if it reads well, roll out to Token Inspector + Skill log trees.
-- Context-files redesign: borderless inspector-style table, denser + the 1px
-  spacing; containers for folded vs active groups.
+- Theming refactor (was: density pass): ONE ui_qt/shared/theme.py - shared
+  table/tree QSS template, measured density constant (ctx-files residual
+  spacing vs inspector lives here), Settings section (color-blind palette,
+  icon-vs-text buttons). User req 2026-06-11.
+- DONE 470-473 (context-files redesign). Residuals: density delta vs
+  inspector (-> theming refactor); sort-indicator arrow lost with Qt-sort
+  removal; rating/finding columns not sortable.
 - Skill-log per-name grouping = patch 455 (absorbs the #39/#43/#44 cluster:
   one container per skill name, active pinned, spans as children).
-- session_start.sh tail prints stale 'FRONTIER: G2' banner - update wording.
-- session_start.sh owes 451 POSITIVE asserts (carve-out, propose_skill tool,
-  install_pending_skill) - fold into the 454-456 checkout.
+- Chat-render eviction badge: after evict/unload the read_file container in
+  #chat still shows the bytes as live - push a store-resolved update to the
+  container (id == tool_call_id) with an 'evicted - N tok reclaimed' badge +
+  restore action in the 415 hover menu (tool_result_ids_in_span is the map).
+  The assembled view must not lie (user req 2026-06-11). Own session.
+- Terminal input lockup: after a broken command '[TERMINAL] shell not ready'
+  blocks auto-send permanently - needs shell respawn/reset (live 2026-06-11).
+- Workshop drag-and-drop section reorder + persisted order (user req
+  2026-06-11). Explain-by-agent under chat/ask mode = F1 co-requisite (only
+  mode literal today is 'agent'). Refresh-button audit: drop on signal-fed
+  panels.
 - Workshop splitter handle: pure-QSS has no grab-dot mark; custom
   createHandle paint if the invisible-until-hover strip annoys.
 - pyeval twin (app opens a debug socket under --debug; terminal calls bridge

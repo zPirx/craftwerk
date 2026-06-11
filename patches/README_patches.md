@@ -4481,3 +4481,42 @@ FIX:    test ships its minimal DDL; QTreeWidget::item margin 1px in skill_store
 ### NOT done (deliberate)
 - 455 skill-log per-name grouping -> ROADMAP s9 (next session)
 - 1px spacing rollout to inspector/skill-log + context-files table redesign -> s9
+## 2026-06-11 - patches 458..473 (skill-store UX + context-files redesign)
+
+### 458 - session_start banner + 451/456 asserts
+FIX:    fresh FRONTIER banner; positive asserts: ProposeSkillTool, install_pending_skill, pending_skills carve-out, SkillStorePanel, list_pending_tasks
+ANCHOR: 'Step-zero complete. FRONTIER: G2' / READ_TOOLS assert line
+SMOKE:  session_start.sh run end-to-end
+
+### 459 - skills enable/disable overlay + provenance + store actions
+ROOT:   'source' column uninformative; no discovery-level disable; no authorship record
+FIX:    Skill.enabled field; agent.json disabled_skills overlay (discover_skills filters, include_disabled for the panel); authored_by stamped at install_pending_skill; delete_skill/set_skill_enabled HUMAN-ONLY; store buttons + sort
+SMOKE:  tmp-dir disable/include/delete/cleanup invoke-asserts
+LESSON: disable = overlay in config, folder untouched - the spine ethic applied to skills
+
+### 460/461/462 - Workshop reorder + master-detail store
+FIX:    ONE display-order block in main_window (CF, TI, Store, RA|SL); detail pane beside list behind a QSplitter; single-column tree; painted monochrome icons (grey lock=system, small LED green/red=active/deactivated); selection persisted
+GOTCHA: per-row child widgets scrapped (461) - master-detail won; persisted splitter sizes keyed to old layout squeeze on first launch
+
+### 463/465/468/469 - detail-pane + chrome polish
+FIX:    scoped border (objectName selector kills per-label frames); title + write_authority in auth colors; [active]/[deactivated] in LED colors; small sort arrows; desc dimmed; global dark QScrollBar template (9px, visible handle); inspector + ctx-files 1px row breathing
+LESSON: app-global QPushButton{font-weight:bold} wins wherever a local rule is silent - override explicitly
+
+### 464 - send fix + error routing + selection persistence
+ROOT:   send_message() takes no text (reads chat input box); selection saved to nonexistent controller.settings, swallowed by bare except
+FIX:    _send fills input_box then triggers; persistence via window.app_config.settings (+save); skill_store debug channel registered, failures routed
+LESSON: best-effort except hid the wrong-attribute bug - the s14 silent-mutation scar; NEW HARD RULE appended to READ_FIRST s16: stateful UI ships WITH persistence
+
+### 466/467 - sort buttons
+FIX:    name/authority/source buttons, arrow on active, direction toggle, state persisted; header-click cycling removed
+
+### 470..473 - context files redesign
+FIX:    20px Fixed rows (cellWidget sizeHint must not win) + capped button heights; restore tooltip; right-click optional-column menu (persisted); Active/Folded collapsible sections (green/grey bands, persisted collapse); Qt sorting OFF for good - Python-side per-group sort, header handler, persisted state
+GOTCHA: Qt global row-sort scrambles injected section/span rows - grouping forces Python-side sorting
+LESSON: density residual deferred to theming refactor - no central layout system exists yet
+
+### NOT done (deliberate)
+- skill-log per-name grouping -> next baton frontier (455 slot)
+- theming refactor theme.py + density constant + color-blind/icon-text settings -> ROADMAP s9
+- ask-mode Explain -> blocked on F1 chat mode -> s9
+- terminal shell-reset after broken command; sort-indicator arrow; Workshop drag-reorder -> s9

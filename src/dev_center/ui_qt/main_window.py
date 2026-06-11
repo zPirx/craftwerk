@@ -293,17 +293,17 @@ class DevCenterWindow(QMainWindow):
         from dev_center.ui_qt.components.active_files import ActiveFilesPanel as _ActiveFilesPanel
         self.active_files_panel = _ActiveFilesPanel(self.agent_controller, self)
         self.agent_controller.active_files_panel = self.active_files_panel
-        self.workshop_panel.add_section("Context files", self.active_files_panel)
+        pass  # patch460: Context files added below in display order
         # patch194b: skill-span lens — one row per use_skill activation, files
         # + tools attributed by seq span. Reads via the controller.
         from dev_center.ui_qt.components.skill_panel import SkillSpanPanel as _SkillSpanPanel
         self.skill_panel = _SkillSpanPanel(self.agent_controller, self)
         self.agent_controller.skill_panel = self.skill_panel
-        self.workshop_panel.add_section("Skill log", self.skill_panel)
+        pass  # patch460: Skill log added below in display order
         # patch456: skill store LEFT of the skill log (F10).
         from dev_center.ui_qt.components.skill_store import SkillStorePanel as _SkillStorePanel
         self.skill_store_panel = _SkillStorePanel(self.agent_controller, self)
-        self.workshop_panel.add_section("Skill store", self.skill_store_panel, beside="Skill log")
+        pass  # patch460: Skill store added below in display order
         try:
             self.skill_store_panel.refresh()
         except Exception:
@@ -313,7 +313,7 @@ class DevCenterWindow(QMainWindow):
         from dev_center.ui_qt.components.token_inspector import TokenInspectorPanel as _TokenInspectorPanel
         self.token_inspector = _TokenInspectorPanel(self.agent_controller, self)
         self.agent_controller.token_inspector = self.token_inspector
-        self.workshop_panel.add_section("Token Inspector", self.token_inspector)
+        pass  # patch460: Token Inspector added below in display order
         try:
             self.token_inspector.refresh()
         except Exception:
@@ -328,7 +328,12 @@ class DevCenterWindow(QMainWindow):
             pass
 
         # patch454: activity row moved to the BOTTOM of the workshop stack.
+        # patch460: ONE place owns the Workshop display order.
+        self.workshop_panel.add_section("Context files", self.active_files_panel)
+        self.workshop_panel.add_section("Token Inspector", self.token_inspector)
+        self.workshop_panel.add_section("Skill store", self.skill_store_panel)
         self.workshop_panel.add_section("Recent activity", self.activity_panel)
+        self.workshop_panel.add_section("Skill log", self.skill_panel, beside="Recent activity")
 
         self.dock_approval = QDockWidget("⏳ pending approvals", self)
         self.dock_approval.setObjectName("DockApproval")

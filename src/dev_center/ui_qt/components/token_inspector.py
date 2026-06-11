@@ -112,7 +112,8 @@ class TokenInspectorPanel(QWidget):
             "QTreeWidget { background: #0d1117; color: #c9d1d9; "
             "border: 1px solid #2d2d2d; font-size: 12px; }"
             "QHeaderView::section { background: #161b22; color: #8b949e; "
-            "border: none; padding: 4px; font-size: 11px; }")
+            "border: none; padding: 4px; font-size: 11px; }"
+            "QTreeWidget::item { margin: 1px 0; }")  # patch468: row breathing (456b pattern)
         self._tree.setColumnWidth(0, 300)
         self._tree.setColumnWidth(1, 70)
         self._tree.itemDoubleClicked.connect(self._on_double)
