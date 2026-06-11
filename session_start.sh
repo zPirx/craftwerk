@@ -134,16 +134,15 @@ r = subprocess.run(["grep","-c","WRITE_TOOLS = {","src/dev_center/core/tool_regi
 (ok if r.stdout.strip()=="1" else bad)("WRITE_TOOLS set on ToolRegistry (one gate; 424 flipped stale assert)")
 r = subprocess.run(["grep","-c","READ_TOOLS = {","src/dev_center/core/tool_registry.py"],capture_output=True,text=True)
 (ok if r.stdout.strip()=="1" else bad)("READ_TOOLS set (G2 deny-list wired, 423)")
-r = run([sys.executable, "-c", "import importlib;m=importlib.import_module('dev_center.core.tool_registry');print(1 if hasattr(m,'ProposeSkillTool') else 0)"])
-(ok if r.stdout.strip()=="1" else bad)("ProposeSkillTool registered (451)")
-r = run([sys.executable, "-c", "from dev_center.core.skills import install_pending_skill;print(1)"])
-(ok if r.stdout.strip()=="1" else bad)("install_pending_skill present (451, HUMAN-ONLY)")
-r = run([sys.executable, "-c", "from dev_center.core.sandbox_policy import is_policy_bearing;from pathlib import Path;print(0 if is_policy_bearing(Path('.dev_center/pending_skills/x/SKILL.md'), Path('.')) else 1)"])
-(ok if r.stdout.strip()=="1" else bad)("pending_skills carve-out in is_policy_bearing (451)")
-r = run([sys.executable, "-c", "from dev_center.ui_qt.components.skill_store import SkillStorePanel;print(1)"])
-(ok if r.stdout.strip()=="1" else bad)("SkillStorePanel imports (456)")
-r = run([sys.executable, "-c", "from dev_center.core.store_db import list_pending_tasks;print(1)"])
-(ok if r.stdout.strip()=="1" else bad)("list_pending_tasks in store_db (456)")
+# 451/456 positive asserts (458b: in-process - this block has no run() helper)
+import dev_center.core.tool_registry as _tr458
+(ok if hasattr(_tr458, "ProposeSkillTool") else bad)("ProposeSkillTool registered (451)")
+has("dev_center.core.skills", "install_pending_skill")
+from dev_center.core.sandbox_policy import is_policy_bearing as _ipb458
+from pathlib import Path as _P458
+(ok if not _ipb458(_P458(".dev_center/pending_skills/x/SKILL.md"), _P458(".")) else bad)("pending_skills carve-out in is_policy_bearing (451)")
+has("dev_center.ui_qt.components.skill_store", "SkillStorePanel")
+has("dev_center.core.store_db", "list_pending_tasks")
 PY
 echo
 
