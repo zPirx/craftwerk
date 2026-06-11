@@ -38,11 +38,11 @@ echo ">> Clean. Proceeding."; echo
 
 echo "############ PHASE 2 — CLEANUP (.bak) ############"
 # .bak now live under docs/.bak/ (gitignored) AND any stragglers under src/.
-mapfile -t BAKS < <(find "$SRC" docs/.bak -name '*.bak' 2>/dev/null)
+mapfile -t BAKS < <(find "$SRC" docs/.bak -type f -name '*.bak*' 2>/dev/null)
 if [ "${#BAKS[@]}" -eq 0 ]; then echo ">> No .bak files."
 else
   printf '   %s\n' "${BAKS[@]}"
-  if pause ">> Delete ALL ${#BAKS[@]} .bak?"; then find "$SRC" docs/.bak -name '*.bak' -delete; echo ">> deleted."
+  if pause ">> Delete ALL ${#BAKS[@]} .bak?"; then find "$SRC" docs/.bak -type f -name '*.bak*' -delete; echo ">> deleted."
   else echo ">> kept."; fi
 fi
 echo
@@ -183,7 +183,7 @@ print(f'  OK  loaded_files_in_context: {len(f)} rows')
 echo
 
 echo "=== REMAINING .bak (expect none if cleaned) ==="
-find "$SRC" docs/.bak -name '*.bak' 2>/dev/null | head
+find "$SRC" docs/.bak -type f -name '*.bak*' 2>/dev/null | head
 echo
 echo ">> Step-zero complete. FRONTIER: skill-log per-name grouping (ROADMAP_V11 s9)."
 echo ">> Then: read the docs/FOLLOWUP_*.md baton for frontier detail + greps."

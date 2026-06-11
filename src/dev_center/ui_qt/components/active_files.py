@@ -59,11 +59,6 @@ class ActiveFilesPanel(QWidget):
         link = ("QPushButton { background: transparent; color: #79c0ff; "
                 "font-size: 11px; border: none; padding: 2px 6px; } "
                 "QPushButton:hover { color: #a5d6ff; }")
-        btn_copy = QPushButton("copy")
-        btn_copy.setToolTip("Copy the table (the lists, not the file contents).")
-        btn_copy.setStyleSheet(link)
-        btn_copy.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_copy.clicked.connect(self._copy)
         btn_refresh = QPushButton("refresh")
         btn_refresh.setStyleSheet(link)
         btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -80,7 +75,6 @@ class ActiveFilesPanel(QWidget):
             "ctxfiles_full_path", False)) if self._cfg else False)
         self._cb_fullpath.toggled.connect(self._on_fullpath_toggled)
         top.addWidget(self._cb_fullpath)
-        top.addWidget(btn_copy)
         top.addWidget(btn_refresh)
         lay.addLayout(top)
 
@@ -97,11 +91,12 @@ class ActiveFilesPanel(QWidget):
         self._table.setShowGrid(False)  # patch469: inspector-style, no grid
         self._table.setStyleSheet(
             "QTableWidget { background: #0d1117; color: #c9d1d9; "
-            "gridline-color: #21262d; font-size: 11px; border: none; } "
+            "gridline-color: #21262d; font-size: 11px; border: 1px solid #2d2d2d; } "
             "QTableWidget::item { padding: 1px 4px; border: none; } "
             "QHeaderView::section { background: #161b22; color: #8b949e; "
             "border: none; padding: 3px 6px; font-size: 10px; }")
         hh = self._table.horizontalHeader()
+        hh.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)  # patch483b: match tree headers
         # patch125: Interactive = user-draggable. Data columns drag
         # freely; only the trailing action column auto-sizes.
         hh.setStretchLastSection(False)

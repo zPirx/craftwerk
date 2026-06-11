@@ -4520,3 +4520,47 @@ LESSON: density residual deferred to theming refactor - no central layout system
 - theming refactor theme.py + density constant + color-blind/icon-text settings -> ROADMAP s9
 - ask-mode Explain -> blocked on F1 chat mode -> s9
 - terminal shell-reset after broken command; sort-indicator arrow; Workshop drag-reorder -> s9
+## 2026-06-11 - patches 477..483b (skill-log grouping + header-sort convention + store detail)
+
+### 477 - skill-log per-name grouping
+ROOT:   flat span list unreadable at 30+ spans (#39/#43/#44)
+FIX:    one container per skill name, active pinned+green, spans as children, per-group collapse persisted (s16)
+ANCHOR: def refresh(self): .. def _force_fold(self): (region)
+SMOKE:  inspect.getsource asserts addTopLevelItem(grp) + grp.addChild(head)
+
+### 478 - sort link button (SUPERSEDED by 479)
+ROOT:   no alpha sort on grouped log
+FIX:    "name" link toggle, 467 arrow glyphs, persisted
+LESSON: sort controls belong on column headers, not link rows - app-wide convention settled this session
+
+### 479 - header-click sort, "detail" col -> "spans"
+ROOT:   478 button off-convention
+FIX:    sectionClicked -> Python-side sort (Qt sort stays OFF over spans); col+direction persisted
+GOTCHA: native QHeaderView sort indicator not drawn under custom ::section QSS -> 481 glyphs
+
+### 480 - store detail pane redesign
+ROOT:   single cramped meta strip, no hierarchy
+FIX:    title+badges, hairline seps, stacked label/value grid, used: N spans + last seq from skill_spans_rows (zero new storage), folder row
+ANCHOR: _det = QWidget() region + _on_select region; _d_meta died
+
+### 481 - store header sort + glyph arrows + detail fixes
+ROOT:   479 indicator invisible; detail title size/color off-spec
+FIX:    log arrows -> text glyphs (467 convention); store grew 3 cols (OVER-BUILT); title 12px auth-colored, badges normal weight, 1px hairlines (QFrame HLine draws 2px - plain QWidget setFixedHeight(1))
+LESSON: clarify "move buttons to header" before adding columns - user wanted controls moved, not data columns
+
+### 482 - store back to ONE "skill" column
+ROOT:   481 misread the ask
+FIX:    single col, header click = alpha sort
+
+### 483 - store header sort BAR
+ROOT:   3 sort keys, 1 column - native header can't host extra buttons
+FIX:    header hidden; custom bar (#161b22, 11px, normal weight) with skill/authority/source text buttons + arrows, bar+tree share one splitter pane
+
+### 483b - inline edits (no patch files)
+FIX:    ctx-files copy button removed; ctx-table border 1px #2d2d2d + header setDefaultAlignment(left); sort-bar font-weight normal; session_start.sh find -type f (dir .bak matched '*.bak' glob - .gitkeep stays)
+LESSON: QTableWidget rows CANNOT shrink below cellWidget min height - the inspector is a QTreeWidget; convert ctx-files (next session)
+
+### NOT done (deliberate)
+- highlight color picker -> next session (theming), anchors gathered (settings.py 385-440 fonts container, main.py:256 QApplication)
+- ctx-files QTreeWidget rebuild -> next session frontier
+- s11 ProposeSkillTool false-!! assert fix -> s9

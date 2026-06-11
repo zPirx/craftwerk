@@ -41,18 +41,32 @@ class SkillSpanPanel(QWidget):
         btn_refresh.clicked.connect(self.refresh)
         top.addWidget(self._summary)
         top.addStretch()
+        # patch479: header-click sorting (replaces the 478 button)
+        self._sort_col = 0
+        self._sort_desc = False
+        try:
+            _s = self._c.window.app_config.settings
+            self._sort_col = int(_s.get("skill_log_sort_col", 0))
+            self._sort_desc = bool(_s.get("skill_log_sort_desc", False))
+        except Exception:
+            pass
         top.addWidget(btn_refresh)
         lay.addLayout(top)
 
         self._tree = QTreeWidget()
         self._tree.setColumnCount(2)
-        self._tree.setHeaderLabels(["skill", "detail"])
+        self._tree.setHeaderLabels(["skill", "spans"])
         self._tree.setStyleSheet(
             "QTreeWidget { background: #0d1117; color: #c9d1d9; "
             "border: 1px solid #2d2d2d; font-size: 12px; }"
             "QHeaderView::section { background: #161b22; color: #8b949e; "
             "border: none; padding: 4px; font-size: 11px; }")
         self._tree.setColumnWidth(0, 320)
+        hdr = self._tree.header()  # patch481: text-glyph arrows (467 convention)
+        hdr.setSectionsClickable(True)
+        hdr.sectionClicked.connect(self._on_header_sort)
+        self._sync_headers()
+
         lay.addWidget(self._tree, 1)
         # patch217: restore persisted column widths, wire coalesced save.
         self._save_timer = QTimer(self)
@@ -92,116 +106,198 @@ class SkillSpanPanel(QWidget):
             spans = self._c.skill_spans_rows()
         except Exception:
             spans = []
+        self._rebuilding = True  # patch477: ignore collapse signals in rebuild
         self._tree.clear()
         active_n = 0
+        groups, order = {}, []
         for sp in spans:
-            name = sp.get("name", "(unnamed)")
-            auth = sp.get("write_authority", "read")
-            frm = sp.get("from_seq")
-            to = sp.get("to_seq")
-            is_active = bool(sp.get("active"))
-            if is_active:
-                active_n += 1
-            rng = f"seq {frm}→{to}" if to is not None else f"seq {frm}→(open)"
-            head = QTreeWidgetItem([f"{name}", rng])
-            head.setForeground(0, QColor(_AUTH_COLOR.get(auth, "#c9d1d9")))
-            head.setData(0, Qt.ItemDataRole.UserRole, sp.get("event_id"))
+            n = sp.get("name", "(unnamed)")
+            if n not in groups:
+                groups[n] = []
+                order.append(n)
+            groups[n].append(sp)
 
-            auth_item = QTreeWidgetItem([f"write_authority", auth])
-            auth_item.setForeground(1, QColor(_AUTH_COLOR.get(auth, "#8b949e")))
-            head.addChild(auth_item)
+        def _g_key(n):
+            g = groups[n]
+            act = any(bool(s.get("active")) for s in g)
+            sec = len(g) if self._sort_col == 1 else n.lower()
+            return (0 if act else 1, sec)
+        order.sort(key=_g_key)
+        if self._sort_desc:  # patch479: flip, active stays pinned
+            pin = [n for n in order if any(s.get("active") for s in groups[n])]
+            rest = [n for n in order if n not in pin]
+            order = pin + rest[::-1]
+        try:
+            collapsed = set(self._c.window.app_config.settings.get(
+                "skill_log_groups_collapsed", []) or [])
+        except Exception:
+            collapsed = set()
 
-            files = sp.get("files") or []
-            f_parent = QTreeWidgetItem(["files edited", str(len(files))])
-            for fp in files:
-                f_parent.addChild(QTreeWidgetItem([Path(fp).name, fp]))
-            head.addChild(f_parent)
+        for gname in order:
+            g = groups[gname]
+            g_active = any(bool(s.get("active")) for s in g)
+            grp = QTreeWidgetItem([gname, "%d span%s%s" % (
+                len(g), "" if len(g) == 1 else "s",
+                " · active" if g_active else "")])
+            grp.setData(0, Qt.ItemDataRole.UserRole, "grp:" + gname)
+            if g_active:
+                grp.setForeground(0, QColor("#3fb950"))
+                grp.setForeground(1, QColor("#3fb950"))
 
-            tools = sp.get("tools") or []
-            # collapse to counts per tool name, stable order.
-            counts = {}
-            for tn in tools:
-                counts[tn] = counts.get(tn, 0) + 1
-            t_parent = QTreeWidgetItem(["tools run", str(len(tools))])
-            for tn, cnt in counts.items():
-                t_parent.addChild(QTreeWidgetItem(
-                    [tn, f"×{cnt}" if cnt > 1 else ""]))
-            head.addChild(t_parent)
+            for sp in sorted(g, key=lambda s: (
+                    0 if s.get("active") else 1, -(s.get("from_seq") or 0))):
+                name = sp.get("name", "(unnamed)")
+                auth = sp.get("write_authority", "read")
+                frm = sp.get("from_seq")
+                to = sp.get("to_seq")
+                is_active = bool(sp.get("active"))
+                if is_active:
+                    active_n += 1
+                rng = f"seq {frm}\u2192{to}" if to is not None else f"seq {frm}\u2192(open)"
+                head = QTreeWidgetItem([rng, "active" if is_active else ""])
+                head.setForeground(0, QColor(_AUTH_COLOR.get(auth, "#c9d1d9")))
+                head.setData(0, Qt.ItemDataRole.UserRole, sp.get("event_id"))
 
-            # patch199b: warnings (199a) + always-present inspect/editor row.
-            meta = {}
-            try:
-                meta = self._c.skill_meta(name) or {}
-            except Exception:
+                auth_item = QTreeWidgetItem(["write_authority", auth])
+                auth_item.setForeground(1, QColor(_AUTH_COLOR.get(auth, "#8b949e")))
+                head.addChild(auth_item)
+
+                files = sp.get("files") or []
+                f_parent = QTreeWidgetItem(["files edited", str(len(files))])
+                for fp in files:
+                    f_parent.addChild(QTreeWidgetItem([Path(fp).name, fp]))
+                head.addChild(f_parent)
+
+                tools = sp.get("tools") or []
+                counts = {}
+                for tn in tools:
+                    counts[tn] = counts.get(tn, 0) + 1
+                t_parent = QTreeWidgetItem(["tools run", str(len(tools))])
+                for tn, cnt in counts.items():
+                    t_parent.addChild(QTreeWidgetItem(
+                        [tn, f"\u00d7{cnt}" if cnt > 1 else ""]))
+                head.addChild(t_parent)
+
                 meta = {}
-            _warns = meta.get("warnings") or []
-            if _warns:
-                w_parent = QTreeWidgetItem([f"\u26a0 warnings ({len(_warns)})", ""])
-                w_parent.setForeground(0, QColor("#f85149"))
-                for _w in _warns:
-                    wi = QTreeWidgetItem([_w, ""])
-                    wi.setForeground(0, QColor("#f85149"))
-                    w_parent.addChild(wi)
-                head.addChild(w_parent)
+                try:
+                    meta = self._c.skill_meta(name) or {}
+                except Exception:
+                    meta = {}
+                _warns = meta.get("warnings") or []
+                if _warns:
+                    w_parent = QTreeWidgetItem([f"\u26a0 warnings ({len(_warns)})", ""])
+                    w_parent.setForeground(0, QColor("#f85149"))
+                    for _w in _warns:
+                        wi = QTreeWidgetItem([_w, ""])
+                        wi.setForeground(0, QColor("#f85149"))
+                        w_parent.addChild(wi)
+                    head.addChild(w_parent)
 
-            if is_active:
-                head.setForeground(0, QColor("#3fb950"))
-                head.setForeground(1, QColor("#3fb950"))
+                if is_active:
+                    head.setForeground(0, QColor("#3fb950"))
+                    head.setForeground(1, QColor("#3fb950"))
 
-            # inspect / open / end row, in the skill column (col 0), directly
-            # under the head and above write_authority. end is permanent:
-            # amber+enabled when active, greyed+disabled otherwise.
-            act_row = QTreeWidgetItem(["", ""])
-            head.insertChild(0, act_row)
-            act_holder = QWidget()
-            ah = QHBoxLayout(act_holder)
-            ah.setContentsMargins(0, 0, 0, 0)
-            ah.setSpacing(12)
-            _link = ("QPushButton { background: transparent; color: #58a6ff; "
-                     "border: none; padding: 0; font-size: 11px; } "
-                     "QPushButton:hover { color: #a5d6ff; }")
-            b_inspect = QPushButton("inspect")
-            b_inspect.setStyleSheet(_link)
-            b_inspect.setCursor(Qt.CursorShape.PointingHandCursor)
-            b_inspect.setToolTip("Ask the agent how this skill works,\n"
-                                 "and to repair it if it has warnings\n"
-                                 "(it backs up the original first).")
-            b_inspect.clicked.connect(lambda _=0, n=name: self._inspect(n))
-            b_open = QPushButton("open")
-            b_open.setStyleSheet(_link)
-            b_open.setCursor(Qt.CursorShape.PointingHandCursor)
-            b_open.setToolTip("Open this skill's SKILL.md\nin the Monaco editor tab.")
-            b_open.clicked.connect(lambda _=0, n=name: self._open_editor(n))
-            b_end = QPushButton("end")
-            if is_active:
-                b_end.setStyleSheet(
-                    "QPushButton { background: transparent; color: #d29922; "
-                    "border: none; padding: 0; font-size: 11px; "
-                    "font-weight: bold; } QPushButton:hover { color: #f0b429; }")
-                b_end.setCursor(Qt.CursorShape.PointingHandCursor)
-                b_end.setToolTip("Force-fold (end) this active skill,\n"
-                                 "releasing its write_authority lock.")
-                b_end.clicked.connect(self._force_fold)
-            else:
-                b_end.setStyleSheet(
-                    "QPushButton { background: transparent; color: #484f58; "
-                    "border: none; padding: 0; font-size: 11px; }")
-                b_end.setEnabled(False)
-                b_end.setToolTip("No active skill to end.\n"
-                                 "Active only while a skill span is open.")
-            ah.addWidget(b_inspect)
-            ah.addWidget(b_open)
-            ah.addWidget(b_end)
-            ah.addStretch()
-            self._tree.setItemWidget(act_row, 0, act_holder)
+                act_row = QTreeWidgetItem(["", ""])
+                head.insertChild(0, act_row)
+                act_holder = QWidget()
+                ah = QHBoxLayout(act_holder)
+                ah.setContentsMargins(0, 0, 0, 0)
+                ah.setSpacing(12)
+                _link = ("QPushButton { background: transparent; color: #58a6ff; "
+                         "border: none; padding: 0; font-size: 11px; } "
+                         "QPushButton:hover { color: #a5d6ff; }")
+                b_inspect = QPushButton("inspect")
+                b_inspect.setStyleSheet(_link)
+                b_inspect.setCursor(Qt.CursorShape.PointingHandCursor)
+                b_inspect.setToolTip("Ask the agent how this skill works,\n"
+                                     "and to repair it if it has warnings\n"
+                                     "(it backs up the original first).")
+                b_inspect.clicked.connect(lambda _=0, n=name: self._inspect(n))
+                b_open = QPushButton("open")
+                b_open.setStyleSheet(_link)
+                b_open.setCursor(Qt.CursorShape.PointingHandCursor)
+                b_open.setToolTip("Open this skill's SKILL.md\nin the Monaco editor tab.")
+                b_open.clicked.connect(lambda _=0, n=name: self._open_editor(n))
+                b_end = QPushButton("end")
+                if is_active:
+                    b_end.setStyleSheet(
+                        "QPushButton { background: transparent; color: #d29922; "
+                        "border: none; padding: 0; font-size: 11px; "
+                        "font-weight: bold; } QPushButton:hover { color: #f0b429; }")
+                    b_end.setCursor(Qt.CursorShape.PointingHandCursor)
+                    b_end.setToolTip("Force-fold (end) this active skill,\n"
+                                     "releasing its write_authority lock.")
+                    b_end.clicked.connect(self._force_fold)
+                else:
+                    b_end.setStyleSheet(
+                        "QPushButton { background: transparent; color: #484f58; "
+                        "border: none; padding: 0; font-size: 11px; }")
+                    b_end.setEnabled(False)
+                    b_end.setToolTip("No active skill to end.\n"
+                                     "Active only while a skill span is open.")
+                ah.addWidget(b_inspect)
+                ah.addWidget(b_open)
+                ah.addWidget(b_end)
+                ah.addStretch()
+                self._tree.setItemWidget(act_row, 0, act_holder)
+                grp.addChild(head)
+                if is_active:
+                    head.setExpanded(True)
 
-            self._tree.addTopLevelItem(head)
-            if is_active:
-                head.setExpanded(True)
+            self._tree.addTopLevelItem(grp)
+            grp.setExpanded(g_active or gname not in collapsed)
+
+        if not getattr(self, "_grp_wired", False):
+            self._grp_wired = True  # patch477: wire once, survives refreshes
+            self._tree.itemExpanded.connect(lambda it: self._grp_state(it, True))
+            self._tree.itemCollapsed.connect(lambda it: self._grp_state(it, False))
+        self._rebuilding = False
 
         self._summary.setText(
             f"{len(spans)} skill span{'s' if len(spans) != 1 else ''}"
-            + (f" · {active_n} active" if active_n else ""))
+            + f" \u00b7 {len(order)} skill{'s' if len(order) != 1 else ''}"
+            + (f" \u00b7 {active_n} active" if active_n else ""))
+
+    def _on_header_sort(self, col):
+        # patch479: same-col click flips, new col starts ascending
+        if col == self._sort_col:
+            self._sort_desc = not self._sort_desc
+        else:
+            self._sort_col, self._sort_desc = col, False
+        try:
+            cfg = self._c.window.app_config
+            cfg.settings["skill_log_sort_col"] = self._sort_col
+            cfg.settings["skill_log_sort_desc"] = self._sort_desc
+            cfg.save()
+        except Exception:
+            pass
+        self._sync_headers()
+        self.refresh()
+
+    def _sync_headers(self):
+        # patch481: same glyph logic as store 467
+        hi = self._tree.headerItem()
+        for i, base in ((0, "skill"), (1, "spans")):
+            arrow = ((" \u25b4" if self._sort_desc else " \u25be")
+                     if i == self._sort_col else "")
+            hi.setText(i, base + arrow)
+
+    def _grp_state(self, item, expanded):
+        # patch477: persist per-group collapse (READ_FIRST s16)
+        if getattr(self, "_rebuilding", False) or item.parent() is not None:
+            return
+        key = item.data(0, Qt.ItemDataRole.UserRole)
+        if not (isinstance(key, str) and key.startswith("grp:")):
+            return
+        gname = key[4:]
+        try:
+            cfg = self._c.window.app_config
+            cur = set(cfg.settings.get("skill_log_groups_collapsed", []) or [])
+            (cur.discard if expanded else cur.add)(gname)
+            cfg.settings["skill_log_groups_collapsed"] = sorted(cur)
+            cfg.save()
+        except Exception:
+            pass  # best-effort, never break the panel
 
     def _force_fold(self):
         try:

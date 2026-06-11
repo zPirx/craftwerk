@@ -182,6 +182,15 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 Phase-level compression; mechanics in the patch log, models in `concepts/`. Deeper
 history: the V10 freeze.
 
+- **Skill-log grouping + header-sort convention + store detail - COMPLETE
+  (477-483b, 2026-06-11).** Log: one container per skill name, active pinned,
+  spans as children, per-group collapse + sort col/dir persisted; CONVENTION:
+  sort = clickable column headers, 467 text-glyph arrows (native indicator
+  invisible under custom ::section QSS). Store: header sort BAR
+  (skill/authority/source text buttons, header hidden); detail pane redesigned
+  (badges, hairlines, stacked meta grid, span-usage row). Ctx-files: copy btn
+  out, border + left headers. Diagnosis logged: QTableWidget cellWidget row
+  floor -> QTreeWidget rebuild (s9 theming).
 - **Skill-store UX + context-files redesign - COMPLETE (458-473, 2026-06-11).**
   Master-detail store (splitter, painted lock/LED icons, sort buttons, per-skill
   actions incl. Start/Explain via input-box send); skills enable/disable =
@@ -567,15 +576,22 @@ discard-pending-skill is human-side rm (no tool by design).
   define the one level, build no tree. (append-only-spine s7.3.)
 
 **UI / lifecycle:**
-- Theming refactor (was: density pass): ONE ui_qt/shared/theme.py - shared
-  table/tree QSS template, measured density constant (ctx-files residual
-  spacing vs inspector lives here), Settings section (color-blind palette,
-  icon-vs-text buttons). User req 2026-06-11.
+- **THEMING/LAYOUT REFACTOR (FRONTIER - next session, scope settled
+  2026-06-11).** ONE ui_qt/shared/theme.py: shared QSS templates (table/tree,
+  header sort bar, link buttons, titles, hairline seps) + density constants;
+  every button/header/title a unified element. Core session: (1) theme.py,
+  (2) ctx-files REBUILD as QTreeWidget on the template - QTableWidget rows
+  can't shrink below cellWidget min height (the 471 fight); sections become
+  parent items, actions via setItemWidget; re-verify column menu + sort +
+  persistence, (3) highlight COLOR PICKER: button + preview swatch under the
+  font-size grid (settings.py fonts container ~385), QColorDialog popup,
+  settings['highlight_color'], QPalette.Highlight/HighlightedText applied
+  after QApplication(sys.argv) (main.py:256) + live on change, (4) sort-arrow
+  glyph convention into the template. Sweep session 2: all panels adopt,
+  color-blind palette, icon-vs-text setting. User req 2026-06-11.
 - DONE 470-473 (context-files redesign). Residuals: density delta vs
   inspector (-> theming refactor); sort-indicator arrow lost with Qt-sort
   removal; rating/finding columns not sortable.
-- Skill-log per-name grouping = patch 455 (absorbs the #39/#43/#44 cluster:
-  one container per skill name, active pinned, spans as children).
 - Chat-render eviction badge: after evict/unload the read_file container in
   #chat still shows the bytes as live - push a store-resolved update to the
   container (id == tool_call_id) with an 'evicted - N tok reclaimed' badge +
@@ -613,6 +629,13 @@ discard-pending-skill is human-side rm (no tool by design).
   live_diff).
 - Auto-reload dirty-buffer guard (380/381 clobber unsaved Monaco edits on external
   change - add a dirty check).
+- Server-log OFFLINE tail: log-file streaming continues when no llama server
+  is connected - misleading "server running" impression at app start. Gate the
+  tail on connection state; MAYBE a "fetch last 200 lines" button (undecided).
+  (user req 2026-06-11; tail_source_state is the seam, 425-430.)
+- s11 assert bug: ProposeSkillTool check greps the CLASS literal but
+  registration uses the "propose_skill" string id - false !! every run; fix
+  the assert in session_start.sh.
 - Server-log polish: Clear button + auto-truncate over a size cap (tail BUILT
   425-430; flag injected at launch, YAML untouched). G2 redaction target.
 - Settings profiles: named save/load presets + per-project override (user req

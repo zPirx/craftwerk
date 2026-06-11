@@ -35,26 +35,18 @@ class SkillStorePanel(QWidget):
         btn.clicked.connect(self.refresh)
         top.addWidget(self._summary); top.addStretch(); top.addWidget(btn)
         lay.addLayout(top)
-        srt = QHBoxLayout(); srt.setSpacing(8)
-        _sl = QLabel("sort:"); _sl.setStyleSheet("color: #8b949e; font-size: 11px;")
-        srt.addWidget(_sl)
         try:
             _s = controller.window.app_config.settings
             self._sort_key = _s.get("skill_store_sort_key", "name")
             self._sort_desc = bool(_s.get("skill_store_sort_desc", False))
         except Exception:
             self._sort_key, self._sort_desc = "name", False
-        self._sort_btns = {}
-        for _k in ("name", "authority", "source"):
-            _b = QPushButton(_k)
-            _b.setCursor(Qt.CursorShape.PointingHandCursor)
-            _b.clicked.connect(lambda _=False, kk=_k: self._set_sort(kk))
-            self._sort_btns[_k] = _b; srt.addWidget(_b)
-        srt.addStretch()
-        lay.addLayout(srt)
+
         self._tree = QTreeWidget()
         self._tree.setColumnCount(1)
         self._tree.setHeaderLabels(["skill"])
+        self._tree.setHeaderHidden(True)  # patch483: custom header bar below
+
         self._tree.setStyleSheet(
             "QTreeWidget { background: #0d1117; color: #c9d1d9; "
             "border: 1px solid #2d2d2d; font-size: 12px; }"
@@ -64,19 +56,57 @@ class SkillStorePanel(QWidget):
         self._tree.setStyleSheet(self._tree.styleSheet() + "QTreeWidget::item { margin: 1px 0; }")  # patch456b: row breathing test
         from PySide6.QtWidgets import QSplitter
         self._split = QSplitter(Qt.Orientation.Horizontal)
-        self._split.addWidget(self._tree)
+        _hb = QWidget()  # patch483: header-look sort bar (no extra columns)
+        _hb.setStyleSheet("background: #161b22;")
+        _hbl = QHBoxLayout(_hb)
+        _hbl.setContentsMargins(4, 0, 4, 0)
+        _hbl.setSpacing(14)
+        _hstyle = ("QPushButton { background: transparent; border: none; font-weight: normal; "
+                   "color: #8b949e; font-size: 11px; padding: 4px 0; "
+                   "text-align: left; } "
+                   "QPushButton:hover { color: #c9d1d9; }")
+        self._sort_btns = {}
+        for _k, _lbl in (("name", "skill"), ("authority", "authority"),
+                         ("source", "source")):
+            _b = QPushButton(_lbl)
+            _b.setStyleSheet(_hstyle)
+            _b.setCursor(Qt.CursorShape.PointingHandCursor)
+            _b.clicked.connect(lambda _=False, kk=_k: self._set_sort(kk))
+            self._sort_btns[_k] = _b
+            _hbl.addWidget(_b)
+        _hbl.addStretch()
+        _tw = QWidget()  # bar + tree as ONE splitter pane
+        _tv = QVBoxLayout(_tw)
+        _tv.setContentsMargins(0, 0, 0, 0)
+        _tv.setSpacing(0)
+        _tv.addWidget(_hb)
+        _tv.addWidget(self._tree, 1)
+        self._split.addWidget(_tw)
         _det = QWidget(); _dv = QVBoxLayout(_det)
-        _dv.setContentsMargins(6, 4, 6, 4); _dv.setSpacing(4)
+        _dv.setContentsMargins(10, 8, 10, 8); _dv.setSpacing(8)
+        from PySide6.QtWidgets import QFrame as _QF480, QGridLayout as _QG480
         self._d_name = QLabel("")
-        self._d_name.setStyleSheet("color: #c9d1d9; font-weight: bold;")
+        self._d_name.setTextFormat(Qt.TextFormat.RichText)
+        # patch480: list-header grey, header size +2px
+        self._d_name.setStyleSheet(
+            "color: #8b949e; font-size: 12px; font-weight: bold;")
+        def _sep():
+            s = QWidget()  # patch481: true 1px hairline (QFrame HLine draws 2)
+            s.setFixedHeight(1)
+            s.setStyleSheet("background: #2d2d2d;")
+            return s
         self._d_desc = QLabel("(select a skill)"); self._d_desc.setWordWrap(True)
         self._d_desc.setStyleSheet("color: #bcc4cc;")  # patch469: a notch below standard
         _f = self._d_desc.font(); _f.setPointSize(max(6, _f.pointSize() - 1))
         self._d_desc.setFont(_f)
-        self._d_meta = QLabel("")
-        self._d_meta.setStyleSheet("color: #8b949e; font-size: 11px;")
+        self._d_grid_w = QWidget()
+        self._d_grid = _QG480(self._d_grid_w)
+        self._d_grid.setContentsMargins(0, 0, 0, 0)
+        self._d_grid.setHorizontalSpacing(14)
+        self._d_grid.setVerticalSpacing(3)
+        self._d_grid.setColumnStretch(1, 1)
         _row = QWidget(); _h = QHBoxLayout(_row)
-        _h.setContentsMargins(0, 0, 0, 0); _h.setSpacing(10)
+        _h.setContentsMargins(0, 4, 0, 0); _h.setSpacing(10)
         def _mk(txt, cb, color="#58a6ff"):
             b = QPushButton(txt)
             b.setStyleSheet(_LINK + "QPushButton { color: %s; }" % color)
@@ -88,7 +118,8 @@ class SkillStorePanel(QWidget):
         self._b_tog = _mk("Deactivate", self._act_toggle, "#d29922")
         self._b_del = _mk("Delete", self._act_delete, "#f85149")
         _h.addStretch()
-        for w in (self._d_name, self._d_desc, self._d_meta, _row):
+        for w in (self._d_name, _sep(), self._d_desc,
+                  self._d_grid_w, _sep(), _row):
             _dv.addWidget(w)
         _dv.addStretch()
         _det.setObjectName("skillDetail")
@@ -152,7 +183,7 @@ class SkillStorePanel(QWidget):
         for s in sorted(skills, key=keyf, reverse=self._sort_desc):
             grp = "system" if s.source == "default" else "project"
             agent_flag = str(s.raw_frontmatter.get("authored_by", "")).lower() == "agent"
-            it = QTreeWidgetItem([s.name + (" [A]" if agent_flag else ""), ""])
+            it = QTreeWidgetItem([s.name + (" [A]" if agent_flag else "")])
             it.setIcon(0, self._icon_lock() if grp == "system" else self._icon_led(s.enabled))
             it.setForeground(0, QColor(_AUTH_COLOR.get(s.write_authority, "#c9d1d9")))
             it.setData(0, Qt.ItemDataRole.UserRole, {
@@ -202,18 +233,39 @@ class SkillStorePanel(QWidget):
         if not d:
             self._d_name.setText("")
             self._d_desc.setText("(select a skill)")
-            self._d_meta.setText("")
+            self._set_meta([])
             return
-        self._d_name.setText(d["name"] + ("  [agent-authored]" if d["agent"] else ""))
-        self._d_name.setStyleSheet("color: %s; font-weight: bold;"
-                                   % _AUTH_COLOR.get(d["wa"], "#c9d1d9"))
+        badges = []
+        if d["agent"]:
+            badges.append('<span style="color:#d29922;">[agent-authored]</span>')
+        badges.append('<span style="color:%s;">[%s]</span>' % (
+            "#3fb950" if d["enabled"] else "#f85149",
+            "active" if d["enabled"] else "deactivated"))
+        self._d_name.setText(
+            '<span style="color:%s;">%s</span>'
+            '<span style="font-weight:normal; font-size:11px;"> &nbsp; %s</span>'
+            % (_AUTH_COLOR.get(d["wa"], "#c9d1d9"), d["name"], " ".join(badges)))
         self._d_desc.setText(d["desc"])
-        self._d_meta.setText(
-            'source: %s &nbsp;&nbsp; write_authority: <span style="color:%s;">%s</span>'
-            ' &nbsp;&nbsp; thinking: %s &nbsp;&nbsp; <span style="color:%s;">[%s]</span>' % (
-                d["grp"], _AUTH_COLOR.get(d["wa"], "#c9d1d9"), d["wa"], d["think"],
-                "#3fb950" if d["enabled"] else "#f85149",
-                "active" if d["enabled"] else "deactivated"))
+        n_spans, last = 0, None  # patch480: live usage from spans, no new storage
+        try:
+            for sp in (self._c.skill_spans_rows() or []):
+                if sp.get("name") == d["name"]:
+                    n_spans += 1
+                    fs = sp.get("from_seq")
+                    if fs is not None and (last is None or fs > last):
+                        last = fs
+        except Exception:
+            pass
+        used = "%d span%s" % (n_spans, "" if n_spans == 1 else "s")
+        if last is not None:
+            used += " \u00b7 last seq %s" % last
+        self._set_meta([
+            ("source", d["grp"], "#c9d1d9"),
+            ("authority", d["wa"], _AUTH_COLOR.get(d["wa"], "#c9d1d9")),
+            ("thinking", str(d["think"]), "#c9d1d9"),
+            ("used", used, "#c9d1d9"),
+            ("folder", d["rel"], "#6e7681"),
+        ])
         self._b_tog.setText("Deactivate" if d["enabled"] else "Activate")
         try:
             cfg = self._c.window.app_config
@@ -223,6 +275,21 @@ class SkillStorePanel(QWidget):
         except Exception as e:
             self._fail(f"selection persist failed: {e}")
         self._b_del.setVisible(d["grp"] != "system")
+
+    def _set_meta(self, rows):
+        # patch480: stacked label/value grid (clears + rebuilds)
+        while self._d_grid.count():
+            w = self._d_grid.takeAt(0).widget()
+            if w:
+                w.deleteLater()
+        for i, (k, v, col) in enumerate(rows):
+            lk = QLabel(k)
+            lk.setStyleSheet("color: #8b949e; font-size: 11px;")
+            lv = QLabel(str(v))
+            lv.setStyleSheet("color: %s; font-size: 11px;" % col)
+            lv.setWordWrap(True)
+            self._d_grid.addWidget(lk, i, 0, Qt.AlignmentFlag.AlignTop)
+            self._d_grid.addWidget(lv, i, 1)
 
     def _act_open(self):
         if self._sel:
@@ -317,14 +384,12 @@ class SkillStorePanel(QWidget):
         self.refresh()
 
     def _update_sort_buttons(self):
-        for k, b in self._sort_btns.items():
-            on = (k == self._sort_key)
-            arrow = (" \u25b4" if self._sort_desc else " \u25be") if on else ""
-            b.setText(k + arrow)
-            b.setStyleSheet(
-                _LINK
-                + "QPushButton { color: #8b949e; font-size: 11px; font-weight: normal; }"
-                  "QPushButton:hover { color: #c9d1d9; text-decoration: none; }")
+        # patch481: arrows live in the column headers now (467 glyphs)
+        for k, b in self._sort_btns.items():  # patch483: arrows on bar buttons
+            base = "skill" if k == "name" else k
+            arrow = ((" \u25b4" if self._sort_desc else " \u25be")
+                     if k == self._sort_key else "")
+            b.setText(base + arrow)
 
     def _install(self, name):
         try:
