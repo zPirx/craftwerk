@@ -4598,3 +4598,17 @@ LESSON: the 399 extraction class strikes via NAME not import; a swallowed warnin
 ### NOT done (deliberate)
 - PROBE488 removal + re-read-all + unchanged-skip + stale indicator + name-sort fix -> 490 (baton frontier)
 - theming additions (click feedback, auto-fit menu, store detail alignment) -> ROADMAP s9 theming spec
+## 2026-06-11 - patches 490 (ctx-files re-read batch)
+
+### 490 - re-read batch: PROBE488 out, disk_delta, stale legend, warnings surfaced
+ROOT:   refresh button was the only stale signal; PROBE488 done its job (489 fix proven); stage warnings swallowed (489 class); session_start 451 assert greped the class literal while registration uses the "propose_skill" string id (false !! every run).
+FIX:    PROBE488 removed; ONE _disk_delta(path) -> unchanged|stale|missing (newest in-context tool_result vs read_file truncated-vs-truncated) feeding BOTH the unchanged-skip in refresh_file_manual AND rec["stale"] in active_files_rows; reread_stale_files() batch (stale rows only) + panel "re-read all" link button; amber \u25cf in status cell + header "\u25cf N stale" legend (hidden at 0, computed never stored); store_files stage/fold failures now also route to System Log (guarded lazy global_logs import); newest_incontext_content in store_files; session_start assert flipped to source string check.
+ANCHOR: "# --- patch488 PROBE" span; "def active_files_rows"; "rec[\"car\"] = car.get"; "def evict_turns"; except-block literals (exact 4/8/12 + 8/12/16); "btn_refresh.clicked.connect"; "top.addWidget(self._cb_fullpath)"; "def _on_fold"
+SMOKE:  newest_incontext_content None-branch invoked; PROBE488 absent; panel strings present; live: load->disk-edit->per-row re-read folds 1 stale copy; re-read-all refreshed 1; unchanged re-read skips.
+GOTCHA: TWO indent misses - a 12-space anchor was a SUBSTRING of the real 16-space line (matched, replaced mid-indent, SyntaxError); then re.sub repl processing turned \n escapes into real newlines when patching the patch.
+LESSON: anchor multi-line except/try blocks with EXACT leading whitespace verified by cat -A FIRST, not assumed from one extract; an anchor that is a prefix-substring of a deeper-indented twin still counts 1. re.sub replacement strings process escapes - use a lambda repl or build via chr().
+
+### NOT done (deliberate)
+- filesystem watcher (stale glyph only useful live; user verdict) -> ROADMAP s8/s9, 491 frontier
+- refresh-button removal sweep across panels -> s9 audit item (needs per-panel signal source)
+- _disk_delta reads disk per active row on GUI thread -> s9 (move behind _StoreScanThread pattern if it stutters)

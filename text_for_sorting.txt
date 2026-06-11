@@ -7,7 +7,7 @@ Remplacez l'estimation approximative len//4 par le compte précis du tokenizer r
 
 ## 1. Inspector vs Panel File Count Discrepancy
 
-The inspector currently records four separate turns: three files that loaded successfully and one duplicate read. Meanwhile, the panel monitors just three unique file paths. read_first.md shows up in the inspector but is entirely missing from the panel, probably because its only active result was a truncated duplicate.
+The inspector currently records four separate turns: three files that loaded successfully and one duplicate read. Meanwhile, the panel monitors just three unique file paths.first.md shows up in the inspector but is entirely missing from the panel, probably because its only active result was a truncated duplicate.
 
 
 

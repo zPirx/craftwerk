@@ -136,7 +136,7 @@ r = subprocess.run(["grep","-c","READ_TOOLS = {","src/dev_center/core/tool_regis
 (ok if r.stdout.strip()=="1" else bad)("READ_TOOLS set (G2 deny-list wired, 423)")
 # 451/456 positive asserts (458b: in-process - this block has no run() helper)
 import dev_center.core.tool_registry as _tr458
-(ok if hasattr(_tr458, "ProposeSkillTool") else bad)("ProposeSkillTool registered (451)")
+(ok if ("propose_skill" in open("src/dev_center/core/tool_registry.py").read()) else bad)("ProposeSkillTool registered (451)")
 has("dev_center.core.skills", "install_pending_skill")
 from dev_center.core.sandbox_policy import is_policy_bearing as _ipb458
 from pathlib import Path as _P458

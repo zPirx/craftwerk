@@ -48,8 +48,18 @@ class ActiveFilesPanel(QWidget):
         self._cb_fullpath.toggled.connect(self._on_fullpath_toggled)
         btn_refresh = theme.link_button("refresh", color=theme.LINK_ALT, px=11)
         btn_refresh.clicked.connect(self.refresh)
+        # patch490: stale legend + batch re-read (stale rows only)
+        self._stale_lbl = QLabel("")
+        self._stale_lbl.setStyleSheet("color: #e0af68; font-size: 11px;")
+        self._stale_lbl.setToolTip("Files whose in-context copy differs from disk.")
+        self._stale_lbl.setVisible(False)
+        btn_reread_all = theme.link_button("re-read all", color=theme.LINK_ALT, px=11)
+        btn_reread_all.setToolTip("Re-read only files marked stale (\u25cf) from disk.")
+        btn_reread_all.clicked.connect(self._reread_all_stale)
         top.addWidget(self._total)
         top.addStretch()
+        top.addWidget(self._stale_lbl)
+        top.addWidget(btn_reread_all)
         top.addWidget(self._cb_fullpath)
         top.addWidget(btn_refresh)
         lay.addLayout(top)
@@ -194,13 +204,17 @@ class ActiveFilesPanel(QWidget):
                 car = rec.get("car") or {}
                 rating = car.get("rating", "")
                 it = QTreeWidgetItem([
-                    path if _full else Path(path).name, status,
+                    path if _full else Path(path).name,
+                    status + (" \u25cf" if rec.get("stale") else ""),  # patch490
                     f"{shown_tok:,}", str(rec.get("reads", 0)), rating,
                     "\u2713" if rec.get("has_finding") else "", "", ""])
                 it.setToolTip(0, path)
                 if status != "active":
                     it.setForeground(0, QColor(theme.FG_FAINT))
                 it.setForeground(1, QColor(_STATUS_COLOR.get(status, theme.FG_MUTE)))
+                if rec.get("stale"):  # patch490: amber wins
+                    it.setForeground(1, QColor("#e0af68"))
+                    it.setToolTip(1, "Differs from disk - re-read to refresh.")
                 if rating in _RATING_COLOR:
                     it.setForeground(4, QColor(_RATING_COLOR[rating]))
                 if car.get("reason"):
@@ -230,6 +244,14 @@ class ActiveFilesPanel(QWidget):
             f"<span style='color:{theme.GOOD}'>{active_count} active</span> \u00b7 "
             f"{active_tok:,} tokens")
         self._total.setTextFormat(Qt.RichText)
+        _n_stale = sum(1 for x in (_act + _rest) if x.get("stale"))  # patch490
+        self._stale_lbl.setText("\u25cf %d stale" % _n_stale)
+        self._stale_lbl.setVisible(_n_stale > 0)
+
+    def _reread_all_stale(self):  # patch490: stateless (s16 - no persistence)
+        c = getattr(self, "_c", None)
+        if c is not None and hasattr(c, "reread_stale_files"):
+            c.reread_stale_files()
 
     def _on_fold(self, item, collapsed):
         if self._building:

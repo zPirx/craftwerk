@@ -626,6 +626,39 @@ class AgentSessionController(QObject):
                 "[REREAD] view repaint failed: %s" % _e)
 
     # ── patch106: active-files panel support ───────────────────────────
+    def _disk_delta(self, path):
+        """patch490: ONE algorithm, two consumers (skip + indicator).
+        Returns 'unchanged' | 'stale' | 'missing'. Compares the newest
+        in-context tool_result bytes vs disk read through the SAME
+        read_file/max_read_chars path (truncated-vs-truncated)."""
+        from dev_center.core import store_files as _sf
+        from dev_center.core.file_tools import read_file
+        stored = _sf.newest_incontext_content(str(path), self.chat_session_id)
+        if stored is None:
+            return "missing"
+        s = self.window.app_config.settings
+        max_chars = int(s.get("max_read_chars", 80000) or 80000)
+        content, err = read_file(str(path), max_chars=max_chars,
+                                 project_root=self._project_root())
+        if err:
+            return "stale"
+        return "unchanged" if (content or "") == stored else "stale"
+
+    def reread_stale_files(self):
+        """patch490: batch re-read - touches ONLY rows marked stale."""
+        from dev_center.ui_qt.shared import global_logs
+        stale = [r.get("path") for r in self.active_files_rows()
+                 if r.get("stale")]
+        if not stale:
+            global_logs.append("System Log",
+                "[REFRESH] re-read all: no stale files.")
+            return
+        for p in stale:
+            self.refresh_file_manual(p)
+        global_logs.append("System Log",
+            "[REFRESH] re-read all: %d stale file(s) refreshed." % len(stale))
+        self.refresh_active_files()
+
     def active_files_rows(self):
         """Rows for the ActiveFilesPanel: store facts (loaded files) overlaid
         with the transient CAR ratings stashed after each run."""
@@ -638,6 +671,11 @@ class AgentSessionController(QObject):
         car = getattr(self, "_car_ratings", {}) or {}
         for rec in rows:
             rec["car"] = car.get(rec.get("path"))
+            if rec.get("status") == "active":  # patch490: computed, never stored
+                try:
+                    rec["stale"] = (self._disk_delta(rec.get("path")) == "stale")
+                except Exception:
+                    rec["stale"] = False
         return rows
 
     def refresh_active_files(self):
@@ -656,6 +694,10 @@ class AgentSessionController(QObject):
         from dev_center.core import session_store as _store
         from dev_center.ui_qt.shared import global_logs
         try:
+            if self._disk_delta(path) == "unchanged":  # patch490: skip
+                global_logs.append("System Log",
+                    f"[REFRESH] {path}: unchanged on disk - kept in-context copy (no fold/stage).")
+                return
             # fold the current in-context result(s) for this path first so
             # the stale copy stops counting / being read.
             old = _store.tool_result_ids_for_path(
@@ -664,21 +706,6 @@ class AgentSessionController(QObject):
                 _store.mark_out_of_context(old, self.chat_session_id)
             # now stage fresh bytes as a live load (reuses stage path).
             self.stage_file_from_path(path, load=True)
-            # --- patch488 PROBE: who folds the fresh copy? ---
-            try:
-                from dev_center.core import store_db as _sdb488
-                _c488 = _sdb488.connect()
-                _r = _c488.execute(
-                    "SELECT e.seq, t.in_context FROM chat_turns t "
-                    "JOIN events e ON e.id=t.event_id "
-                    "WHERE e.session_id=? AND t.path=? AND t.role='tool_result' "
-                    "ORDER BY e.seq DESC LIMIT 1",
-                    (self.chat_session_id, str(path))).fetchone()
-                global_logs.append("System Log",
-                    f"[PROBE488] post-stage newest row for {path}: seq={_r[0] if _r else None} in_context={_r[1] if _r else None} (folded-old-ids: {old})")
-            except Exception as _pe:
-                global_logs.append("System Log", f"[PROBE488] failed: {_pe}")
-            # --- end probe ---
             global_logs.append("System Log",
                 f"[REFRESH] {path}: fresh bytes now live in context "
                 f"({len(old)} stale copy(ies) folded, recoverable).")

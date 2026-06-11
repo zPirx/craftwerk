@@ -419,6 +419,13 @@ unfamiliar code)
 - A probe that queries through the SAME filter as the broken consumer proves
   nothing - PROBE488 filtered by path like the panel and measured the wrong
   row. Ground-truth queries drop the consumer's WHERE clauses (489).
+- A multi-line anchor that is a prefix-SUBSTRING of a deeper-indented twin
+  still counts as a match - cat -A the EXACT block (incl. every leading
+  space) before anchoring nested except/try handlers (490, twice).
+- re.sub replacement strings process backslash escapes - patching a patch
+  via re.sub turned \n escapes into real newlines (490). Use a lambda repl
+  or plain str.replace; better: never patch the patch twice (s4a - second
+  failure means rewrite the block from ground truth).
 - Verdict glyphs embedded in a heredoc-carried BODY string need single
   escapes; double-escaped \\u prints literally (484).
 

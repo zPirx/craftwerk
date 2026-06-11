@@ -40,9 +40,12 @@ def stage_or_load_file(path, content, session_id, load=True, notify=True):
         from dev_center.core.session_store import save_turns as _save_turns489  # patch489: lazy - session_store imports store_files (329 rule)
         _save_turns489(turns, session_id)
     except Exception as _e:
-        try:
+        try:  # patch490: surface where the human LOOKS (s4)
             import logging
             logging.warning("[stage] save_turns failed: %s", _e)
+            from dev_center.ui_qt.shared import global_logs as _gl490
+            _gl490.append("System Log",
+                "[STAGE] save_turns FAILED for %s: %s" % (path, _e))
         except Exception:
             pass
     # stage = fold the pair OUT of context (the note, if any, stays live).
@@ -50,13 +53,31 @@ def stage_or_load_file(path, content, session_id, load=True, notify=True):
         try:
             mark_out_of_context([asst.id, res.id], session_id)
         except Exception as _e:
-            try:
+            try:  # patch490: surface where the human LOOKS (s4)
                 import logging
                 logging.warning("[stage] fold failed: %s", _e)
+                from dev_center.ui_qt.shared import global_logs as _gl490
+                _gl490.append("System Log",
+                    "[STAGE] fold FAILED for %s: %s" % (path, _e))
             except Exception:
                 pass
     return {"assistant_id": asst.id, "result_id": res.id,
             "note_id": (note.id if note else None)}
+
+
+def newest_incontext_content(path, session_id):
+    """patch490: newest in-context tool_result content for path (the
+    disk_delta hash base). None = no live copy."""
+    c = connect()
+    try:
+        r = c.execute(
+            "SELECT t.content FROM chat_turns t JOIN events e ON e.id=t.event_id "
+            "WHERE e.session_id=? AND t.path=? AND t.role='tool_result' "
+            "AND t.in_context=1 ORDER BY e.seq DESC LIMIT 1",
+            (session_id, str(path))).fetchone()
+        return r[0] if r else None
+    finally:
+        c.close()
 
 
 def evict_turns(turn_ids, session_id, stub=None, kb_event_id=None,

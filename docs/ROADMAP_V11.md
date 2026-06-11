@@ -9,8 +9,8 @@
 
 # Dev-Center - ROADMAP V11
 
-**Schema `user_version` 31** (patch282, `chat_turns.path`). **Frontier = Phase G / G2
-secret hygiene COMPLETE (446-451)** - frontier = F10 skill-store/approval UI, on the ENFORCED G1 jail
+**Schema `user_version` 31** (patch282, `chat_turns.path`). **Frontier = 491 ctx-files
+filesystem watcher** (490 re-read batch COMPLETE), on the ENFORCED G1 jail
 (411-414). V10 is frozen verbatim at
 `docs/legacy/ROADMAP_V10.md`; spent specs live there + in the patch log and are NOT
 restated. New in V11: Phase G (Security & Openness), F6-F9 (MCP/plugins, web access,
@@ -182,6 +182,11 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 Phase-level compression; mechanics in the patch log, models in `concepts/`. Deeper
 history: the V10 freeze.
 
+- **490 ctx-files re-read batch - COMPLETE (2026-06-11).** PROBE488 removed;
+  ONE _disk_delta (unchanged-skip + stale indicator, computed never stored);
+  reread_stale_files + panel re-read-all (stale rows only); amber glyph +
+  header stale legend; stage/fold warnings -> System Log; session_start 451
+  assert fixed (string id). VERDICT: glyph only useful with a live watcher.
 - **theme.py + ctx-files tree rebuild + stage NameError fix - COMPLETE
   (484-489, 2026-06-11).** ui_qt/shared/theme.py (consts, QSS templates,
   sort_label glyphs, link_button w/ button_style hook) + headless test;
@@ -585,13 +590,15 @@ discard-pending-skill is human-side rm (no tool by design).
   define the one level, build no tree. (append-only-spine s7.3.)
 
 **UI / lifecycle:**
-- **490 NEXT (frontier): ctx-files re-read batch** - remove PROBE488 (fix
-  proven); re-read-all button beside full-path checkbox; unchanged-skip
-  (hash disk vs in-context copy -> identical = keep + log, no fold/stage);
-  stale-vs-disk indicator (same hash, amber status mark; re-read-all only
-  touches marked rows - ONE algorithm, two consumers); file-column sort
-  keys on DISPLAYED name (basename when full-path off); route swallowed
-  stage/persist warnings into the System Log channel. (user reqs 2026-06-11)
+- **491 NEXT (frontier): ctx-files filesystem watcher.** ONE controller-owned
+  QFileSystemWatcher; path set rebuilt from active_files_rows() after each
+  refresh; fileChanged -> debounced ~300ms singleShot -> refresh_active_files
+  (stale glyph appears live - 490 verdict: useless without this). Then the
+  refresh-button removal AUDIT panel-by-panel (verify each panel's signal
+  source before its button dies; user req 2026-06-11: drop them ALL).
+  s16 scars apply: no watcher at import time; guard deleted-widget slots.
+  NOT done in 490: displayed-name sort keys (basename when full-path off) -
+  carry into 491 or the theming session.
 - Terminal: execution-output HISTORY - per-command output ring + back/
   forward paging arrows in the terminal header (today a new command loses
   the old output). Pairs with the shell-respawn lockup item. (user req
