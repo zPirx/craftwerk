@@ -4564,3 +4564,37 @@ LESSON: QTableWidget rows CANNOT shrink below cellWidget min height - the inspec
 - highlight color picker -> next session (theming), anchors gathered (settings.py 385-440 fonts container, main.py:256 QApplication)
 - ctx-files QTreeWidget rebuild -> next session frontier
 - s11 ProposeSkillTool false-!! assert fix -> s9
+
+## 2026-06-11 - patches 484..489 (theme.py + ctx-files tree rebuild + stage NameError root-cause)
+
+### 484 - theme.py template home + headless test
+FIX:    ui_qt/shared/theme.py (palette/density consts, tree/sortbar/title QSS, hairline, sort_label glyphs, link_button factory w/ button_style hook) + tests/test_theme.py (4 tests).
+SMOKE:  pytest tests/test_theme.py -q (4 passed); sort_label/tree_qss invoked.
+GOTCHA: double-escaped \\u glyphs in heredoc body strings print literally - single-escape verdict glyphs.
+
+### 485 - ctx-files QTableWidget -> QTreeWidget rebuild
+ROOT:   QTableWidget cellWidget row floor (471 fight); probe484 proved tree rows 18px w/ buttons.
+FIX:    full-body rewrite on theme.py: sections = parent items (native fold arrows, persisted), Python-side sort + 479 glyph headers, column menu/widths/fullpath persistence keys unchanged, widgets re-set per refresh.
+ANCHOR: QTableWidget(0, len(self._cols)) (drift guard) - full replace.
+SMOKE:  headless instantiate + refresh + resort; widgets re-set post-clear.
+LESSON: probe the widget-class claim BEFORE the rebuild (probe484); takeChildren drops itemWidgets.
+
+### 486/486b - dedicated re-read/remove columns
+FIX:    cols 6/7 titled, always-on, one button per cell (kills shared-HBox spacing jiggle); 486b inline sed: Interactive resize (ResizeToContents locked them).
+GOTCHA: stored ctxfiles_col_widths had 7 entries - 8th col self-heals on first drag.
+
+### 487 - [REFRESH] log wording
+FIX:    "fresh bytes now live in context (N stale copy(ies) folded, recoverable)" - users read the old line as "file got folded".
+
+### 488 - PROBE (retired in 490): post-stage in_context logger in refresh_file_manual
+LESSON: probe filtered by path = same blind spot as the panel; ground-truth query must drop the filter.
+
+### 489 - stage_or_load_file NameError (THE bug)
+ROOT:   store decomposition left stage_or_load_file in store_files calling save_turns (lives in session_store) - NameError swallowed by bare logging.warning; EVERY panel stage/re-read since wrote NOTHING. Re-read then folded the only live copy -> file "vanished".
+FIX:    lazy import (session_store imports store_files at 368 - top import = cycle, 329 rule).
+SMOKE:  stage under throwaway session lands ('tool_result',1,'probe489.txt'); live re-read PROBE488 shows in_context=1.
+LESSON: the 399 extraction class strikes via NAME not import; a swallowed warning made it invisible for ~160 patches - route persistence warnings to the System Log.
+
+### NOT done (deliberate)
+- PROBE488 removal + re-read-all + unchanged-skip + stale indicator + name-sort fix -> 490 (baton frontier)
+- theming additions (click feedback, auto-fit menu, store detail alignment) -> ROADMAP s9 theming spec

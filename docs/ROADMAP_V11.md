@@ -182,6 +182,15 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 Phase-level compression; mechanics in the patch log, models in `concepts/`. Deeper
 history: the V10 freeze.
 
+- **theme.py + ctx-files tree rebuild + stage NameError fix - COMPLETE
+  (484-489, 2026-06-11).** ui_qt/shared/theme.py (consts, QSS templates,
+  sort_label glyphs, link_button w/ button_style hook) + headless test;
+  active_files.py rebuilt as QTreeWidget (probe-validated 18px rows, sections
+  = parent items, dedicated titled re-read/remove columns, all 470-473
+  persistence kept); ROOT-CAUSE: stage_or_load_file called save_turns
+  undefined in store_files since the store decomposition (399 class,
+  swallowed by logging.warning) - every panel stage/re-read wrote NOTHING;
+  lazy-import fix, invoke-verified.
 - **Skill-log grouping + header-sort convention + store detail - COMPLETE
   (477-483b, 2026-06-11).** Log: one container per skill name, active pinned,
   spans as children, per-group collapse + sort col/dir persisted; CONVENTION:
@@ -576,6 +585,20 @@ discard-pending-skill is human-side rm (no tool by design).
   define the one level, build no tree. (append-only-spine s7.3.)
 
 **UI / lifecycle:**
+- **490 NEXT (frontier): ctx-files re-read batch** - remove PROBE488 (fix
+  proven); re-read-all button beside full-path checkbox; unchanged-skip
+  (hash disk vs in-context copy -> identical = keep + log, no fold/stage);
+  stale-vs-disk indicator (same hash, amber status mark; re-read-all only
+  touches marked rows - ONE algorithm, two consumers); file-column sort
+  keys on DISPLAYED name (basename when full-path off); route swallowed
+  stage/persist warnings into the System Log channel. (user reqs 2026-06-11)
+- Terminal: execution-output HISTORY - per-command output ring + back/
+  forward paging arrows in the terminal header (today a new command loses
+  the old output). Pairs with the shell-respawn lockup item. (user req
+  2026-06-11)
+- B6 co-requisite: "add task to todo board" agent skill -> targets the B6
+  `tasks` table (NEVER USER_TODO.md - s9 contract, human-only). Becomes an
+  add_task WRITE_TOOL + skill when B6 lands. (user req 2026-06-11)
 - **THEMING/LAYOUT REFACTOR (FRONTIER - next session, scope settled
   2026-06-11).** ONE ui_qt/shared/theme.py: shared QSS templates (table/tree,
   header sort bar, link buttons, titles, hairline seps) + density constants;
@@ -587,7 +610,13 @@ discard-pending-skill is human-side rm (no tool by design).
   font-size grid (settings.py fonts container ~385), QColorDialog popup,
   settings['highlight_color'], QPalette.Highlight/HighlightedText applied
   after QApplication(sys.argv) (main.py:256) + live on change, (4) sort-arrow
-  glyph convention into the template. Sweep session 2: all panels adopt,
+  glyph convention into the template, (5) link_button :pressed click
+  feedback (all panels inherit; refresh buttons feel dead today), (6)
+  column context-menu extras in the template: one-shot "fit columns to
+  content" + "stretch to panel" (NOT a persistent mode - fights manual
+  widths), (7) skill-store detail pane alignment: drop the hairline under
+  the title, shrink detail title so first text line aligns with the tree's
+  first row, Pending-installs header grey (user reqs 2026-06-11). Sweep session 2: all panels adopt,
   color-blind palette, icon-vs-text setting. User req 2026-06-11.
 - DONE 470-473 (context-files redesign). Residuals: density delta vs
   inspector (-> theming refactor); sort-indicator arrow lost with Qt-sort
