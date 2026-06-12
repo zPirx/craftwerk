@@ -13,7 +13,7 @@ FRONTIER:  REREAD orphan-id fix (reuse ORIGINAL call id on supersede) - s9 diagn
            settled); the small alternative is copy-menu All/Visible
            persistence (s16 violation, crosses seam). Human chose neither
            explicitly - ASK FIRST.
-DECISIONS OWED: theming session vs copy-mode persist; skill-store gap audit
+DECISIONS OWED: detail-pane same-selection refresh fix (535 attempt REVERTED - anchor landed inside the refresh loop; fix needs the real widget attr + an out-of-loop anchor, verified); theming vs copy-mode persist; skill-store gap audit
            scope (carried).
 START:     ./session_start.sh -> paste full output
 GREPS TO PROPOSE:
