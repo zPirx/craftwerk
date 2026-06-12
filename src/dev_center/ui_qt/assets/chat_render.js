@@ -1543,6 +1543,15 @@
     el.classList.add('collapsed');
   }
   window.markToolEvicted      = markToolEvicted;
+  function markToolRestored(id, content) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var outNode = el.querySelector('.tool-output');
+    if (outNode) { outNode.textContent = String(content || ''); }
+    el.classList.remove('tool-evicted');
+    el.classList.add('collapsed');
+  }
+  window.markToolRestored     = markToolRestored;
   function clearChat() {
     var c = document.getElementById('chat');
     if (c) c.innerHTML = '';

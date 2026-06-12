@@ -5,6 +5,29 @@ Extracted from session_store.py (patch326). One-way dep on the spine."""
 from dev_center.core.store_db import connect, next_seq, _now, append_event
 
 
+def _prior_tcid_for_path(path, session_id):
+    """patch536: newest tool_call_id whose tool_result row carries this path,
+    ANY in_context state. Reused on a superseding re-read so replay pairs,
+    the 528/530 heals stay quiet, and markToolEvicted hits the visible
+    container (DOM id == tool_call_id)."""
+    import json as _j
+    c = connect()
+    try:
+        r = c.execute(
+            "SELECT t.tool_calls_json FROM chat_turns t "
+            "JOIN events e ON e.id=t.event_id "
+            "WHERE e.session_id=? AND t.path=? AND t.role='tool_result' "
+            "ORDER BY e.seq DESC LIMIT 1", (session_id, str(path))).fetchone()
+        if not r:
+            return None
+        tid = (_j.loads(r[0] or "{}") or {}).get("tool_call_id")
+        return tid or None
+    except Exception:
+        return None
+    finally:
+        c.close()
+
+
 def stage_or_load_file(path, content, session_id, load=True, notify=True):
     """patch127: synthesize a read_file turn PAIR for `path` so the file
     enters the Context-files panel exactly as an agent read would.
@@ -22,7 +45,7 @@ def stage_or_load_file(path, content, session_id, load=True, notify=True):
     from dev_center.core.agent_types import (
         AssistantMessage, ToolResultMessage, UserMessage, ToolCall)
     import uuid as _uuid
-    tcid = str(_uuid.uuid4())
+    tcid = _prior_tcid_for_path(path, session_id) or str(_uuid.uuid4())  # patch536: reuse id on supersede
     asst = AssistantMessage(
         content="",
         tool_calls=[ToolCall(id=tcid, name="read_file",
@@ -117,6 +140,26 @@ def disk_delta(path, session_id, max_chars, project_root):
     return "unchanged" if (content or "") == stored else "stale"
 
 
+def disk_deltas(paths, session_id, max_chars, project_root):
+    """patch546: BULK twin of disk_delta - one connection for all live copies
+    (newest_incontext_contents), then per-path disk compare.
+    Returns {str(path): 'unchanged'|'stale'|'missing'}."""
+    from dev_center.core.file_tools import read_file
+    live = newest_incontext_contents([str(p) for p in paths], session_id)
+    out = {}
+    for p in paths:
+        sp = str(p)
+        hit = live.get(sp)
+        if hit is None:
+            out[sp] = "missing"
+            continue
+        content, err = read_file(sp, max_chars=max_chars,
+                                 project_root=project_root)
+        out[sp] = "stale" if err else (
+            "unchanged" if (content or "") == hit[1] else "stale")
+    return out
+
+
 def evict_turns(turn_ids, session_id, stub=None, kb_event_id=None,
                 skill=None, tags=None):
     """patch100: evict raw turn bodies from context (in_context=2) and stash a
@@ -143,6 +186,7 @@ def evict_turns(turn_ids, session_id, stub=None, kb_event_id=None,
                 (_stub, tid))
             n += cur.rowcount
         c.commit()
+        invalidate_loaded_files_memo(session_id)  # patch540: mutator owns coherence
         return n
     finally:
         c.close()
@@ -163,7 +207,24 @@ def restore_evicted(turn_ids, session_id):
                 "WHERE event_id=? AND COALESCE(in_context,1)=2", (tid,))
             n += cur.rowcount
         c.commit()
+        invalidate_loaded_files_memo(session_id)  # patch540
         return n
+    finally:
+        c.close()
+
+
+def evicted_stubs(session_id):
+    """patch542: [(event_id, stub)] for every in_context=2 turn - the replay
+    re-grey source. Pure read; [] on any error."""
+    c = connect()
+    try:
+        return [(eid, stub or "[evicted from context]") for eid, stub in c.execute(
+            "SELECT t.event_id, t.evict_stub FROM chat_turns t "
+            "JOIN events e ON e.id=t.event_id "
+            "WHERE e.session_id=? AND COALESCE(t.in_context,1)=2 "
+            "ORDER BY e.seq ASC", (session_id,))]
+    except Exception:
+        return []
     finally:
         c.close()
 
@@ -347,6 +408,50 @@ def render_eviction_stub(path, reclaimed_tokens=None, finding_event_id=None,
     return "".join(parts)
 
 
+def parent_call_ids_for_results(result_event_ids, session_id):
+    """patch539: assistant event_ids whose tool_calls are ALL answered by the
+    given result rows' tool_call_ids - safe to fold WITH the results. Turns
+    with extra (unanswered-here) calls are left live. [] on any error."""
+    import json as _j
+    if not result_event_ids:
+        return []
+    c = connect()
+    try:
+        qs = ",".join("?" * len(result_event_ids))
+        tcids = set()
+        for (tcj,) in c.execute(
+                "SELECT tool_calls_json FROM chat_turns "
+                "WHERE event_id IN (%s) AND role='tool_result'" % qs,
+                list(result_event_ids)):
+            try:
+                tid = (_j.loads(tcj or "{}") or {}).get("tool_call_id")
+                if tid:
+                    tcids.add(tid)
+            except Exception:
+                continue
+        if not tcids:
+            return []
+        out = []
+        for eid, tcj in c.execute(
+                "SELECT t.event_id, t.tool_calls_json FROM chat_turns t "
+                "JOIN events e ON e.id=t.event_id "
+                "WHERE e.session_id=? AND t.role='assistant' "
+                "AND t.tool_calls_json IS NOT NULL "
+                "AND COALESCE(t.in_context,1)=1", (session_id,)):
+            try:
+                tcs = _j.loads(tcj or "[]") or []
+            except Exception:
+                continue
+            ids = [tc.get("id") for tc in tcs if tc.get("id")]
+            if ids and all(i in tcids for i in ids):
+                out.append(eid)
+        return out
+    except Exception:
+        return []
+    finally:
+        c.close()
+
+
 def tool_result_ids_for_path(path, session_id):
     """patch102: resolve a file path to the tool_result turn id(s) that loaded
     its bytes. Path -> the read_file/search_file_content tool_call whose args
@@ -507,10 +612,10 @@ def _loaded_files_in_context_compute(session_id):
         for pth, rec in agg.items():
             if rec["_has_active"]:
                 rec["status"] = "active"
-            elif rec["_has_folded"]:
-                rec["status"] = "folded"
+            elif rec["_has_evicted"]:
+                rec["status"] = "evicted"  # patch541: stub beats history folds
             else:
-                rec["status"] = "evicted"
+                rec["status"] = "folded"
             # back-compat: keep 'evicted' bool some callers may read.
             rec["evicted"] = (rec["status"] == "evicted")
             rec["has_finding"] = _findings.get(pth, False)

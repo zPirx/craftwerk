@@ -4838,3 +4838,54 @@ FIX:    both handlers call _on_tool_end_refresh("") after their work; the 525 mi
 ANCHOR: [EVICT] manual / [RELOAD] restored log lines
 SMOKE:  live evict -> detail '/ N evicted' updates ~300ms, no restart
 LESSON: a refresh wired to TOOL ends misses USER-initiated mutations of the same state - enumerate the mutation ORIGINS, not the consumers
+
+## 2026-06-13 - patches 536..546 (eviction pipeline: unload/restore/replay + perf)
+
+### 536 - stage_or_load_file reuses prior tcid on supersede
+ROOT:   panel rereads minted fresh uuid tcids per supersede
+FIX:    _prior_tcid_for_path feeds the mint
+SMOKE:  invoke-assert + test_reread_reuses_tcid_heal_quiet
+LESSON: the s9 "diagnosis locked" claim was half wrong (calls HAD parents)
+
+### 537 - 'evict' debug channel at _push_evicted_to_view
+GOTCHA: patch v1 defined main() and never called it - silent no-op
+
+### 538 - unload = evict (was fold)
+ROOT:   unload folded RESULT rows only: no grey (push is evict-path), dangling
+        live calls, 528 heal dropped containers on restart
+FIX:    evict_turns(ic=2+stub) + _push_evicted_to_view
+SMOKE:  test_unload_evict_pair_survives + live grey
+
+### 539 - refresh folds the PAIR
+FIX:    parent_call_ids_for_results (fold parent only if ALL its calls are
+        answered; multi-call turns left to the 528 trim)
+
+### 540 - evict mutators invalidate _loaded_files_memo
+ROOT:   bare UPDATEs never advance seq -> memo served stale rows
+LESSON: a seq-keyed cache is blind to overlay UPDATEs - the mutator owns
+        invalidation
+
+### 541 - status precedence active > evicted > folded (+541b col 'evict', red/green buttons)
+ROOT:   folded history masked a fresh evict
+SMOKE:  test_evicted_beats_folded_history
+
+### 542 - replay re-grey (evicted_stubs store read + post-replay push)
+ROOT:   grey was live-push-only; restart rendered evicted pairs as normal
+
+### 543 - markToolRestored + _push_restored_to_view at both restore sites
+ROOT:   restore flipped the store; nothing un-greyed until restart
+SMOKE:  node --check + live un-grey with real bytes
+
+### 544/545 - probes: evict/restore phases; rows stale loop; refresh chain
+LESSON: store+push were ~30ms; the freeze landed AFTER the handler (519 class)
+
+### 546 - bulk disk_deltas + restore-push ic=1 filter
+ROOT:   stale loop did connect()+_migrate per row (~130ms each, GUI thread)
+FIX:    one bulk pass via newest_incontext_contents; ROWS 650ms -> 59ms
+GOTCHA: panel.refresh() still ~790ms - the tree REBUILD itself (43 rows x
+        setItemWidget); incremental updates = next frontier
+
+### NOT done (deliberate)
+- panel incremental rebuild, crash hunt (QThread destroyed; _tok/_insp guarded,
+  suspect elsewhere), restore semantics (147 targets incl staged), probe
+  removal, detail pane, legend, container re-read item -> ROADMAP s9 + baton

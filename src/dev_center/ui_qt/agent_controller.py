@@ -721,7 +721,10 @@ class AgentSessionController(QObject):
             if panel is None:
                 return
             page = panel.web_view.page()
-            for tcid in self._tcids_for_turn_ids(turn_ids):
+            _tc537 = self._tcids_for_turn_ids(turn_ids)
+            from dev_center.core.debug import log as _dlog537  # patch537
+            _dlog537("evict", "push: %d turn_ids -> tcids=%s" % (len(turn_ids), _tc537))
+            for tcid in _tc537:
                 page.runJavaScript(
                     "if(window.markToolEvicted) markToolEvicted(%s, %s);"
                     % (_json.dumps(str(tcid)), _json.dumps(str(stub))))
@@ -731,6 +734,40 @@ class AgentSessionController(QObject):
                 "[REREAD] view repaint failed: %s" % _e)
 
     # ── patch106: active-files panel support ───────────────────────────
+    def _push_restored_to_view(self, turn_ids):
+        """patch543: un-grey restored containers in-place with the real bytes
+        (inverse of the 175 evict push). Targeted JS; no replay."""
+        try:
+            import json as _json
+            from dev_center.core.store_db import connect as _conn543
+            panel = getattr(self.window, "chat_panel", None)
+            if panel is None:
+                return
+            page = panel.web_view.page()
+            c = _conn543()
+            try:
+                for tid in turn_ids:
+                    row = c.execute(
+                        "SELECT tool_calls_json, content FROM chat_turns "
+                        "WHERE event_id=? AND COALESCE(in_context,1)=1",  # patch546: only live rows have a node to un-grey
+                        (tid,)).fetchone()
+                    if not row or not row[0]:
+                        continue
+                    try:
+                        tcid = _json.loads(row[0]).get("tool_call_id")
+                    except Exception:
+                        tcid = None
+                    if tcid:
+                        page.runJavaScript(
+                            "if(window.markToolRestored) markToolRestored(%s, %s);"
+                            % (_json.dumps(str(tcid)), _json.dumps(row[1] or "")))
+            finally:
+                c.close()
+        except Exception as _e:
+            from dev_center.ui_qt.shared import global_logs
+            global_logs.append("System Log",
+                "[RESTORE] view repaint failed: %s" % _e)
+
     def _disk_delta(self, path):
         """patch490: ONE algorithm, two consumers (skip + indicator).
         Returns 'unchanged' | 'stale' | 'missing'. Compares the newest
@@ -769,23 +806,52 @@ class AgentSessionController(QObject):
         except Exception:
             rows = []
         car = getattr(self, "_car_ratings", {}) or {}
+        import time as _t545
+        _r0545 = _t545.monotonic()
+        _act546 = [str(rec.get("path")) for rec in rows
+                   if rec.get("status") == "active"]
+        _n545 = len(_act546)
+        _delta546 = {}
+        if _act546:
+            try:  # patch546: ONE bulk pass (was per-row connect, ~130ms each)
+                from dev_center.core import store_files as _sf546
+                _s546 = self.window.app_config.settings
+                _delta546 = _sf546.disk_deltas(
+                    _act546, self.chat_session_id,
+                    int(_s546.get("max_read_chars", 80000) or 80000),
+                    self._project_root())
+            except Exception as _de:
+                from dev_center.ui_qt.shared import global_logs as _gl546
+                _gl546.append("System Log", "[ROWS] bulk delta failed: %s" % _de)
         for rec in rows:
             rec["car"] = car.get(rec.get("path"))
-            if rec.get("status") == "active":  # patch490: computed, never stored
-                try:
-                    rec["stale"] = (self._disk_delta(rec.get("path")) == "stale")
-                except Exception:
-                    rec["stale"] = False
+            if rec.get("status") == "active":
+                rec["stale"] = (_delta546.get(str(rec.get("path"))) == "stale")
+        _r1545 = _t545.monotonic()
+        if (_r1545 - _r0545) > 0.05:  # patch545: only log slow passes
+            from dev_center.ui_qt.shared import global_logs as _gl545
+            _gl545.append("System Log",
+                "[ROWS-PROBE] %d rows, %d stale-checks: %.0fms"
+                % (len(rows), _n545, (_r1545 - _r0545) * 1000))
         return rows
 
     def refresh_active_files(self):
+        import time as _t545b
+        _f0545 = _t545b.monotonic()
         panel = getattr(self, "active_files_panel", None)
         if panel is not None:
             try:
                 panel.refresh()
             except Exception:
                 pass
+        _f1545 = _t545b.monotonic()
         self._rebuild_ctx_watch_set()  # patch491: watch set follows the rows
+        _f2545 = _t545b.monotonic()
+        if (_f2545 - _f0545) > 0.05:
+            from dev_center.ui_qt.shared import global_logs as _gl545b
+            _gl545b.append("System Log",
+                "[REFRESH-PROBE] panel %.0fms, watch-set %.0fms"
+                % ((_f1545 - _f0545) * 1000, (_f2545 - _f1545) * 1000))
 
     # --- patch491: ctx-files filesystem watcher -------------------------
     def _ensure_ctx_watcher(self):
@@ -875,7 +941,11 @@ class AgentSessionController(QObject):
             old = _store.tool_result_ids_for_path(
                 path, self.chat_session_id)
             if old:
-                _store.mark_out_of_context(old, self.chat_session_id)
+                from dev_center.core import store_files as _sf539
+                _pair539 = _sf539.parent_call_ids_for_results(
+                    old, self.chat_session_id)  # patch539: fold the PAIR
+                _store.mark_out_of_context(
+                    list(old) + _pair539, self.chat_session_id)
             # now stage fresh bytes as a live load (reuses stage path).
             self.stage_file_from_path(path, load=True)
             global_logs.append("System Log",
@@ -925,8 +995,9 @@ class AgentSessionController(QObject):
                 f"[STAGE] failed for {path}: {_e}")
 
     def unload_file_manual(self, path):
-        """patch128: gentle user unload — fold the file's tool_result(s) to
-        in_context=0 (no stub/finding). Distinct from evict (agent->2)."""
+        """patch128: gentle user unload — EVICT the file's tool_result(s) to
+        in_context=2 + stub (patch538) - container greys live, pair stays
+        intact for the 528 heal, recoverable. Was a bare fold."""
         from dev_center.core import session_store as _store
         from dev_center.ui_qt.shared import global_logs
         try:
@@ -936,7 +1007,17 @@ class AgentSessionController(QObject):
                 global_logs.append("System Log",
                     f"[UNLOAD] nothing loaded for {path}.")
                 return
-            n = _store.mark_out_of_context(tids, self.chat_session_id)
+            import time as _t544b
+            _e0544 = _t544b.monotonic()
+            n = _store.evict_turns(tids, self.chat_session_id,
+                stub="unloaded by user - bytes reclaimed, recoverable")  # patch538
+            _e1544 = _t544b.monotonic()
+            self._push_evicted_to_view(tids, "unloaded - bytes reclaimed")  # patch538
+            _e2544 = _t544b.monotonic()
+            from dev_center.ui_qt.shared import global_logs as _gl544b
+            _gl544b.append("System Log",
+                "[EVICT-PROBE] %d turn(s), flipped %s: store %.0fms, push %.0fms"
+                % (len(tids), n, (_e1544-_e0544)*1000, (_e2544-_e1544)*1000))
             # patch362: null the live run service so the counter re-sums the
             # FOLDED chat_history, not the stale pre-fold service.messages
             # (the manual-fold path at compact_now does the same, patch123).
@@ -947,7 +1028,7 @@ class AgentSessionController(QObject):
             except Exception:
                 pass
             global_logs.append("System Log",
-                f"[UNLOAD] folded {n} result(s) for {path}.")
+                f"[UNLOAD] evicted {n} result(s) for {path} (recoverable).")  # patch538
             self.refresh_active_files()
             try:
                 self._refresh_token_counter(use_server_exact=False)
@@ -1007,7 +1088,16 @@ class AgentSessionController(QObject):
                 global_logs.append("System Log",
                     f"[RELOAD] nothing out-of-context for {path}.")
                 return
-            _store.restore_evicted(targets, self.chat_session_id)
+            import time as _t544
+            _t0544 = _t544.monotonic()
+            _n544 = _store.restore_evicted(targets, self.chat_session_id)
+            _t1544 = _t544.monotonic()
+            self._push_restored_to_view(targets)  # patch543: un-grey live
+            _t2544 = _t544.monotonic()
+            from dev_center.ui_qt.shared import global_logs as _gl544
+            _gl544.append("System Log",
+                "[RESTORE-PROBE] %d target(s), flipped %s: store %.0fms, push %.0fms"
+                % (len(targets), _n544, (_t1544-_t0544)*1000, (_t2544-_t1544)*1000))
             try:
                 self.chat_history = _store.load_active_context(
                     self.chat_session_id)
@@ -1238,7 +1328,16 @@ class AgentSessionController(QObject):
                     targets.append(eid)
             if not targets:
                 return
-            _store.restore_evicted(targets, self.chat_session_id)
+            import time as _t544
+            _t0544 = _t544.monotonic()
+            _n544 = _store.restore_evicted(targets, self.chat_session_id)
+            _t1544 = _t544.monotonic()
+            self._push_restored_to_view(targets)  # patch543: un-grey live
+            _t2544 = _t544.monotonic()
+            from dev_center.ui_qt.shared import global_logs as _gl544
+            _gl544.append("System Log",
+                "[RESTORE-PROBE] %d target(s), flipped %s: store %.0fms, push %.0fms"
+                % (len(targets), _n544, (_t1544-_t0544)*1000, (_t2544-_t1544)*1000))
             try:
                 self.chat_history = _store.load_active_context(
                     self.chat_session_id)
@@ -1429,6 +1528,13 @@ class AgentSessionController(QObject):
                 self._replay_done = True
                 try:
                     self._replay_chat_into_view()
+                    try:  # patch542: re-grey evicted containers store-resolved
+                        from dev_center.core import store_files as _sf542
+                        for _eid542, _stub542 in _sf542.evicted_stubs(self.chat_session_id):
+                            self._push_evicted_to_view([_eid542], _stub542)
+                    except Exception as _ge:
+                        from dev_center.ui_qt.shared import global_logs as _gl542
+                        _gl542.append("System Log", "[REPLAY] re-grey failed: %s" % _ge)
                 except Exception as _e:
                     from dev_center.ui_qt.shared import global_logs
                     global_logs.append("System Log", f"[CHAT] replay failed: {_e}")

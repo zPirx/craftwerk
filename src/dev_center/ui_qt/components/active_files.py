@@ -62,7 +62,7 @@ class ActiveFilesPanel(QWidget):
         lay.addLayout(top)
 
         self._cols = ["file", "status", "tokens", "reads", "rating",
-                      "kb finding", "re-read", "remove"]  # patch486: dedicated action cols
+                      "kb finding", "re-read", "evict"]  # patch486: dedicated action cols (541b: remove -> evict)
         self._tree = QTreeWidget()
         self._tree.setColumnCount(len(self._cols))
         self._tree.setHeaderLabels(self._cols)
@@ -222,8 +222,8 @@ class ActiveFilesPanel(QWidget):
                 sec.addChild(it)
                 # action cell - re-set EVERY refresh (probe484: widgets drop on rebuild)
                 evicted = (status == "evicted")
-                btn = theme.link_button("restore" if evicted else "\u00d7",
-                                        color=theme.FG_MUTE, px=11)
+                btn = theme.link_button("\u21ba" if evicted else "\u00d7",
+                                        color=("#3fb950" if evicted else "#f85149"), px=11)  # 543b: green restore / red evict
                 if evicted:
                     btn.setToolTip("Restore this file's evicted bytes into context.")
                     btn.clicked.connect(lambda _=False, p=path: self._reload(p))

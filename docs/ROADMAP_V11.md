@@ -179,6 +179,15 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 
 ## 4. DONE LEDGER (built & verified - do NOT rebuild; grep patchNN for mechanics)
 
+- **536-546 eviction pipeline (unload/restore/replay + perf) - COMPLETE
+  (2026-06-13).** Real root (prior s9 REREAD diagnosis corrected - calls HAD
+  parents): unload/supersede flipped RESULT rows only. 536 tcid reuse on
+  supersede; 538 unload = evict_turns + push (greys live); 539 refresh folds
+  the PAIR; 540 mutators invalidate _loaded_files_memo; 541 status precedence
+  active>evicted>folded + 'evict' col + red x/green restore; 542 replay
+  re-grey (evicted_stubs); 543 markToolRestored + push at both restore sites;
+  546 bulk disk_deltas (stale loop 650ms->59ms). 537 'evict' channel; 544/545
+  probes LIVE (removal owed). tests/test_unload_evict.py (5) = the net.
 - **525-533 mid-span live detail + evicted annotation + assembler pair-heal -
   COMPLETE (2026-06-12).** 525: skill panels + inspector join the 502 debounce
   while a span is open (516 data consumed live). 526/527: skill_spans emits
@@ -618,13 +627,17 @@ header twice for a frame (DOM clean, jseval-verified); cosmetic, 442 family.
 **force-arg watch (520):** if the model keeps passing force=true despite the
 hardened description, drop force from the schema (config/human-only re-read).
 (mid-run persistence BUILT 516 - see s4 DONE.)
-**REREAD-supersede orphan ids (NEXT FRONTIER - diagnosis locked 2026-06-12):**
-superseding reads mint NEW (uuid) tool_call ids w/o a parent assistant call.
-Live evidence: mixed base62/uuid tcids per path; evict push targets the new
-uuid -> NO NODE while the OLD container stays untouched (nothing greys); on
-restart 528/530 drop the orphans -> container vanishes. FIX: reuse the
-ORIGINAL call id on supersede (replay pairs, heals go quiet for this class,
-markToolEvicted hits the visible node). Pairs with the eviction badge item.
+**ctx-files panel incremental rebuild (FRONTIER - probes live):** panel
+refresh ~790ms = full tree rebuild (43 rows x setItemWidget) on every
+refresh; ROWS read is 59ms post-546. Fix = diff rows, update in place.
+**Crash hunt: QThread destroyed-while-running on rapid restores (core dump).**
+_tok_threads + _insp_threads ARE list-guarded - suspect another thread
+(panel _StoreScanThread? close path). Reproduce under faulthandler.
+**Restore semantics:** reload_file_manual targets ALL historical copies
+(147 for one file, ic 0+2 by design) - decide newest-only vs all; check the
+counter after a wide restore (context balloon risk).
+**Probe removal sweep:** 544/545 probes + [ROWS]/[REFRESH] lines out once the
+rebuild fix lands; 537 'evict' channel STAYS (registered channel).
 **Skill-store gap audit (user req 2026-06-12):** compare installed/planned
 skills vs the discipline in READ_FIRST + roadmap s9 agent ladder (code-debug =
 the probe-first bug-pinning behavior, verify-run = the run-and-parse loop);

@@ -436,6 +436,12 @@ unfamiliar code)
   view twice). Restore from git, remove line-based via python (528 session).
 - Before designing a push/update mechanism, grep patches/README_patches.md
   for prior art - markToolEvicted existed since 175 (528 session).
+- HARD: NEVER ship checkout artifacts in the same reply as an unverified
+  patch - patch, verify live, THEN checkout (2026-06-13, user-flagged).
+- A probe that prints its VERDICT after a failed transport (connection
+  refused) is worse than no probe - gate verdicts on measurement success.
+- A patch heredoc that defines main() but never calls it dry-runs SILENTLY -
+  no output = suspect the missing __main__ guard first.
 - Verdict glyphs embedded in a heredoc-carried BODY string need single
   escapes; double-escaped \\u prints literally (484).
 
