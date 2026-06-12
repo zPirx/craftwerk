@@ -80,6 +80,28 @@ def newest_incontext_content(path, session_id):
         c.close()
 
 
+def newest_incontext_contents(paths, session_id):
+    """patch511: BULK twin of newest_incontext_content - ONE connection, one
+    query for all paths. Returns {path: (event_id, content)} for paths that
+    have a live copy. Kills the per-row connect in active_files_rows."""
+    if not paths:
+        return {}
+    c = connect()
+    try:
+        qs = ",".join("?" * len(paths))
+        out = {}
+        for p, eid, body in c.execute(
+            "SELECT t.path, t.event_id, t.content FROM chat_turns t "
+            "JOIN events e ON e.id=t.event_id "
+            "WHERE e.session_id=? AND t.path IN (%s) AND t.role='tool_result' "
+            "AND t.in_context=1 ORDER BY e.seq ASC" % qs,
+            [session_id] + [str(p) for p in paths]):
+            out[p] = (eid, body)   # ASC scan: last write per path wins
+        return out
+    finally:
+        c.close()
+
+
 def evict_turns(turn_ids, session_id, stub=None, kb_event_id=None,
                 skill=None, tags=None):
     """patch100: evict raw turn bodies from context (in_context=2) and stash a
@@ -395,6 +417,9 @@ def loaded_files_in_context(session_id):
     return _copy.deepcopy(rows)
 
 
+_tok_memo = {}  # patch512: event_id -> tokens (immutable content)
+
+
 def _loaded_files_in_context_compute(session_id):
     """patch105: one dict per file currently loaded into context via a
     read_file/search_file_content tool result. Drives the active-file panel.
@@ -416,11 +441,11 @@ def _loaded_files_in_context_compute(session_id):
         agg = {}
         rrows = c.execute(
             "SELECT t.tool_calls_json, t.content, "
-            "       COALESCE(t.in_context,1), t.path "
+            "       COALESCE(t.in_context,1), t.path, t.event_id "
             "FROM chat_turns t JOIN events e ON e.id = t.event_id "
             "WHERE e.session_id=? AND t.role='tool_result' "
             "AND t.status='active' AND t.path IS NOT NULL", (session_id,)).fetchall()
-        for (payload, content, in_ctx, pth) in rrows:
+        for (payload, content, in_ctx, pth, _eid) in rrows:
             _is_err = False
             try:
                 _is_err = bool((_j.loads(payload or "{}") or {}).get("is_error", False))
@@ -437,9 +462,15 @@ def _loaded_files_in_context_compute(session_id):
                                        "orig_tokens": 0})
             rec["reads"] += 1
             try:  # patch367: real tokenizer (matches the manifest/inspector)
-                from dev_center.core.agent_types import ToolResultMessage as _TRM
-                from dev_center.core.compaction import estimate_tokens as _est
-                _tok = int(_est(_TRM(content=content or "")))
+                # patch512: content is append-only-immutable -> tokenize each
+                # event_id ONCE ever; memo never invalidates.
+                _tok = _tok_memo.get(_eid)
+                if _tok is None:
+                    from dev_center.core.agent_types import ToolResultMessage as _TRM
+                    from dev_center.core.compaction import estimate_tokens as _est
+                    _tok = int(_est(_TRM(content=content or "")))
+                    if _eid is not None:
+                        _tok_memo[_eid] = _tok
             except Exception:
                 _tok = len(content or "") // 4
             # patch201: orig_tokens is the file's single-read size (largest seen),

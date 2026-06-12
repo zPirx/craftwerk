@@ -4697,3 +4697,27 @@ LESSON: Claude's own "safety" except:pass wrappers are the outlawed anti-pattern
 - REREAD-supersede orphan tool_call ids (reads unrendered in chat during span) -> s9
 - inspector refresh button retirement + inspector joining the debounce -> s9
 - thinking-rule segment empty even in-span -> s9
+## 2026-06-12 - patches 509..512 (unload-delay hunt: N+1s under the ctx-files panel)
+
+### 509/510 - timing probes (REVERTED after proof)
+ROOT:   remove-click delay unexplained; assembled view (4-step refresh trio) hid the layer
+FIX:    perf_counter laps in unload_file_manual + panel.refresh split (rows-fetch vs tree-build)
+ANCHOR: unload docstring tail; [UNLOAD] folded line; _building flags
+SMOKE:  [UNLOAD-TIMING]/[PANEL-TIMING] System Log lines
+LESSON: prediction said token_inspector; measurement said rows-fetch (469ms) - probe before patching, twice over
+
+### 511 - bulk stored-content query + stat cache for stale detection
+ROOT:   active_files_rows -> _disk_delta per row -> newest_incontext_content = fresh sqlite connect + query + full disk read PER FILE
+FIX:    store_files.newest_incontext_contents (ONE query, all paths) + controller (event_id, mtime_ns, size)-keyed _stale_cache; _disk_delta gains stored= (single-path callers untouched - one algorithm kept)
+ANCHOR: evict_turns def; _disk_delta sig; rows-loop sliced by patch490 comment marker
+SMOKE:  bulk fn invoked: 5/5 paths resolved
+GOTCHA: fixed a REAL N+1 but not THE 456ms - the dominant cost sat one layer deeper
+
+### 512 - per-event token memo in _loaded_files_in_context_compute
+ROOT:   patch367 re-tokenizes EVERY tool_result body on every memo miss (seq advances on unload/fold/turn -> full re-tokenize, 755ms at 321 results)
+FIX:    module _tok_memo {event_id: tokens}; append-only content is immutable so the memo NEVER invalidates; event_id added to the SELECT
+SMOKE:  cold 755ms -> warm 4ms, identical rows; live remove click 476ms -> 26ms
+LESSON: the spine's immutability is a free cache-invalidation proof - lean on it
+
+### NOT done (deliberate)
+- 860ms tree-build on the SECOND (watcher/debounce) refresh post-unload - own probe; suspect deleteLater backlog from prior clear() OR the refresh is redundant entirely -> ROADMAP s9
