@@ -4645,3 +4645,55 @@ LESSON: probe the DESIGN boundary before the code - "not firing" included a path
 - skill categories/tags frontmatter -> ROADMAP s8-F10 (naming Q open: category vs tags)
 - probe/debug cleanup sweep (leak-probe 236, WHEEL2, FOCUSIN) -> ROADMAP s9
 - auto fit/stretch table modes -> theming sweep (s9)
+## 2026-06-12 - patches 495..507 (refresh-button audit -> live panels + the 503 unmasking cascade)
+
+### 495 - refresh-button removal (4 panels)
+ROOT:   buttons redundant: ctx-files/skills watcher-fed (491/493), snapshots self-refreshing
+FIX:    buttons dropped (ctx-files, skill log, skill store, snapshots); inspector refresh on hide/show
+SMOKE:  imports + btn_refresh absent
+GOTCHA: inspector button KEPT - fold/evict feed unproven then
+
+### 496 - inspector feed gaps (6 hooks)
+ROOT:   reload/evict/restore-file/compact/L2/snapshot-restore refreshed counter but never the inspector; snapshot restore refreshed NOTHING
+FIX:    refresh_token_inspector at all 6; snapshot restore also counter + ctx-files
+SMOKE:  6 patch496 marks, import resolves
+
+### 497 - inspector polish
+FIX:    restore col removed (rcell plumbing kept), [folded]/[evicted] file tags out, folded count dimmed, 11px active/folded legend
+GOTCHA: restore alternatives noted in code: right-click menu OR select-enabled button; per-file restore likely ctx-files' job
+
+### 498/499/500/501 - skill store [active] + span meta
+FIX:    498 instr rows undimmed; 499->500 same-column grey [active] via reused _HtmlCol0Delegate; enabled badge renamed [enabled]/[disabled]; 501 span meta row (since-seq, tool/file counts)
+GOTCHA: plain QTreeWidgetItem col can't mix colors -> delegate reuse (theme.py home later)
+
+### 502 - live per-tool panel feeds + close guard
+ROOT:   panels refreshed once/run (292 economy); stale [active]; close-time QThread destroyed-while-running abort
+FIX:    tool_execution_end router -> span edges refresh skill panels NOW, other tools 300ms-debounced ctx-files+counter; closeEvent waits scan threads
+GOTCHA: MW anchor needed the blank line before event.accept() (cat -A)
+
+### 503/503b - span attribution dead since decomposition
+ROOT:   _json194 NEVER imported in store_skills; NameError swallowed per-row by except:continue for ~300 patches; files query = fs_commits (WRITES only)
+FIX:    module-level _json503 (ast-verified top-level node); files = writes UNION chat_turns.path reads; parse failures log loud
+SMOKE:  live span showed 6 tools 4 files
+LESSON: the loud log found the 503b local-import twist in ONE run; silent except hid it for months
+
+### 504 - skill_panel setItemWidget UB segfault
+ROOT:   setItemWidget on a DETACHED item (grp.addChild AFTER) = UB; 503's populated spans shifted layout timing and detonated it at project load
+FIX:    attach-then-widget (_act_rows applied post addTopLevelItem)
+SMOKE:  file-level bisect (commit bisect passed BOTH parents; only file swap isolated store_skills as trigger)
+LESSON: a long-dead data path coming alive must trigger a CONSUMER AUDIT of the field - we met 3 latent bugs one crash at a time
+
+### 505/506 - synthetic span tests + skill_panel Path import
+ROOT:   506: Path never imported in skill_panel; files loop dead pre-503; NameError killed the log rebuild ("only one skill")
+FIX:    tests/test_skill_spans.py (tmp store, fabricated spans, 4 cases incl. empty-shell batch); Path import
+LESSON: synthetic-span tests end the "run the skill 20 times" loop
+
+### 507 - loud panel hook
+FIX:    502 hook's except:pass -> System Log tracebacks
+LESSON: Claude's own "safety" except:pass wrappers are the outlawed anti-pattern; hook verified firing - the dry well is PERSISTENCE TIMING (s9 headline)
+
+### NOT done (deliberate)
+- mid-run persistence (live panels) -> ROADMAP s8 frontier (save_turns IS idempotent; in-flight turns live in service.messages only)
+- REREAD-supersede orphan tool_call ids (reads unrendered in chat during span) -> s9
+- inspector refresh button retirement + inspector joining the debounce -> s9
+- thinking-rule segment empty even in-span -> s9

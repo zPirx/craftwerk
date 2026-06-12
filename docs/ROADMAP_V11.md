@@ -179,6 +179,17 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 
 ## 4. DONE LEDGER (built & verified - do NOT rebuild; grep patchNN for mechanics)
 
+- **495-507 refresh-audit -> live panels + 503 cascade - COMPLETE (2026-06-12).**
+  Refresh buttons dead (ctx-files/skill-log/skill-store/snapshots; inspector
+  kept); 6 inspector feed hooks incl. snapshot-restore (refreshed NOTHING);
+  inspector 3-col (restore col out), tags out, folded-dim + legend; skill-store
+  [active] marker (HTML-delegate reuse) + span meta row + [enabled]/[disabled]
+  badge rename; per-tool router refresh (span edges live, 300ms debounce);
+  closeEvent scan-thread wait. ATTRIBUTION FIXED: store_skills _json194 never
+  imported (dead ~300 patches), files = reads UNION writes; skill_panel
+  setItemWidget-detached UB segfault (504) + missing Path (506) unmasked by the
+  now-populated spans. tests/test_skill_spans.py = synthetic-span net.
+
 Phase-level compression; mechanics in the patch log, models in `concepts/`. Deeper
 history: the V10 freeze.
 
@@ -552,6 +563,25 @@ injects; after `compact_now`, `#chat` holds no `in_context=0` node.
 ---
 
 ## 9. LOOSE ENDS (live debt only; done items pruned at the V11 cut)
+
+**MID-RUN PERSISTENCE (the live-panels frontier, settled facts 2026-06-12):**
+panels are store projections; _persist_chat runs ONCE at run end (anchor 247)
+-> mid-run refreshes read a dry well. save_turns IS idempotent (patch57
+per-turn insert, existence snapshot); in-flight turns live ONLY in
+agent_thread.service.messages until _on_finish. Fix shape: the 502 debounce
+persists service.messages via save_turns BEFORE refreshing (append-only spine
+is built for this), + headless test: save_turns twice w/ overlap -> no dups,
+turn queryable at simulated tool-end. DECIDE: partial assistant turns
+(streaming msg has no stable id yet?) - probe msg.id stability first.
+**REREAD-supersede orphan ids:** superseding reads mints NEW tool_call ids w/o
+a parent assistant call -> results unrendered in chat DURING a span (DOM id ==
+tool_call_id). Fix: reuse original call id OR push store-resolved container
+update. Pairs with the chat-render eviction badge item.
+**495-507 residue:** inspector join the 502 debounce + retire its refresh
+button; empty-shell spans (model batches use+end_skill - core.md nudge?);
+thinking-rule segment empty even in-span; detail span row only for OPEN spans
+(show last closed span too?); 503-class sweep: grep remaining except:pass
+around json/Path in core (consumer-audit lesson).
 
 **G2-6 follow-ups (451):** install_pending_skill bridge/CLI surface (F10
 button home); session_start.sh owes 451 asserts (carve-out + tool present);

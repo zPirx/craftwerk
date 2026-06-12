@@ -2006,7 +2006,9 @@ class AgentSessionController(QObject):
                 global_logs.append("System Log",
                     f"[PANELS] span edge '{name}' -> skill panels refreshed")
             except Exception:
-                pass
+                import traceback as _tb507b
+                global_logs.append("System Log",
+                    "[PANELS] span-edge refresh FAILED: " + _tb507b.format_exc(limit=3))
             return
         if not hasattr(self, "_panel_debounce"):
             from PySide6.QtCore import QTimer
@@ -2275,8 +2277,11 @@ class AgentSessionController(QObject):
             # patch502: live panel feeds (debounced; keeps the 292 economy)
             try:
                 self._on_tool_end_refresh(d.get("name", ""))
-            except Exception:
-                pass
+            except Exception as _he:
+                import traceback as _tb507
+                from dev_center.ui_qt.shared import global_logs as _gl507
+                _gl507.append("System Log",
+                    "[PANELS] hook FAILED: " + _tb507.format_exc(limit=3))
             if self._reading_path is not None:
                 self._set_reading(None)
             # patch292: skill_panel moved to _on_finish (130ms SQL/tool)
