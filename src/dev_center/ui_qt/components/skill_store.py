@@ -286,8 +286,12 @@ class SkillStorePanel(QWidget):
                     len(_open_sp.get("tools") or []),
                     "" if len(_open_sp.get("tools") or []) == 1 else "s",
                     len(_open_sp.get("files") or []),
-                    "" if len(_open_sp.get("files") or []) == 1 else "s"),
-                "#8b949e"))
+                    "" if len(_open_sp.get("files") or []) == 1 else "s")
+                + (" / %d evicted" % len(_open_sp.get("files_evicted") or [])
+                   if _open_sp.get("files_evicted") else ""),
+                "#8b949e",
+                ("evicted:\n" + "\n".join(_open_sp.get("files_evicted")))
+                if _open_sp.get("files_evicted") else ""))
         self._set_meta([
             ("source", d["grp"], "#c9d1d9"),
             ("authority", d["wa"], _AUTH_COLOR.get(d["wa"], "#c9d1d9")),
@@ -312,12 +316,16 @@ class SkillStorePanel(QWidget):
             w = self._d_grid.takeAt(0).widget()
             if w:
                 w.deleteLater()
-        for i, (k, v, col) in enumerate(rows):
+        for i, _row528 in enumerate(rows):
+            k, v, col = _row528[:3]
+            _tip528 = _row528[3] if len(_row528) > 3 else ""
             lk = QLabel(k)
             lk.setStyleSheet("color: #8b949e; font-size: 11px;")
             lv = QLabel(str(v))
             lv.setStyleSheet("color: %s; font-size: 11px;" % col)
             lv.setWordWrap(True)
+            if _tip528:
+                lv.setToolTip(_tip528)
             self._d_grid.addWidget(lk, i, 0, Qt.AlignmentFlag.AlignTop)
             self._d_grid.addWidget(lv, i, 1)
 

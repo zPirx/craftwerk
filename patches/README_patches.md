@@ -4789,3 +4789,40 @@ LESSON: never innerText-write a header that hosts children; opacity:0 text is in
 - copy-menu All/Visible mode persistence (s16 violation) -> s9 + baton
 - sticky-collapse compositor ghost (cosmetic, DOM clean) -> s9
 - REREAD orphan-id rows (more visible now via stubs) -> s9, own session
+## 2026-06-12 - patches 525..528 (mid-span live detail + evicted annotation + assembler pair-heal)
+
+### 525 - skill panels + inspector join the 502 debounce mid-span
+ROOT:   panels refreshed only on span EDGES; 516 made mid-run turns queryable but nothing consumed them live
+FIX:    _panel_debounce_fire refreshes skill panel + store detail + (gated) inspector while a span is open
+ANCHOR: _refresh_token_counter(use_server_exact=False) try-block
+SMOKE:  test_skill_spans 4 passed; live span detail ticks per tool end
+
+### 526 - skill_spans emits files_evicted; detail shows 'N files / M evicted'
+ROOT:   span attribution is historical; no state annotation existed
+FIX:    eviction-state query in skill_spans + format-string extension in detail pane
+ANCHOR: files = sorted(set(files) | set(_reads)); len(_open_sp.get("files")
+GOTCHA: first semantics (newest-row in_context) was WRONG - see 527
+
+### 527 - evicted semantics rewritten from ground truth
+ROOT:   newest-row test blind to folded(0) rows stacked above evicted(2) ones
+FIX:    evicted = paths with ic=2 rows AND no ic=1 row (assembler semantics: live iff any ic=1)
+ANCHOR: _last526 block (full rewrite of the 526 query)
+LESSON: s14 held - second failure means rewrite the block from raw rows, not re-patch
+
+### 528 - assembler heals split call/result pairs + evicted tooltip
+ROOT:   a fold can cut between an assistant tool-call turn and its results (results ic=0, call ic=1) -> dangling calls = malformed LLM context + forever-'running' replay containers (25 live in the DB)
+FIX:    load_active_context post-pass drops calls without an emitted result (turn dropped if empty); span meta value gains a tooltip listing files_evicted (_set_meta optional 4th tuple element)
+ANCHOR: _msgs = [m for _, m in ordered]; the 526 evicted format block; for i, (k, v, col)
+SMOKE:  post-heal assembler emits 0 orphan calls (was 25); restart shows no running containers
+GOTCHA: heal can strip a legitimately in-flight call if assembled mid-stream pre-result - accepted, callers reload at quiescent points
+LESSON: the live DOM is incremental - an assembler fix reaches replay/LLM, NOT existing nodes; folded_turn_dom_ids already prunes result containers live so forward state is consistent
+
+### (inline) leak-probe removed from chat_render.js
+ROOT:   probe 236 spammed every System Log view; sed-based removal BROKE the multi-line statement twice (black chat)
+FIX:    git checkout restore + line-based python removal; node --check green
+LESSON: never sed a multi-line JS statement; git is the recovery for a clobbered .bak (s7)
+
+### NOT done (deliberate)
+- fold-boundary call/result atomicity (prevention) -> ROADMAP s9
+- ctx-files optional 'skill' column (span attribution) -> ROADMAP s9
+- replay DOM ids for containers predating restart -> ROADMAP s9 (existing item, narrowed)

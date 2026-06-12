@@ -195,6 +195,26 @@ def load_active_context(session_id, include_hidden=False, max_seq=None):
 
         ordered.sort(key=lambda x: x[0])
         _msgs = [m for _, m in ordered]
+        # patch528: HEAL split call/result pairs. A fold can cut between an
+        # assistant tool-call turn and its tool_result (results folded, call
+        # left live) -> dangling calls = malformed LLM context + forever-
+        # 'running' replay containers. Drop calls without an emitted result;
+        # drop the turn if that leaves no calls and no content. NB: can strip
+        # a legitimately in-flight call if invoked mid-stream pre-result -
+        # acceptable (callers reload at quiescent points). Prevention (atomic
+        # fold boundaries) is logged in ROADMAP s9.
+        _res528 = {getattr(m, "tool_call_id", None) for m in _msgs}
+        _healed = []
+        for m in _msgs:
+            tcs = getattr(m, "tool_calls", None)
+            if tcs:
+                kept = [tc for tc in tcs if tc.id in _res528]
+                if len(kept) != len(tcs):
+                    m.tool_calls = kept
+                    if not kept and not (getattr(m, "content", "") or "").strip():
+                        continue
+            _healed.append(m)
+        _msgs = _healed
         if include_hidden:
             return _msgs, _hidden_ids
         return _msgs

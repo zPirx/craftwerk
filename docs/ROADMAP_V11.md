@@ -179,6 +179,17 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 
 ## 4. DONE LEDGER (built & verified - do NOT rebuild; grep patchNN for mechanics)
 
+- **525-528 mid-span live detail + evicted annotation + assembler pair-heal -
+  COMPLETE (2026-06-12).** 525: skill panels + inspector join the 502 debounce
+  while a span is open (516 data consumed live). 526/527: skill_spans emits
+  files_evicted (evicted = ic2 set minus ic1 set - assembler semantics; the
+  newest-row first attempt was blind to folded rows); detail row 'N files / M
+  evicted' + hover tooltip lists names (528). 528 HEAL: load_active_context
+  drops tool_calls without an emitted result - a fold can split call/result
+  pairs (25 dangling calls live) = malformed LLM context + forever-'running'
+  replay containers; folded_turn_dom_ids already prunes live, so all three
+  views now agree. Leak-probe 236 REMOVED (inline; sed broke the multi-line
+  statement twice - git restore + line-based removal).
 - **516-522 mid-run persist + panel refresh + read_file skip + batch render -
   COMPLETE (2026-06-12).** 516: debounce persists service.messages mid-run
   (safe: ast_msg joins messages POST-stream, ai_client 812). 517: missing trio
@@ -584,10 +595,14 @@ injects; after `compact_now`, `#chat` holds no `in_context=0` node.
 
 ## 9. LOOSE ENDS (live debt only; done items pruned at the V11 cut)
 
-**Skill-store detail mid-span refresh (FRONTIER):** 516 makes mid-run turns
-queryable, but the store detail pane (files/tools per span) refreshes only on
-span EDGES; add the skill-detail refresh to the 502 debounce while a span is
-open. Pairs with: inspector joins the same debounce + retire its button.
+(skill-store mid-span refresh BUILT 525; inspector joined the debounce -
+its refresh-button retirement joins the panel-by-panel audit below.)
+**Fold-boundary call/result atomicity (prevention):** the fold cut can split
+an assistant tool-call turn from its results (528 heals at assembly; the cut
+itself should treat the pair as atomic). Fix in the fold-range selection.
+**ctx-files optional 'skill' column:** span attribution per file while a span
+is open, via the existing optional-column menu (468 machinery) - the panel
+home for 'which files belong to the active span' (settled 2026-06-12).
 **Copy-menu All/Visible mode not persisted (s16 violation):** JS-only state;
 needs JS->bridge->app_config round-trip + restore at render init. Own patch
 (crosses the seam).
@@ -884,5 +899,5 @@ a CLAIM until verified.
   MCP client; NO
   PluginAPI; NO pyeval socket.
 - **B1 positive:** snapshots table + create/restore code present (339-355).
-- kept probe: 236 leak-probe (chat_render.js ~409 - decide keep/revert).
+- leak-probe 236 REMOVED (528 session) - s11 expects ZERO '[leak-probe]' hits.
 - HEAD branch durable (no orphaned shadow-only commits).

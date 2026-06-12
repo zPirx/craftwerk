@@ -421,8 +421,6 @@
         var nodes = chat ? chat.querySelectorAll('*').length : -1;
         var tools = document.querySelectorAll('.tool[id]').length;
         var timers = Object.keys((window._instr || {})).length;
-        console.log('[leak-probe] nodes=' + nodes + ' tools=' + tools +
-          ' liveTimers=' + timers);
       } catch (e) {}
     }
     setInterval(_census, 20000);

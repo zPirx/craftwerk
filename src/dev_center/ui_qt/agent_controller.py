@@ -2051,6 +2051,21 @@ class AgentSessionController(QObject):
         except Exception:
             pass
 
+        # patch525: mid-span live detail - skill panels + inspector while a
+        # span is OPEN (516 makes mid-run turns queryable; edges still hit
+        # the immediate path in _on_tool_end_refresh).
+        try:
+            _spans525 = self.skill_spans_rows() or []
+            if any(sp.get("active") for sp in _spans525):
+                self.refresh_skill_panel()
+                _sp525 = getattr(getattr(self, "window", None),
+                                 "skill_store_panel", None)
+                if _sp525 is not None:
+                    _sp525.refresh()
+                self.refresh_token_inspector()  # visibility-gated (280), cheap when closed
+        except Exception:
+            import logging; logging.exception("patch525 midspan refresh failed")
+
     def refresh_token_inspector(self):
         """patch301: compute the inspector data (manifest rebuild + per-message
         tokenize, the Workshop-open freeze) on a worker thread via the 300

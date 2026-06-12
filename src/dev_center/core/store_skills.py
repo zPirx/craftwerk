@@ -164,6 +164,21 @@ def skill_spans(session_id):
                 "AND e.seq > ? AND e.seq <= ?",
                 (session_id, from_seq, hi)).fetchall()]
             files = sorted(set(files) | set(_reads))
+            # patch526: current eviction state per span file (newest
+            # tool_result row per path; in_context=2 -> evicted). State
+            # annotation only - attribution (files) never shrinks.
+            evicted = []
+            if files:
+                _qs526 = ",".join("?" * len(files))
+                _live527, _ev527 = set(), set()
+                for _p, _ic in c.execute(
+                    "SELECT DISTINCT t.path, COALESCE(t.in_context,1) "
+                    "FROM chat_turns t JOIN events e ON e.id=t.event_id "
+                    "WHERE e.session_id=? AND t.role='tool_result' "
+                    "AND t.path IN (%s)" % _qs526,
+                    [session_id] + list(files)):
+                    (_live527 if _ic == 1 else _ev527 if _ic == 2 else set()).add(_p)
+                evicted = sorted(_ev527 - _live527)
             tools = []
             arows = c.execute(
                 "SELECT t.tool_calls_json FROM chat_turns t "
@@ -187,7 +202,7 @@ def skill_spans(session_id):
                 "write_authority": wa or "read", "relative_path": rp,
                 "from_seq": from_seq, "to_seq": to_seq,
                 "active": to_seq is None,
-                "files": files, "tools": tools,
+                "files": files, "files_evicted": evicted, "tools": tools,
             })
         return out
     except Exception:
