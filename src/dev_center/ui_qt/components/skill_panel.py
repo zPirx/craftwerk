@@ -99,6 +99,7 @@ class SkillSpanPanel(QWidget):
     def refresh(self):
         try:
             spans = self._c.skill_spans_rows()
+            _act_rows = []  # patch504: (row, widget) applied post-attach
         except Exception:
             spans = []
         self._rebuilding = True  # patch477: ignore collapse signals in rebuild
@@ -234,12 +235,15 @@ class SkillSpanPanel(QWidget):
                 ah.addWidget(b_open)
                 ah.addWidget(b_end)
                 ah.addStretch()
-                self._tree.setItemWidget(act_row, 0, act_holder)
                 grp.addChild(head)
+                _act_rows.append((act_row, act_holder))  # patch504
                 if is_active:
                     head.setExpanded(True)
 
             self._tree.addTopLevelItem(grp)
+            for _r4, _w4 in _act_rows:  # patch504: items are IN the tree now
+                self._tree.setItemWidget(_r4, 0, _w4)
+            _act_rows = []
             grp.setExpanded(g_active or gname not in collapsed)
 
         if not getattr(self, "_grp_wired", False):
