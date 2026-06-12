@@ -7,6 +7,7 @@ An ACTIVE (unclosed) span shows an 'active' badge + a force-fold button that
 ends the skill (same effect as the agent's end_skill — one algorithm).
 """
 
+from pathlib import Path  # patch506: files loop was dead pre-503
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTreeWidget,
     QTreeWidgetItem, QSizePolicy,
