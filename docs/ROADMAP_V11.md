@@ -179,6 +179,15 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 
 ## 4. DONE LEDGER (built & verified - do NOT rebuild; grep patchNN for mechanics)
 
+- **509-514 unload-delay hunt - COMPLETE (2026-06-12).** Remove-click 476ms
+  -> ~25ms. THREE stacked causes, probe-pinned in order: (511) N+1 sqlite
+  connect+query+disk-read per row in _disk_delta -> bulk
+  newest_incontext_contents + (event_id,mtime,size) stat-cache; (512)
+  patch367 re-tokenized EVERY tool_result on each memo miss -> module
+  _tok_memo {event_id: tokens}, never invalidates (append-only immutability
+  IS the cache proof); (514) all 5 panel action handlers double-refreshed
+  after the controller trio (the 899ms tail) -> fallback-only. LESSON: tag
+  the refresh ORIGIN before optimizing the work.
 - **495-507 refresh-audit -> live panels + 503 cascade - COMPLETE (2026-06-12).**
   Refresh buttons dead (ctx-files/skill-log/skill-store/snapshots; inspector
   kept); 6 inspector feed hooks incl. snapshot-restore (refreshed NOTHING);
@@ -564,6 +573,13 @@ injects; after `compact_now`, `#chat` holds no `in_context=0` node.
 
 ## 9. LOOSE ENDS (live debt only; done items pruned at the V11 cut)
 
+**MID-RUN PERSISTENCE - assumptions 1+2 ANSWERED (509-514 session):** every
+message gets uuid at CONSTRUCTION (agent_types field default_factory) -> save
+idempotency safe; debounce + _on_finish both queued GUI-thread -> no race.
+REMAINING: does the service append the streaming assistant msg to
+service.messages BEFORE completion (content mutated in place)? If yes, exclude
+the last msg while agent_thread.isRunning(). Grep agent_service.py directly
+(the earlier B/C grep silently hit the wrong file).
 **MID-RUN PERSISTENCE (the live-panels frontier, settled facts 2026-06-12):**
 panels are store projections; _persist_chat runs ONCE at run end (anchor 247)
 -> mid-run refreshes read a dry well. save_turns IS idempotent (patch57
@@ -577,6 +593,14 @@ turn queryable at simulated tool-end. DECIDE: partial assistant turns
 a parent assistant call -> results unrendered in chat DURING a span (DOM id ==
 tool_call_id). Fix: reuse original call id OR push store-resolved container
 update. Pairs with the chat-render eviction badge item.
+**Skill-store gap audit (user req 2026-06-12):** compare installed/planned
+skills vs the discipline in READ_FIRST + roadmap s9 agent ladder (code-debug =
+the probe-first bug-pinning behavior, verify-run = the run-and-parse loop);
+deliverable = which behaviors exist, which are missing, in what order to author
+them. NOTE: the agent lacks a wrap-and-measure timing-probe primitive entirely.
+**Back-to-back tree-build 40x anomaly (513, MOOT but noted):** a rebuild
+~300ms after a prior clear()+rebuild cost 899ms vs 19ms cold; redundant call
+removed so unexplained - if any panel resurfaces this signature, start here.
 **495-507 residue:** inspector join the 502 debounce + retire its refresh
 button; empty-shell spans (model batches use+end_skill - core.md nudge?);
 thinking-rule segment empty even in-span; detail span row only for OPEN spans
