@@ -179,7 +179,7 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 
 ## 4. DONE LEDGER (built & verified - do NOT rebuild; grep patchNN for mechanics)
 
-- **525-528 mid-span live detail + evicted annotation + assembler pair-heal -
+- **525-530 mid-span live detail + evicted annotation + assembler pair-heal -
   COMPLETE (2026-06-12).** 525: skill panels + inspector join the 502 debounce
   while a span is open (516 data consumed live). 526/527: skill_spans emits
   files_evicted (evicted = ic2 set minus ic1 set - assembler semantics; the
@@ -188,7 +188,8 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
   drops tool_calls without an emitted result - a fold can split call/result
   pairs (25 dangling calls live) = malformed LLM context + forever-'running'
   replay containers; folded_turn_dom_ids already prunes live, so all three
-  views now agree. Leak-probe 236 REMOVED (inline; sed broke the multi-line
+  views now agree. 530: SYMMETRIC heal - orphan tool_results (call folded,
+  result left) dropped too; both pairing directions assert clean. Leak-probe 236 REMOVED (inline; sed broke the multi-line
   statement twice - git restore + line-based removal).
 - **516-522 mid-run persist + panel refresh + read_file skip + batch render -
   COMPLETE (2026-06-12).** 516: debounce persists service.messages mid-run
@@ -600,6 +601,9 @@ its refresh-button retirement joins the panel-by-panel audit below.)
 **Fold-boundary call/result atomicity (prevention):** the fold cut can split
 an assistant tool-call turn from its results (528 heals at assembly; the cut
 itself should treat the pair as atomic). Fix in the fold-range selection.
+**ctx-files evicted-row jump-link:** evicted file rows link/scroll to their
+greyed chat container (id == tool_call_id; scrollIntoView push) - pairs with
+the chat-render eviction badge item (settled 2026-06-12).
 **ctx-files optional 'skill' column:** span attribution per file while a span
 is open, via the existing optional-column menu (468 machinery) - the panel
 home for 'which files belong to the active span' (settled 2026-06-12).

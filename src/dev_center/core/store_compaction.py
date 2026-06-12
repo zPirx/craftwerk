@@ -215,6 +215,15 @@ def load_active_context(session_id, include_hidden=False, max_seq=None):
                         continue
             _healed.append(m)
         _msgs = _healed
+        # patch530: mirror heal - a fold can also swallow the CALL and leave
+        # the result (live or evicted-stub): a tool_result without its
+        # assistant call is equally malformed for the LLM and invisible to
+        # replay (no container ever opens). Drop orphan results symmetrically.
+        _calls530 = {tc.id for m in _msgs
+                     for tc in (getattr(m, "tool_calls", None) or [])}
+        _msgs = [m for m in _msgs
+                 if not getattr(m, "tool_call_id", None)
+                 or m.tool_call_id in _calls530]
         if include_hidden:
             return _msgs, _hidden_ids
         return _msgs

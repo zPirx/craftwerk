@@ -4826,3 +4826,9 @@ LESSON: never sed a multi-line JS statement; git is the recovery for a clobbered
 - fold-boundary call/result atomicity (prevention) -> ROADMAP s9
 - ctx-files optional 'skill' column (span attribution) -> ROADMAP s9
 - replay DOM ids for containers predating restart -> ROADMAP s9 (existing item, narrowed)
+### 530 - symmetric pair-heal (orphan tool_results)
+ROOT:   folds also cut the OTHER way - call folded, result left (live or stub): invisible in replay (no container opens), malformed for the LLM
+FIX:    assembler drops tool_results whose call is not emitted, mirroring 528
+ANCHOR: _msgs = _healed
+SMOKE:  orphan results 0 AND orphan calls 0 post-heal
+LESSON: heal pairings SYMMETRICALLY - a one-direction consistency pass invites the mirror bug
