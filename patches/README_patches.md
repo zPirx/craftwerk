@@ -4721,3 +4721,19 @@ LESSON: the spine's immutability is a free cache-invalidation proof - lean on it
 
 ### NOT done (deliberate)
 - 860ms tree-build on the SECOND (watcher/debounce) refresh post-unload - own probe; suspect deleteLater backlog from prior clear() OR the refresh is redundant entirely -> ROADMAP s9
+## 2026-06-12 - patches 513..514 (the second-refresh tail)
+
+### 513 - origin-tag probe (REVERTED after proof)
+ROOT:   a second refresh ~300ms post-unload spent 860-899ms in tree-build; trigger unknown
+FIX:    stack-tag each panel.refresh + timed DeferredDelete flush (backlog hypothesis: DEAD, 0-32ms)
+SMOKE:  [PANEL-ORIGIN] named the caller: panel._unload's own trailing self.refresh()
+LESSON: tag the ORIGIN before optimizing the work - the slow call was redundant, not slow-by-nature
+
+### 514 - panel handler refreshes demoted to fallback-only (inline edit)
+ROOT:   all 5 ctx-files action handlers (_reload/_unload/_refresh_file/_evict/_restore) called self.refresh() AFTER the controller's refresh trio - every action paid a duplicate full rebuild
+FIX:    refresh moved into else/except branches; controller path is the one refresher
+SMOKE:  one [PANEL-ORIGIN] per action, tree-build 16-18ms, second block gone
+GOTCHA: back-to-back rebuild cost 40x a cold one (899 vs 19ms) - unexplained, MOOT once the call died; noted in case it resurfaces
+
+### NOT done (deliberate)
+- incremental row-diff / widget reuse (floor ~2-5ms vs current ~25ms) -> rides the s9 theming-refactor table template, no bespoke work
