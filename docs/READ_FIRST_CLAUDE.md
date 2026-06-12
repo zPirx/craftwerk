@@ -432,6 +432,10 @@ unfamiliar code)
 - Never innerText-write a header that hosts children - opacity:0 child text is
   innerText-VISIBLE and gets baked in as stacked rows; carets are CSS ::before
   state, never text surgery (522).
+- Never sed a multi-line statement (JS console.log spanned lines; broke the
+  view twice). Restore from git, remove line-based via python (528 session).
+- Before designing a push/update mechanism, grep patches/README_patches.md
+  for prior art - markToolEvicted existed since 175 (528 session).
 - Verdict glyphs embedded in a heredoc-carried BODY string need single
   escapes; double-escaped \\u prints literally (484).
 

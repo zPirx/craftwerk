@@ -4832,3 +4832,9 @@ FIX:    assembler drops tool_results whose call is not emitted, mirroring 528
 ANCHOR: _msgs = _healed
 SMOKE:  orphan results 0 AND orphan calls 0 post-heal
 LESSON: heal pairings SYMMETRICALLY - a one-direction consistency pass invites the mirror bug
+### 533 - manual evict/reload joins the 502 debounce
+ROOT:   manual curation handlers refreshed files/counter/inspector but never the skill panels - mid-span detail froze until restart
+FIX:    both handlers call _on_tool_end_refresh("") after their work; the 525 mid-span legs do the rest
+ANCHOR: [EVICT] manual / [RELOAD] restored log lines
+SMOKE:  live evict -> detail '/ N evicted' updates ~300ms, no restart
+LESSON: a refresh wired to TOOL ends misses USER-initiated mutations of the same state - enumerate the mutation ORIGINS, not the consumers

@@ -9,7 +9,7 @@ STATUS:    Mid-span live detail BUILT (525). files_evicted annotation BUILT
            call/result pairs -> 25 dangling calls (malformed LLM context +
            forever-running replay containers); heal at load_active_context,
            all three views agree. Leak-probe 236 removed (s11 note flipped).
-FRONTIER:  s9 marks THEMING/LAYOUT REFACTOR as frontier (own session, scope
+FRONTIER:  REREAD orphan-id fix (reuse ORIGINAL call id on supersede) - s9 diagnosis locked this session; theming refactor after.
            settled); the small alternative is copy-menu All/Visible
            persistence (s16 violation, crosses seam). Human chose neither
            explicitly - ASK FIRST.

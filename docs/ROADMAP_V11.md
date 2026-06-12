@@ -179,7 +179,7 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 
 ## 4. DONE LEDGER (built & verified - do NOT rebuild; grep patchNN for mechanics)
 
-- **525-530 mid-span live detail + evicted annotation + assembler pair-heal -
+- **525-533 mid-span live detail + evicted annotation + assembler pair-heal -
   COMPLETE (2026-06-12).** 525: skill panels + inspector join the 502 debounce
   while a span is open (516 data consumed live). 526/527: skill_spans emits
   files_evicted (evicted = ic2 set minus ic1 set - assembler semantics; the
@@ -618,10 +618,13 @@ header twice for a frame (DOM clean, jseval-verified); cosmetic, 442 family.
 **force-arg watch (520):** if the model keeps passing force=true despite the
 hardened description, drop force from the schema (config/human-only re-read).
 (mid-run persistence BUILT 516 - see s4 DONE.)
-**REREAD-supersede orphan ids:** superseding reads mints NEW tool_call ids w/o
-a parent assistant call -> results unrendered in chat DURING a span (DOM id ==
-tool_call_id). Fix: reuse original call id OR push store-resolved container
-update. Pairs with the chat-render eviction badge item.
+**REREAD-supersede orphan ids (NEXT FRONTIER - diagnosis locked 2026-06-12):**
+superseding reads mint NEW (uuid) tool_call ids w/o a parent assistant call.
+Live evidence: mixed base62/uuid tcids per path; evict push targets the new
+uuid -> NO NODE while the OLD container stays untouched (nothing greys); on
+restart 528/530 drop the orphans -> container vanishes. FIX: reuse the
+ORIGINAL call id on supersede (replay pairs, heals go quiet for this class,
+markToolEvicted hits the visible node). Pairs with the eviction badge item.
 **Skill-store gap audit (user req 2026-06-12):** compare installed/planned
 skills vs the discipline in READ_FIRST + roadmap s9 agent ladder (code-debug =
 the probe-first bug-pinning behavior, verify-run = the run-and-parse loop);

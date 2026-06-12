@@ -1015,6 +1015,7 @@ class AgentSessionController(QObject):
                 pass
             global_logs.append("System Log",
                 f"[RELOAD] restored {len(targets)} result(s) for {path}.")
+            self._on_tool_end_refresh("")  # patch533: manual curation -> debounce (525 mid-span skill legs)
             self.refresh_active_files()
             try:
                 self._refresh_token_counter(use_server_exact=False)
@@ -1169,6 +1170,7 @@ class AgentSessionController(QObject):
                 pass
             global_logs.append("System Log",
                 f"[EVICT] manual: evicted {n} result(s) for {path}.")
+            self._on_tool_end_refresh("")  # patch533: manual curation -> debounce (525 mid-span skill legs)
             # patch517: the missing file-view leg (the s9 unload desync)
             try:
                 self.refresh_active_files()
