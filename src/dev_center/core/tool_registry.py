@@ -215,6 +215,7 @@ class ReadFileArgs(BaseModel):
     path: str = Field(..., description="Path RELATIVE TO THE PROJECT ROOT. Always. Even if you just listed a parent directory, do NOT prepend its name again - the listing output already includes the prefix. Example: after `list_directory(\"src\")` returns `src/dev_center`, the next call is `list_directory(\"src/dev_center\")`, NOT `list_directory(\"src/src/dev_center\")`.")
     line_start: int | None = Field(None, description="Starting line number (1-indexed).")
     line_end: int | None = Field(None, description="Ending line number.")
+    force: bool = Field(False, description="Almost always leave false. If the file is already in context and unchanged on disk, the read returns a short UNCHANGED notice instead of duplicate bytes - that notice IS a successful re-read confirmation. Set true ONLY if the user explicitly demands re-loading identical bytes.")
 
 
 # [polish-r2] duplicate-segment detection for path arguments
@@ -785,6 +786,21 @@ class ReadFileTool(Tool):
         project = context.get("project")
         project_root = getattr(project, "project_root", None) if project else None
 
+        # patch520: unchanged-skip. Full-file re-read of an in-context,
+        # byte-identical file returns a stub instead of re-paying the tokens.
+        if (not args.force and args.line_start is None
+                and args.line_end is None):
+            try:
+                from dev_center.core import store_files as _sf520
+                sid520 = context.get("session_id", "nosession")
+                if _sf520.disk_delta(args.path, sid520, max_chars,
+                                     project_root) == "unchanged":
+                    return ToolResult(content=(
+                        "[UNCHANGED - '%s' is already in context and identical "
+                        "on disk; not re-read. Use force=true to re-read "
+                        "anyway.]" % args.path))
+            except Exception:
+                pass  # never block a read on the optimization path
         content, err = read_file(args.path, max_chars=max_chars, line_start=args.line_start, line_end=args.line_end, hooks=context.get("hooks"), project_root=project_root)
 
         if err:

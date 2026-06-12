@@ -426,6 +426,12 @@ unfamiliar code)
   via re.sub turned \n escapes into real newlines (490). Use a lambda repl
   or plain str.replace; better: never patch the patch twice (s4a - second
   failure means rewrite the block from ground truth).
+- Perceived settle time != measured handler time - deferred worker callbacks
+  and second rebuilds land AFTER the probe returns; stamp the whole chain or
+  count rebuild ORIGINS (the 519 lesson; 513's "start here" note paid off).
+- Never innerText-write a header that hosts children - opacity:0 child text is
+  innerText-VISIBLE and gets baked in as stacked rows; carets are CSS ::before
+  state, never text surgery (522).
 - Verdict glyphs embedded in a heredoc-carried BODY string need single
   escapes; double-escaped \\u prints literally (484).
 

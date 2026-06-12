@@ -39,6 +39,13 @@
            competes within a stacking context; sibling wrappers paint in DOM
            order otherwise. */
         .menu-host { position: relative; z-index: 130; }
+        /* patch521: a sticky batch-header host must beat tool-header z:2
+           while its menu is open; cascade otherwise keeps it at z:1 so
+           tool rows scroll over it (the line-68 design). Keep sticky. */
+        .batch-header.menu-host { position: sticky; z-index: 10; }
+        /* patch522: caret is CSS state, immune to menu-child text bleed */
+        .batch-header::before { content: "\25BC"; margin-right: 7px; }
+        .batch-container.collapsed .batch-header::before { content: "\25B6"; margin-right: 7px; }
         /* patch420e: pinned state visible on the dots */
         .msg-tools.pinned .dots { color: #58a6ff; background: #3d444d; }
         /* patch420b: menus were painted UNDER later siblings (no clipping -

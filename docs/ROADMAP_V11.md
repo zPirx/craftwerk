@@ -179,6 +179,17 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 
 ## 4. DONE LEDGER (built & verified - do NOT rebuild; grep patchNN for mechanics)
 
+- **516-522 mid-run persist + panel refresh + read_file skip + batch render -
+  COMPLETE (2026-06-12).** 516: debounce persists service.messages mid-run
+  (safe: ast_msg joins messages POST-stream, ai_client 812). 517: missing trio
+  legs (evict file-view; REREAD-apply file-view+inspector). 519: panel action
+  handlers fallback-only -> RESOLVED the 513 back-to-back 40x anomaly (the
+  perceived 500-800ms click delay was the panel's unconditional second
+  rebuild). 520: read_file [UNCHANGED] stub via store_files.disk_delta (ONE
+  algorithm, three consumers) + force arg (description hardened - the model
+  grabbed it on attempt 1). 521/522: batch-header menu z-trap
+  (.batch-header.menu-host z:10) + caret -> CSS ::before (innerText on a
+  menu-bearing header baked opacity:0 menu labels into stacked rows).
 - **509-514 unload-delay hunt - COMPLETE (2026-06-12).** Remove-click 476ms
   -> ~25ms. THREE stacked causes, probe-pinned in order: (511) N+1 sqlite
   connect+query+disk-read per row in _disk_delta -> bulk
@@ -573,22 +584,21 @@ injects; after `compact_now`, `#chat` holds no `in_context=0` node.
 
 ## 9. LOOSE ENDS (live debt only; done items pruned at the V11 cut)
 
-**MID-RUN PERSISTENCE - assumptions 1+2 ANSWERED (509-514 session):** every
-message gets uuid at CONSTRUCTION (agent_types field default_factory) -> save
-idempotency safe; debounce + _on_finish both queued GUI-thread -> no race.
-REMAINING: does the service append the streaming assistant msg to
-service.messages BEFORE completion (content mutated in place)? If yes, exclude
-the last msg while agent_thread.isRunning(). Grep agent_service.py directly
-(the earlier B/C grep silently hit the wrong file).
-**MID-RUN PERSISTENCE (the live-panels frontier, settled facts 2026-06-12):**
-panels are store projections; _persist_chat runs ONCE at run end (anchor 247)
--> mid-run refreshes read a dry well. save_turns IS idempotent (patch57
-per-turn insert, existence snapshot); in-flight turns live ONLY in
-agent_thread.service.messages until _on_finish. Fix shape: the 502 debounce
-persists service.messages via save_turns BEFORE refreshing (append-only spine
-is built for this), + headless test: save_turns twice w/ overlap -> no dups,
-turn queryable at simulated tool-end. DECIDE: partial assistant turns
-(streaming msg has no stable id yet?) - probe msg.id stability first.
+**Skill-store detail mid-span refresh (FRONTIER):** 516 makes mid-run turns
+queryable, but the store detail pane (files/tools per span) refreshes only on
+span EDGES; add the skill-detail refresh to the 502 debounce while a span is
+open. Pairs with: inspector joins the same debounce + retire its button.
+**Copy-menu All/Visible mode not persisted (s16 violation):** JS-only state;
+needs JS->bridge->app_config round-trip + restore at render init. Own patch
+(crosses the seam).
+**Thinking-header innerText sites (625/628/1049/1053):** fixed-string so no
+stacking, but an innerText write would nuke a menu child if .think ever hosts
+one - convert to the 522 ::before pattern on next touch.
+**Sticky-collapse compositor ghost:** batch collapse can paint the sticky
+header twice for a frame (DOM clean, jseval-verified); cosmetic, 442 family.
+**force-arg watch (520):** if the model keeps passing force=true despite the
+hardened description, drop force from the schema (config/human-only re-read).
+(mid-run persistence BUILT 516 - see s4 DONE.)
 **REREAD-supersede orphan ids:** superseding reads mints NEW tool_call ids w/o
 a parent assistant call -> results unrendered in chat DURING a span (DOM id ==
 tool_call_id). Fix: reuse original call id OR push store-resolved container
@@ -598,9 +608,8 @@ skills vs the discipline in READ_FIRST + roadmap s9 agent ladder (code-debug =
 the probe-first bug-pinning behavior, verify-run = the run-and-parse loop);
 deliverable = which behaviors exist, which are missing, in what order to author
 them. NOTE: the agent lacks a wrap-and-measure timing-probe primitive entirely.
-**Back-to-back tree-build 40x anomaly (513, MOOT but noted):** a rebuild
-~300ms after a prior clear()+rebuild cost 899ms vs 19ms cold; redundant call
-removed so unexplained - if any panel resurfaces this signature, start here.
+(513 40x anomaly RESOLVED 519: it was the panel handlers' unconditional
+second rebuild after the controller trio; handlers now fallback-only.)
 **495-507 residue:** inspector join the 502 debounce + retire its refresh
 button; empty-shell spans (model batches use+end_skill - core.md nudge?);
 thinking-rule segment empty even in-span; detail span row only for OPEN spans
@@ -637,8 +646,7 @@ discard-pending-skill is human-side rm (no tool by design).
   deliberate path toward the deferred auto-evict (s2).
 
 **Context / compaction:**
-- Token-counter / file-view desync on UNLOAD (s7 reconcile regression - the unload
-  path skips the refresh trio).
+- (unload desync FIXED 517/519: missing trio legs + double-refresh.)
 - Token-Inspector polish cluster (one patch-set + one bridge patch): role sub-groups
   with sums; grey-state -> tooltip (3 states share grey); active-row numbers white;
   folded full_tokens muted "(312)"; double-click jump-to-seq (bars via data-from;

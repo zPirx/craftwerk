@@ -656,7 +656,7 @@
 
   function startBatch(count, names) {
     const html = '<div class="batch-container collapsed" style="border-left: 3px solid #d29922; margin: 10px 0; background: rgba(210, 153, 34, 0.05); border-radius: 4px;">' +
-      '<div class="batch-header" style="cursor: pointer; color: #d29922; font-size: 11px; font-weight: bold; padding: 5px 10px; user-select: none;">\u25b6 PARALLEL BATCH (' + count + ' tools)</div>' +
+      '<div class="batch-header" style="cursor: pointer; color: #d29922; font-size: 11px; font-weight: bold; padding: 5px 10px 5px 7px; user-select: none;">PARALLEL BATCH (' + count + ' tools)</div>' +
       '<div class="batch-tools" style="padding-left: 10px; display: none;"></div></div>';
     const div = document.createElement('div');
     div.innerHTML = html;
@@ -1060,11 +1060,11 @@
         if (wantExpanded) {
           div.classList.remove('collapsed');
           if (tools) tools.style.display = 'block';
-          if (hdr) hdr.innerText = '\u25bc' + hdr.innerText.substring(1);
+          /* patch522: batch caret via CSS ::before - never innerText */
         } else {
           div.classList.add('collapsed');
           if (tools) tools.style.display = 'none';
-          if (hdr) hdr.innerText = '\u25b6' + hdr.innerText.substring(1);
+          /* patch522: batch caret via CSS ::before - never innerText */
         }
       });
     }
@@ -1383,7 +1383,7 @@
       const toolsDiv = div.querySelector('.batch-tools');
       const isCollapsed = div.classList.toggle('collapsed');
       toolsDiv.style.display = isCollapsed ? 'none' : 'block';
-      e.target.innerText = (isCollapsed ? '\u25b6' : '\u25bc') + e.target.innerText.substring(1);
+      /* patch522: batch caret via CSS ::before - never innerText */
       return;
     }
     if (e.target.closest('.think-header')) {

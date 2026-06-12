@@ -352,29 +352,30 @@ class ActiveFilesPanel(QWidget):
 
     def _reload(self, path):
         if hasattr(self._c, "reload_file_manual"):
-            self._c.reload_file_manual(path)
-        self.refresh()
+            self._c.reload_file_manual(path)  # controller refreshes (patch519)
+        else:
+            self.refresh()
 
     def _unload(self, path):
         if hasattr(self._c, "unload_file_manual"):
-            self._c.unload_file_manual(path)
-        self.refresh()
+            self._c.unload_file_manual(path)  # controller refreshes (patch519)
+        else:
+            self.refresh()
 
     def _refresh_file(self, path):
         if hasattr(self._c, "refresh_file_manual"):
-            self._c.refresh_file_manual(path)
-        self.refresh()
+            self._c.refresh_file_manual(path)  # controller refreshes (patch519)
+        else:
+            self.refresh()
 
     def _evict(self, path):
         try:
-            self._c.evict_file_manual(path)
+            self._c.evict_file_manual(path)  # controller refreshes (517+519)
         except Exception:
-            pass
-        self.refresh()
+            self.refresh()  # fallback only
 
     def _restore(self, path):
         try:
-            self._c.restore_file_manual(path)
+            self._c.restore_file_manual(path)  # controller refreshes (patch519)
         except Exception:
-            pass
-        self.refresh()
+            self.refresh()  # fallback only

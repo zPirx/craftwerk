@@ -4737,3 +4737,55 @@ GOTCHA: back-to-back rebuild cost 40x a cold one (899 vs 19ms) - unexplained, MO
 
 ### NOT done (deliberate)
 - incremental row-diff / widget reuse (floor ~2-5ms vs current ~25ms) -> rides the s9 theming-refactor table template, no bespoke work
+## 2026-06-12 - patches 516-522 (mid-run persistence + panel double-refresh + read_file skip + batch render fixes)
+
+### 516 - mid-run turn persistence
+ROOT:   _persist_chat runs once at run end; mid-run panel refreshes read a dry well
+FIX:    _panel_debounce_fire calls save_turns(service.messages) first while agent_thread.isRunning(); safe because ast_msg joins messages only POST-stream (ai_client 812)
+ANCHOR: def _panel_debounce_fire
+SMOKE:  save_turns twice w/ overlap -> second inserts 0
+LESSON: the feared mutating-msg case did not exist - read the stream loop before designing exclusions
+
+### 517 - missing refresh-trio legs
+ROOT:   evict_file_manual lacked refresh_active_files; REREAD evict-apply lacked file-view + inspector
+FIX:    added the missing legs (fallback-style try/except)
+ANCHOR: [EVICT] manual: evicted / if any_change:
+SMOKE:  patch517 markers x2 via inspect.getsource
+
+### 518 - PROBE unload timing (REVERTED)
+ROOT:   perceived 500-800ms settle vs 25ms measured handler
+FIX:    per-leg perf stamps -> trio exonerated (28ms sync); pointed at deferred tails
+LESSON: handler time != perceived settle; deferred worker callbacks were never measured
+
+### 519 - panel action handlers fallback-only refresh
+ROOT:   active_files.py handlers called self.refresh() unconditionally AFTER the controller trio -> two back-to-back tree rebuilds -> the 513 40x anomaly (899ms second rebuild) = the perceived delay; RESOLVES the s9 513 item
+FIX:    5 handlers refresh only when the controller method is absent (or raised)
+ANCHOR: def _reload/_unload/_refresh_file/_evict/_restore exact bodies
+SMOKE:  patch519 markers; live click ~28ms settle
+LESSON: when a known anomaly signature has a "start here" note in s9, grep the panel side FIRST
+
+### 520 - read_file unchanged-skip
+ROOT:   re-reading in-context unchanged files re-paid full prefill (~14s for 16.7k tok); agent has no staleness knowledge
+FIX:    store_files.disk_delta (lifted from controller patch490 - ONE algorithm, three consumers); ReadFileTool returns [UNCHANGED] stub when full-read + in-context + byte-identical; force arg escape hatch; controller._disk_delta now a wrapper; tests/test_readfile_unchanged_skip.py
+ANCHOR: def evict_turns / controller _disk_delta body / line_end Field / content, err = read_file
+GOTCHA: model passed force=true on first try - the description invited it; hardened to "almost always leave false... the notice IS a successful re-read confirmation" (inline edit). Watch for recurrence; fallback = drop force from schema
+LESSON: a tool arg description is agent-facing UX - the model will reach for any knob the wording offers
+
+### 521 - batch-header menu z-trap (inline CSS edit)
+ROOT:   .menu-host z:130 lost the cascade to the later .batch-header z:1 rule; menu (z:120) trapped inside a z:1 sticky context under tool-header z:2
+FIX:    .batch-header.menu-host { position: sticky; z-index: 10; } in index.html
+SMOKE:  jseval chain dump; live menu paints over tool rows
+
+### 522 - batch caret via CSS ::before
+ROOT:   hdr.innerText read/write on the menu-bearing batch-header baked hidden menu labels (opacity:0 text counts) into the header as stacked rows, growing per toggle
+FIX:    caret = ::before keyed on .collapsed; stripped the \u25b6 literal from the template; 3 innerText caret sites replaced with comments; + 2 cosmetic inline edits (caret margin 7px, header padding-left 10->7px, jseval-measured x=20 alignment)
+ANCHOR: PARALLEL BATCH template / 3 innerText lines
+SMOKE:  node --check; live toggle x10 -> one caret
+GOTCHA: thinking-header innerText sites (625/628/1049/1053) are fixed-string so they cannot stack, but would nuke a menu child - logged s9, untouched (s8 scope)
+LESSON: never innerText-write a header that hosts children; opacity:0 text is innerText-visible
+
+### NOT done (deliberate)
+- skill-store detail mid-span refresh -> baton 021 frontier
+- copy-menu All/Visible mode persistence (s16 violation) -> s9 + baton
+- sticky-collapse compositor ghost (cosmetic, DOM clean) -> s9
+- REREAD orphan-id rows (more visible now via stubs) -> s9, own session

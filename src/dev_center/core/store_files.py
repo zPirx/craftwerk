@@ -102,6 +102,21 @@ def newest_incontext_contents(paths, session_id):
         c.close()
 
 
+def disk_delta(path, session_id, max_chars, project_root):
+    """patch520: ONE delta algorithm (lifted from agent_controller patch490).
+    'unchanged' | 'stale' | 'missing'. Compares newest in-context tool_result
+    bytes vs disk read through the SAME read_file/max_chars path."""
+    from dev_center.core.file_tools import read_file
+    stored = newest_incontext_content(str(path), session_id)
+    if stored is None:
+        return "missing"
+    content, err = read_file(str(path), max_chars=max_chars,
+                             project_root=project_root)
+    if err:
+        return "stale"
+    return "unchanged" if (content or "") == stored else "stale"
+
+
 def evict_turns(turn_ids, session_id, stub=None, kb_event_id=None,
                 skill=None, tags=None):
     """patch100: evict raw turn bodies from context (in_context=2) and stash a

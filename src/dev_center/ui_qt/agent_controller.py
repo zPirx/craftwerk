@@ -609,6 +609,15 @@ class AgentSessionController(QObject):
                 self._refresh_token_counter(use_server_exact=False)
             except Exception:
                 pass
+            # patch517: REREAD evict-apply owes file-view + inspector legs
+            try:
+                self.refresh_active_files()
+            except Exception:
+                pass
+            try:
+                self.refresh_token_inspector()
+            except Exception:
+                pass
         self._finish_skill_scan()
 
     def _finish_skill_scan(self):
@@ -728,17 +737,12 @@ class AgentSessionController(QObject):
         in-context tool_result bytes vs disk read through the SAME
         read_file/max_read_chars path (truncated-vs-truncated)."""
         from dev_center.core import store_files as _sf
-        from dev_center.core.file_tools import read_file
-        stored = _sf.newest_incontext_content(str(path), self.chat_session_id)
-        if stored is None:
-            return "missing"
         s = self.window.app_config.settings
         max_chars = int(s.get("max_read_chars", 80000) or 80000)
-        content, err = read_file(str(path), max_chars=max_chars,
-                                 project_root=self._project_root())
-        if err:
-            return "stale"
-        return "unchanged" if (content or "") == stored else "stale"
+        # patch520: algorithm lifted to store_files.disk_delta (one algorithm,
+        # three consumers: skip + indicator + read_file unchanged-stub).
+        return _sf.disk_delta(str(path), self.chat_session_id, max_chars,
+                              self._project_root())
 
     def reread_stale_files(self):
         """patch490: batch re-read - touches ONLY rows marked stale."""
@@ -1165,6 +1169,11 @@ class AgentSessionController(QObject):
                 pass
             global_logs.append("System Log",
                 f"[EVICT] manual: evicted {n} result(s) for {path}.")
+            # patch517: the missing file-view leg (the s9 unload desync)
+            try:
+                self.refresh_active_files()
+            except Exception:
+                pass
             # patch108: context shrank — refresh the chat token counter now
             # (estimate; reconciles to server-exact on the next turn).
             try:
@@ -2020,6 +2029,19 @@ class AgentSessionController(QObject):
         self._panel_debounce.start()
 
     def _panel_debounce_fire(self):
+        # patch516: persist completed mid-run turns FIRST so panel refreshes
+        # see them (service.messages holds only completed turns; ai_client 812).
+        try:
+            if (getattr(self, "agent_thread", None) and self.agent_thread.isRunning()
+                    and getattr(self, "service", None)
+                    and getattr(self.service, "messages", None)):
+                from dev_center.core import session_store as _store516
+                _n = _store516.save_turns(self.service.messages, self.chat_session_id)
+                if _n:
+                    from dev_center.core.debug import log as _dbg516
+                    _dbg516("store", f"midrun persist: {_n} turns")
+        except Exception:
+            import logging; logging.exception("midrun persist failed")
         try:
             self.refresh_active_files()
         except Exception:
