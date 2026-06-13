@@ -505,3 +505,10 @@ Scars:
 - Anything derived from append-only-immutable rows is memoizable at the
   CHOKEPOINT (tokenizer.count_text 562), not per consumer; per-call
   schema-ensure/connect work runs once per process (553).
+- A worktree pytest run against RELATIVE state (.dev_center) tests an empty
+  universe: pre-553 code silently created a fresh DB there (trivial pass),
+  pre-565 code crashed on mkdir (instant fail). Compare baselines by running
+  PYTHONPATH=<worktree>/src from the MAIN repo - same data, different code.
+- An ensure-once refactor must be smoked against a path that does NOT exist
+  yet; the existing-path smoke exercises only the dependency-free branch
+  (the 565 regression; the 404 class).
