@@ -144,11 +144,12 @@ class ActiveFilesPanel(QWidget):
                                         getattr(self, "_sort_desc", False)) if c else c)
         return out
 
-    def refresh(self):
-        try:
-            rows = self._c.active_files_rows()
-        except Exception:
-            rows = []
+    def refresh(self, rows=None):
+        if rows is None:  # patch555: precomputed rows arrive off-thread
+            try:
+                rows = self._c.active_files_rows()
+            except Exception:
+                rows = []
         try:
             _reading = self._c.reading_path()
         except Exception:
@@ -164,8 +165,8 @@ class ActiveFilesPanel(QWidget):
 
         _act = [x for x in rows if x.get("status") in ("active", "reading")]
         _rest = [x for x in rows if x.get("status") not in ("active", "reading")]
-        _full_sort = bool(self._cb_fullpath.isChecked())  # patch492: sort what is SHOWN
-        _keys = {0: lambda x: (x.get("path", "") if _full_sort
+        _full = bool(self._cb_fullpath.isChecked())
+        _keys = {0: lambda x: (x.get("path", "") if _full
                                else Path(x.get("path", "")).name).lower(),
                  1: lambda x: x.get("status", ""),
                  2: lambda x: int(x.get("tokens", 0) or 0),
@@ -177,68 +178,37 @@ class ActiveFilesPanel(QWidget):
             _act.sort(key=_keys[_sc], reverse=bool(getattr(self, "_sort_desc", False)))
             _rest.sort(key=_keys[_sc], reverse=bool(getattr(self, "_sort_desc", False)))
 
+        desired = (("Active", theme.GOOD, _act), ("Folded", theme.section_color(), _rest))
+        _cols_sig = tuple(self._header_labels())
+        _paths = {x.get("path") for x in _act + _rest}
+        fast = (getattr(self, "_sig549", None) == (_cols_sig, _full)
+                and getattr(self, "_paths549", None) == _paths
+                and self._tree.topLevelItemCount() == len(desired))
+
         self._building = True
-        self._tree.clear()
-        self._tree.setHeaderLabels(self._header_labels())
-        _coll = set((self._cfg or {}).get("ctxfiles_collapsed", []) if self._cfg else [])
-        active_tok = 0
-        active_count = 0
-        _full = bool(self._cb_fullpath.isChecked())
+        self._tree.setUpdatesEnabled(False)  # patch548/549: paint fence (s16)
+        try:
+            import time as _t550
+            _s550 = _t550.monotonic()
+            ok = self._sync549(desired, _full) if fast else False
+            if not ok:
+                self._rebuild549(desired, _full)
+            print("[SYNC-PROBE550] fast=%s ok=%s %s %.0fms" % (fast, ok,
+                  "" if fast else "(sig=%s paths=%s top=%s)" % (
+                      getattr(self, "_sig549", None) == (_cols_sig, _full),
+                      getattr(self, "_paths549", None) == _paths,
+                      self._tree.topLevelItemCount()),
+                  (_t550.monotonic() - _s550) * 1000))
+        finally:
+            self._building = False
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(0, lambda: self._tree.setUpdatesEnabled(True))
+        self._sig549 = (_cols_sig, _full)
+        self._paths549 = _paths
 
-        for sec_name, sec_color, recs in (("Active", theme.GOOD, _act),
-                                          ("Folded", theme.section_color(), _rest)):
-            sec = QTreeWidgetItem([f"{sec_name} ({len(recs)})"] + [""] * (len(self._cols) - 1))
-            sec.setFlags(Qt.ItemFlag.ItemIsEnabled)
-            sec.setForeground(0, QColor(sec_color))  # patch486: no bg fill
-            sec.setData(0, Qt.ItemDataRole.UserRole, ("__section__", sec_name))
-            self._tree.addTopLevelItem(sec)
-            for rec in recs:
-                path = rec.get("path", "")
-                status = rec.get("status", "active")
-                live_tok = int(rec.get("tokens", 0) or 0)
-                orig_tok = int(rec.get("orig_tokens", live_tok) or 0)
-                if status == "active":
-                    active_tok += live_tok
-                    active_count += 1
-                shown_tok = live_tok if status == "active" else orig_tok
-                car = rec.get("car") or {}
-                rating = car.get("rating", "")
-                it = QTreeWidgetItem([
-                    path if _full else Path(path).name,
-                    status,  # patch492: stale GLYPH deactivated (color-blind mode later, s9); amber color stays
-                    f"{shown_tok:,}", str(rec.get("reads", 0)), rating,
-                    "\u2713" if rec.get("has_finding") else "", "", ""])
-                it.setToolTip(0, path)
-                if status != "active":
-                    it.setForeground(0, QColor(theme.FG_FAINT))
-                it.setForeground(1, QColor(_STATUS_COLOR.get(status, theme.FG_MUTE)))
-                if rec.get("stale"):  # patch490: amber wins
-                    it.setForeground(1, QColor("#e0af68"))
-                    it.setToolTip(1, "Differs from disk - re-read to refresh.")
-                if rating in _RATING_COLOR:
-                    it.setForeground(4, QColor(_RATING_COLOR[rating]))
-                if car.get("reason"):
-                    it.setToolTip(4, car["reason"])
-                sec.addChild(it)
-                # action cell - re-set EVERY refresh (probe484: widgets drop on rebuild)
-                evicted = (status == "evicted")
-                btn = theme.link_button("\u21ba" if evicted else "\u00d7",
-                                        color=("#3fb950" if evicted else "#f85149"), px=11)  # 543b: green restore / red evict
-                if evicted:
-                    btn.setToolTip("Restore this file's evicted bytes into context.")
-                    btn.clicked.connect(lambda _=False, p=path: self._reload(p))
-                else:
-                    btn.setToolTip("Evict this file's bytes (reclaim tokens; recoverable).")
-                    btn.clicked.connect(lambda _=False, p=path: self._unload(p))
-                rb = theme.link_button("\u21bb", color=theme.FG_MUTE, px=11)
-                rb.setToolTip("Re-read this file from disk (replaces the in-context "
-                              "copy with current bytes; the old copy is kept, recoverable).")
-                rb.clicked.connect(lambda _=False, p=path: self._refresh_file(p))
-                self._tree.setItemWidget(it, 6, rb)   # patch486: own column
-                self._tree.setItemWidget(it, 7, btn)  # patch486: own column
-            sec.setExpanded(sec_name not in _coll)
-        self._building = False
-
+        active_tok = sum(int(x.get("tokens", 0) or 0) for x in rows
+                         if x.get("status") == "active")
+        active_count = sum(1 for x in rows if x.get("status") == "active")
         self._total.setText(
             f"{len(_act) + len(_rest)} files \u00b7 "
             f"<span style='color:{theme.GOOD}'>{active_count} active</span> \u00b7 "
@@ -247,6 +217,112 @@ class ActiveFilesPanel(QWidget):
         _n_stale = sum(1 for x in (_act + _rest) if x.get("stale"))  # patch490
         self._stale_lbl.setText("%d stale" % _n_stale)  # patch492: glyph off
         self._stale_lbl.setVisible(_n_stale > 0)
+
+    # --- patch549: row factory / styler / button attach (one algorithm, two builders) ---
+    def _style549(self, it, rec, _full):
+        path = rec.get("path", "")
+        status = rec.get("status", "active")
+        live_tok = int(rec.get("tokens", 0) or 0)
+        orig_tok = int(rec.get("orig_tokens", live_tok) or 0)
+        shown_tok = live_tok if status == "active" else orig_tok
+        car = rec.get("car") or {}
+        rating = car.get("rating", "")
+        it.setText(0, path if _full else Path(path).name)
+        it.setText(1, status)
+        it.setText(2, f"{shown_tok:,}")
+        it.setText(3, str(rec.get("reads", 0)))
+        it.setText(4, rating)
+        it.setText(5, "\u2713" if rec.get("has_finding") else "")
+        it.setToolTip(0, path)
+        _R = Qt.ItemDataRole.ForegroundRole
+        it.setData(0, _R, QColor(theme.FG_FAINT) if status != "active" else None)
+        if rec.get("stale"):  # patch490: amber wins
+            it.setForeground(1, QColor("#e0af68"))
+            it.setToolTip(1, "Differs from disk - re-read to refresh.")
+        else:
+            it.setForeground(1, QColor(_STATUS_COLOR.get(status, theme.FG_MUTE)))
+            it.setToolTip(1, "")
+        it.setData(4, _R, QColor(_RATING_COLOR[rating]) if rating in _RATING_COLOR else None)
+        it.setToolTip(4, car.get("reason") or "")
+
+    def _attach549(self, it, rec):
+        path = rec.get("path", "")
+        evicted = (rec.get("status") == "evicted")
+        btn = theme.link_button("\u21ba" if evicted else "\u00d7",
+                                color=("#3fb950" if evicted else "#f85149"), px=11)  # 543b
+        if evicted:
+            btn.setToolTip("Restore this file's evicted bytes into context.")
+            btn.clicked.connect(lambda _=False, p=path: self._reload(p))
+        else:
+            btn.setToolTip("Evict this file's bytes (reclaim tokens; recoverable).")
+            btn.clicked.connect(lambda _=False, p=path: self._unload(p))
+        rb = theme.link_button("\u21bb", color=theme.FG_MUTE, px=11)
+        rb.setToolTip("Re-read this file from disk (replaces the in-context "
+                      "copy with current bytes; the old copy is kept, recoverable).")
+        rb.clicked.connect(lambda _=False, p=path: self._refresh_file(p))
+        self._tree.setItemWidget(it, 6, rb)   # patch486: own column
+        self._tree.setItemWidget(it, 7, btn)  # patch486: own column
+        if not hasattr(self, "_btnstat549"):
+            self._btnstat549 = {}
+        self._btnstat549[path] = evicted
+
+    def _sync549(self, desired, _full):
+        """In-place update; returns False -> caller does the full rebuild."""
+        _UR = Qt.ItemDataRole.UserRole
+        for idx, (sec_name, _color, recs) in enumerate(desired):
+            sec = self._tree.topLevelItem(idx)
+            tag = sec.data(0, _UR) if sec is not None else None
+            if not tag or tag[1] != sec_name:
+                return False
+            sec.setText(0, f"{sec_name} ({len(recs)})")
+            wantset = {r.get("path") for r in recs}
+            i = 0
+            while i < sec.childCount():  # drop rows that left this section
+                p = (sec.child(i).data(0, _UR) or (None, None))[1]
+                if p not in wantset:
+                    sec.takeChild(i)
+                else:
+                    i += 1
+            for j, rec in enumerate(recs):
+                p = rec.get("path")
+                ch = sec.child(j) if j < sec.childCount() else None
+                cp = (ch.data(0, _UR) or (None, None))[1] if ch is not None else None
+                if cp == p:
+                    self._style549(ch, rec, _full)
+                    if getattr(self, "_btnstat549", {}).get(p) != (rec.get("status") == "evicted"):
+                        self._attach549(ch, rec)
+                else:
+                    if any(((sec.child(k).data(0, _UR) or (0, 0))[1] == p)
+                           for k in range(j, sec.childCount())):
+                        print("[SYNC-PROBE550] reorder bail at %s in %s" % (p, sec_name))
+                        return False  # in-section reorder -> full rebuild
+                    it = QTreeWidgetItem()
+                    it.setData(0, _UR, ("__row__", p))
+                    sec.insertChild(j, it)
+                    self._style549(it, rec, _full)
+                    self._attach549(it, rec)
+            while sec.childCount() > len(recs):
+                sec.takeChild(sec.childCount() - 1)
+        return True
+
+    def _rebuild549(self, desired, _full):
+        self._tree.clear()
+        self._tree.setHeaderLabels(self._header_labels())
+        _coll = set((self._cfg or {}).get("ctxfiles_collapsed", []) if self._cfg else [])
+        for sec_name, sec_color, recs in desired:
+            sec = QTreeWidgetItem([f"{sec_name} ({len(recs)})"] + [""] * (len(self._cols) - 1))
+            sec.setFlags(Qt.ItemFlag.ItemIsEnabled)
+            sec.setForeground(0, QColor(sec_color))  # patch486: no bg fill
+            sec.setData(0, Qt.ItemDataRole.UserRole, ("__section__", sec_name))
+            self._tree.addTopLevelItem(sec)
+            for rec in recs:
+                it = QTreeWidgetItem()
+                it.setData(0, Qt.ItemDataRole.UserRole, ("__row__", rec.get("path", "")))
+                sec.addChild(it)
+                self._style549(it, rec, _full)
+                # action cell - re-set EVERY rebuild (probe484: widgets drop on rebuild)
+                self._attach549(it, rec)
+            sec.setExpanded(sec_name not in _coll)
 
     def _reread_all_stale(self):  # patch490: stateless (s16 - no persistence)
         c = getattr(self, "_c", None)
@@ -351,6 +427,7 @@ class ActiveFilesPanel(QWidget):
             pass
 
     def _reload(self, path):
+        import time as _tc; print("[CHAIN558c] %.3f click_ENTER" % (_tc.monotonic() % 1000))
         if hasattr(self._c, "reload_file_manual"):
             self._c.reload_file_manual(path)  # controller refreshes (patch519)
         else:

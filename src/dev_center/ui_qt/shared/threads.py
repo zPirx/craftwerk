@@ -6,7 +6,14 @@ without importing the controller (the latent circular import D2a removes)."""
 from PySide6.QtCore import QThread as _QThread78, Signal as _Signal78
 
 
+_live_scan_threads = []  # patch547: keep-alive (QThread destroyed-while-running)
+
 class _StoreScanThread(_QThread78):
+    def start(self, *a, **kw):  # patch547
+        _live_scan_threads.append(self)
+        self.finished.connect(lambda: _live_scan_threads.remove(self) if self in _live_scan_threads else None)
+        super().start(*a, **kw)
+
     """patch300: THE generic off-GUI-thread seam. Runs a pure-read scan_fn on a
     worker thread, emits its result to the main thread where apply_fn renders it.
     No business logic lives here — it is the marshalling boundary only, so every

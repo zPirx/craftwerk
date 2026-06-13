@@ -114,7 +114,7 @@ class LLMProcessManager(QObject):
             return
         from PySide6.QtCore import QTimer
         self._tail_timer = QTimer(self)
-        self._tail_timer.setInterval(500)
+        self._tail_timer.setInterval(1500)  # patch561: 500ms tick ate ~40% of the GUI loop
         self._tail_timer.timeout.connect(self._tail_tick)
         self._tail_timer.start()
 
@@ -127,6 +127,8 @@ class LLMProcessManager(QObject):
             if not self._log_path.exists():
                 return
             size = self._log_path.stat().st_size
+            if self._tail_offset is not None and size == self._tail_offset:
+                return  # patch561: unchanged log = zero work (one stat only)
             if self._tail_offset is None:
                 # patch426: replay the tail of an existing log on first attach
                 # (bounded read: last 64KB, last 200 lines - never the whole file).

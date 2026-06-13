@@ -836,22 +836,61 @@ class AgentSessionController(QObject):
         return rows
 
     def refresh_active_files(self):
-        import time as _t545b
-        _f0545 = _t545b.monotonic()
+        # patch551: coalesce - click handler + watch-fire + debounce all land
+        # in one 60ms window; only the LAST schedules the real pass.
+        try:
+            from PySide6.QtCore import QTimer
+            t = getattr(self, "_raf_timer551", None)
+            if t is None:
+                t = QTimer(self)
+                t.setSingleShot(True)
+                t.setInterval(60)
+                t.timeout.connect(self._refresh_active_files_now)
+                self._raf_timer551 = t
+            t.start()
+            return
+        except Exception:
+            pass  # headless / no QApplication: fall through synchronously
+        self._refresh_active_files_now()
+
+    def _refresh_active_files_now(self):
+        import time as _tc; print("[CHAIN558c] %.3f rafnow_ENTER" % (_tc.monotonic() % 1000))
+        """patch555: rows computed on _StoreScanThread (s6 guardrail: no store
+        on the GUI thread); latest-wins via _af_seq; sync fallback."""
         panel = getattr(self, "active_files_panel", None)
-        if panel is not None:
+        if panel is None:
+            return
+        try:
+            self._af_seq = getattr(self, "_af_seq", 0) + 1
+            _my = self._af_seq
+            th = _StoreScanThread(self.active_files_rows)
+            th.scanned.connect(lambda rows, _s=_my: self._apply_af_rows(rows, _s))
+            th.start()
+        except Exception:
             try:
                 panel.refresh()
+                self._rebuild_ctx_watch_set()
             except Exception:
                 pass
-        _f1545 = _t545b.monotonic()
-        self._rebuild_ctx_watch_set()  # patch491: watch set follows the rows
-        _f2545 = _t545b.monotonic()
-        if (_f2545 - _f0545) > 0.05:
-            from dev_center.ui_qt.shared import global_logs as _gl545b
-            _gl545b.append("System Log",
-                "[REFRESH-PROBE] panel %.0fms, watch-set %.0fms"
-                % ((_f1545 - _f0545) * 1000, (_f2545 - _f1545) * 1000))
+
+    def _apply_af_rows(self, rows, seq=None):
+        import time as _tc; print("[CHAIN558c] %.3f apply_ENTER" % (_tc.monotonic() % 1000))
+        if seq is not None and seq != getattr(self, "_af_seq", None):
+            return  # stale worker result
+        import time as _t555
+        _a0 = _t555.monotonic()
+        panel = getattr(self, "active_files_panel", None)
+        try:
+            if panel is not None:
+                panel.refresh(rows=rows if isinstance(rows, list) else None)
+        except Exception:
+            pass
+        self._rebuild_ctx_watch_set()  # memo-warm after the worker pass: cheap
+        _a1 = _t555.monotonic()
+        if (_a1 - _a0) > 0.05:
+            from dev_center.ui_qt.shared import global_logs as _gl555
+            _gl555.append("System Log",
+                "[REFRESH-PROBE] apply %.0fms (GUI-thread)" % ((_a1 - _a0) * 1000))
 
     # --- patch491: ctx-files filesystem watcher -------------------------
     def _ensure_ctx_watcher(self):
@@ -1043,6 +1082,7 @@ class AgentSessionController(QObject):
                 f"[UNLOAD] failed for {path}: {_e}")
 
     def reload_file_manual(self, path):
+        import time as _tc; print("[CHAIN558c] %.3f reload_ENTER" % (_tc.monotonic() % 1000))
         """patch128: restore a file's results from folded(0) OR evicted(2)
         back to in_context=1. Generalizes restore_file_manual (which only
         handled =2 and so could not reload a STAGED file at 0)."""
@@ -2137,6 +2177,7 @@ class AgentSessionController(QObject):
         self._panel_debounce.start()
 
     def _panel_debounce_fire(self):
+        import time as _tc; print("[CHAIN558c] %.3f debounce_ENTER" % (_tc.monotonic() % 1000))
         # patch516: persist completed mid-run turns FIRST so panel refreshes
         # see them (service.messages holds only completed turns; ai_client 812).
         try:
@@ -2163,7 +2204,10 @@ class AgentSessionController(QObject):
         # span is OPEN (516 makes mid-run turns queryable; edges still hit
         # the immediate path in _on_tool_end_refresh).
         try:
-            _spans525 = self.skill_spans_rows() or []
+            # patch556: spans query (155ms, GUI thread) only while a run is
+            # live - the 525 block exists for OPEN spans mid-run only.
+            _run556 = bool(getattr(self, "agent_thread", None)) and self.agent_thread.isRunning()
+            _spans525 = (self.skill_spans_rows() or []) if _run556 else []
             if any(sp.get("active") for sp in _spans525):
                 self.refresh_skill_panel()
                 _sp525 = getattr(getattr(self, "window", None),

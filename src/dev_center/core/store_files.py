@@ -140,23 +140,65 @@ def disk_delta(path, session_id, max_chars, project_root):
     return "unchanged" if (content or "") == stored else "stale"
 
 
+_delta_memo = {}  # patch548: {path: ((event_id, mtime_ns, size), verdict)}
+
+
 def disk_deltas(paths, session_id, max_chars, project_root):
     """patch546: BULK twin of disk_delta - one connection for all live copies
     (newest_incontext_contents), then per-path disk compare.
     Returns {str(path): 'unchanged'|'stale'|'missing'}."""
     from dev_center.core.file_tools import read_file
-    live = newest_incontext_contents([str(p) for p in paths], session_id)
+    import os
+    # patch552: ids-only pass first - content fetched ONLY for memo-misses
+    sps = [str(p) for p in paths]
+    ids = {}
+    if sps:
+        c = connect()
+        try:
+            qs = ",".join("?" * len(sps))
+            for p, eid in c.execute(
+                "SELECT t.path, t.event_id FROM chat_turns t "
+                "JOIN events e ON e.id=t.event_id "
+                "WHERE e.session_id=? AND t.path IN (%s) AND t.role='tool_result' "
+                "AND t.in_context=1 ORDER BY e.seq ASC" % qs,
+                [session_id] + sps):
+                ids[p] = eid   # ASC scan: last write per path wins
+        finally:
+            c.close()
     out = {}
+    miss = []
     for p in paths:
         sp = str(p)
+        eid = ids.get(sp)
+        if eid is None:
+            out[sp] = "missing"
+            continue
+        try:
+            st = os.stat(os.path.join(str(project_root), sp)
+                         if not os.path.isabs(sp) else sp)
+            key = (eid, st.st_mtime_ns, st.st_size)
+        except OSError:
+            key = None
+        memo = _delta_memo.get(sp)
+        if key is not None and memo is not None and memo[0] == key:
+            out[sp] = memo[1]
+        else:
+            miss.append((sp, key))
+    if not miss:
+        return out
+    live = newest_incontext_contents([m[0] for m in miss], session_id)
+    for sp, key in miss:
         hit = live.get(sp)
         if hit is None:
             out[sp] = "missing"
             continue
+        print("[MEMO-PROBE550] miss %s key=%s" % (sp, key))
         content, err = read_file(sp, max_chars=max_chars,
                                  project_root=project_root)
         out[sp] = "stale" if err else (
             "unchanged" if (content or "") == hit[1] else "stale")
+        if key is not None:
+            _delta_memo[sp] = (key, out[sp])
     return out
 
 
@@ -560,12 +602,24 @@ def _loaded_files_in_context_compute(session_id):
         # shared _derive_path_for_result, so output is byte-identical.
         agg = {}
         rrows = c.execute(
-            "SELECT t.tool_calls_json, t.content, "
-            "       COALESCE(t.in_context,1), t.path, t.event_id "
+            "SELECT t.tool_calls_json, "
+            "       COALESCE(t.in_context,1), t.path, t.event_id, t.token_count "
             "FROM chat_turns t JOIN events e ON e.id = t.event_id "
             "WHERE e.session_id=? AND t.role='tool_result' "
             "AND t.status='active' AND t.path IS NOT NULL", (session_id,)).fetchall()
-        for (payload, content, in_ctx, pth, _eid) in rrows:
+        # patch554: content only needed to tokenize _tok_memo MISSES (512:
+        # immutable, tokenized once ever) - bulk-fetch just those bodies.
+        _miss554 = [r[3] for r in rrows if r[3] is not None and r[3] not in _tok_memo and r[4] is None]  # patch560: persisted count needs no content
+        _cmap554 = {}
+        _pend560 = []  # (tok, event_id) write-back batch
+        if _miss554:
+            _qs554 = ",".join("?" * len(_miss554))
+            for _e, _b in c.execute(
+                    "SELECT event_id, content FROM chat_turns "
+                    "WHERE event_id IN (%s)" % _qs554, _miss554):
+                _cmap554[_e] = _b
+        for (payload, in_ctx, pth, _eid, _tc560) in rrows:
+            content = _cmap554.get(_eid)  # patch554: None on memo hit (unused there)
             _is_err = False
             try:
                 _is_err = bool((_j.loads(payload or "{}") or {}).get("is_error", False))
@@ -585,12 +639,16 @@ def _loaded_files_in_context_compute(session_id):
                 # patch512: content is append-only-immutable -> tokenize each
                 # event_id ONCE ever; memo never invalidates.
                 _tok = _tok_memo.get(_eid)
+                if _tok is None and _tc560 is not None:  # patch560: persisted
+                    _tok = int(_tc560)
+                    _tok_memo[_eid] = _tok
                 if _tok is None:
                     from dev_center.core.agent_types import ToolResultMessage as _TRM
                     from dev_center.core.compaction import estimate_tokens as _est
                     _tok = int(_est(_TRM(content=content or "")))
                     if _eid is not None:
                         _tok_memo[_eid] = _tok
+                        _pend560.append((_tok, _eid))  # patch560: persist once
             except Exception:
                 _tok = len(content or "") // 4
             # patch201: orig_tokens is the file's single-read size (largest seen),
@@ -607,6 +665,11 @@ def _loaded_files_in_context_compute(session_id):
                 rec["_has_evicted"] = True
         # 3. resolve per-path status (most-permissive-wins) + finding flag.
         # patch283: findings batched on the open connection (was N connect()+scan).
+        if _pend560:  # patch560: deliberate cache write inside a read fn -
+            # token_count is a declared cache column; content stays immutable.
+            c.executemany("UPDATE chat_turns SET token_count=? WHERE event_id=?",
+                          _pend560)
+            c.commit()
         _findings = _active_findings_for_paths(c, set(agg.keys()), session_id)
         out = []
         for pth, rec in agg.items():

@@ -206,18 +206,27 @@ def get_user_version(conn: sqlite3.Connection) -> int:
     return conn.execute("PRAGMA user_version").fetchone()[0]
 
 
+_ensured_paths = set()  # patch553: schema-ensure ONCE per db_path per process
+
+
 def connect() -> sqlite3.Connection:
-    """Open (creating if needed) the store and ensure schema. Idempotent."""
+    """Open (creating if needed) the store; ensure schema once per process.
+    patch553: executescript+_migrate+version cost ~200ms and ran on EVERY
+    connect (6x per panel refresh = the 1s freeze). Keyed by path so G3
+    tempdir stores and test tmp-copies each get their own ensure pass."""
     p = db_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(p)
-    conn.executescript(_SCHEMA)
-    if _has_fts5(conn):
-        conn.executescript(_FTS_SCHEMA)
-    _migrate(conn)
-    if get_user_version(conn) < 31:
-        _set_user_version(conn, 31)
-    conn.commit()
+    sp = str(p)
+    if sp not in _ensured_paths:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        conn.executescript(_SCHEMA)
+        if _has_fts5(conn):
+            conn.executescript(_FTS_SCHEMA)
+        _migrate(conn)
+        if get_user_version(conn) < 31:
+            _set_user_version(conn, 31)
+        conn.commit()
+        _ensured_paths.add(sp)
     return conn
 
 
