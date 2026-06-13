@@ -494,3 +494,14 @@ Scars:
   `controller.window.app_config.settings` (+ best-effort .save()); the
   pattern template is skill_store sort/selection (464/467). No naked UI
   state.
+
+- A perceived freeze can be SIX independent 150-200ms GUI-thread consumers
+  stacked; the watchdog is blind under 150ms. After the SECOND failed layer
+  guess, escalate to py-spy (sudo; pid = run.py child via pstree), not a
+  third guess (547-562 hunt: the 66%-of-runtime tokenizer hotspot hid
+  behind five smaller real causes).
+- Pollers saturate the loop invisibly: fast handlers + laggy queued signals
+  = audit QTimer intervals first (a 192ms tick at 500ms = 40% of the loop).
+- Anything derived from append-only-immutable rows is memoizable at the
+  CHOKEPOINT (tokenizer.count_text 562), not per consumer; per-call
+  schema-ensure/connect work runs once per process (553).

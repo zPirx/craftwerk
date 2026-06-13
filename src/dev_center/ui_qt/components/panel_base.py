@@ -237,7 +237,6 @@ class FileTreePanelBase(BaseTreePanel):
             self._watcher.addPaths(paths)
 
     def _on_fs_change(self, path):
-        print("[FSW-PROBE558] %s" % path)
         # patch305: ignore ONLY the session-store DB files (they churn on every
         # store write -> a reload loop). All other .dev_center content (skills,
         # KB, presets) and all project files still trigger a refresh.
@@ -256,12 +255,8 @@ class FileTreePanelBase(BaseTreePanel):
                     if not (e.name.startswith("session_store.db")
                             or e.name.startswith("edit_history.db")
                             or e.name in ("dev_center_settings.json", "logs"))))  # patch559: settings/log churn never rebuilds the tree
-                _old = dict(getattr(self, "_dc_sig557", ()) or ())
                 if sig == getattr(self, "_dc_sig557", None):
                     return
-                print("[FSW-PROBE558b] changed: %s" % (
-                    [t for t in sig if _old.get(t[0]) != t[1]] +
-                    [("GONE", n) for n in _old if n not in dict(sig)]))
                 self._dc_sig557 = sig
         except Exception:
             pass

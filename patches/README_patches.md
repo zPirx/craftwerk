@@ -4889,3 +4889,82 @@ GOTCHA: panel.refresh() still ~790ms - the tree REBUILD itself (43 rows x
 - panel incremental rebuild, crash hunt (QThread destroyed; _tok/_insp guarded,
   suspect elsewhere), restore semantics (147 targets incl staged), probe
   removal, detail pane, legend, container re-read item -> ROADMAP s9 + baton
+## 2026-06-13 - patches 547-563b (click-freeze hunt + crash fix)
+
+### 547 - _StoreScanThread keepalive
+ROOT:   panel_base/file_tree created _StoreScanThread as a local; GC'd mid-run -> QThread-destroyed abort.
+FIX:    keepalive registry inside the class start(); self-removes on finished. Covers all 6 call sites.
+ANCHOR: class _StoreScanThread(_QThread78):
+SMOKE:  offscreen start/finish asserts register+drain.
+LESSON: keep-alive belongs in the primitive, not per call site.
+
+### 548 - disk_deltas stat-memo + paint fence
+ROOT:   bulk delta re-read every active file from disk per refresh; rebuild painted per-row.
+FIX:    (event_id,mtime_ns,size)-keyed verdict memo; setUpdatesEnabled fence (s16 singleShot re-enable).
+ANCHOR: def disk_deltas / self._building
+GOTCHA: '_building = False' x2 in file - second apply went via two-line anchor (548b).
+
+### 549 - ctx-files incremental sync
+ROOT:   refresh = clear() + 43 rows x 2 setItemWidget (~775ms) on every click.
+FIX:    refresh() dispatches: keyed in-place _sync549 (texts/colors; buttons swapped only on evict-flip or
+        section move; reorder -> bail) vs _rebuild549 fallback. Rows keyed ("__row__", path) in UserRole.
+SMOKE:  method-resolve + live SYNC 1-4ms.
+
+### 550/558/558b/558c - probe set (REMOVED 563b)
+FIX:    memo-miss, sync-outcome, refresh-origin, fs-change path, sig-diff, chain stamps.
+LESSON: count rebuild origins + stamp the whole chain; perceived settle != handler time (519 class).
+
+### 551 - refresh_active_files coalescer
+ROOT:   click handler + watch-fire + panel debounce each ran a full pass.
+FIX:    60ms singleShot trampoline -> _refresh_active_files_now.
+
+### 552/554 - ids-first content laziness
+ROOT:   disk_deltas + _loaded_files_in_context_compute fetched FULL content of every live copy per call;
+        content only needed for _tok_memo misses (immutable rows).
+FIX:    ids-only first query; bulk content fetch for misses only. compute warm 877ms -> 3ms.
+
+### 553 - connect ensure-once
+ROOT:   EVERY connect ran executescript(_SCHEMA)+FTS+_migrate+version (~200ms); ~6 connects per click.
+FIX:    schema-ensure once per db_path per process (_ensured_paths). G3 tempdir stores keyed correctly.
+SMOKE:  2nd connect 0.1ms.
+LESSON: per-call setup work is a per-process cost; the same 200ms was sighted in 511 and 546 first.
+
+### 555 - rows off the GUI thread
+ROOT:   panel.refresh() ran active_files_rows sync on the GUI thread (s6 guardrail violation).
+FIX:    _StoreScanThread + latest-wins _af_seq -> _apply_af_rows; panel.refresh(rows=) takes precomputed.
+
+### 556 - debounce span-query gate
+ROOT:   _panel_debounce_fire ran skill_spans_rows (155ms, GUI thread) per fire just to test 'any active'.
+FIX:    525 block gated on agent_thread.isRunning().
+
+### 557/559 - fs-watcher churn gates
+ROOT:   305 ignore matched a FILE name but directoryChanged hands the DIR -> never hit; DB wal churn AND
+        per-click dev_center_settings.json saves (s16 persist rule) rebuilt the explorer tree 2-3x/click.
+FIX:    .dev_center signature gate over non-churn entries; excludes session_store.db*, edit_history.db*,
+        dev_center_settings.json, logs.
+
+### 560 - token_count write-back
+ROOT:   restored turns re-tokenized per process (147-read file = ~150 estimate calls per memo bust).
+FIX:    compute reads chat_turns.token_count, estimates+UPDATEs once ever (declared cache column; content untouched).
+SMOKE:  fresh-process compute 932ms -> 3ms.
+
+### 561 - server-log tail early-out
+ROOT:   500ms tick, ~190ms each, even with no server and unchanged log (~40% of the event loop).
+FIX:    size==offset early return (one stat); interval 1500ms.
+
+### 562 - tokenizer chokepoint memo
+ROOT:   py-spy: 66% of ALL runtime in count_text via context_manifest - counter/inspector re-tokenized the
+        whole context per refresh (server-exact unavailable offline).
+FIX:    content-keyed ((len,hash)) size-capped memo in TokenCounter.count_text; all consumers inherit.
+LESSON: profile after the SECOND failed guess; the dominant hotspot hid behind five smaller real causes.
+
+### 563b - probe sweep
+FIX:    all hunt probes out (544/545/550/555/558x/CHAIN); [UNLOAD]/[RELOAD] feature logs kept; 537 evict channel kept.
+GOTCHA: v1's paren-walker amputated a multi-line stmt whose tag wasn't on line 1 - exact anchors only (s14).
+
+### NOT done (deliberate)
+- config.save 150-217ms sync per UI-state change -> ROADMAP s9
+- status._check_all ~91ms sync remnant + discover_skills per-fire parse -> s9
+- leftover _t544/_e0544 init lines (unused, harmless) -> next touch
+- double refresh pass per click (click + debounce, now cheap) -> s9
+- restore semantics / evicted-row section / detail-pane same-selection -> baton 024

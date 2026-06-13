@@ -192,7 +192,6 @@ def disk_deltas(paths, session_id, max_chars, project_root):
         if hit is None:
             out[sp] = "missing"
             continue
-        print("[MEMO-PROBE550] miss %s key=%s" % (sp, key))
         content, err = read_file(sp, max_chars=max_chars,
                                  project_root=project_root)
         out[sp] = "stale" if err else (

@@ -806,11 +806,8 @@ class AgentSessionController(QObject):
         except Exception:
             rows = []
         car = getattr(self, "_car_ratings", {}) or {}
-        import time as _t545
-        _r0545 = _t545.monotonic()
         _act546 = [str(rec.get("path")) for rec in rows
                    if rec.get("status") == "active"]
-        _n545 = len(_act546)
         _delta546 = {}
         if _act546:
             try:  # patch546: ONE bulk pass (was per-row connect, ~130ms each)
@@ -827,12 +824,6 @@ class AgentSessionController(QObject):
             rec["car"] = car.get(rec.get("path"))
             if rec.get("status") == "active":
                 rec["stale"] = (_delta546.get(str(rec.get("path"))) == "stale")
-        _r1545 = _t545.monotonic()
-        if (_r1545 - _r0545) > 0.05:  # patch545: only log slow passes
-            from dev_center.ui_qt.shared import global_logs as _gl545
-            _gl545.append("System Log",
-                "[ROWS-PROBE] %d rows, %d stale-checks: %.0fms"
-                % (len(rows), _n545, (_r1545 - _r0545) * 1000))
         return rows
 
     def refresh_active_files(self):
@@ -854,7 +845,6 @@ class AgentSessionController(QObject):
         self._refresh_active_files_now()
 
     def _refresh_active_files_now(self):
-        import time as _tc; print("[CHAIN558c] %.3f rafnow_ENTER" % (_tc.monotonic() % 1000))
         """patch555: rows computed on _StoreScanThread (s6 guardrail: no store
         on the GUI thread); latest-wins via _af_seq; sync fallback."""
         panel = getattr(self, "active_files_panel", None)
@@ -874,11 +864,8 @@ class AgentSessionController(QObject):
                 pass
 
     def _apply_af_rows(self, rows, seq=None):
-        import time as _tc; print("[CHAIN558c] %.3f apply_ENTER" % (_tc.monotonic() % 1000))
         if seq is not None and seq != getattr(self, "_af_seq", None):
             return  # stale worker result
-        import time as _t555
-        _a0 = _t555.monotonic()
         panel = getattr(self, "active_files_panel", None)
         try:
             if panel is not None:
@@ -886,11 +873,6 @@ class AgentSessionController(QObject):
         except Exception:
             pass
         self._rebuild_ctx_watch_set()  # memo-warm after the worker pass: cheap
-        _a1 = _t555.monotonic()
-        if (_a1 - _a0) > 0.05:
-            from dev_center.ui_qt.shared import global_logs as _gl555
-            _gl555.append("System Log",
-                "[REFRESH-PROBE] apply %.0fms (GUI-thread)" % ((_a1 - _a0) * 1000))
 
     # --- patch491: ctx-files filesystem watcher -------------------------
     def _ensure_ctx_watcher(self):
@@ -1050,13 +1032,7 @@ class AgentSessionController(QObject):
             _e0544 = _t544b.monotonic()
             n = _store.evict_turns(tids, self.chat_session_id,
                 stub="unloaded by user - bytes reclaimed, recoverable")  # patch538
-            _e1544 = _t544b.monotonic()
             self._push_evicted_to_view(tids, "unloaded - bytes reclaimed")  # patch538
-            _e2544 = _t544b.monotonic()
-            from dev_center.ui_qt.shared import global_logs as _gl544b
-            _gl544b.append("System Log",
-                "[EVICT-PROBE] %d turn(s), flipped %s: store %.0fms, push %.0fms"
-                % (len(tids), n, (_e1544-_e0544)*1000, (_e2544-_e1544)*1000))
             # patch362: null the live run service so the counter re-sums the
             # FOLDED chat_history, not the stale pre-fold service.messages
             # (the manual-fold path at compact_now does the same, patch123).
@@ -1082,7 +1058,6 @@ class AgentSessionController(QObject):
                 f"[UNLOAD] failed for {path}: {_e}")
 
     def reload_file_manual(self, path):
-        import time as _tc; print("[CHAIN558c] %.3f reload_ENTER" % (_tc.monotonic() % 1000))
         """patch128: restore a file's results from folded(0) OR evicted(2)
         back to in_context=1. Generalizes restore_file_manual (which only
         handled =2 and so could not reload a STAGED file at 0)."""
@@ -1131,13 +1106,7 @@ class AgentSessionController(QObject):
             import time as _t544
             _t0544 = _t544.monotonic()
             _n544 = _store.restore_evicted(targets, self.chat_session_id)
-            _t1544 = _t544.monotonic()
             self._push_restored_to_view(targets)  # patch543: un-grey live
-            _t2544 = _t544.monotonic()
-            from dev_center.ui_qt.shared import global_logs as _gl544
-            _gl544.append("System Log",
-                "[RESTORE-PROBE] %d target(s), flipped %s: store %.0fms, push %.0fms"
-                % (len(targets), _n544, (_t1544-_t0544)*1000, (_t2544-_t1544)*1000))
             try:
                 self.chat_history = _store.load_active_context(
                     self.chat_session_id)
@@ -1371,13 +1340,7 @@ class AgentSessionController(QObject):
             import time as _t544
             _t0544 = _t544.monotonic()
             _n544 = _store.restore_evicted(targets, self.chat_session_id)
-            _t1544 = _t544.monotonic()
             self._push_restored_to_view(targets)  # patch543: un-grey live
-            _t2544 = _t544.monotonic()
-            from dev_center.ui_qt.shared import global_logs as _gl544
-            _gl544.append("System Log",
-                "[RESTORE-PROBE] %d target(s), flipped %s: store %.0fms, push %.0fms"
-                % (len(targets), _n544, (_t1544-_t0544)*1000, (_t2544-_t1544)*1000))
             try:
                 self.chat_history = _store.load_active_context(
                     self.chat_session_id)
@@ -2177,7 +2140,6 @@ class AgentSessionController(QObject):
         self._panel_debounce.start()
 
     def _panel_debounce_fire(self):
-        import time as _tc; print("[CHAIN558c] %.3f debounce_ENTER" % (_tc.monotonic() % 1000))
         # patch516: persist completed mid-run turns FIRST so panel refreshes
         # see them (service.messages holds only completed turns; ai_client 812).
         try:

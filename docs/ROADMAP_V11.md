@@ -177,7 +177,17 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 
 ---
 
-## 4. DONE LEDGER (built & verified - do NOT rebuild; grep patchNN for mechanics)
+## 4. DONE LEDGER
+
+- **547-563b click-freeze hunt + crash fix - COMPLETE (2026-06-13).** QThread
+  keepalive in _StoreScanThread (547, the rapid-restore abort); ctx-files
+  incremental in-place sync (549, 775ms->3ms); connect schema-ensure once per
+  process (553, ~200ms x6/click); ids-first content laziness (552/554) +
+  token_count write-back (560, declared cache column); rows off-GUI-thread
+  (555); origin coalescer (551) + debounce span gate (556); fs-watcher churn
+  gates (557/559 - settings.json saves rebuilt the tree per click); tail
+  early-out (561); tokenizer chokepoint memo (562 - py-spy: 66% of runtime).
+  Probes swept (563b). Click chain now ~70ms end-to-end. (built & verified - do NOT rebuild; grep patchNN for mechanics)
 
 - **536-546 eviction pipeline (unload/restore/replay + perf) - COMPLETE
   (2026-06-13).** Real root (prior s9 REREAD diagnosis corrected - calls HAD
@@ -607,6 +617,16 @@ injects; after `compact_now`, `#chat` holds no `in_context=0` node.
 
 (skill-store mid-span refresh BUILT 525; inspector joined the debounce -
 its refresh-button retirement joins the panel-by-panel audit below.)
+**GUI-thread fan-out pattern (NAMED 547-563 hunt):** every store write fans
+out to every panel; remaining sync offenders, each its own small patch:
+config.save 150-217ms per UI-state change (debounce writes); status
+._check_all ~91ms sync remnant (infra-in-UI extraction); discover_skills
+full re-parse per debounce fire (cache per watcher generation); double
+refresh pass per click (click + debounce, cheap now, dedupe later).
+**py-spy seam:** setcap cap_sys_ptrace on py-spy = agent-usable profiling
+(perf-debug skill rung 3); decide whether to bake into setup docs.
+**Leftover 544 timing-init lines** (_t544/_e0544, unused) - sweep on next
+touch of unload/restore handlers.
 **Fold-boundary call/result atomicity (prevention):** the fold cut can split
 an assistant tool-call turn from its results (528 heals at assembly; the cut
 itself should treat the pair as atomic). Fix in the fold-range selection.

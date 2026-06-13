@@ -188,17 +188,9 @@ class ActiveFilesPanel(QWidget):
         self._building = True
         self._tree.setUpdatesEnabled(False)  # patch548/549: paint fence (s16)
         try:
-            import time as _t550
-            _s550 = _t550.monotonic()
             ok = self._sync549(desired, _full) if fast else False
             if not ok:
                 self._rebuild549(desired, _full)
-            print("[SYNC-PROBE550] fast=%s ok=%s %s %.0fms" % (fast, ok,
-                  "" if fast else "(sig=%s paths=%s top=%s)" % (
-                      getattr(self, "_sig549", None) == (_cols_sig, _full),
-                      getattr(self, "_paths549", None) == _paths,
-                      self._tree.topLevelItemCount()),
-                  (_t550.monotonic() - _s550) * 1000))
         finally:
             self._building = False
             from PySide6.QtCore import QTimer
@@ -294,7 +286,6 @@ class ActiveFilesPanel(QWidget):
                 else:
                     if any(((sec.child(k).data(0, _UR) or (0, 0))[1] == p)
                            for k in range(j, sec.childCount())):
-                        print("[SYNC-PROBE550] reorder bail at %s in %s" % (p, sec_name))
                         return False  # in-section reorder -> full rebuild
                     it = QTreeWidgetItem()
                     it.setData(0, _UR, ("__row__", p))
@@ -427,7 +418,6 @@ class ActiveFilesPanel(QWidget):
             pass
 
     def _reload(self, path):
-        import time as _tc; print("[CHAIN558c] %.3f click_ENTER" % (_tc.monotonic() % 1000))
         if hasattr(self._c, "reload_file_manual"):
             self._c.reload_file_manual(path)  # controller refreshes (patch519)
         else:

@@ -192,13 +192,28 @@ class TokenCounter:
     def count_text(self, text: str) -> int:
         if not text:
             return 0
+        # patch562: content-keyed memo - context turns are append-only-
+        # immutable, yet manifest/inspector/counter re-tokenized the whole
+        # context per refresh (66% of ALL runtime, py-spy). Size-capped.
+        _k = (len(text), hash(text))
+        _m = getattr(self, "_count_memo562", None)
+        if _m is None:
+            _m = self._count_memo562 = {}
+        _v = _m.get(_k)
+        if _v is not None:
+            return _v
         self._ensure_resolved()
         if self._tk is not None:
             try:
-                return len(self._tk.encode(text).ids)
+                _v = len(self._tk.encode(text).ids)
             except Exception:
-                pass
-        return self._estimate(text)
+                _v = None
+        if _v is None:
+            _v = self._estimate(text)
+        if len(_m) > 50000:
+            _m.clear()  # crude cap; rebuilt cheaply
+        _m[_k] = _v
+        return _v
 
     def _estimate(self, text: str) -> int:
         if not text:
