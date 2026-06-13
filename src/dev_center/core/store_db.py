@@ -215,10 +215,10 @@ def connect() -> sqlite3.Connection:
     connect (6x per panel refresh = the 1s freeze). Keyed by path so G3
     tempdir stores and test tmp-copies each get their own ensure pass."""
     p = db_path()
+    p.parent.mkdir(parents=True, exist_ok=True)  # patch565: BEFORE connect - 553 ordered it after, breaking every fresh path (tests, new projects)
     conn = sqlite3.connect(p)
     sp = str(p)
     if sp not in _ensured_paths:
-        p.parent.mkdir(parents=True, exist_ok=True)
         conn.executescript(_SCHEMA)
         if _has_fts5(conn):
             conn.executescript(_FTS_SCHEMA)
