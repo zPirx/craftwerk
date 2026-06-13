@@ -179,6 +179,11 @@ grep + check, then bump its header-card stamp (READ_FIRST_CLAUDE s10.2).
 
 ## 4. DONE LEDGER
 
+- **567-569 skill-store detail same-selection staleness - COMPLETE (2026-06-13).**
+  567 refresh() re-invokes _on_select; 569 manual unload/reload handlers get a
+  direct skill-store leg (the 556 run-gate severs the debounce leg off-run).
+  Probe 568 pinned the layer, removed after verify.
+
 - **547-563b click-freeze hunt + crash fix - COMPLETE (2026-06-13).** QThread
   keepalive in _StoreScanThread (547, the rapid-restore abort); ctx-files
   incremental in-place sync (549, 775ms->3ms); connect schema-ensure once per

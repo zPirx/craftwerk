@@ -216,6 +216,7 @@ class SkillStorePanel(QWidget):
                 if d and d["name"] == want:
                     self._tree.setCurrentItem(ch)
                     break
+        self._on_select(self._tree.currentItem())  # patch567: detail re-render on every refresh (same-selection fix)
 
     # --- patch461: painted monochrome icons + selection-driven detail pane ---
     def _icon_led(self, on):

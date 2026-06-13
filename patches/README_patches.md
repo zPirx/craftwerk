@@ -4968,3 +4968,24 @@ GOTCHA: v1's paren-walker amputated a multi-line stmt whose tag wasn't on line 1
 - leftover _t544/_e0544 init lines (unused, harmless) -> next touch
 - double refresh pass per click (click + debounce, now cheap) -> s9
 - restore semantics / evicted-row section / detail-pane same-selection -> baton 024
+## 2026-06-13 - patches 567..569 (skill-store detail same-selection staleness)
+
+### 567 - refresh() re-invokes _on_select
+ROOT:   detail pane rendered ONLY in _on_select; refresh() restored selection via setCurrentItem, which is a no-op signal when selection unchanged -> stale pane.
+FIX:    refresh() ends with explicit self._on_select(self._tree.currentItem()).
+ANCHOR: the want/setCurrentItem restore block.
+SMOKE:  inspect.getsource asserts patch567 line present.
+
+### 568 - PROBE: stamp refresh entry + open-span rows (REMOVED after verify)
+ROOT:   567 alone did not fix live; needed the layer (refresh-not-called vs stale rows vs render).
+FIX:    print at refresh() entry with open-span files/evicted. Verdict: NO line on unload -> refresh never called.
+LESSON: one failed fix -> probe; the probe pinned the layer in one repro.
+
+### 569 - manual unload/reload skill-store leg
+ROOT:   manual unload never kicked the panel debounce; reload kicked it (533) but the patch556 run-gate (agent_thread.isRunning) zeroes the spans list off-run -> skill-store leg unreachable from human clicks.
+FIX:    direct skill_store_panel.refresh() in BOTH manual handlers (unload + reload).
+GOTCHA: 556's perf gate is correct for the debounce hot path; manual clicks are rare, direct refresh is fine.
+LESSON: a perf gate on a shared refresh path silently severs cold-path consumers - audit who else rode the leg before gating it.
+
+### NOT done (deliberate)
+- restore semantics decision (reload targets ALL historical copies) -> ROADMAP s9, next frontier.

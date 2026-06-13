@@ -1053,6 +1053,12 @@ class AgentSessionController(QObject):
                 self.refresh_token_inspector()  # patch362: the missing 3rd
             except Exception:
                 pass
+            try:
+                _ssp569 = getattr(getattr(self, "window", None), "skill_store_panel", None)
+                if _ssp569 is not None:
+                    _ssp569.refresh()  # patch569: 556 gate blocks the debounce skill leg off-run
+            except Exception:
+                pass
         except Exception as _e:
             global_logs.append("System Log",
                 f"[UNLOAD] failed for {path}: {_e}")
@@ -1122,6 +1128,12 @@ class AgentSessionController(QObject):
                 pass
             try:
                 self.refresh_token_inspector()  # patch496
+            except Exception:
+                pass
+            try:
+                _ssp569 = getattr(getattr(self, "window", None), "skill_store_panel", None)
+                if _ssp569 is not None:
+                    _ssp569.refresh()  # patch569: 556 gate blocks the debounce skill leg off-run
             except Exception:
                 pass
         except Exception as _e:
