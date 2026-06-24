@@ -14,9 +14,9 @@ import types
 
 import pytest
 
-from agentcore import session_store as S
-from agentcore import backup
-from agentcore import file_tools as FT
+from agentkern import session_store as S
+from agentkern import backup
+from agentkern import file_tools as FT
 
 requires_git = pytest.mark.skipif(
     shutil.which("git") is None, reason="git not installed")

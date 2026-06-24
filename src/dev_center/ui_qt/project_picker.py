@@ -43,7 +43,7 @@ def _is_unonboarded(project_path):
     """True if agent_instructions.md still contains the scaffold
     template's italic placeholder (i.e. the user has not run the map
     phase or edited the file yet)."""
-    from agentcore.config import resolve_instructions_path
+    from agentkern.config import resolve_instructions_path
     inst = resolve_instructions_path(Path(project_path) / ".dev_center")
     if not inst.exists():
         return False
@@ -66,7 +66,7 @@ def _link_qss(color_idle, color_hover, size=12, weight="bold"):
 
 
 def _is_unonboarded(project_path):
-    from agentcore.config import resolve_instructions_path
+    from agentkern.config import resolve_instructions_path
     inst = resolve_instructions_path(Path(project_path) / ".dev_center")
     if not inst.exists():
         return False
@@ -106,7 +106,7 @@ def _format_age(ts):
 
 def _scan_project_metrics(project_path):
     import os
-    from agentcore.scanner import scan_files
+    from agentkern.scanner import scan_files
     old_cwd = os.getcwd()
     try:
         os.chdir(project_path)
@@ -600,7 +600,7 @@ class WelcomeWindow(QDialog):
         self.cmb_model.setStyleSheet("QComboBox { background: #2d2d2d; color: #d4d4d4; font-size: 11px; border: 1px solid #3d3d3d; padding: 2px 4px; }")
 
         import yaml
-        from agentcore.config import AppConfig
+        from agentkern.config import AppConfig
         self.temp_cfg = AppConfig()
         models_dir = Path.home() / ".config" / "dev_center" / "models"
         model_names = []

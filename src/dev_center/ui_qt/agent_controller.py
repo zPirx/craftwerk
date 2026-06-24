@@ -30,7 +30,7 @@ import time
 
 import yaml
 
-from agentcore.agent_service import AgentService
+from agentkern.agent_service import AgentService
 from dev_center.ui_qt.agent_thread import AgentWorkerThread
 from dev_center.ui_qt.shared import global_logs
 
@@ -53,10 +53,10 @@ class AgentSessionController(QObject):
         # patch134: bootstrap the session row + git shadow branch so
         # commit-on-edit has a parent + branch to commit onto. Idempotent.
         try:
-            from agentcore import session_store as _store134
+            from agentkern import session_store as _store134
             _store134.ensure_session(self.chat_session_id)
             try:
-                from agentcore import debug as _dbg207
+                from agentkern import debug as _dbg207
                 _dbg207.set_project_root(self._project_root())
                 _dbg207.set_all_enabled(
                     self.window.app_config.settings.get("debug_channels", {}) or {})
@@ -395,7 +395,7 @@ class AgentSessionController(QObject):
                     out.append("%s:%d %s" % (Path(f.filename).name, f.lineno, f.name))
             return " <- ".join(reversed(out[-3:])) or "(no app frame)"
         def _sampler():
-            from agentcore import debug as _dbg
+            from agentkern import debug as _dbg
             while True:
                 _t.sleep(0.05)
                 _en = _dbg.is_enabled("watchdog")
@@ -429,7 +429,7 @@ class AgentSessionController(QObject):
     def skill_meta(self, name):
         """patch199b: resolve a skill by name -> {warnings, path, has_scripts,
         write_authority} for the panel's inspect/editor actions. {} on miss."""
-        from agentcore.skills import discover_skills
+        from agentkern.skills import discover_skills
         try:
             proot = getattr(self.window, "project_path", None)
             for s in discover_skills(Path(proot) if proot else None):
@@ -479,7 +479,7 @@ class AgentSessionController(QObject):
 
     def pending_skill_installs(self):
         """patch456: pending_tasks kind='skill_install' for the Skill store."""
-        from agentcore import store_db as _db
+        from agentkern import store_db as _db
         import json as _j
         out = []
         try:
@@ -499,12 +499,12 @@ class AgentSessionController(QObject):
     def install_skill(self, name):
         """patch456: HUMAN approval path - the button IS the approval.
         install_pending_skill does its own task bookkeeping."""
-        from agentcore.skills import install_pending_skill
+        from agentkern.skills import install_pending_skill
         return install_pending_skill(self.window.project_path, name)
 
     def discard_skill_install(self, event_id):
         """patch456: status flip ONLY - staged folder stays (rm is human)."""
-        from agentcore import store_db as _db
+        from agentkern import store_db as _db
         c = _db.connect()
         _db.set_pending_task_status(c, event_id, "dismissed")
         c.commit()
@@ -512,7 +512,7 @@ class AgentSessionController(QObject):
     def skill_spans_rows(self):
         """patch194b: thin pass-through to session_store.skill_spans for the
         Workshop skill panel (panel never touches the store directly)."""
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         try:
             return _store.skill_spans(self.chat_session_id)
         except Exception:
@@ -522,7 +522,7 @@ class AgentSessionController(QObject):
         """patch194b: end the active skill from the UI. SAME effect as
         EndSkillTool (one algorithm): clear the live active_skill marker AND
         append a skill_end spine event so the span closes. Best-effort."""
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         try:
             svc = getattr(getattr(self, "agent_thread", None), "service", None)
             loop = getattr(svc, "loop", None)
@@ -567,7 +567,7 @@ class AgentSessionController(QObject):
 
     def _finish_reread_scan(self):
         """patch300 step 1: scan stale re-reads off-thread."""
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         sid = self.chat_session_id
         th = _StoreScanThread(lambda: _store.loaded_files_in_context(sid))
         th.scanned.connect(self._finish_reread_apply)
@@ -579,7 +579,7 @@ class AgentSessionController(QObject):
         """patch300 step 1 apply (main thread): evict older live reads per path
         (the patch173 logic), then chain to the skill-dedup scan. GUI-only work
         (grey, counter) stays here; the store scan already happened off-thread."""
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         from dev_center.ui_qt.shared import global_logs
         any_change = False
         try:
@@ -623,7 +623,7 @@ class AgentSessionController(QObject):
     def _finish_skill_scan(self):
         """patch300 step 2: scan stale skill-body spans off-thread (the 192ms
         skill_spans <- stale_skill_body_spans the watchdog named)."""
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         sid = self.chat_session_id
         th = _StoreScanThread(lambda: _store.stale_skill_body_spans(sid))
         th.scanned.connect(self._finish_skill_apply)
@@ -634,7 +634,7 @@ class AgentSessionController(QObject):
     def _finish_skill_apply(self, stale):
         """patch300 step 2 apply (main thread): drop stale skill-body spans
         (the patch271 logic), grey them, then run the final panel refreshes."""
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         from dev_center.ui_qt.shared import global_logs
         if stale:
             try:
@@ -690,7 +690,7 @@ class AgentSessionController(QObject):
         if not turn_ids:
             return out
         try:
-            from agentcore import session_store as _store
+            from agentkern import session_store as _store
             c = _store.connect()
             try:
                 for tid in turn_ids:
@@ -722,7 +722,7 @@ class AgentSessionController(QObject):
                 return
             page = panel.web_view.page()
             _tc537 = self._tcids_for_turn_ids(turn_ids)
-            from agentcore.debug import log as _dlog537  # patch537
+            from agentkern.debug import log as _dlog537  # patch537
             _dlog537("evict", "push: %d turn_ids -> tcids=%s" % (len(turn_ids), _tc537))
             for tcid in _tc537:
                 page.runJavaScript(
@@ -739,7 +739,7 @@ class AgentSessionController(QObject):
         (inverse of the 175 evict push). Targeted JS; no replay."""
         try:
             import json as _json
-            from agentcore.store_db import connect as _conn543
+            from agentkern.store_db import connect as _conn543
             panel = getattr(self.window, "chat_panel", None)
             if panel is None:
                 return
@@ -773,7 +773,7 @@ class AgentSessionController(QObject):
         Returns 'unchanged' | 'stale' | 'missing'. Compares the newest
         in-context tool_result bytes vs disk read through the SAME
         read_file/max_read_chars path (truncated-vs-truncated)."""
-        from agentcore import store_files as _sf
+        from agentkern import store_files as _sf
         s = self.window.app_config.settings
         max_chars = int(s.get("max_read_chars", 80000) or 80000)
         # patch520: algorithm lifted to store_files.disk_delta (one algorithm,
@@ -799,7 +799,7 @@ class AgentSessionController(QObject):
     def active_files_rows(self):
         """Rows for the ActiveFilesPanel: store facts (loaded files) overlaid
         with the transient CAR ratings stashed after each run."""
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         rows = []
         try:
             rows = _store.loaded_files_in_context(self.chat_session_id)
@@ -811,7 +811,7 @@ class AgentSessionController(QObject):
         _delta546 = {}
         if _act546:
             try:  # patch546: ONE bulk pass (was per-row connect, ~130ms each)
-                from agentcore import store_files as _sf546
+                from agentkern import store_files as _sf546
                 _s546 = self.window.app_config.settings
                 _delta546 = _sf546.disk_deltas(
                     _act546, self.chat_session_id,
@@ -909,7 +909,7 @@ class AgentSessionController(QObject):
             return
         try:
             import os
-            from agentcore import session_store as _store
+            from agentkern import session_store as _store
             rows = _store.loaded_files_in_context(self.chat_session_id) or []
             want = {self._ctx_abs(r.get("path")) for r in rows
                     if r.get("status") == "active"}
@@ -950,7 +950,7 @@ class AgentSessionController(QObject):
         in-context read result(s) to in_context=0, and append a fresh load
         pair so the agent reads one current copy. Manual; the auto layer
         calls this from a post-compaction policy."""
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         from dev_center.ui_qt.shared import global_logs
         try:
             if self._disk_delta(path) == "unchanged":  # patch490: skip
@@ -962,7 +962,7 @@ class AgentSessionController(QObject):
             old = _store.tool_result_ids_for_path(
                 path, self.chat_session_id)
             if old:
-                from agentcore import store_files as _sf539
+                from agentkern import store_files as _sf539
                 _pair539 = _sf539.parent_call_ids_for_results(
                     old, self.chat_session_id)  # patch539: fold the PAIR
                 _store.mark_out_of_context(
@@ -981,8 +981,8 @@ class AgentSessionController(QObject):
         read. load=True -> agent sees bytes; load=False -> staged (folded)
         + availability note. Reads real bytes (max_read_chars), then calls
         session_store.stage_or_load_file."""
-        from agentcore import session_store as _store
-        from agentcore.file_tools import read_file
+        from agentkern import session_store as _store
+        from agentkern.file_tools import read_file
         from dev_center.ui_qt.shared import global_logs
         try:
             proot = self._project_root()
@@ -1019,7 +1019,7 @@ class AgentSessionController(QObject):
         """patch128: gentle user unload — EVICT the file's tool_result(s) to
         in_context=2 + stub (patch538) - container greys live, pair stays
         intact for the 528 heal, recoverable. Was a bare fold."""
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         from dev_center.ui_qt.shared import global_logs
         try:
             tids = _store.tool_result_ids_for_path(
@@ -1067,7 +1067,7 @@ class AgentSessionController(QObject):
         """patch128: restore a file's results from folded(0) OR evicted(2)
         back to in_context=1. Generalizes restore_file_manual (which only
         handled =2 and so could not reload a STAGED file at 0)."""
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         from dev_center.ui_qt.shared import global_logs
         import json as _j
         try:
@@ -1143,8 +1143,8 @@ class AgentSessionController(QObject):
     def create_snapshot_now(self, name):
         """B1: capture a labeled instant = HEAD sha + current chat-seq ceiling.
         Copies nothing; appends a snapshot event (§0.1). Returns event_id or None."""
-        from agentcore import session_store as _store
-        from agentcore import git_tools as _git
+        from agentkern import session_store as _store
+        from agentkern import git_tools as _git
         from dev_center.ui_qt.shared import global_logs
         try:
             sha = _git.current_sha() or ""
@@ -1168,8 +1168,8 @@ class AgentSessionController(QObject):
         """B1: restore to a snapshot. git (stash-first checkout) -> append restore
         event -> reload chat (ceiling auto-resolves in the assembler) -> replay.
         Append-only: nothing rewound (§0.1). Returns True on success."""
-        from agentcore import session_store as _store
-        from agentcore import git_tools as _git
+        from agentkern import session_store as _store
+        from agentkern import git_tools as _git
         from dev_center.ui_qt.shared import global_logs
         try:
             snap = _store.get_snapshot(snapshot_event_id)
@@ -1262,7 +1262,7 @@ class AgentSessionController(QObject):
     def evict_file_manual(self, path):
         """Manual evict from the panel — reclaim tokens, NO finding written
         (the user is not recording a fact). Plain stub; recoverable."""
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         from dev_center.ui_qt.shared import global_logs
         try:
             tids = _store.tool_result_ids_for_path(path, self.chat_session_id)
@@ -1302,7 +1302,7 @@ class AgentSessionController(QObject):
                 f"[EVICT] manual evict failed for {path}: {_e}")
 
     def restore_file_manual(self, path):
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         from dev_center.ui_qt.shared import global_logs
         try:
             # restore covers all evicted results for this path's calls
@@ -1378,7 +1378,7 @@ class AgentSessionController(QObject):
         # patch29: hide (don't delete) the persisted turns, then drop the
         # live list. The raw turns remain on the spine for history/restore.
         try:
-            from agentcore import session_store as _store
+            from agentkern import session_store as _store
             for m in self.chat_history or []:
                 mid = getattr(m, "id", None)
                 if mid:
@@ -1389,7 +1389,7 @@ class AgentSessionController(QObject):
         # patch185: rebuild from the store — hidden raw turns drop out,
         # in_context=1 summaries survive, so the cleared chat keeps compactions.
         try:
-            from agentcore import session_store as _store185
+            from agentkern import session_store as _store185
             self.chat_history = _store185.load_active_context(
                 self.chat_session_id) or []
         except Exception:
@@ -1428,7 +1428,7 @@ class AgentSessionController(QObject):
     # patch29: persistence helpers ----------------------------------------
     def _persist_chat(self):
         try:
-            from agentcore import session_store as _store
+            from agentkern import session_store as _store
             _store.save_turns(self.chat_history or [], self.chat_session_id)
         except Exception as _e:
             from dev_center.ui_qt.shared import global_logs
@@ -1436,7 +1436,7 @@ class AgentSessionController(QObject):
 
     def _load_persisted_chat(self):
         try:
-            from agentcore import session_store as _store
+            from agentkern import session_store as _store
             return _store.load_turns(self.chat_session_id)
         except Exception as _e:
             try:
@@ -1450,7 +1450,7 @@ class AgentSessionController(QObject):
     def _current_agent_name(self):
         """One reader, mirrors _build_system (ai_client.py:64)."""
         try:
-            from agentcore.config import resolve_agent_name
+            from agentkern.config import resolve_agent_name
             from pathlib import Path as _P
             proot = self._project_root()
             return resolve_agent_name(_P(proot) / ".dev_center") if proot else None
@@ -1544,7 +1544,7 @@ class AgentSessionController(QObject):
                 try:
                     self._replay_chat_into_view()
                     try:  # patch542: re-grey evicted containers store-resolved
-                        from agentcore import store_files as _sf542
+                        from agentkern import store_files as _sf542
                         for _eid542, _stub542 in _sf542.evicted_stubs(self.chat_session_id):
                             self._push_evicted_to_view([_eid542], _stub542)
                     except Exception as _ge:
@@ -1606,7 +1606,7 @@ class AgentSessionController(QObject):
                 f"avoid render flood. Stack:\n"
                 + "".join(traceback.format_stack(limit=6)))
             return
-        from agentcore import debug as _dbg210a
+        from agentkern import debug as _dbg210a
         _dbg210a.log("render", f"replay invocation #{n}")
         panel = getattr(self.window, "chat_panel", None)
         if panel is None:
@@ -1617,7 +1617,7 @@ class AgentSessionController(QObject):
         # RENDER only; self.chat_history stays active-only so token/context
         # paths never see hidden. Reuse the existing chat_history-swap pattern
         # so _chat_history_to_js logic isn't duplicated.
-        from agentcore import session_store as _store219
+        from agentkern import session_store as _store219
         try:
             _render_msgs, _hidden_ids = _store219.load_active_context(
                 self.chat_session_id, include_hidden=True)
@@ -1665,7 +1665,7 @@ class AgentSessionController(QObject):
             calls.append(f"if(window._greyTurn) _greyTurn({_json219.dumps(_hid)});")
         if not calls:
             return
-        from agentcore import debug as _dbg210b
+        from agentkern import debug as _dbg210b
         _dbg210b.log("render", f"replay emitting {len(calls)} JS call(s)")
         page.runJavaScript(";".join(calls))
         from dev_center.ui_qt.shared import global_logs
@@ -1701,7 +1701,7 @@ class AgentSessionController(QObject):
         # patch220: 'show' restores (status=active); was mis-mapping to dropped.
         status = {"hide": "hidden", "show": "active"}.get(verb, "dropped")
         try:
-            from agentcore import session_store as _store
+            from agentkern import session_store as _store
             import json as _json220
             # patch218: hide the WHOLE turn; rebuild chat_history (active-only)
             # so context/tokens match disk. patch220: also grey/ungrey EVERY
@@ -1746,7 +1746,7 @@ class AgentSessionController(QObject):
             self._web_channel = QWebChannel()
             self._web_channel.registerObject("devcenter", self._web_bridge)
         page.setWebChannel(self._web_channel)
-        from agentcore import debug as _dbg
+        from agentkern import debug as _dbg
         _dbg.log("bridge", f"web channel attached (fresh_bridge={_fresh_bridge}, page={id(page)}).")
 
     def expand_folded_range(self, from_seq, to_seq, bar_id):
@@ -1759,7 +1759,7 @@ class AgentSessionController(QObject):
             f"[CHAT] expand_folded_range slot ENTERED "
             f"(from={from_seq}, to={to_seq}, bar={bar_id}).")
         try:
-            from agentcore import session_store as _store
+            from agentkern import session_store as _store
             msgs = _store.load_folded_range(
                 self.chat_session_id, from_seq, to_seq)
             global_logs.append("System Log",
@@ -1842,7 +1842,7 @@ class AgentSessionController(QObject):
     def _build_compaction_export(self, from_seq, to_seq, summary):
         # Assemble a markdown transcript: the summary, then the folded raw turns
         # read straight from the store. Pure read; never raises into the UI.
-        from agentcore.compaction import serialize_conversation
+        from agentkern.compaction import serialize_conversation
         lines = ["# Compaction export", ""]
         if from_seq is not None and to_seq is not None:
             lines.append(f"Covered seq range: {from_seq}\u2013{to_seq}")
@@ -1853,7 +1853,7 @@ class AgentSessionController(QObject):
         lines.append("")
         msgs = []
         try:
-            from agentcore import session_store as _store
+            from agentkern import session_store as _store
             msgs = _store.load_folded_range(
                 self.chat_session_id, from_seq, to_seq)
         except Exception:
@@ -1978,7 +1978,7 @@ class AgentSessionController(QObject):
             # idempotent, self-limiting; bars/survivors are never in the set.
             try:
                 import json as _json234
-                from agentcore import session_store as _store234
+                from agentkern import session_store as _store234
                 _ids = _store234.folded_turn_dom_ids(self.chat_session_id)
                 _rm = list(_ids.get('event_ids', [])) + list(_ids.get('tool_call_ids', []))
                 if _rm:
@@ -2009,7 +2009,7 @@ class AgentSessionController(QObject):
                     "[L2] roll-up already running; ignored.")
                 return
             pairs = _json.loads(ranges_json or "[]")
-            from agentcore import session_store as _store
+            from agentkern import session_store as _store
             ids = _store.summaries_by_ranges(pairs, self.chat_session_id)
             if len(ids) < 2:
                 global_logs.append("System Log",
@@ -2072,23 +2072,23 @@ class AgentSessionController(QObject):
         panel total reconciles to the chat counter by construction (one algorithm,
         not one call site). Never raises."""
         try:
-            from agentcore.session_store import context_manifest
-            from agentcore.compaction import system_skills_tokens
+            from agentkern.session_store import context_manifest
+            from agentkern.compaction import system_skills_tokens
             manifest = context_manifest(self.chat_session_id) or []
             baseline = int(system_skills_tokens(
                 self._context_opts(), self._project_root()) or 0)
             chat = sum(int(i.get("tokens") or 0) for i in manifest
                        if i.get("in_assembler"))
             try:
-                from agentcore.session_store import loaded_files_in_context
+                from agentkern.session_store import loaded_files_in_context
                 files = loaded_files_in_context(self.chat_session_id) or []
             except Exception:
                 files = []
             instructions = []
             try:
-                from agentcore.ai_client import _build_system
-                from agentcore.compaction import estimate_tokens
-                from agentcore.agent_types import AssistantMessage as _AM
+                from agentkern.ai_client import _build_system
+                from agentkern.compaction import estimate_tokens
+                from agentkern.agent_types import AssistantMessage as _AM
                 segs = _build_system(self._context_opts(), self._project_root(),
                                      itemize=True) or []
                 for _lbl, _txt, _pth in segs:
@@ -2111,8 +2111,8 @@ class AgentSessionController(QObject):
         thread doesn't pay it. Fire-and-forget; result discarded."""
         def _warm():
             try:
-                from agentcore.tokenizer import get_counter
-                from agentcore.agent_types import AssistantMessage
+                from agentkern.tokenizer import get_counter
+                from agentkern.agent_types import AssistantMessage
                 get_counter("qwen3").count_message(AssistantMessage(content="warm"))
             except Exception:
                 return None
@@ -2158,10 +2158,10 @@ class AgentSessionController(QObject):
             if (getattr(self, "agent_thread", None) and self.agent_thread.isRunning()
                     and getattr(self, "service", None)
                     and getattr(self.service, "messages", None)):
-                from agentcore import session_store as _store516
+                from agentkern import session_store as _store516
                 _n = _store516.save_turns(self.service.messages, self.chat_session_id)
                 if _n:
-                    from agentcore.debug import log as _dbg516
+                    from agentkern.debug import log as _dbg516
                     _dbg516("store", f"midrun persist: {_n} turns")
         except Exception:
             import logging; logging.exception("midrun persist failed")

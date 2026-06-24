@@ -13,7 +13,7 @@ import pytest
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", str(tmp_path))
-    from agentcore import session_store as s
+    from agentkern import session_store as s
     # fresh connect creates schema under tmp_path/.dev_center
     c = s.connect(); c.close()
     return s
@@ -21,7 +21,7 @@ def store(tmp_path, monkeypatch):
 
 def _seed_folded(store, sid="qt_session"):
     """Create 3 turns, fold them (in_context=0), return their seq range."""
-    from agentcore.agent_types import UserMessage, AssistantMessage
+    from agentkern.agent_types import UserMessage, AssistantMessage
     msgs = [UserMessage(content="u1"),
             AssistantMessage(content="a1"),
             UserMessage(content="u2")]

@@ -20,13 +20,13 @@ import importlib
 
 import pytest
 
-from agentcore.agent_types import UserMessage, AssistantMessage
+from agentkern.agent_types import UserMessage, AssistantMessage
 
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", str(tmp_path))
-    from agentcore import session_store as s
+    from agentkern import session_store as s
     importlib.reload(s)
     return s
 
@@ -44,8 +44,8 @@ def _convo():
 
 def _compact(store, msgs, sid, cut_at):
     """Drive a real compact_history with the cut point forced to `cut_at`."""
-    from agentcore.ai_client import AgentLoop
-    import agentcore.compaction as comp
+    from agentkern.ai_client import AgentLoop
+    import agentkern.compaction as comp
     loop = AgentLoop({"host": "h", "port": "1"}, {}, {"chat_session_id": sid})
     loop.messages = list(msgs)
     orig = comp.find_cut_point

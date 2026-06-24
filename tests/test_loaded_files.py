@@ -7,13 +7,13 @@ import pytest
 def store(monkeypatch):
     d = tempfile.mkdtemp()
     monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", d)
-    from agentcore import session_store as s
+    from agentkern import session_store as s
     importlib.reload(s)
     return s
 
 
 def _read(store, sid, tool_id, path, body):
-    from agentcore.agent_types import (
+    from agentkern.agent_types import (
         AssistantMessage, ToolCall, ToolResultMessage)
     a = AssistantMessage(content="r", tool_calls=[
         ToolCall(id=tool_id, name="read_file", args={"path": path})])

@@ -1,9 +1,9 @@
 from typing import Optional
 from collections.abc import Callable
 from pathlib import Path
-from agentcore.ai_client import AgentLoop
-from agentcore.hooks import HookRegistry
-from agentcore.hook_loader import load_project_hooks
+from agentkern.ai_client import AgentLoop
+from agentkern.hooks import HookRegistry
+from agentkern.hook_loader import load_project_hooks
 
 class AgentService:
     def __init__(self, project, model_config: dict, options: dict,
@@ -35,7 +35,7 @@ class AgentService:
         # User hooks loaded next can override priorities if they want.
         if confirm_ui_callback is not None or review_ui_callback is not None:
             try:
-                from agentcore.builtin_hooks import install_builtin_hooks
+                from agentkern.builtin_hooks import install_builtin_hooks
                 install_builtin_hooks(self.hooks, confirm_ui_callback, review_ui_callback)
             except Exception as e:
                 import logging
@@ -68,8 +68,8 @@ class AgentService:
         # the spine. Re-seat it so the write_authority lock survives turn-rebuild
         # AND restart, matching what the Workshop panel reports as active.
         try:
-            from agentcore import session_store as _ss194
-            from agentcore.skills import discover_skills as _disc194
+            from agentkern import session_store as _ss194
+            from agentkern.skills import discover_skills as _disc194
             _open = [s for s in _ss194.skill_spans(session_id) if s.get("active")]
             if _open:
                 _proot = getattr(self.project, "project_root", None)

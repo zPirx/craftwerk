@@ -20,7 +20,7 @@ commit-on-edit; the stored `original` still powers revert in the interim.
 
 from pathlib import Path
 
-from agentcore import session_store as _store
+from agentkern import session_store as _store
 
 
 def _conn():

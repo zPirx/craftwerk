@@ -1,5 +1,5 @@
 """Headless tests for the G2-2 detection core (446) - s16 template rule."""
-from agentcore.secret_scan import redact, scan
+from agentkern.secret_scan import redact, scan
 
 
 def test_aws_key():

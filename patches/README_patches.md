@@ -4989,3 +4989,34 @@ LESSON: a perf gate on a shared refresh path silently severs cold-path consumers
 
 ### NOT done (deliberate)
 - restore semantics decision (reload targets ALL historical copies) -> ROADMAP s9, next frontier.
+
+## 2026-06-24 - patches 571-573 (agentkern extraction step 1)
+
+### 571 - READ_FIRST: port rldeck-evolved portable scars
+FIX:    folded 9 stack-agnostic scars from rldeck's READ_FIRST into dev-center s14.
+ANCHOR: "## 15. Addendum"
+SMOKE:  grep -c rldeck docs/READ_FIRST_CLAUDE.md (>=9); marker present.
+
+### 572 - extract src/dev_center/core -> repo-root agentkern/ (Layout B)
+ROOT:   two adapted forks (dev-center + rldeck) of one engine diverge per patch.
+FIX:    shutil.move core -> agentkern/; rewrote 49 consumers (ui_qt+tests) +
+        session_start file-path refs + has() import-asserts + 1 SKILL.md; wrote
+        agentkern/pyproject.toml (own package, zero heavy deps). pip install -e ./agentkern.
+ANCHOR: dev_center.core -> agentkern; src/dev_center/core/ -> agentkern/ (path refs).
+SMOKE:  pip install -e ./agentkern; ./session_start.sh green (has(agentkern.*) resolve).
+GOTCHA: app launches via run.py (src on sys.path), NOT PYTHONPATH=src; -e install is
+        REQUIRED for Layout B (repo-root pkg not covered by src-layout).
+LESSON: a verify run piped through git's default pager LOOKS hung (s2 scar, live again).
+
+### 573 - fix in-core self-imports 572 missed
+ROOT:   572 skipped files UNDER core (moved wholesale) - but core modules import each
+        other by dev_center.core.X; those self-refs moved unrewritten, broke at import.
+FIX:    rewrote 15 in-core self-import files dev_center.core -> agentkern (agentkern/ scope only).
+ANCHOR: dev_center.core (inside agentkern/*.py).
+SMOKE:  python run.py launches; session_start §11 invoke-checks green.
+LESSON: a wholesale dir-move must ALSO rewrite the package's INTERNAL self-imports -
+        they relocate unrewritten and fail at import time, not at move time.
+
+### NOT done (deliberate)
+- agentkern PyPI name clash (agentsea owns it) -> ROADMAP s9, Phase-B blocker; rename before repo split.
+- restore semantics -> still deferred (FOLLOWUP_025).

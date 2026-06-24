@@ -4,7 +4,7 @@ import pytest
 
 
 def test_read_file_truncates_with_marker(tmp_path):
-    from agentcore.file_tools import read_file
+    from agentkern.file_tools import read_file
     f = tmp_path / "big.txt"
     f.write_text("x" * 50000, encoding="utf-8")
     content, err = read_file(str(f), max_chars=20000, project_root=str(tmp_path))
@@ -16,7 +16,7 @@ def test_read_file_truncates_with_marker(tmp_path):
 
 
 def test_read_file_no_truncation_under_cap(tmp_path):
-    from agentcore.file_tools import read_file
+    from agentkern.file_tools import read_file
     f = tmp_path / "small.txt"
     f.write_text("hello world", encoding="utf-8")
     content, err = read_file(str(f), max_chars=20000, project_root=str(tmp_path))

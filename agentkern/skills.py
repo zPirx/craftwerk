@@ -202,7 +202,7 @@ def install_pending_skill(project_root, name: str) -> Path:
     except Exception as e:
         print(f"install_pending_skill: authored_by stamp failed: {e}")
     try:
-        from agentcore import store_db as _db
+        from agentkern import store_db as _db
         conn = _db.connect()
         try:
             row = conn.execute(

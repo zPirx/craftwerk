@@ -77,7 +77,7 @@ class _SnapshotSection(QWidget):
         self.split.setSizes(sizes if sizes else [260, 460])
 
     def refresh(self):
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         self.list.clear()
         self.detail.setText("Select a snapshot to see its details.")
         self.btn_restore.setEnabled(False)

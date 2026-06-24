@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agentcore"
+name = "agentkern"
 version = "0.1.0"
 description = "Extracted agentic-context engine: one-gate tool registry, append-only event spine, context assembler, removal ladder, skills, KB, snapshots. Host-agnostic (no UI deps)."
 requires-python = ">=3.11"
@@ -11,5 +11,5 @@ dependencies = []
 
 [tool.setuptools]
 # flat-layout: the package IS this directory's modules
-packages = ["agentcore"]
-package-dir = {"agentcore" = "."}
+packages = ["agentkern"]
+package-dir = {"agentkern" = "."}

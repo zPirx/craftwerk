@@ -1,6 +1,6 @@
 import logging
 from pathlib import Path
-from agentcore.backup import record_edit
+from agentkern.backup import record_edit
 
 import os as _os
 
@@ -35,7 +35,7 @@ def _resolve_root(project_root):
 # from the skills module's own location, which is the same directory
 # the skill catalog points the agent at.
 try:
-    import agentcore.skills as _skills_mod
+    import agentkern.skills as _skills_mod
     APP_SKILLS_DIR = (Path(_skills_mod.__file__).resolve().parent / "skills").resolve()
 except Exception:
     APP_SKILLS_DIR = None
@@ -76,7 +76,7 @@ def _jail(p, project_root=None, allow_app_skills=False):
 def read_file(path, max_chars=None, line_start=None, line_end=None,
               hooks=None, project_root=None):
     if hooks:
-        from agentcore.hooks import HookEvent
+        from agentkern.hooks import HookEvent
         hooks.fire(HookEvent.FILE_READ, path=path)
     fp = _jail(path, project_root=project_root, allow_app_skills=True)
     if not fp.exists():
@@ -101,7 +101,7 @@ def write_file(path, content, session_id, hooks=None, project_root=None, dry_run
         content = re.sub(r"\n?```\s*$", "", content)
 
     if hooks and not dry_run:
-        from agentcore.hooks import HookEvent
+        from agentkern.hooks import HookEvent
         hooks.fire(HookEvent.FILE_EDIT, path=path, action="write")
     fp = _jail(path, project_root=project_root)
     original = fp.read_text(encoding="utf-8", errors="replace") if fp.exists() else ""
@@ -142,7 +142,7 @@ def write_file(path, content, session_id, hooks=None, project_root=None, dry_run
     _eid = record_edit(session_id, path, original, None, "write_file")
     fp.write_text(content, encoding="utf-8")
     try:  # patch28: best-effort shadow-branch commit
-        from agentcore.session_store import commit_edit as _commit_edit
+        from agentkern.session_store import commit_edit as _commit_edit
         _commit_edit(_eid, fp, session_id)
     except Exception:
         pass
@@ -152,7 +152,7 @@ def write_file(path, content, session_id, hooks=None, project_root=None, dry_run
 def apply_patch(path, diff_text, session_id, hooks=None, project_root=None, dry_run=False):
 
     if hooks:
-        from agentcore.hooks import HookEvent
+        from agentkern.hooks import HookEvent
         hooks.fire(HookEvent.FILE_EDIT, path=path, action="patch")
     fp = _jail(path, project_root=project_root)
     if not fp.exists():
@@ -188,7 +188,7 @@ def apply_patch(path, diff_text, session_id, hooks=None, project_root=None, dry_
         _eid = record_edit(session_id, path, original, diff_text, "apply_patch")
         patched = fp.read_text(encoding="utf-8", errors="replace")
         try:  # patch28: best-effort shadow-branch commit
-            from agentcore.session_store import commit_edit as _commit_edit
+            from agentkern.session_store import commit_edit as _commit_edit
             _commit_edit(_eid, fp, session_id)
         except Exception:
             pass

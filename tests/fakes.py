@@ -2,7 +2,7 @@
 
 import threading
 
-from agentcore.agent_types import AgentEvent
+from agentkern.agent_types import AgentEvent
 
 
 class FakeAgentService:

@@ -9,10 +9,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from agentcore.agent_types import (
+from agentkern.agent_types import (
     UserMessage, AssistantMessage, ToolResultMessage, ToolCall,
 )
-from agentcore.compaction import find_cut_point
+from agentkern.compaction import find_cut_point
 
 
 def _assistant_with_calls(*ids):

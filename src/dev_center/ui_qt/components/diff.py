@@ -123,7 +123,7 @@ class DiffPanel(QWidget):
         self.editor.loadFinished.connect(self._on_monaco_loaded)
 
     def _debug(self, msg):
-        from agentcore import debug as _dbg
+        from agentkern import debug as _dbg
         _dbg.log("monaco", str(msg))
 
     def _on_diff_wrap_toggled(self, v):

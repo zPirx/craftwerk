@@ -112,7 +112,7 @@ def scaffold_dev_center(project_path: Path, agent_name: str = "Agent"):
 
     # agent_instructions.md — short project map, not a behavior manual.
     # Universal operating rules now live in dev_center/core/prompts/core.md.
-    from agentcore.config import INSTRUCTIONS_FILENAME
+    from agentkern.config import INSTRUCTIONS_FILENAME
     inst_file = dc_dir / INSTRUCTIONS_FILENAME
     if not inst_file.exists():
         inst_file.write_text(

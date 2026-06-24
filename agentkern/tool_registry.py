@@ -89,6 +89,7 @@ class ToolRegistry:
         "execute_bash", "select_files", "clear_selection",
         "save_context", "add_files_to_context", "load_context",
         "open_in_workspace",
+        "cleanup_duplicates",
     }
 
     def execute(self, name: str, args_dict: dict[str, Any], context: dict[str, Any]) -> ToolResult:
@@ -123,7 +124,7 @@ class ToolRegistry:
         # patch423: G2 deny-list - read/search hygiene, SAME gate, fires first.
         _opts0 = (context.get("options", {}) or {})
         if _opts0.get("sandbox_jail") and name in self.READ_TOOLS:
-            from agentcore import sandbox_policy as _sp0
+            from agentkern import sandbox_policy as _sp0
             _root0 = context.get("project_root") or _opts0.get("project_root") or "."
             _p0 = ((args_dict or {}).get("path") or (args_dict or {}).get("file_path")
                    or (args_dict or {}).get("directory"))
@@ -140,7 +141,7 @@ class ToolRegistry:
         # when the session runs jailed (options.sandbox_jail, embedded default).
         _opts = (context.get("options", {}) or {})
         if _opts.get("sandbox_jail") and name in self.WRITE_TOOLS:
-            from agentcore import sandbox_policy as _sp
+            from agentkern import sandbox_policy as _sp
             _root = context.get("project_root") or _opts.get("project_root") or "."
             _jr = _opts.get("jail_roots") or _sp.DEFAULT_JAIL_ROOTS
             _d = None
@@ -159,7 +160,7 @@ class ToolRegistry:
 
         hooks = context.get("hooks")
         if hooks:
-            from agentcore.hooks import HookEvent
+            from agentkern.hooks import HookEvent
             pre_results = hooks.fire(HookEvent.PRE_TOOL_USE, tool_name=name, args=args_dict, context=context)
             for r in pre_results:
                 if r.cancel:
@@ -180,7 +181,7 @@ class ToolRegistry:
             result = ToolResult(content=f"Tool Execution Error ({name}): {str(e)}", is_error=True)
 
         if hooks:
-            from agentcore.hooks import HookEvent
+            from agentkern.hooks import HookEvent
             post_results = hooks.fire(HookEvent.POST_TOOL_USE, tool_name=name, args=args_dict, result=result)
             for r in post_results:
                 if r.modify and "content" in r.modify:
@@ -193,7 +194,7 @@ class ToolRegistry:
                 and (name in self.READ_TOOLS or name == "execute_bash")
                 and result is not None
                 and isinstance(result.content, str)):
-            from agentcore.secret_scan import redact as _redact446
+            from agentkern.secret_scan import redact as _redact446
             _rc, _rn = _redact446(result.content)
             if _rn:
                 result.content = _rc + f"\n[secret-redaction: {_rn} secret(s) replaced at the tool boundary]"
@@ -261,7 +262,7 @@ class ListSummariesTool(Tool):
 
     def execute(self, args, context):
         import json as _json
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         sid = context.get("session_id", "nosession")
         man = _store.summary_manifest(sid)
         if not man:
@@ -290,7 +291,7 @@ class RollupSummariesTool(Tool):
     execution_mode = "sequential"
 
     def execute(self, args, context):
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         sid = context.get("session_id", "nosession")
         mc = context.get("model_config")
         if not mc:
@@ -359,7 +360,7 @@ class DropTurnsTool(Tool):
         return f"Allow agent to drop {len(seqs or [])} turn(s) from context (recoverable)?"
 
     def execute(self, args, context):
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         sid = context.get("session_id", "nosession")
         seqs = list(args.seqs or [])
         if not seqs:
@@ -417,7 +418,7 @@ class CollectDroppedTool(Tool):
     execution_mode = "sequential"
 
     def execute(self, args, context):
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         sid = context.get("session_id", "nosession")
         rows = _store.collect_dropped(sid)
         if not rows:
@@ -469,8 +470,8 @@ class DeleteTurnsTool(Tool):
                 f"(UNRECOVERABLE)? Reason: {reason!r}")
 
     def execute(self, args, context):
-        from agentcore import session_store as _store
-        from agentcore import store_cleanup as _clean
+        from agentkern import session_store as _store
+        from agentkern import store_cleanup as _clean
         sid = context.get("session_id", "nosession")
         # GATE 1: user session opt-in (the trigger the user pulls)
         allow = (context.get("options", {}) or {}).get("allow_agent_delete", False)
@@ -540,7 +541,7 @@ class ContextManifestTool(Tool):
     execution_mode = "sequential"
 
     def execute(self, args, context):
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         sid = context.get("session_id", "nosession")
         items = _store.context_manifest(sid)
         if not items:
@@ -633,7 +634,7 @@ class SnapshotListTool(Tool):
     execution_mode = "sequential"
 
     def execute(self, args, context):
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         sid = context.get("session_id", "nosession")
         snaps = _store.list_snapshots(sid)
         if not snaps:
@@ -673,8 +674,8 @@ class UseSkillTool(Tool):
     execution_mode = "sequential"  # mutates context['active_skill']; must not race.
 
     def execute(self, args, context):
-        from agentcore import session_store as _store
-        from agentcore.skills import discover_skills
+        from agentkern import session_store as _store
+        from agentkern.skills import discover_skills
         sid = context.get("session_id", "nosession")
         proj = context.get("project")
         proot = getattr(proj, "project_root", None) if proj else None
@@ -696,7 +697,7 @@ class UseSkillTool(Tool):
                               is_error=True)
         context["active_skill"] = skill
         try:
-            from agentcore import debug as _dbg
+            from agentkern import debug as _dbg
             _dbg.log("skill", f"use_skill '{skill.name}' "
                      f"(write_authority={getattr(skill, 'write_authority', 'read')}) "
                      f"sid={sid}")
@@ -742,13 +743,13 @@ class EndSkillTool(Tool):
     execution_mode = "sequential"
 
     def execute(self, args, context):
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         sid = context.get("session_id", "nosession")
         prev = context.get("active_skill")
         prev_name = getattr(prev, "name", None) if prev else None
         context["active_skill"] = None
         try:
-            from agentcore import debug as _dbg
+            from agentkern import debug as _dbg
             _dbg.log("skill", f"end_skill prev={prev_name!r} sid={sid}")
         except Exception:
             pass
@@ -774,7 +775,7 @@ class ReadFileTool(Tool):
     args_schema = ReadFileArgs
 
     def execute(self, args: ReadFileArgs, context: dict[str, Any]) -> ToolResult:
-        from agentcore.file_tools import read_file
+        from agentkern.file_tools import read_file
         app_config = context.get("config", {})
 
         base_limit = app_config.get("max_read_chars", 80000)
@@ -791,7 +792,7 @@ class ReadFileTool(Tool):
         if (not args.force and args.line_start is None
                 and args.line_end is None):
             try:
-                from agentcore import store_files as _sf520
+                from agentkern import store_files as _sf520
                 sid520 = context.get("session_id", "nosession")
                 if _sf520.disk_delta(args.path, sid520, max_chars,
                                      project_root) == "unchanged":
@@ -811,7 +812,7 @@ class ReadFileTool(Tool):
         # gate — it returns None — so nothing is injected for changed files.
         # Default is note + bytes: the full content is always returned below.
         try:
-            from agentcore import session_store as _store103
+            from agentkern import session_store as _store103
             sid = context.get("session_id", "nosession")
             note = _store103.active_finding_for_path(args.path, sid)
             if note and note.get("body"):
@@ -843,7 +844,7 @@ class WriteFileTool(Tool):
     args_schema = WriteFileArgs
 
     def execute(self, args: WriteFileArgs, context: dict[str, Any]) -> ToolResult:
-        from agentcore.file_tools import write_file
+        from agentkern.file_tools import write_file
         sid = context.get("session_id", "nosession")
 
         # See hotfix52 — resolve project_root dynamically.
@@ -898,7 +899,7 @@ class SearchFileContentTool(Tool):
         _opts0 = (context.get("options", {}) or {})
         _ign = ()
         if _opts0.get("sandbox_jail"):
-            from agentcore import sandbox_policy as _sp0
+            from agentkern import sandbox_policy as _sp0
             _ign = _sp0.load_ignore_patterns(str(root_p))
 
         for rel_path in tree_view.file_cache:
@@ -1015,7 +1016,7 @@ class ListContextTool(Tool):
     description = "List all available contexts with their names and paths."
 
     def execute(self, args: BaseModel | None, context: dict[str, Any]) -> ToolResult:
-        from agentcore.ai_client import _load_context_list
+        from agentkern.ai_client import _load_context_list
         data = _load_context_list()
         if data:
             return ToolResult(content=json.dumps(data, indent=2))
@@ -1052,7 +1053,7 @@ class ApplyPatchTool(Tool):
     args_schema = ApplyPatchArgs
 
     def execute(self, args: ApplyPatchArgs, context: dict[str, Any]) -> ToolResult:
-        from agentcore.file_tools import apply_patch
+        from agentkern.file_tools import apply_patch
         sid = context.get("session_id", "nosession")
 
         # See hotfix52 — resolve project_root dynamically.
@@ -1077,7 +1078,7 @@ class ReplaceRegexTool(Tool):
     args_schema = ReplaceRegexArgs
 
     def execute(self, args: ReplaceRegexArgs, context: dict[str, Any]) -> ToolResult:
-        from agentcore.file_tools import _jail, write_file
+        from agentkern.file_tools import _jail, write_file
         sid = context.get("session_id", "nosession")
 
         # See hotfix52 — resolve project_root dynamically.
@@ -1118,7 +1119,7 @@ class ReplaceTextTool(Tool):
     args_schema = ReplaceTextArgs
 
     def execute(self, args: ReplaceTextArgs, context: dict[str, Any]) -> ToolResult:
-        from agentcore.file_tools import _jail, write_file
+        from agentkern.file_tools import _jail, write_file
         sid = context.get("session_id", "nosession")
 
         # See hotfix52 — resolve project_root dynamically.
@@ -1590,7 +1591,7 @@ class ListDirectoryTool(Tool):
 
     def execute(self, args: ListDirectoryArgs, context: dict[str, Any]) -> ToolResult:
         from pathlib import Path as _P
-        from agentcore.scanner import get_excludes, is_excluded
+        from agentkern.scanner import get_excludes, is_excluded
 
         # Dynamic project root — read from the live context, NOT the
         # module-level PROJECT_ROOT constant in file_tools.py (which gets
@@ -1694,6 +1695,52 @@ class EvictContextArgs(BaseModel):
 
 
 @registry.register
+@registry.register
+class CleanupDuplicatesTool(Tool):
+    """Evict every turn flagged is_duplicate_of an earlier identical turn. The
+    earlier canonical copy stays in context; only the redundant later copies are
+    evicted (reversible overlay, one gate). Pinned + already-evicted/folded turns
+    are skipped. Ported from rldeck (RLDECK_LEARNINGS s5)."""
+    name = "cleanup_duplicates"
+    description = (
+        "Evict every turn that is an EXACT duplicate of an earlier turn "
+        "(is_duplicate_of in the context manifest). Reversible; never touches "
+        "pinned or already-evicted turns; the earlier canonical copy of each "
+        "duplicate stays in context. Reclaims tokens lost to repeated reads or "
+        "tool results. Call context_manifest first if you want to preview which."
+    )
+    args_schema = None
+    execution_mode = "sequential"  # mutates context state; must not race.
+
+    def execute(self, args, context):
+        from agentkern import session_store as _store
+        sid = context.get("session_id", "nosession")
+        try:
+            rows = _store.context_manifest(sid)
+        except Exception as e:
+            return ToolResult(content=f"cleanup_duplicates: manifest read failed: {e}",
+                              is_error=True)
+        # live (in_context==1), flagged, unpinned turns only - folded/evicted skipped.
+        dups = [r["event_id"] for r in rows
+                if r.get("kind") == "turn"
+                and r.get("is_duplicate_of") is not None
+                and r.get("in_context") == 1
+                and not r.get("pinned")]
+        if not dups:
+            return ToolResult(content="No live duplicate turns to clean up.",
+                              details="0 evicted")
+        try:
+            n = _store.evict_turns(dups, sid, stub="[duplicate of an earlier turn]")
+        except Exception as e:
+            return ToolResult(content=f"cleanup_duplicates: evict failed: {e}",
+                              is_error=True)
+        # same refresh flag EvictContextTool sets - rebuild the loop's message list next safe point.
+        context["_evict_refresh"] = True
+        return ToolResult(
+            content=f"Evicted {n} duplicate turn(s); earlier canonical copies kept.",
+            details=f"{n} duplicate turn(s) evicted (reversible)")
+
+
 class EvictContextTool(Tool):
     name = "evict_context"
     description = (
@@ -1710,7 +1757,7 @@ class EvictContextTool(Tool):
 
     def execute(self, args, context):
         import logging
-        from agentcore import session_store as _store
+        from agentkern import session_store as _store
         sid = context.get("session_id", "nosession")
         # Resolve the tool_result turns holding this path's bytes.
         try:

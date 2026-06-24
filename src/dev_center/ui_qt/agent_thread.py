@@ -1,6 +1,6 @@
 from PySide6.QtCore import QThread, Signal
-from agentcore.agent_types import AgentEvent
-from agentcore.agent_service import AgentService
+from agentkern.agent_types import AgentEvent
+from agentkern.agent_service import AgentService
 
 class AgentWorkerThread(QThread):
     event_emitted = Signal(object)

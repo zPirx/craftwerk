@@ -12,8 +12,8 @@ import importlib
 
 import pytest
 
-from agentcore import session_store as S
-from agentcore.agent_types import (
+from agentkern import session_store as S
+from agentkern.agent_types import (
     UserMessage, AssistantMessage, ToolResultMessage, CompactionMessage,
     ToolCall,
 )

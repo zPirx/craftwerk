@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QTreeView, QTreeWidget, QFileIconProvider,
 )
 
-from agentcore.scanner import scan_files
+from agentkern.scanner import scan_files
 from dev_center.ui_qt.shared.threads import _StoreScanThread  # patch309/D2a
 from dev_center.ui_qt.shared import global_logs
 

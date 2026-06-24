@@ -5,8 +5,8 @@ _delete_eligible; context_manifest is a pure read. Every op rides the
 `cleanup` debug channel (off by default) so the destructive path is the
 best-instrumented code in the system. One-way dep: imports connect back
 from session_store (git_tools shape, no cycle)."""
-from agentcore.store_db import connect, append_event, next_seq
-from agentcore import debug
+from agentkern.store_db import connect, append_event, next_seq
+from agentkern import debug
 
 
 def drop_turns(event_id, session_id):
@@ -227,14 +227,14 @@ def context_manifest(session_id):
     # so in_assembler mirrors what the assembler actually emits (the §7 reconcile).
     # Lazy + session_store-first import dodges the store_compaction cycle (§9).
     try:
-        from agentcore.session_store import active_restore_ceiling as _arc
+        from agentkern.session_store import active_restore_ceiling as _arc
         _ceiling = _arc(session_id)
     except Exception:
         _ceiling = None
     c = connect()
     try:
         try:
-            from agentcore.compaction import estimate_tokens as _est
+            from agentkern.compaction import estimate_tokens as _est
         except Exception:
             _est = None
 
@@ -302,7 +302,7 @@ def context_manifest(session_id):
                 # tokens: build the same AgentMessage the assembler would
                 # full-body cost (restore-cost; shown by the Inspector)
                 try:
-                    from agentcore.session_store import _message_from_row
+                    from agentkern.session_store import _message_from_row
                     full_msg = _message_from_row(tid, role, content, thinking, tcj, details)
                 except Exception:
                     full_msg = None
@@ -317,7 +317,7 @@ def context_manifest(session_id):
                     except Exception:
                         _stub = "[evicted from context]"
                     try:
-                        from agentcore.session_store import _message_from_row
+                        from agentkern.session_store import _message_from_row
                         msg = _message_from_row(tid, role, _stub, None, tcj, details)
                     except Exception:
                         msg = None
@@ -395,7 +395,7 @@ def context_manifest(session_id):
             try:
                 (sid_, body, level, cf, ct, in_ctx, seq) = r
                 try:
-                    from agentcore.session_store import _summary_message_from_row
+                    from agentkern.session_store import _summary_message_from_row
                     smsg = _summary_message_from_row(sid_, body, level,
                                                      covers_from_seq=cf,
                                                      covers_to_seq=ct)

@@ -13,7 +13,7 @@ import pytest
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", str(tmp_path))
-    from agentcore import session_store as s
+    from agentkern import session_store as s
     c = s.connect(); c.close()
     return s
 
@@ -27,7 +27,7 @@ def test_migration_added_in_context_column(store):
 
 
 def test_summary_sorts_into_covered_position(store):
-    from agentcore.agent_types import (
+    from agentkern.agent_types import (
         UserMessage, AssistantMessage, CompactionMessage)
     sid = "qt_session"
     # raw turns seq ~1..4
@@ -55,7 +55,7 @@ def test_summary_sorts_into_covered_position(store):
 
 
 def test_folded_out_summary_is_skipped(store):
-    from agentcore.agent_types import UserMessage, CompactionMessage
+    from agentkern.agent_types import UserMessage, CompactionMessage
     sid = "qt_session"
     raw = [UserMessage(content="only")]
     store.save_turns(raw, sid)
@@ -72,7 +72,7 @@ def test_folded_out_summary_is_skipped(store):
 def test_legacy_chat_turns_compaction_ignored(store):
     # A pre-54a compaction row in chat_turns must NOT appear (summaries table
     # is canonical now). Simulate one via save_compaction_turn.
-    from agentcore.agent_types import UserMessage, CompactionMessage
+    from agentkern.agent_types import UserMessage, CompactionMessage
     sid = "qt_session"
     store.save_turns([UserMessage(content="u")], sid)
     legacy = CompactionMessage(summary="LEGACY chat_turns summary")

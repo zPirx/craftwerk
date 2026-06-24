@@ -8,8 +8,8 @@ from PySide6.QtCore import Qt, Slot
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QTabWidget, QMainWindow, QDockWidget, QToolBar, QWidget, QSizePolicy, QPushButton, QApplication
 
-from agentcore.config import AppConfig
-from agentcore.agent_service import AgentService
+from agentkern.config import AppConfig
+from agentkern.agent_service import AgentService
 from dev_center.ui_qt.agent_thread import AgentWorkerThread
 from dev_center.ui_qt.shared import ScriptProcessManager, SimpleProjectContext, global_logs
 from dev_center.ui_qt.components import (
@@ -98,7 +98,7 @@ class DevCenterWindow(QMainWindow):
         self.restore_active_tab()  # patch131
 
         # Setup global python logging into UI
-        from agentcore.logger import setup_logging, log_queue
+        from agentkern.logger import setup_logging, log_queue
         from PySide6.QtCore import QTimer
         setup_logging()
         self.log_timer = QTimer(self)

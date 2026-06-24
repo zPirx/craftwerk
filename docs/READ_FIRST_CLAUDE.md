@@ -467,6 +467,15 @@ unfamiliar code)
   re-adds the file - gitignore first, rm --cached second, commit third, no trailing add.
 - (ported from rldeck, 2026-06-24)
 
+- A wholesale directory MOVE (e.g. core -> agentcore/) must ALSO rewrite the package's
+  INTERNAL self-imports - a module that imports its siblings by the OLD fully-qualified
+  path relocates UNREWRITTEN and fails at IMPORT time, not at move time. Rewrite scope =
+  consumers OUTSIDE the moved dir AND self-refs INSIDE it; grep the moved dir for the old
+  package path after the move, before declaring it done (572->573).
+- git's default pager (less) on a verify/diff step makes session_start LOOK hung at a `:`
+  prompt - it is waiting, not frozen; `q` continues. Set `git config core.pager cat` for
+  scripted runs (the s2 'never pipe interactive through grep' scar, pager edition).
+
 ## 15. Addendum
 
 After writing a patch always show a compacted short list of things that have changed

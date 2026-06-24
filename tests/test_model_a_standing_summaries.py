@@ -6,9 +6,9 @@ Pure-logic tests on find_cut_point (no Qt, no LLM, no store). They verify:
   * the cut region excludes summaries from folding (compact_history rule,
     tested via the same predicate find_cut_point now respects)
 """
-from agentcore.agent_types import (
+from agentkern.agent_types import (
     UserMessage, AssistantMessage, ToolResultMessage, CompactionMessage)
-from agentcore import compaction as C
+from agentkern import compaction as C
 
 
 def _big_user(n):

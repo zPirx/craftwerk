@@ -66,7 +66,7 @@ class SimpleProjectContext:
         Always re-scans, bypassing the TTL. Updates the freshness stamp."""
         import os
         import time
-        from agentcore.scanner import scan_files
+        from agentkern.scanner import scan_files
         old_cwd = os.getcwd()
         try:
             os.chdir(self.project_root)

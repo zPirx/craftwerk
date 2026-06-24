@@ -18,7 +18,7 @@ import pytest
 def store(monkeypatch):
     d = tempfile.mkdtemp()
     monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", d)
-    from agentcore import session_store as s
+    from agentkern import session_store as s
     importlib.reload(s)
     return s
 

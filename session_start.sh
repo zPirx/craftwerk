@@ -96,24 +96,24 @@ def has(modname, *names):
     for n in names:
         (ok if hasattr(mod, n) else bad)(f"{modname}.{n}")
 # spine base (329) + shims: store_* names resolve THROUGH session_store
-has("agentcore.store_db","connect","append_event","next_seq","_migrate")
-has("agentcore.session_store",
+has("agentkern.store_db","connect","append_event","next_seq","_migrate")
+has("agentkern.session_store",
     "connect","append_event","next_seq",
     "drop_turns","delete_turns","_delete_eligible","collect_dropped","context_manifest",
     "set_turn_status_range","tool_result_ids_in_span",
     "save_finding","loaded_files_in_context","rollup_summaries","load_active_context")
-has("agentcore.store_cleanup","drop_turns","delete_turns","context_manifest")
-has("agentcore.store_compaction","load_active_context","rollup_summaries")
-has("agentcore.store_skills","tool_result_ids_in_span")
-has("agentcore.store_files","save_finding","loaded_files_in_context")
-has("agentcore.git_tools","commit_edit","ensure_repo")
+has("agentkern.store_cleanup","drop_turns","delete_turns","context_manifest")
+has("agentkern.store_compaction","load_active_context","rollup_summaries")
+has("agentkern.store_skills","tool_result_ids_in_span")
+has("agentkern.store_files","save_finding","loaded_files_in_context")
+has("agentkern.git_tools","commit_edit","ensure_repo")
 has("dev_center.ui_qt.shared.threads",
     "_StoreScanThread","_IdleCompactionThread","_L2RollupThread","_TokenCountThread")
 has("dev_center.ui_qt.chat_replay_manager","chat_history_to_js")
-has("agentcore.file_tree_state","dir_state","selected_files")
+has("agentkern.file_tree_state","dir_state","selected_files")
 # 329: store_db must NOT import session_store (the cycle stays dead)
 import ast, pathlib
-sdb = pathlib.Path("agentcore/store_db.py").read_text()
+sdb = pathlib.Path("agentkern/store_db.py").read_text()
 cyc = [n for n in ast.walk(ast.parse(sdb))
        if isinstance(n, ast.ImportFrom) and n.module and "session_store" in n.module]
 (bad if cyc else ok)("store_db imports NO session_store (cycle dead, 329)")
@@ -126,23 +126,23 @@ src = open("src/dev_center/ui_qt/agent_controller.py").read()
 for n in ("_dedup_skill_bodies_in_store","_dedup_reread_in_store"):
     (bad if n in src else ok)(f"328 swept: {n} ABSENT")
 # A5 (332/333): delete IS a gated agent tool now (NOT L3-UI-only anymore)
-has("agentcore.tool_registry",
+has("agentkern.tool_registry",
     "DropTurnsTool","CollectDroppedTool","DeleteTurnsTool","ContextManifestTool")
 # no literal WRITE_TOOLS constant (skill-system §4.2 caveat)
 import subprocess
-r = subprocess.run(["grep","-c","WRITE_TOOLS = {","agentcore/tool_registry.py"],capture_output=True,text=True)
+r = subprocess.run(["grep","-c","WRITE_TOOLS = {","agentkern/tool_registry.py"],capture_output=True,text=True)
 (ok if r.stdout.strip()=="1" else bad)("WRITE_TOOLS set on ToolRegistry (one gate; 424 flipped stale assert)")
-r = subprocess.run(["grep","-c","READ_TOOLS = {","agentcore/tool_registry.py"],capture_output=True,text=True)
+r = subprocess.run(["grep","-c","READ_TOOLS = {","agentkern/tool_registry.py"],capture_output=True,text=True)
 (ok if r.stdout.strip()=="1" else bad)("READ_TOOLS set (G2 deny-list wired, 423)")
 # 451/456 positive asserts (458b: in-process - this block has no run() helper)
-import agentcore.tool_registry as _tr458
-(ok if ("propose_skill" in open("agentcore/tool_registry.py").read()) else bad)("ProposeSkillTool registered (451)")
-has("agentcore.skills", "install_pending_skill")
-from agentcore.sandbox_policy import is_policy_bearing as _ipb458
+import agentkern.tool_registry as _tr458
+(ok if ("propose_skill" in open("agentkern/tool_registry.py").read()) else bad)("ProposeSkillTool registered (451)")
+has("agentkern.skills", "install_pending_skill")
+from agentkern.sandbox_policy import is_policy_bearing as _ipb458
 from pathlib import Path as _P458
 (ok if not _ipb458(_P458(".dev_center/pending_skills/x/SKILL.md"), _P458(".")) else bad)("pending_skills carve-out in is_policy_bearing (451)")
 has("dev_center.ui_qt.components.skill_store", "SkillStorePanel")
-has("agentcore.store_db", "list_pending_tasks")
+has("agentkern.store_db", "list_pending_tasks")
 PY
 echo
 
@@ -170,7 +170,7 @@ echo
 
 echo "=== INVOKE-CHECK (337: call keystones, assert the VALUE — import != call) ==="
 PYTHONPATH=src "$PY" -c "
-from agentcore.session_store import context_manifest, loaded_files_in_context
+from agentkern.session_store import context_manifest, loaded_files_in_context
 m = context_manifest('qt_session')
 a = [i for i in m if i.get('kind')=='turn' and i.get('in_assembler')]
 tok = sum(int(i.get('tokens') or 0) for i in a)
@@ -195,7 +195,7 @@ PYTHONPATH=src timeout 20 python - << 'PY403'
 import shutil, tempfile, traceback
 from pathlib import Path
 try:
-    from agentcore import store_db, store_compaction, compaction
+    from agentkern import store_db, store_compaction, compaction
     real = store_db.db_path()
     if not real.exists():
         print("  --  skip (no store on disk yet)"); raise SystemExit(0)

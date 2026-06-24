@@ -56,7 +56,7 @@ should OUTLIVE the current bug.
    `register_channel("mychannel", "What this traces")`.
 
 4. **Add `log()` calls at the seams** — never a raw append:
-   `from agentcore import debug as _dbg` then
+   `from agentkern import debug as _dbg` then
    `_dbg.log("mychannel", f"event X: {detail}")`. Guard expensive message
    construction with `if _dbg.is_enabled("mychannel"):` only when building the
    string is itself costly — `log()` already no-ops when the channel is off.

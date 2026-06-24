@@ -92,7 +92,7 @@ class LLMProcessManager(QObject):
         # patch446: server log is a G2 redaction target (a secret that skips
         # the spine but lands in a log is still leaked). Pure core, shared.
         try:
-            from agentcore.secret_scan import redact
+            from agentkern.secret_scan import redact
             return redact(line)[0]
         except Exception:
             return line

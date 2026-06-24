@@ -87,7 +87,7 @@ def _apply_gpu_limit(power_watts=None, fix_fans=None, fan_speed_pct=None, force=
 
     if power_watts is None or fix_fans is None or fan_speed_pct is None:
         try:
-            from agentcore.config import AppConfig
+            from agentkern.config import AppConfig
             cfg = AppConfig()
             if power_watts is None:
                 power_watts = int(cfg.settings.get("gpu_power_limit_w", 350))

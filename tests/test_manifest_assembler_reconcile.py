@@ -6,8 +6,8 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from agentcore.session_store import context_manifest, load_active_context
-from agentcore.compaction import estimate_tokens as est
+from agentkern.session_store import context_manifest, load_active_context
+from agentkern.compaction import estimate_tokens as est
 
 SID = "qt_session"
 
@@ -30,7 +30,7 @@ def test_manifest_reconciles_to_assembler():
 
 
 def test_no_in_assembler_item_above_ceiling():
-    from agentcore.session_store import active_restore_ceiling
+    from agentkern.session_store import active_restore_ceiling
     ceil = active_restore_ceiling(SID)
     if ceil is None:
         return  # no restore active; nothing to gate

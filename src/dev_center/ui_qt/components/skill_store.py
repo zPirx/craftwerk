@@ -12,7 +12,7 @@ _LINK = ("QPushButton { background: transparent; font-size: 11px; border: none;"
 
 
 try:
-    from agentcore import debug as _dbg
+    from agentkern import debug as _dbg
     _dbg.register_channel("skill_store", "Skill store panel actions/errors")
 except Exception:
     pass
@@ -146,7 +146,7 @@ class SkillStorePanel(QWidget):
         except Exception:
             pending = []
         try:
-            from agentcore.skills import discover_skills
+            from agentkern.skills import discover_skills
             skills = discover_skills(self._project_root(), include_disabled=True)
         except Exception:
             skills = []
@@ -364,7 +364,7 @@ class SkillStorePanel(QWidget):
     def _fail(self, msg):
         self._summary.setText(msg)
         try:
-            from agentcore import debug
+            from agentkern import debug
             debug.log("skill_store", msg)
         except Exception:
             pass
@@ -386,7 +386,7 @@ class SkillStorePanel(QWidget):
 
     def _toggle(self, name, cur_enabled):
         try:
-            from agentcore.skills import set_skill_enabled
+            from agentkern.skills import set_skill_enabled
             set_skill_enabled(self._project_root(), name, not cur_enabled)
         except Exception as e:
             self._fail(f"toggle failed: {e}")
@@ -399,7 +399,7 @@ class SkillStorePanel(QWidget):
                 f"Delete skill '{name}' from disk? This cannot be undone.") != QMessageBox.StandardButton.Yes:
             return
         try:
-            from agentcore.skills import delete_skill
+            from agentkern.skills import delete_skill
             delete_skill(self._project_root(), name)
         except Exception as e:
             self._fail(f"delete failed: {e}")
