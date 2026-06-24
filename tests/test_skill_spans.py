@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from dev_center.core import store_db, store_skills, session_store
+from agentcore import store_db, store_skills, session_store
 
 
 @pytest.fixture()

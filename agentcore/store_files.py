@@ -2,7 +2,7 @@
 eviction overlay (in_context=2 + stub), the knowledge-finding store with
 its fs-SHA staleness gate, and the indexed loaded-files lookup (patch282).
 Extracted from session_store.py (patch326). One-way dep on the spine."""
-from dev_center.core.store_db import connect, next_seq, _now, append_event
+from agentcore.store_db import connect, next_seq, _now, append_event
 
 
 def _prior_tcid_for_path(path, session_id):
@@ -42,7 +42,7 @@ def stage_or_load_file(path, content, session_id, load=True, notify=True):
     Returns dict {assistant_id, result_id, note_id|None}. Never raises into
     the caller for the persistence path — logs and returns what it managed.
     """
-    from dev_center.core.agent_types import (
+    from agentcore.agent_types import (
         AssistantMessage, ToolResultMessage, UserMessage, ToolCall)
     import uuid as _uuid
     tcid = _prior_tcid_for_path(path, session_id) or str(_uuid.uuid4())  # patch536: reuse id on supersede
@@ -60,7 +60,7 @@ def stage_or_load_file(path, content, session_id, load=True, notify=True):
             "not yet loaded into context. Read it if it becomes relevant."))
         turns.append(note)
     try:
-        from dev_center.core.session_store import save_turns as _save_turns489  # patch489: lazy - session_store imports store_files (329 rule)
+        from agentcore.session_store import save_turns as _save_turns489  # patch489: lazy - session_store imports store_files (329 rule)
         _save_turns489(turns, session_id)
     except Exception as _e:
         try:  # patch490: surface where the human LOOKS (s4)
@@ -129,7 +129,7 @@ def disk_delta(path, session_id, max_chars, project_root):
     """patch520: ONE delta algorithm (lifted from agent_controller patch490).
     'unchanged' | 'stale' | 'missing'. Compares newest in-context tool_result
     bytes vs disk read through the SAME read_file/max_chars path."""
-    from dev_center.core.file_tools import read_file
+    from agentcore.file_tools import read_file
     stored = newest_incontext_content(str(path), session_id)
     if stored is None:
         return "missing"
@@ -147,7 +147,7 @@ def disk_deltas(paths, session_id, max_chars, project_root):
     """patch546: BULK twin of disk_delta - one connection for all live copies
     (newest_incontext_contents), then per-path disk compare.
     Returns {str(path): 'unchanged'|'stale'|'missing'}."""
-    from dev_center.core.file_tools import read_file
+    from agentcore.file_tools import read_file
     import os
     # patch552: ids-only pass first - content fetched ONLY for memo-misses
     sps = [str(p) for p in paths]
@@ -567,7 +567,7 @@ def loaded_files_in_context(session_id):
     # patch281: per-turn memo over _loaded_files_in_context_compute. New turn
     # advances seq -> memo misses -> recompute. Deep copies (callers overlay CAR).
     import copy as _copy
-    from dev_center.core.session_store import _current_seq_value
+    from agentcore.session_store import _current_seq_value
     seqv = _current_seq_value(session_id)
     cached = _loaded_files_memo.get(session_id)
     if cached is not None and seqv is not None and cached[0] == seqv:
@@ -642,8 +642,8 @@ def _loaded_files_in_context_compute(session_id):
                     _tok = int(_tc560)
                     _tok_memo[_eid] = _tok
                 if _tok is None:
-                    from dev_center.core.agent_types import ToolResultMessage as _TRM
-                    from dev_center.core.compaction import estimate_tokens as _est
+                    from agentcore.agent_types import ToolResultMessage as _TRM
+                    from agentcore.compaction import estimate_tokens as _est
                     _tok = int(_est(_TRM(content=content or "")))
                     if _eid is not None:
                         _tok_memo[_eid] = _tok

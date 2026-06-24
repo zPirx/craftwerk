@@ -34,7 +34,7 @@ class LogManager(QObject):
             self.append(log_name, text)
             return
         try:
-            from dev_center.core import debug as _dbg
+            from agentcore import debug as _dbg
             _dbg.log("selection", str(text))
         except Exception:
             pass

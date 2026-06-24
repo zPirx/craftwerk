@@ -195,7 +195,7 @@ class ExportPanel(QWidget):
 
     def update_token_count(self, count=0):
         files = self.window.explorer_panel.file_model.get_selected_files()
-        from dev_center.core.tokenizer import get_counter
+        from agentcore.tokenizer import get_counter
         _counter = get_counter()
         try:
             _cap = int(self.window.app_config.settings.get("max_read_chars", 80000))
@@ -317,7 +317,7 @@ class ExportPanel(QWidget):
             out.write(f"EXPORT ID: {eid}\n\n")
 
             if self.cb_whole.isChecked():
-                from dev_center.core.scanner import build_tree_text, scan_files
+                from agentcore.scanner import build_tree_text, scan_files
                 import os
                 if getattr(self, "cb_apply_excludes", None) and self.cb_apply_excludes.isChecked():
                     self.window.project_context._refresh_file_cache_if_stale()
@@ -332,7 +332,7 @@ class ExportPanel(QWidget):
                 tree_str = build_tree_text(all_paths, self.window.project_path.name)
                 out.write(f"PROJECT TREE:\n{tree_str}\n\n")
             elif self.cb_struct.isChecked():
-                from dev_center.core.scanner import build_tree_text
+                from agentcore.scanner import build_tree_text
                 tree_str = build_tree_text([Path(p) for p in files], self.window.project_path.name)
                 out.write(f"SELECTED FILES TREE:\n{tree_str}\n\n")
 

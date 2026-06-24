@@ -29,7 +29,7 @@ class SettingsPanel(QWidget):
         {channel: bool} dict under app_config['debug_channels'] and mirrors
         each toggle into the live debug._ENABLED set so it takes effect now.
         Attaches via sec.addWidget (matching the other debug widgets)."""
-        from dev_center.core import debug as _dbg
+        from agentcore import debug as _dbg
         chans = _dbg.registered_channels()
         if not chans:
             return
@@ -869,7 +869,7 @@ class SettingsPanel(QWidget):
         spin_read.setRange(5000, 500000); spin_read.setSingleStep(5000); spin_read.setFixedWidth(80)
         spin_read.setValue(self.app_config.settings.get("max_read_chars", 80000))
         try:
-            from dev_center.core.tokenizer import _DEFAULT_CHARS_PER_TOKEN as _CPT
+            from agentcore.tokenizer import _DEFAULT_CHARS_PER_TOKEN as _CPT
         except Exception:
             _CPT = 4.0
         lbl_read_tok = QLabel("")
@@ -2048,7 +2048,7 @@ class SettingsPanel(QWidget):
         spin_read.setRange(5000, 500000); spin_read.setSingleStep(5000); spin_read.setFixedWidth(80)
         spin_read.setValue(self.app_config.settings.get("max_read_chars", 80000))
         try:
-            from dev_center.core.tokenizer import _DEFAULT_CHARS_PER_TOKEN as _CPT
+            from agentcore.tokenizer import _DEFAULT_CHARS_PER_TOKEN as _CPT
         except Exception:
             _CPT = 4.0
         lbl_read_tok = QLabel("")

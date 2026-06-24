@@ -1,7 +1,7 @@
 # dev_center/core/compaction.py
 import json
 from typing import List, Tuple
-from dev_center.core.agent_types import (
+from agentcore.agent_types import (
     AgentMessage, UserMessage, AssistantMessage, ToolResultMessage, CompactionMessage
 )
 
@@ -46,7 +46,7 @@ def estimate_tokens(m: AgentMessage) -> int:
     unchanged. Persisted exact per-turn counts (chat_turns.token_count)
     are consumed by the 30b compaction layer, not here."""
     try:
-        from dev_center.core.tokenizer import get_counter
+        from agentcore.tokenizer import get_counter
         return get_counter("qwen3").count_message(m)
     except Exception:
         return _heuristic_tokens(m)
@@ -150,7 +150,7 @@ def system_skills_tokens(options=None, project_root=None):
         key = (mode, str(project_root) if project_root else "")
         if key in _SYS_TOKEN_CACHE:
             return _SYS_TOKEN_CACHE[key]
-        from dev_center.core.ai_client import _build_system
+        from agentcore.ai_client import _build_system
         s = _build_system(options or {"agent_mode": mode}, project_root)
         toks = len(s) // 4
         _SYS_TOKEN_CACHE[key] = toks

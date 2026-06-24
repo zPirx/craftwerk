@@ -8,11 +8,11 @@ from typing import List, Dict, Optional
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from dev_center.core.agent_types import (
+from agentcore.agent_types import (
     AgentMessage, UserMessage, AssistantMessage, ToolResultMessage,
     CompactionMessage, ToolCall, AgentEvent
 )
-from dev_center.core.tool_registry import registry
+from agentcore.tool_registry import registry
 
 def get_available_models():
     models_dir = Path.home() / ".config" / "dev_center" / "models"
@@ -61,7 +61,7 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
     # re-reads core.md per turn) so a rename propagates next turn. Placeholder if
     # core.md has {agent_name}, else append — no coupling to core.md's contents.
     if project_root is not None:
-        from dev_center.core.config import resolve_agent_name
+        from agentcore.config import resolve_agent_name
         _agent_name = resolve_agent_name(Path(project_root) / ".dev_center")
         if "{agent_name}" in base:
             base = base.replace("{agent_name}", _agent_name)
@@ -70,7 +70,7 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
 
     # 2. Append Project-Specific Instructions
     if project_root is not None:
-        from dev_center.core.config import resolve_instructions_path
+        from agentcore.config import resolve_instructions_path
         proj_inst = resolve_instructions_path(Path(project_root) / ".dev_center")
         if proj_inst.exists():
             base += "\n\n## Project Specific Instructions\n" + proj_inst.read_text(encoding="utf-8")
@@ -108,7 +108,7 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
 
     # ── Skills catalog (description-only; bodies loaded on demand) ────
     try:
-        from dev_center.core.skills import discover_skills, format_skills_for_prompt  # [skills-loader-v1]
+        from agentcore.skills import discover_skills, format_skills_for_prompt  # [skills-loader-v1]
         skills = discover_skills(project_root)
         skills_section = format_skills_for_prompt(skills)
         # patch213: authoritative active-skill state. The model must trust THIS,
@@ -139,7 +139,7 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
     _mode_path = None
     try:
         if project_root is not None:
-            from dev_center.core.config import resolve_instructions_path
+            from agentcore.config import resolve_instructions_path
             _pi = resolve_instructions_path(Path(project_root) / ".dev_center")
             if _pi.exists():
                 _proj_inst_path = str(_pi)
@@ -282,7 +282,7 @@ def compute_suspend_floor(hard, keep_recent_tokens):
 
 def compact_messages(messages, model_config, options, session_id, emit=None,
                      on_messages_replaced=None, keep_recent_tokens=None):
-    from dev_center.core.compaction import (
+    from agentcore.compaction import (
         find_cut_point, serialize_conversation, summarize_with_llm,
         extract_file_ops, estimate_tokens
     )
@@ -346,7 +346,7 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
 
     cf = ct = None
     try:
-        from dev_center.core import session_store as _store
+        from agentcore import session_store as _store
         try:
             _store.save_turns(to_summarize, session_id)
         except Exception:
@@ -407,7 +407,7 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
         _summary_tokens = None
     _diag = {}
     try:
-        from dev_center.core import session_store as _store
+        from agentcore import session_store as _store
         _t, _ic, _fl = _store.context_diagnostics(session_id)
         _diag = {"active_total": _t, "in_context": _ic, "folded": _fl}
     except Exception:
@@ -418,7 +418,7 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
     # tail every fold so the (known) stacked-summary state is visible.
     try:
         import logging as _lg86
-        from dev_center.core import session_store as _store86
+        from agentcore import session_store as _store86
         _cd = _store86.coverage_diagnostics(session_id)
         if "error" in _cd:
             _lg86.warning("[COMPACT] post-fold diag failed: %s", _cd["error"])
@@ -469,7 +469,7 @@ class AgentLoop:
         self.context = context
         self.messages: list[AgentMessage] = []
 
-        from dev_center.core.hooks import HookRegistry, HookEvent
+        from agentcore.hooks import HookRegistry, HookEvent
         self.hooks = self.context.get("hooks") or HookRegistry()
         self.hooks.fire(HookEvent.SESSION_START, loop=self, context=context)
 
@@ -499,7 +499,7 @@ class AgentLoop:
         self._steering_queue.put(UserMessage(content=text))
 
     def compact_history(self):
-        from dev_center.core.hooks import HookEvent
+        from agentcore.hooks import HookEvent
         self.hooks.fire(HookEvent.PRE_COMPACTIFY, loop=self)
         sid = getattr(self, "chat_session_id", None) or (
             self.context.get("chat_session_id") if self.context else None) or "qt_session"
@@ -535,7 +535,7 @@ class AgentLoop:
                     f"Args preview: {preview}\n"
                     f"Re-emit the tool call with valid JSON."
                 )
-                from dev_center.core.tool_registry import ToolResult
+                from agentcore.tool_registry import ToolResult
                 result = ToolResult(content=content, is_error=True)
                 self.emit(AgentEvent(type="tool_execution_end", data={
                     "name": tc.name, "result": result.content, "is_error": True,
@@ -552,7 +552,7 @@ class AgentLoop:
 
             # 1. Check permission hook
             if self.before_tool_call and not self.before_tool_call(tc.name, tc.args):
-                from dev_center.core.tool_registry import ToolResult
+                from agentcore.tool_registry import ToolResult
                 result = ToolResult(content=f"Tool '{tc.name}' was blocked by the user.", is_error=True)
             else:
                 # 2. Execute
@@ -637,7 +637,7 @@ class AgentLoop:
                              f"Read the file directly for the full contents.]")
 
     def run(self, prompt: str):
-        from dev_center.core.hooks import HookEvent
+        from agentcore.hooks import HookEvent
         prompt_results = self.hooks.fire(HookEvent.USER_PROMPT_SUBMIT, prompt=prompt, messages=self.messages)
         if any(r.cancel for r in prompt_results):
             msg = next((r.message for r in prompt_results if r.cancel and r.message), "Blocked by hook")
@@ -686,7 +686,7 @@ class AgentLoop:
                 # and the displayed counter can never diverge. server_exact
                 # (last usage.prompt_tokens) wins when present; else estimate
                 # = sum(estimate_tokens) + system/skills cost.
-                from dev_center.core.compaction import compute_context_tokens
+                from agentcore.compaction import compute_context_tokens
                 _proot97 = None
                 if self.context and self.context.get("project") is not None:
                     _proot97 = getattr(self.context["project"], "project_root", None)
@@ -841,7 +841,7 @@ class AgentLoop:
                 if self.context and self.context.get("_evict_refresh"):
                     self.context["_evict_refresh"] = False
                     try:
-                        from dev_center.core import session_store as _store102
+                        from agentcore import session_store as _store102
                         _sid = getattr(self, "chat_session_id", None) or (
                             self.context.get("chat_session_id")
                             if self.context else None) or "qt_session"
@@ -870,13 +870,13 @@ class AgentLoop:
         except Exception as e:
             import logging
             logging.exception("AgentLoop error")
-            from dev_center.core.hooks import HookEvent
+            from agentcore.hooks import HookEvent
             self.hooks.fire(HookEvent.ERROR_OCCURRED, error=e)
             self._error_emitted = True
             self.emit(AgentEvent(type="agent_error", data={"error": str(e)}))
 
         finally:
-            from dev_center.core.hooks import HookEvent
+            from agentcore.hooks import HookEvent
             self.hooks.fire(HookEvent.SESSION_END, loop=self)
             self.is_running = False
             if not self._stop_requested and not getattr(self, "_error_emitted", False):

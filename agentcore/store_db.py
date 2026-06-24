@@ -333,7 +333,7 @@ def _serialize_tool_calls(tool_calls):
 
 def _message_from_row(turn_id, role, content, thinking, tcj, details):
     """Inverse of _row_from_message — rebuild the agent_types dataclass."""
-    from dev_center.core.agent_types import (
+    from agentcore.agent_types import (
         UserMessage, AssistantMessage, ToolResultMessage,
         CompactionMessage, ToolCall,
     )

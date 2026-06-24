@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from dev_center.core import store_db
+from agentcore import store_db
 
 
 SECRET = "AKIAIOSFODNN7EXAMPLE"
@@ -14,7 +14,7 @@ SID = "qt_session"
 @pytest.fixture()
 def tmp_store(tmp_path, monkeypatch):
     monkeypatch.setattr(store_db, "db_path", lambda: tmp_path / "store.db")
-    from dev_center.core import store_cleanup
+    from agentcore import store_cleanup
     c = store_db.connect()
     yield c, store_cleanup
     c.close()

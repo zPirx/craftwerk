@@ -1,5 +1,5 @@
-from dev_center.core.hooks import HookEvent, HookResult
-from dev_center.core.tool_registry import registry
+from agentcore.hooks import HookEvent, HookResult
+from agentcore.tool_registry import registry
 import logging
 
 def install_builtin_hooks(hook_registry, ui_callback, review_callback=None):
@@ -8,7 +8,7 @@ def install_builtin_hooks(hook_registry, ui_callback, review_callback=None):
     def bash_screener(tool_name, args, context, **_):
         if tool_name == "execute_bash":
             command = args.get("command", "")
-            from dev_center.core.command_screener import screen
+            from agentcore.command_screener import screen
             verdict = screen(command)
 
             if verdict.verdict == "deny":

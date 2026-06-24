@@ -18,7 +18,7 @@ import pytest
 def store(monkeypatch):
     d = tempfile.mkdtemp()
     monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", d)
-    from dev_center.core import session_store as s
+    from agentcore import session_store as s
     importlib.reload(s)
     return s
 
@@ -33,7 +33,7 @@ def _seq_of(store, mid):
 
 
 def _assistant_with_tool(store, sid, tool_id, name="read_file", path="x.py"):
-    from dev_center.core.agent_types import AssistantMessage, ToolCall
+    from agentcore.agent_types import AssistantMessage, ToolCall
     a = AssistantMessage(content="reading", tool_calls=[
         ToolCall(id=tool_id, name=name, args={"path": path})])
     store.save_turns([a], sid)
@@ -41,14 +41,14 @@ def _assistant_with_tool(store, sid, tool_id, name="read_file", path="x.py"):
 
 
 def _tool_result(store, sid, tool_id, body):
-    from dev_center.core.agent_types import ToolResultMessage
+    from agentcore.agent_types import ToolResultMessage
     r = ToolResultMessage(tool_call_id=tool_id, content=body)
     store.save_turns([r], sid)
     return r
 
 
 def test_eviction_preserves_tool_pairing(store):
-    from dev_center.core.agent_types import (
+    from agentcore.agent_types import (
         AssistantMessage, ToolResultMessage)
     sid = "evp"
     tool_id = "call_abc123"
@@ -74,7 +74,7 @@ def test_eviction_preserves_tool_pairing(store):
 
 
 def test_original_content_survives_evict_restore(store):
-    from dev_center.core.agent_types import ToolResultMessage
+    from agentcore.agent_types import ToolResultMessage
     sid = "evr"
     tool_id = "call_xyz"
     _assistant_with_tool(store, sid, tool_id)
@@ -95,7 +95,7 @@ def test_original_content_survives_evict_restore(store):
 def test_evicted_never_counts_as_gap(store):
     sid = "evg"
     # three contiguous user turns; evict the middle one's content.
-    from dev_center.core.agent_types import UserMessage
+    from agentcore.agent_types import UserMessage
     ms = []
     for i in range(3):
         m = UserMessage(content=f"turn {i}")
@@ -114,7 +114,7 @@ def test_evicted_never_counts_as_gap(store):
 
 
 def test_evicted_turn_ids_roundtrip(store):
-    from dev_center.core.agent_types import UserMessage
+    from agentcore.agent_types import UserMessage
     sid = "evi"
     m = UserMessage(content="evict me")
     store.save_turns([m], sid)

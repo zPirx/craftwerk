@@ -1,7 +1,7 @@
 """patch536/538/539 net: unload=evict keeps the pair; reread reuses tcid;
 heal stays quiet (no dropped turns) in both flows."""
 import pytest
-from dev_center.core import store_db
+from agentcore import store_db
 
 
 @pytest.fixture
@@ -25,7 +25,7 @@ def _calls_and_results(msgs):
 
 def test_unload_evict_pair_survives(tmp_store):
     sid = tmp_store
-    from dev_center.core import store_files as sf, session_store as ss
+    from agentcore import store_files as sf, session_store as ss
     sf.stage_or_load_file("a.txt", "hello world", sid, load=True)
     tids = sf.tool_result_ids_for_path("a.txt", sid)
     assert tids, "stage produced no in-context result"
@@ -38,7 +38,7 @@ def test_unload_evict_pair_survives(tmp_store):
 
 def test_reread_reuses_tcid_heal_quiet(tmp_store):
     sid = tmp_store
-    from dev_center.core import store_files as sf, session_store as ss
+    from agentcore import store_files as sf, session_store as ss
     sf.stage_or_load_file("a.txt", "v1", sid, load=True)
     t1 = sf._prior_tcid_for_path("a.txt", sid)
     old = sf.tool_result_ids_for_path("a.txt", sid)
@@ -58,7 +58,7 @@ def test_reread_reuses_tcid_heal_quiet(tmp_store):
 
 def test_multicall_parent_not_folded(tmp_store):
     sid = tmp_store
-    from dev_center.core import store_files as sf
+    from agentcore import store_files as sf
     sf.stage_or_load_file("b.txt", "bb", sid, load=True)
     res = sf.tool_result_ids_for_path("b.txt", sid)
     # parent has exactly one call -> eligible; an empty subset is not
@@ -68,7 +68,7 @@ def test_multicall_parent_not_folded(tmp_store):
 
 def test_unload_marks_row_evicted(tmp_store):
     sid = tmp_store
-    from dev_center.core import store_files as sf
+    from agentcore import store_files as sf
     sf.stage_or_load_file("c.txt", "cc", sid, load=True)
     tids = sf.tool_result_ids_for_path("c.txt", sid)
     sf.evict_turns(tids, sid, stub="x")
@@ -80,7 +80,7 @@ def test_unload_marks_row_evicted(tmp_store):
 
 def test_evicted_beats_folded_history(tmp_store):
     sid = tmp_store
-    from dev_center.core import store_files as sf, session_store as ss
+    from agentcore import store_files as sf, session_store as ss
     sf.stage_or_load_file("d.txt", "v1", sid, load=True)
     old = sf.tool_result_ids_for_path("d.txt", sid)
     pair = sf.parent_call_ids_for_results(old, sid)

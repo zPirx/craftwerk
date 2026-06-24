@@ -72,7 +72,7 @@ def timeline(conn: sqlite3.Connection, limit: int = 200, stream: str | None = No
 # --- patch308: git layer extracted to core/git_tools.py (D3). Re-export shims
 # keep _migrate + backup.py callers byte-for-byte; git_tools imports
 # _project_root/connect back from here (one-way, no cycle).
-from dev_center.core.git_tools import (
+from agentcore.git_tools import (
     git_available, _git, is_git_repo, ensure_repo, shadow_branch_name,
     ensure_shadow_branch, _git_commit_file, commit_edit,
 )
@@ -82,7 +82,7 @@ from dev_center.core.git_tools import (
 import json as _json
 
 
-from dev_center.core.store_db import _message_from_row, _serialize_tool_calls  # lifted 403
+from agentcore.store_db import _message_from_row, _serialize_tool_calls  # lifted 403
 
 
 def _row_from_message(msg):
@@ -275,7 +275,7 @@ def set_turn_status_range(event_id, status, session_id):
                 (session_id, lo, hi)).fetchall()]
         c.commit()
         try:  # patch364: in-place flip, no seq bump -> bust file memo
-            from dev_center.core.store_files import invalidate_loaded_files_memo
+            from agentcore.store_files import invalidate_loaded_files_memo
             invalidate_loaded_files_memo(session_id)
         except Exception:
             pass
@@ -311,7 +311,7 @@ def set_turn_status(turn_id, status):
         c.execute("UPDATE chat_turns SET status=? WHERE event_id=?", (status, turn_id))
         c.commit()
         try:  # patch364: in-place flip, no session_id here -> clear all
-            from dev_center.core.store_files import invalidate_loaded_files_memo
+            from agentcore.store_files import invalidate_loaded_files_memo
             invalidate_loaded_files_memo()
         except Exception:
             pass
@@ -342,7 +342,7 @@ def mark_out_of_context(turn_ids, session_id):
             n += cur.rowcount
         c.commit()
         try:  # patch364: in-place flip, no seq bump -> bust file memo
-            from dev_center.core.store_files import invalidate_loaded_files_memo
+            from agentcore.store_files import invalidate_loaded_files_memo
             invalidate_loaded_files_memo(session_id)
         except Exception:
             pass
@@ -354,7 +354,7 @@ def mark_out_of_context(turn_ids, session_id):
 # --- patch323: compaction family extracted to core/store_compaction.py.
 # Re-export shims cover the _store.* handle, the _storeNN module aliases, and
 # tool_registry's summary_manifest/rollup callers.
-from dev_center.core.store_compaction import (
+from agentcore.store_compaction import (
     save_compaction_turn, save_compaction_summary, _summary_message_from_row,
     load_active_context, context_diagnostics, active_summary_event_ids,
     summary_manifest, rollup_summaries, summaries_by_ranges, supersede_summaries,
@@ -364,21 +364,21 @@ from dev_center.core.store_compaction import (
 
 # --- patch326: file/findings family extracted to core/store_files.py.
 # The dead file_result_ids_in_context (orphaned 238d) was DROPPED, not moved.
-from dev_center.core.store_files import (
+from agentcore.store_files import (
     stage_or_load_file, evict_turns, restore_evicted, evicted_turn_ids,
     save_finding, active_finding_for_path, render_eviction_stub,
     tool_result_ids_for_path, loaded_files_in_context,
 )
 
 # --- patch325: skill-span family extracted to core/store_skills.py.
-from dev_center.core.store_skills import (
+from agentcore.store_skills import (
     drop_skill_spans, stale_skill_body_spans, tool_result_ids_in_span,
     skill_spans, record_skill_start,
 )
 
 # --- patch322: destructive cleanup family extracted to core/store_cleanup.py
 # (the §0.1 carve-out). delete_turns is L3 UI-only, not an agent tool.
-from dev_center.core.store_cleanup import (
+from agentcore.store_cleanup import (
     drop_turns, _delete_eligible, delete_turns, collect_dropped, context_manifest,
 )
 

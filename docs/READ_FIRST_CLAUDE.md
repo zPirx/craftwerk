@@ -445,6 +445,28 @@ unfamiliar code)
 - Verdict glyphs embedded in a heredoc-carried BODY string need single
   escapes; double-escaped \\u prints literally (484).
 
+- A red --dry-run/verify verdict must NEVER auto-proceed to the apply line - READ the
+  verdict first; a FALSE-ALARM red is still a stop, not a proceed (rldeck 147).
+- A verify/check grep that matches a COMMENT or doc line lies exactly like an assembled
+  view - grep the CALL/symbol (e.g. localStorage\.(get|set)Item), not the bare word (rldeck 097).
+- A no-ref / delete-check grep filtered by MATCHED-FILE path can't tell two same-named
+  files apart - filter by the RESOLVED import target, not where the match was found (rldeck 147).
+- Grep a symbol's DECLARATION before ADDING one - 'is X defined / what is it called' is a
+  grep, not a guess (extends s4a to any new const/setter/name).
+- A probe/curl that SUCCEEDS does not exonerate a UI action the human reported - reproduce
+  THAT exact path (the button/panel), not an equivalent call (rldeck 055-057, ~8 rounds).
+- A smoke that INSTANTIATES a class must use its REAL constructor signature - grep
+  `def __init__` before writing `Cls()` in a smoke.
+- Recon/probe blocks run via `bash <<'EOF' ... EOF` over stdin (single paste), NEVER
+  `cat > /tmp/x.sh` then run it - a scratch script breaks auto-send terminals and orphans
+  a file; only `patches/NN.py` is ever written to disk.
+- No `\` line-continuations in any delivered block - a continuation breaks when the block
+  is pasted as one line.
+- git on a fresh/moved tree: set `safe.directory` + user.email/name before any git command
+  ('dubious ownership' / 'author identity unknown'); and `git add -A` AFTER `git rm --cached`
+  re-adds the file - gitignore first, rm --cached second, commit third, no trailing add.
+- (ported from rldeck, 2026-06-24)
+
 ## 15. Addendum
 
 After writing a patch always show a compacted short list of things that have changed

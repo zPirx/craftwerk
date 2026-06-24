@@ -1,7 +1,7 @@
 """patch57: save_turns must skip compaction summaries and never abort the
 batch on a colliding id. Isolated temp store via DEV_CENTER_PROJECT_ROOT."""
 import pytest
-from dev_center.core.agent_types import (
+from agentcore.agent_types import (
     UserMessage, AssistantMessage, CompactionMessage)
 
 
@@ -9,7 +9,7 @@ from dev_center.core.agent_types import (
 def store(monkeypatch, tmp_path):
     monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", str(tmp_path))
     import importlib
-    from dev_center.core import session_store as s
+    from agentcore import session_store as s
     importlib.reload(s)
     return s
 

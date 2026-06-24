@@ -16,8 +16,8 @@ import shutil
 
 import pytest
 
-from dev_center.core import session_store as S
-from dev_center.core import backup
+from agentcore import session_store as S
+from agentcore import backup
 
 
 @pytest.fixture

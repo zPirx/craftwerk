@@ -4,9 +4,9 @@ import sqlite3
 from pathlib import Path
 import pytest
 
-from dev_center.core import sandbox_policy as sp
-from dev_center.core import store_db as db
-from dev_center.core.skills import discover_skills, install_pending_skill
+from agentcore import sandbox_policy as sp
+from agentcore import store_db as db
+from agentcore.skills import discover_skills, install_pending_skill
 
 FM = "---\nname: {n}\ndescription: test skill {n}.\n---\nbody\n"
 

@@ -46,7 +46,7 @@ def chat_history_to_js(chat_history):
         try:
             if not tool_calls or len(tool_calls) < 2:
                 return False
-            from dev_center.core.tool_registry import registry as _reg
+            from agentcore.tool_registry import registry as _reg
             for tc in tool_calls:
                 tool = None
                 try:
@@ -143,7 +143,7 @@ def chat_history_to_js(chat_history):
                 fc = 0
             _stoks = None
             try:
-                from dev_center.core.compaction import estimate_tokens as _est
+                from agentcore.compaction import estimate_tokens as _est
                 _stoks = _est(m)
             except Exception:
                 _stoks = None

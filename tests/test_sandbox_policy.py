@@ -1,6 +1,6 @@
 """Headless tests for the G1/G2 policy layer (pure module, no Qt)."""
 from pathlib import Path
-from dev_center.core import sandbox_policy as sp
+from agentcore import sandbox_policy as sp
 
 
 def test_check_write_policy_bearing(tmp_path):

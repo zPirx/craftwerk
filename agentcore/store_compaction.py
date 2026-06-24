@@ -5,8 +5,8 @@ mutation (§0): folds append summaries, rollup supersedes, the assembler
 honors in_context/status flags. One-way dep: imports the spine primitives
 back from session_store (git_tools shape, no cycle)."""
 import json as _json
-from dev_center.core.store_db import connect, next_seq, append_event, _now
-from dev_center.core.store_db import _message_from_row, _serialize_tool_calls
+from agentcore.store_db import connect, next_seq, append_event, _now
+from agentcore.store_db import _message_from_row, _serialize_tool_calls
 
 
 def save_compaction_turn(comp_msg, covers_from_seq, covers_to_seq, session_id):
@@ -113,7 +113,7 @@ def save_compaction_summary(comp_msg, covers_from_seq, covers_to_seq,
 def _summary_message_from_row(event_id, body, level,
                               covers_from_seq=None, covers_to_seq=None):
     """Rebuild a CompactionMessage carrying its covered range (patch54a-fix)."""
-    from dev_center.core.agent_types import CompactionMessage
+    from agentcore.agent_types import CompactionMessage
     return CompactionMessage(summary=body or "", id=event_id,
                              covers_from_seq=covers_from_seq,
                              covers_to_seq=covers_to_seq, level=level or 1)
@@ -254,7 +254,7 @@ def context_diagnostics(session_id):
 # Re-export shims keep every caller (the _store.* handle in ai_client/
 # agent_controller AND the direct name-imports at agent_controller 1679)
 # byte-identical. Same pattern as the patch308 git_tools re-export.
-from dev_center.core.store_cleanup import (
+from agentcore.store_cleanup import (
     drop_turns, _delete_eligible, delete_turns, collect_dropped, context_manifest,
 )
 def folded_turn_dom_ids(session_id):
@@ -357,7 +357,7 @@ def summary_manifest(session_id):
             "AND COALESCE(s.in_context,1) = 1 AND COALESCE(s.level,1) = 1 "
             "ORDER BY e.seq ASC", (session_id,)).fetchall()
         try:
-            from dev_center.core.compaction import _heuristic_tokens  # cheap, no model
+            from agentcore.compaction import _heuristic_tokens  # cheap, no model
         except Exception:
             _heuristic_tokens = None
         out = []
@@ -385,8 +385,8 @@ def rollup_summaries(event_ids, model_config, session_id, on_delta=None):
     given (the UI thread uses it to drive the live bar). Returns a result dict
     {folded_count, covers_from_seq, covers_to_seq, summary, summary_tokens,
      level, [error]}. Never raises."""
-    from dev_center.core.compaction import summarize_with_llm, estimate_tokens
-    from dev_center.core.agent_types import CompactionMessage
+    from agentcore.compaction import summarize_with_llm, estimate_tokens
+    from agentcore.agent_types import CompactionMessage
     result = {"folded_count": 0, "level": 2}
     ids = list(event_ids or [])
     if len(ids) < 2:
@@ -426,7 +426,7 @@ def rollup_summaries(event_ids, model_config, session_id, on_delta=None):
         try:
             # 397: count the actual summary text — count_message switches on
             # role and never reads CompactionMessage.summary (gave 1 tok).
-            from dev_center.core.tokenizer import count_text as _ct
+            from agentcore.tokenizer import count_text as _ct
             stoks = _ct(body, "qwen3")
         except Exception:
             try: stoks = max(1, len(body) // 4)
@@ -500,7 +500,7 @@ def supersede_summaries(event_ids, session_id):
 def create_snapshot(session_id, name, chat_until_seq, fs_sha, manifest_json=""):
     """Record a labeled instant: a chat seq ceiling + a git SHA + manifest.
     Appended event on the session stream; copies nothing."""
-    from dev_center.core import store_db as _db
+    from agentcore import store_db as _db
     c = _db.connect()
     try:
         eid, _seq = _db.append_event(c, stream="session", type_="snapshot",
@@ -515,7 +515,7 @@ def create_snapshot(session_id, name, chat_until_seq, fs_sha, manifest_json=""):
 
 def list_snapshots(session_id):
     """All snapshots for the session, newest first."""
-    from dev_center.core import store_db as _db
+    from agentcore import store_db as _db
     c = _db.connect()
     try:
         rows = c.execute(
@@ -530,7 +530,7 @@ def list_snapshots(session_id):
 
 def get_snapshot(event_id):
     """One snapshot row by event_id (the restore target)."""
-    from dev_center.core import store_db as _db
+    from agentcore import store_db as _db
     c = _db.connect()
     try:
         r = c.execute(
@@ -549,7 +549,7 @@ def active_restore_ceiling(session_id):
     = chat_until_seq of the snapshot targeted by the latest `restore` event.
     Append-only: a later restore supersedes by being newer. One read; every
     assembler call inherits it."""
-    from dev_center.core import store_db as _db
+    from agentcore import store_db as _db
     c = _db.connect()
     try:
         # patch366: honor an un-restore. The latest of {restore:* , restore_clear}
@@ -574,7 +574,7 @@ def restore_snapshot(session_id, snapshot_event_id):
     """Append a `restore` event targeting a snapshot. Does NOT touch git or rewind
     the log (§0.1) — the caller drives git via restore_to_sha; this records the
     intent so the assembler truncates the chat view. Returns the restore event_id."""
-    from dev_center.core import store_db as _db
+    from agentcore import store_db as _db
     c = _db.connect()
     try:
         eid, _seq = _db.append_event(

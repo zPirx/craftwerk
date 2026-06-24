@@ -1,6 +1,6 @@
 """patch456: list_pending_tasks headless (s16 rule)."""
 import sqlite3
-from dev_center.core import store_db
+from agentcore import store_db
 
 
 def _conn():

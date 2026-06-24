@@ -7,7 +7,7 @@ _project_root + connect are imported from session_store (one-way dep).
 import shutil as _shutil
 import subprocess
 from pathlib import Path
-from dev_center.core.store_db import _project_root, connect
+from agentcore.store_db import _project_root, connect
 
 
 import shutil as _shutil

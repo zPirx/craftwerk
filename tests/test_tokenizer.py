@@ -19,8 +19,8 @@ import sqlite3
 
 import pytest
 
-from dev_center.core import tokenizer as tok
-from dev_center.core.agent_types import (
+from agentcore import tokenizer as tok
+from agentcore.agent_types import (
     UserMessage, AssistantMessage, ToolResultMessage, CompactionMessage,
     ToolCall,
 )
@@ -90,7 +90,7 @@ def test_exact_tier_when_vocab_present():
 
 # ── compaction delegation ────────────────────────────────────────────
 def test_estimate_tokens_delegates_and_is_safe():
-    from dev_center.core import compaction
+    from agentcore import compaction
     importlib.reload(compaction)
     u = UserMessage(content="hello world this is a test message")
     # must return a positive int and never raise, regardless of tier
@@ -101,10 +101,10 @@ def test_estimate_tokens_delegates_and_is_safe():
 
 
 def test_estimate_tokens_falls_back_when_counter_unimportable(monkeypatch):
-    from dev_center.core import compaction
+    from agentcore import compaction
     import sys
     # Force the counter import to fail inside estimate_tokens.
-    monkeypatch.setitem(sys.modules, "dev_center.core.tokenizer", None)
+    monkeypatch.setitem(sys.modules, "agentcore.tokenizer", None)
     u = UserMessage(content="some content for the heuristic path")
     n = compaction.estimate_tokens(u)
     assert n == compaction._heuristic_tokens(u)
@@ -113,7 +113,7 @@ def test_estimate_tokens_falls_back_when_counter_unimportable(monkeypatch):
 # ── session_store migration ──────────────────────────────────────────
 def test_token_count_column_added_idempotently(tmp_path, monkeypatch):
     monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", str(tmp_path))
-    from dev_center.core import session_store as store
+    from agentcore import session_store as store
     importlib.reload(store)
     c = store.connect()
     cols = {r[1] for r in c.execute("PRAGMA table_info(chat_turns)").fetchall()}

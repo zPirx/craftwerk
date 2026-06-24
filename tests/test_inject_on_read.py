@@ -14,7 +14,7 @@ import pytest
 @pytest.fixture()
 def env(monkeypatch, tmp_path):
     monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", str(tmp_path))
-    from dev_center.core import session_store as s
+    from agentcore import session_store as s
     importlib.reload(s)
     # a real file on disk for read_file to return
     f = tmp_path / "x.py"
@@ -23,12 +23,12 @@ def env(monkeypatch, tmp_path):
 
 
 def _tool():
-    from dev_center.core.tool_registry import registry
+    from agentcore.tool_registry import registry
     return registry.get_tool("read_file")
 
 
 def _args(path="x.py"):
-    from dev_center.core.tool_registry import ReadFileArgs
+    from agentcore.tool_registry import ReadFileArgs
     try:
         return ReadFileArgs(path=path, line_start=None, line_end=None)
     except Exception:

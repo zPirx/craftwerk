@@ -57,7 +57,7 @@ class _IdleCompactionThread(_QThread78):
         self._keep = keep_recent_tokens
 
     def run(self):
-        from dev_center.core.ai_client import compact_messages
+        from agentcore.ai_client import compact_messages
         result = {"folded_count": 0}
 
         def _emit(ev):
@@ -97,8 +97,8 @@ class _L2RollupThread(_QThread78):
         self._sid = session_id
 
     def run(self):
-        from dev_center.core import session_store as _store
-        from dev_center.core.agent_types import AgentEvent
+        from agentcore import session_store as _store
+        from agentcore.agent_types import AgentEvent
 
         def _emit(ev):
             try:
@@ -138,7 +138,7 @@ class _TokenCountThread(_QThread78):
 
     def run(self):
         try:
-            from dev_center.core.compaction import compute_context_tokens
+            from agentcore.compaction import compute_context_tokens
             tot = compute_context_tokens(
                 self._messages, self._opts, self._proot, server_exact=self._se)
         except Exception:

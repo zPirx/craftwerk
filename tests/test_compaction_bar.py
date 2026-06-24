@@ -27,13 +27,13 @@ def temp_store(monkeypatch):
     d = tempfile.mkdtemp(prefix="dc_test_41b_")
     os.makedirs(os.path.join(d, ".dev_center"), exist_ok=True)
     monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", d)
-    from dev_center.core import session_store as store
+    from agentcore import session_store as store
     importlib.reload(store)  # re-resolve db_path() against the new env
     return store, d
 
 
 def _mk_turns():
-    from dev_center.core.agent_types import (
+    from agentcore.agent_types import (
         UserMessage, AssistantMessage, ToolResultMessage, ToolCall,
     )
     u = UserMessage(content="do the thing")
@@ -103,13 +103,13 @@ def test_compaction_end_event_enriched(temp_store, monkeypatch):
     """compact_history must emit compaction_end carrying the new keys."""
     store, root = temp_store
 
-    from dev_center.core import ai_client
-    from dev_center.core.agent_types import (
+    from agentcore import ai_client
+    from agentcore.agent_types import (
         UserMessage, AssistantMessage, ToolResultMessage, ToolCall,
     )
 
     # Avoid a real summarizer network call.
-    import dev_center.core.compaction as _comp; monkeypatch.setattr(_comp, "summarize_with_llm",
+    import agentcore.compaction as _comp; monkeypatch.setattr(_comp, "summarize_with_llm",
                         lambda mc, text: "SUMMARY BODY")
 
     captured = []
@@ -124,7 +124,7 @@ def test_compaction_end_event_enriched(temp_store, monkeypatch):
             self._subscribers = []
             self.total_tokens = 0
             self.chat_session_id = "qt_session"
-            from dev_center.core.hooks import HookRegistry
+            from agentcore.hooks import HookRegistry
             self.hooks = HookRegistry()
             self.on_messages_replaced = None
 
@@ -139,7 +139,7 @@ def test_compaction_end_event_enriched(temp_store, monkeypatch):
         msgs.append(AssistantMessage(content=f"a{i} " + ("pad " * 200)))
     loop.messages = msgs
     loop.options = {"context_window": 80000}
-    import dev_center.core.compaction as _c
+    import agentcore.compaction as _c
     monkeypatch.setattr(_c, "find_cut_point", lambda m, k: max(1, len(m)//2))
     # Persist them so the store-backed fold has rows to flag.
     store.save_turns(msgs, "qt_session")
@@ -161,9 +161,9 @@ def test_compaction_end_event_enriched(temp_store, monkeypatch):
 
 def test_compaction_start_event_has_folded_count(temp_store, monkeypatch):
     store, _ = temp_store
-    from dev_center.core import ai_client
-    from dev_center.core.agent_types import UserMessage, AssistantMessage
-    import dev_center.core.compaction as _comp; monkeypatch.setattr(_comp, "summarize_with_llm",
+    from agentcore import ai_client
+    from agentcore.agent_types import UserMessage, AssistantMessage
+    import agentcore.compaction as _comp; monkeypatch.setattr(_comp, "summarize_with_llm",
                         lambda mc, text: "S")
 
     captured = []
@@ -174,7 +174,7 @@ def test_compaction_start_event_has_folded_count(temp_store, monkeypatch):
             self.options = {}; self.context = {}; self.messages = []
             self._subscribers = []; self.total_tokens = 0
             self.chat_session_id = "qt_session"
-            from dev_center.core.hooks import HookRegistry
+            from agentcore.hooks import HookRegistry
             self.hooks = HookRegistry(); self.on_messages_replaced = None
 
         def emit(self, event):
@@ -187,7 +187,7 @@ def test_compaction_start_event_has_folded_count(temp_store, monkeypatch):
         msgs.append(AssistantMessage(content=f"a{i} " + ("pad " * 200)))
     loop.messages = msgs
     loop.options = {"context_window": 80000}
-    import dev_center.core.compaction as _c
+    import agentcore.compaction as _c
     monkeypatch.setattr(_c, "find_cut_point", lambda m, k: max(1, len(m)//2))
     store.save_turns(msgs, "qt_session")
     loop.compact_history()

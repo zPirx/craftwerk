@@ -16,20 +16,20 @@ import pytest
 def store(monkeypatch):
     d = tempfile.mkdtemp()
     monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", d)
-    from dev_center.core import session_store as s
+    from agentcore import session_store as s
     importlib.reload(s)
     return s
 
 
 def _user(store, sid, text):
-    from dev_center.core.agent_types import UserMessage
+    from agentcore.agent_types import UserMessage
     m = UserMessage(content=text)
     store.save_turns([m], sid)
     return m
 
 
 def _summary(store, sid, body, cf, ct):
-    from dev_center.core.agent_types import CompactionMessage
+    from agentcore.agent_types import CompactionMessage
     c = CompactionMessage(summary=body, covers_from_seq=cf, covers_to_seq=ct)
     store.save_compaction_summary(c, cf, ct, sid, level=1, supersedes=None)
     store.mark_out_of_context(

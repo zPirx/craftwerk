@@ -17,14 +17,14 @@ import pytest
 def store(monkeypatch):
     d = tempfile.mkdtemp()
     monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", d)
-    from dev_center.core import session_store as s
+    from agentcore import session_store as s
     importlib.reload(s)
     return s
 
 
 def _read_pair(store, sid, tool_id, path, body):
     """An assistant read_file call + its tool_result, persisted."""
-    from dev_center.core.agent_types import (
+    from agentcore.agent_types import (
         AssistantMessage, ToolCall, ToolResultMessage)
     a = AssistantMessage(content="reading + analyzing", tool_calls=[
         ToolCall(id=tool_id, name="read_file", args={"path": path})])
@@ -57,14 +57,14 @@ def test_unknown_path_returns_empty(store):
 
 
 def _tool():
-    from dev_center.core.tool_registry import registry
+    from agentcore.tool_registry import registry
     t = registry.get_tool("evict_context")
     assert t is not None, "evict_context not registered"
     return t
 
 
 def _args(**kw):
-    from dev_center.core.tool_registry import EvictContextArgs
+    from agentcore.tool_registry import EvictContextArgs
     base = dict(path="src/x.py", finding="owns the compaction trigger",
                 rating="discard", reason="config only, no task logic",
                 tags=["compaction"], skill="onboard-map")
@@ -81,7 +81,7 @@ def test_tool_evicts_saves_finding_and_flags_refresh(store):
     assert not res.is_error
     # tool_result body is now the stub, original bytes gone from context
     msgs = store.load_active_context(sid)
-    from dev_center.core.agent_types import ToolResultMessage
+    from agentcore.agent_types import ToolResultMessage
     tr = [m for m in msgs if isinstance(m, ToolResultMessage)][0]
     assert tr.content.startswith("[evicted")
     assert "X" * 40000 not in tr.content
