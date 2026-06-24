@@ -30,3 +30,11 @@ DO-NOT:    - restore-semantics change touches LLM context size - check the
            - tokenizer/count memos (548/553/560/562) load-bearing - respect
              invalidation keys
 ACTED ON USER_TODO: none
+
+## UPDATE 2026-06-24: FRONTIER CHANGED -> agentcore extraction
+Restore semantics is DEFERRED. New frontier: extract the agentic core as a standalone
+`agentcore` package that both dev-center and rldeck depend on (ends the two-fork
+divergence). READ docs/AGENTCORE_EXTRACTION.md (the plan-of-record) FIRST.
+First action: confirm host import edges (grep ui_qt/ -> core), then rename
+src/dev_center/core/ -> agentcore/ as a sibling package, fix imports, prove dev-center
+runs unchanged. Pure packaging, low risk (core is already 100% UI-clean).
