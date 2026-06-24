@@ -9,7 +9,9 @@
 
 # Dev-Center - ROADMAP V11
 
-**Schema `user_version` 31** (patch282, `chat_turns.path`). **Frontier = 491 ctx-files
+**Schema `user_version` 31** (patch282, `chat_turns.path`). **Frontier = agentkern EXTRACTION** (core/ -> standalone `agentkern` pip pkg,
+shared by dev-center + rldeck; boundary+contract+first-port DONE, see s8 Phase H).
+Prior frontier (superseded): 491 ctx-files
 filesystem watcher** (490 re-read batch COMPLETE), on the ENFORCED G1 jail
 (411-414). V10 is frozen verbatim at
 `docs/legacy/ROADMAP_V10.md`; spent specs live there + in the patch log and are NOT
@@ -472,6 +474,36 @@ enforced in `READ_FIRST_CLAUDE` (s4, s4a, s6, s7). This roadmap does not restate
 systems. Each patch anchor-validated, dry-run first, ONE heredoc. Confirm the
 mechanism on disk before trusting any claim. COMMIT between batches.*
 
+### Phase H - AGENTKERN EXTRACTION (the live frontier, 2026-06-24)
+
+Extract the agentic core into a standalone pip package both dev-center (Qt host)
+and rldeck (FastAPI host) depend on - ends the two-fork divergence. Plan of record:
+`docs/AGENTCORE_EXTRACTION.md` (DISK-VERIFIED API surface, event-bus seam, bidirectional
+merge manifest). Reverse-flow manifest: `docs/RLDECK_LEARNINGS_FOR_DEVCENTER.md`.
+
+- **PyPI name = `agentkern`** (RESERVED, https://pypi.org/project/agentkern/). Chosen after
+  agentcore/corespine/agentkernel/agentbase were all taken (genre namespace being strip-mined).
+  Engine name is CLOSED - do not rename. `agentpit` reserved as a separate PRODUCT-name
+  candidate (decide at launch; zero code impact).
+- **H1 boundary - DONE (572/573):** src/dev_center/core -> repo-root agentkern/; 50
+  consumers + 18 in-core self-imports rewritten; agentkern/pyproject.toml; `pip install -e
+  ./agentkern` into dev-center's env. App runs unchanged. (Rename 576: agentcore->agentkern.)
+- **H2 host contract - DONE (575):** the event bus (AgentLoop.subscribe/emit, typed
+  AgentEvent) ALREADY existed and the Qt host already subscribes (agent_thread); step 2
+  DECLARED the public surface in agentkern/__init__ (__all__ + contract doc, no eager imports).
+  ZERO write-path leaks: every ui_qt mutation already routes through the one gate.
+- **H3 bidirectional merge - IN PROGRESS (the hard part).** Fold rldeck's context-hygiene
+  advances into agentkern (reconciling dict+run_id shapes to agentkern dataclasses):
+  - dup-cleanup action - DONE (577): CleanupDuplicatesTool. FIRST port; proves the premise.
+  - ephemeral introspection sweep + turn-end size cap (RLDECK_LEARNINGS s1) - NEXT; each
+    touches ai_client.AgentLoop append path -> own patch, NOT stacked.
+  - keep-from LLM resolver (s2); hard-budget surfacing/get_context_status (s3) - later.
+- **H4 rldeck adopts agentkern.** Swap rldeck's forked core for the package; keep rldeck's
+  host layer. rldeck Phase 4 becomes "adopt the registry," not "port files." (Cross-repo:
+  agentkern source lives in dev-center's tree; cannot anchor-patch rldeck from here.)
+- **Phase B (repo split) - DEFERRED** until the API stops moving: `git filter-repo`
+  agentkern/ to its own repo, then `pip install` from a real index. Name already settled.
+
 ### Phase G - Security & Openness (NEW; the frontier)
 
 
@@ -619,6 +651,16 @@ injects; after `compact_now`, `#chat` holds no `in_context=0` node.
 ---
 
 ## 9. LOOSE ENDS (live debt only; done items pruned at the V11 cut)
+
+**AGENTKERN (Phase H) debt:**
+- engine source now lives in repo-root `agentkern/` (NOT src/dev_center/core) - `-e`
+  installed; reinstall after any move or import fails (run.py only puts src/ on path).
+- H3 ports owed: ephemeral sweep + turn-end size cap (own patches, loop append path);
+  keep-from resolver; hard-budget surfacing. Read rldeck source (patches 126/136/086/087)
+  before each - port from source, not from the spec.
+- AGENTCORE_EXTRACTION.md + RLDECK_LEARNINGS_FOR_DEVCENTER.md still say "agentcore" in
+  prose - rename to agentkern on next doc touch (cosmetic; not code).
+- agentpit (product name) reserved 0.0.0; optional 0.0.1 with description.
 
 (skill-store mid-span refresh BUILT 525; inspector joined the debounce -
 its refresh-button retirement joins the panel-by-panel audit below.)

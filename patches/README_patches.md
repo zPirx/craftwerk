@@ -5020,3 +5020,49 @@ LESSON: a wholesale dir-move must ALSO rewrite the package's INTERNAL self-impor
 ### NOT done (deliberate)
 - agentkern PyPI name clash (agentsea owns it) -> ROADMAP s9, Phase-B blocker; rename before repo split.
 - restore semantics -> still deferred (FOLLOWUP_025).
+
+## 2026-06-24 - patches 574-577 (agentkern extraction: contract, rename, first port)
+
+### 574 - READ_FIRST s14: wholesale-move + pager scars
+FIX:    two s14 scars - a dir MOVE must rewrite the package's INTERNAL self-imports
+        (572->573 lesson); git default pager makes session_start LOOK hung at `:`.
+ANCHOR: "## 15. Addendum"
+SMOKE:  grep marker (572->573) present.
+
+### 575 - agentkern public host contract (__init__)
+FIX:    declared the public surface in agentkern/__init__.py: __all__ (12 public
+        modules) + the subscribe/emit contract doc; NO eager imports (cycle-safe,
+        respects the 329/489 lazy discipline). Pure documentation - no behavior change.
+ANCHOR: rewrote 3-byte __init__.py wholesale (marker AGENTCORE PUBLIC CONTRACT).
+SMOKE:  python -c "import agentkern; print(agentkern.__all__)" -> 12 names; app runs.
+LESSON: the host contract (subscribe/emit bus) ALREADY existed on disk (agent_thread
+        subscribes, core emits typed AgentEvent) - step 2 was DECLARING it, not building.
+
+### 576 - rename package agentcore -> agentkern
+ROOT:   chosen name 'agentcore' was taken on PyPI (agentsea, 3 days prior) - blocks
+        publish/repo-split; rename now while only ~64 fresh refs exist, before more accrete.
+FIX:    shutil.move agentcore/ -> agentkern/; rewrote 50 consumers + 18 in-package +
+        pyproject name. pip uninstall agentcore && pip install -e ./agentkern.
+ANCHOR: agentcore -> agentkern (imports + strings + dir).
+SMOKE:  pip reinstall under new name; python run.py launches.
+GOTCHA: -e install REQUIRED (repo-root pkg, run.py only puts src/ on path) - reinstall
+        after the move or import agentkern fails (looks like a break, isn't).
+LESSON: pick + RESERVE the pip name early; plain agent*/core*/spine* names are being
+        strip-mined (agentcore 3d, corespine 3h before we looked). Reserve = one twine upload.
+
+### 577 - CleanupDuplicatesTool (first rldeck -> agentkern feature port)
+ROOT:   dev-center flags is_duplicate_of in the manifest but never acts (s9 owed); rldeck
+        shipped the action (RLDECK_LEARNINGS s5) - fold it into the SHARED core, both hosts gain it.
+FIX:    new cleanup_duplicates WRITE_TOOL: reads context_manifest, filters live
+        (in_context==1) + flagged + unpinned turns, evicts via evict_turns(stub=...)
+        through the ONE gate. Reversible overlay, pinned-safe, folded-safe, no 2nd evict path.
+ANCHOR: "class EvictContextTool(Tool):" (insert above); WRITE_TOOLS "open_in_workspace,".
+SMOKE:  registry.get_tool('cleanup_duplicates') + in WRITE_TOOLS; to_schema() ok; app runs.
+LESSON: s7 reconcile in practice - rldeck keyed on event_id+state dicts; agentkern manifest
+        carries event_id + in_context + pinned, so the port is a field-name remap, not a rewrite.
+
+### NOT done (deliberate)
+- ephemeral introspection sweep + turn-end size cap (RLDECK_LEARNINGS s1) -> next; each
+  touches ai_client.AgentLoop append path, OWN patch, not stacked.
+- agentpit reserved as PRODUCT-name candidate (0.0.0); product naming deferred to launch.
+- keep-from resolver, hard-budget surfacing (RLDECK_LEARNINGS s2/s3) -> later ports.
