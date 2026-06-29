@@ -45,8 +45,14 @@ def ensure_repo(root: Path) -> bool:
     # an UNBORN HEAD (no commits, no identity) silently skipped it -> every
     # commit_edit failed with "Author identity unknown" (rc 128). Setting it
     # every call is safe and fixes commit-on-edit.
-    _git(["config", "user.email", "agent@dev-center.local"], root)
-    _git(["config", "user.name", "Dev-Center Agent"], root)
+    # patch579: seed agent identity ONLY when the repo has none, so we
+    # never clobber a user's own git identity (was unconditional -> external
+    # repos committed as "Dev-Center Agent"). Still satisfies patch134b:
+    # an unborn-HEAD repo with no identity gets seeded for commit_edit.
+    _id = _git(["config", "user.email"], root)
+    if not (_id.returncode == 0 and _id.stdout.strip()):
+        _git(["config", "user.email", "agent@dev-center.local"], root)
+        _git(["config", "user.name", "Dev-Center Agent"], root)
     gi = root / ".gitignore"
     line = ".dev_center/"
     existing = gi.read_text(encoding="utf-8") if gi.exists() else ""
