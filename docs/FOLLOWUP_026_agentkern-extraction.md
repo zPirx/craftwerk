@@ -14,6 +14,8 @@ STATUS:
     extraction premise (one tool, both hosts).
   - READ_FIRST gained scars (571 rldeck-port scars; 574 wholesale-move + pager scars).
   - ROADMAP_V11 now carries Phase H (578).
+  - patch579 (infra, OFF-frontier): ensure_repo no longer clobbers a target repo's
+    git identity (was committing external projects as the agent). FRONTIER unchanged.
 
 CRITICAL FACTS (do not relearn the hard way):
   - ENGINE PACKAGE NAME = `agentkern`. RESERVED on PyPI (https://pypi.org/project/agentkern/).

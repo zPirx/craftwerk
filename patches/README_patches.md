@@ -5066,3 +5066,36 @@ LESSON: s7 reconcile in practice - rldeck keyed on event_id+state dicts; agentke
   touches ai_client.AgentLoop append path, OWN patch, not stacked.
 - agentpit reserved as PRODUCT-name candidate (0.0.0); product naming deferred to launch.
 - keep-from resolver, hard-budget surfacing (RLDECK_LEARNINGS s2/s3) -> later ports.
+## 2026-06-29 - patches 578-579 (recorded retroactively)
+
+### 578 - record agentkern extraction in ROADMAP_V11
+ROOT:   the extraction (572-577) landed in code + baton but ROADMAP_V11 still pointed
+        at the old frontier (491 ctx-files); roadmap lagged the real frontier.
+FIX:    doc patch - new frontier line, a Phase H block (s8), s9 debt entry for the
+        extraction. Idempotent, dry-run-first, .bak'd. No behavior change.
+ANCHOR: frontier line ("**Frontier = 491 ctx-files") + Phase G header; MARKER
+        "AGENTKERN EXTRACTION".
+SMOKE:  marker present once; ROADMAP_V11 renders.
+LESSON: roadmap is part of the frontier claim - advance it in the SAME session the
+        code frontier moves, or the baton and roadmap diverge.
+
+### 579 - ensure_repo no longer clobbers a repo's git identity
+ROOT:   git_tools.ensure_repo set user.email/name UNCONDITIONALLY (patch134b, to fix
+        unborn-HEAD "Author identity unknown" rc128) -> overwrote any identity in a
+        target repo's local .git/config; external projects (crowd-eye) committed as
+        "Dev-Center Agent <agent@dev-center.local>".
+FIX:    seed the agent identity ONLY when the repo reports no user.email (rc!=0 or
+        empty stdout); preserves patch134b (truly-empty repo still seeded for
+        commit_edit) while never overwriting a user's own identity.
+ANCHOR: the two unconditional _git(["config","user.email"/"user.name",...]) calls.
+SMOKE:  py_compile; temp-repo test - existing identity preserved (me@example.com kept),
+        truly-empty repo (HOME->empty) returns '' rc1 -> seed path reachable.
+LESSON: a tool that auto-commits must REUSE the repo identity, not inject its own at
+        LOCAL scope (local silently overrides global). Long-term: make the commit
+        author configurable in dev_center_settings.json (-> USER_TODO).
+
+### NOT done (deliberate)
+- USER_TODO entry for configurable commit author (separate doc, separate patch).
+- s11 reconcile / baton FRONTIER advance - 579 is off-frontier infra; FRONTIER stays
+  Phase H3 (bidirectional merge). Run session_start.sh for the real reconcile.
+
