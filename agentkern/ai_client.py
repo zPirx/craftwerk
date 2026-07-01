@@ -510,6 +510,41 @@ class AgentLoop:
         self.hooks.fire(HookEvent.POST_COMPACTIFY, loop=self,
                         summary=getattr(self.messages[0], "summary", "")
                         if self.messages else "")
+    # 582: ephemeral context hygiene (ported rldeck 126)
+    EPHEMERAL_TOOLS = {"context_manifest", "list_summaries"}
+
+    def _sweep_ephemeral_results(self, keep_latest=False):
+        """Evict transient introspection results. keep_latest leaves the newest
+        live (mid-turn); False collapses all (turn-end). Reversible overlay
+        (in_context=2); pinned filtered by live_tool_result_ids."""
+        try:
+            names = {}
+            for m in self.messages:
+                for tc in getattr(m, "tool_calls", None) or []:
+                    names[getattr(tc, "id", None)] = getattr(tc, "name", None)
+            cids = [m.tool_call_id for m in self.messages
+                    if getattr(m, "tool_call_id", None)
+                    and names.get(m.tool_call_id) in self.EPHEMERAL_TOOLS]
+            if keep_latest and cids:
+                cids = cids[:-1]
+            if not cids:
+                return 0
+            from agentkern.store_files import live_tool_result_ids, evict_turns
+            sid = getattr(self, "chat_session_id", None) or (
+                self.context.get("chat_session_id") if self.context else None) or "qt_session"
+            eids = live_tool_result_ids(sid, cids)
+            if not eids:
+                return 0
+            n = evict_turns(eids, sid,
+                            stub="[auto-collapsed: transient introspection result]")
+            if n and self.context is not None:
+                self.context["_evict_refresh"] = True  # reuse patch102 rebuild
+            return n
+        except Exception as _e:
+            import logging as _lg
+            _lg.warning("[ephemeral] sweep failed: %s", _e)
+            return 0
+
     def _execute_tools_parallel(self, tool_calls: list[ToolCall]) -> list[ToolResultMessage]:
         """Execute tool calls respecting sequential/parallel mode, Pi-style."""
         force_sequential = any(
@@ -816,6 +851,7 @@ class AgentLoop:
 
                 # ── 4. EXECUTE TOOLS (Parallel) ───────────────────────────────
                 if not ast_msg.tool_calls:
+                    self._sweep_ephemeral_results(keep_latest=False)  # 582
                     self.emit(AgentEvent(type="turn_end", data={"has_tools": False}))
                     break  # Natural exit
 
@@ -832,6 +868,7 @@ class AgentLoop:
                 # Execute
                 tool_results = self._execute_tools_parallel(ast_msg.tool_calls)
                 self.messages.extend(tool_results)
+                self._sweep_ephemeral_results(keep_latest=True)  # 582
 
                 # patch102: if a tool (evict_context) reclaimed context, rebuild
                 # the in-memory message list from the store's assembler so the

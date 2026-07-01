@@ -692,3 +692,32 @@ def _loaded_files_in_context_compute(session_id):
         return []
     finally:
         c.close()
+
+
+def live_tool_result_ids(session_id, tool_call_ids):
+    """event_ids of in-context (in_context=1), non-pinned tool_result rows whose
+    stored tool_call_id is in tool_call_ids. Feeds the ephemeral sweep (582,
+    ported rldeck 126). Pure read."""
+    if not tool_call_ids:
+        return []
+    import json as _json
+    want = set(tool_call_ids)
+    c = connect()
+    try:
+        rows = c.execute(
+            "SELECT t.event_id, t.tool_calls_json FROM chat_turns t "
+            "JOIN events e ON e.id=t.event_id "
+            "WHERE e.session_id=? AND t.role='tool_result' "
+            "AND COALESCE(t.in_context,1)=1 AND COALESCE(t.pinned,0)=0",
+            (session_id,)).fetchall()
+    finally:
+        c.close()
+    out = []
+    for eid, tcj in rows:
+        try:
+            cid = (_json.loads(tcj or "{}") or {}).get("tool_call_id")
+        except Exception:
+            cid = None
+        if cid in want:
+            out.append(eid)
+    return out
