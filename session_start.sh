@@ -49,6 +49,9 @@ fi
 echo
 
 echo "############ PHASE 3 — VERIFY (paths + §11 reconcile) ############"
+S11LOG="$(mktemp /tmp/s11_XXXX.log)"
+exec > >(tee "$S11LOG") 2>&1
+
 echo "=== GIT ==="; git log --oneline -3; git status -sb; echo
 
 echo "=== pytest-qt (else test_agent_review is a SILENTLY INERT guard) ==="
@@ -186,7 +189,7 @@ echo
 echo "=== REMAINING .bak (expect none if cleaned) ==="
 find "$SRC" docs/.bak -type f -name '*.bak*' 2>/dev/null | head
 echo
-echo ">> Step-zero complete. FRONTIER: skill-log per-name grouping (ROADMAP_V11 s9)."
+echo ">> Step-zero complete. FRONTIER: see docs/FOLLOWUP_*.md baton (s11 wins on conflict)."
 echo ">> Then: read the docs/FOLLOWUP_*.md baton for frontier detail + greps."
 echo ">> Read the docs/FOLLOWUP_*.md baton for retest expectations + greps."
 
@@ -227,3 +230,19 @@ except Exception:
     print("  !!  rollup invoke-assert FAILED (the 399 class):")
     traceback.print_exc()
 PY403
+
+echo ""
+echo "############ SUMMARY ############"
+sleep 0.3   # let tee flush
+NOK=$(grep -c "^  OK " "$S11LOG" || true)
+NBAD=$(grep -c "^  !! " "$S11LOG" || true)
+NMISS=$(grep -c "^  ?? " "$S11LOG" || true)
+echo "  OK: $NOK   !!: $NBAD   ??: $NMISS"
+if [ "$NBAD" -eq 0 ] && [ "$NMISS" -eq 0 ]; then
+  echo "✅ ALL GREEN — nothing to paste; proceed with the baton frontier."
+else
+  echo "❌ ATTENTION — copy from here down and paste to the assistant:"
+  grep -E "^  (!!|\?\?) " "$S11LOG"
+fi
+rm -f "$S11LOG"
+
