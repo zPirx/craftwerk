@@ -513,6 +513,57 @@ class AgentLoop:
     # 582: ephemeral context hygiene (ported rldeck 126)
     EPHEMERAL_TOOLS = {"context_manifest", "list_summaries"}
 
+    # 583: turn-end size cap (ported rldeck 136), pressure-gated
+    RESULT_CAP_TOKENS = 8000
+    CAP_PRESSURE = 0.60  # cap fires only above this fraction of the window
+
+    def _cap_oversized_results(self):
+        """Evict non-ephemeral, unpinned tool results over RESULT_CAP_TOKENS -
+        only when assembled context exceeds CAP_PRESSURE of the window. The LLM
+        already consumed the content; only the lingering copy collapses.
+        Reversible (in_context=2); pinned exempt via live_tool_result_ids."""
+        try:
+            from agentkern.compaction import compute_context_tokens
+            from agentkern.tokenizer import count_text
+            opts = self.context.get("options") if self.context else None
+            window = None
+            for k in ("n_ctx", "context_limit", "max_context"):
+                v = (opts or {}).get(k) if isinstance(opts, dict) else getattr(opts, k, None)
+                if v:
+                    window = int(v); break
+            if window:
+                used = compute_context_tokens(self.messages, options=opts)
+                if used < window * self.CAP_PRESSURE:
+                    return 0
+            names = {}
+            for m in self.messages:
+                for tc in getattr(m, "tool_calls", None) or []:
+                    names[getattr(tc, "id", None)] = getattr(tc, "name", None)
+            cids = []
+            for m in self.messages:
+                cid = getattr(m, "tool_call_id", None)
+                if not cid or names.get(cid) in self.EPHEMERAL_TOOLS:
+                    continue
+                if count_text(str(getattr(m, "content", "") or "")) > self.RESULT_CAP_TOKENS:
+                    cids.append(cid)
+            if not cids:
+                return 0
+            from agentkern.store_files import live_tool_result_ids, evict_turns
+            sid = getattr(self, "chat_session_id", None) or (
+                self.context.get("chat_session_id") if self.context else None) or "qt_session"
+            eids = live_tool_result_ids(sid, cids)
+            if not eids:
+                return 0
+            n = evict_turns(eids, sid,
+                            stub="[auto-evicted: oversized result - restore_evicted to reload, or grep a span]")
+            if n and self.context is not None:
+                self.context["_evict_refresh"] = True  # patch102 rebuild
+            return n
+        except Exception as _e:
+            import logging as _lg
+            _lg.warning("[size-cap] failed: %s", _e)
+            return 0
+
     def _sweep_ephemeral_results(self, keep_latest=False):
         """Evict transient introspection results. keep_latest leaves the newest
         live (mid-turn); False collapses all (turn-end). Reversible overlay
@@ -852,6 +903,7 @@ class AgentLoop:
                 # ── 4. EXECUTE TOOLS (Parallel) ───────────────────────────────
                 if not ast_msg.tool_calls:
                     self._sweep_ephemeral_results(keep_latest=False)  # 582
+                    self._cap_oversized_results()  # 583
                     self.emit(AgentEvent(type="turn_end", data={"has_tools": False}))
                     break  # Natural exit
 
