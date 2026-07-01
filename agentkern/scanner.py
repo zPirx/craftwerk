@@ -4,7 +4,7 @@ import os
 DEFAULT_EXCLUDES = [
     'tests', 'node_modules', 'target', 'dist', 'build', 'deployed', 'backups',
     '__pycache__', '.pytest_cache', '.git', '.vite', '.idea', '.vscode',
-    'output', 'data/db', 'data/temp', 'workspace', 'legacy', '_claude_export',
+    'output', 'data/db', 'data/temp', 'workspace', 'legacy',
     '.pyc', '.pyo', '.mp4', '.png', '.jpg', '.db', '.sqlite3', '.zip', '.ico',
     '*.bak_*', '*.backup_*'
 ]

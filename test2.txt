@@ -1,3 +1,0 @@
-FRONTIER:  B1 the Workshop PANEL — the final v1 deliverable. Build create / list / restore
-           buttons in a new Workshop tab, wired to the controller methods that already
-           exist. Backend is complete; this is pure UI + render wiring.
