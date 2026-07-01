@@ -8,6 +8,7 @@ set -u
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$ROOT" || { echo "not a git repo"; exit 1; }
 SRC="src/dev_center"
+ROOTDIR="$(git rev-parse --show-toplevel)"
 if [ -z "${VIRTUAL_ENV:-}" ] && [ -f "venv/bin/activate" ]; then
   echo ">> venv not active — activating venv/"; source venv/bin/activate
 fi
@@ -70,7 +71,7 @@ for f in \
   docs/concepts/append-only-spine.md docs/concepts/context-management.md \
   docs/concepts/skill-system.md docs/concepts/engineering-lessons.md \
   docs/concepts/README.md patches/README_patches.md \
-  "$SRC/core/store_db.py" "$SRC/core/session_store.py" "$SRC/core/store_cleanup.py" \
+  "$ROOTDIR/agentkern/store_db.py" "$ROOTDIR/agentkern/session_store.py" "$ROOTDIR/agentkern/store_cleanup.py" \
   "$SRC/core/store_compaction.py" "$SRC/core/store_skills.py" "$SRC/core/store_files.py" \
   "$SRC/core/git_tools.py" "$SRC/core/tool_registry.py" "$SRC/core/ai_client.py" \
   "$SRC/core/skills.py" "$SRC/core/debug.py" "$SRC/core/compaction.py" \
@@ -147,7 +148,7 @@ PY
 echo
 
 echo "=== SCHEMA user_version (expect 31, patch282 chat_turns.path) ==="
-grep -rnE "_set_user_version\(conn, 31\)|user_version = 31" "$SRC/core/store_db.py" 2>/dev/null | head -2 \
+grep -rnE "_set_user_version\(conn, 31\)|user_version = 31" "$ROOTDIR/agentkern/store_db.py" 2>/dev/null | head -2 \
   || echo "  !!  schema-31 bump not found in store_db.py — grep manually"
 echo
 
@@ -155,7 +156,7 @@ echo "=== NEGATIVE checks (still-unbuilt — expect NOT present) ==="
 grep -q "tokens_folded" "$SRC/core/session_store.py" 2>/dev/null \
   && echo "  !!  UNEXPECTED tokens_folded (§8-C was unbuilt)" || echo "  OK  tokens_folded still absent (§8-C)"
 # B1 frontier: snapshots TABLE present, snapshot CODE absent (clean build)
-grep -q "CREATE TABLE IF NOT EXISTS snapshots" "$SRC/core/store_db.py" 2>/dev/null \
+grep -q "CREATE TABLE IF NOT EXISTS snapshots" "$ROOTDIR/agentkern/store_db.py" 2>/dev/null \
   && echo "  OK  snapshots table present (B1 substrate)" || echo "  !!  snapshots table MISSING from store_db"
 if grep -rqE "def create_snapshot|def restore_snapshot" "$SRC/core/" 2>/dev/null; then
   echo "  OK  snapshot create/restore code present (B1 COMPLETE 339-355)"
