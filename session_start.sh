@@ -72,11 +72,11 @@ for f in \
   docs/concepts/skill-system.md docs/concepts/engineering-lessons.md \
   docs/concepts/README.md patches/README_patches.md \
   "$ROOTDIR/agentkern/store_db.py" "$ROOTDIR/agentkern/session_store.py" "$ROOTDIR/agentkern/store_cleanup.py" \
-  "$SRC/core/store_compaction.py" "$SRC/core/store_skills.py" "$SRC/core/store_files.py" \
-  "$SRC/core/git_tools.py" "$SRC/core/tool_registry.py" "$SRC/core/ai_client.py" \
-  "$SRC/core/skills.py" "$SRC/core/debug.py" "$SRC/core/compaction.py" \
+  "$ROOTDIR/agentkern/store_compaction.py" "$ROOTDIR/agentkern/store_skills.py" "$ROOTDIR/agentkern/store_files.py" \
+  "$ROOTDIR/agentkern/git_tools.py" "$ROOTDIR/agentkern/tool_registry.py" "$ROOTDIR/agentkern/ai_client.py" \
+  "$ROOTDIR/agentkern/skills.py" "$ROOTDIR/agentkern/debug.py" "$ROOTDIR/agentkern/compaction.py" \
   "$SRC/ui_qt/agent_controller.py" "$SRC/ui_qt/shared/threads.py" "$SRC/ui_qt/bridge.py" \
-  "$SRC/ui_qt/chat_replay_manager.py" "$SRC/core/file_tree_state.py" \
+  "$SRC/ui_qt/chat_replay_manager.py" "$ROOTDIR/agentkern/file_tree_state.py" \
   "$SRC/ui_qt/main_window.py" "$SRC/ui_qt/components/token_inspector.py" \
   "$SRC/ui_qt/assets/chat_render.js" ; do
   if [ -f "$f" ]; then printf "  OK  %5s  %s\n" "$(wc -l < "$f")" "$f"
@@ -153,12 +153,12 @@ grep -rnE "_set_user_version\(conn, 31\)|user_version = 31" "$ROOTDIR/agentkern/
 echo
 
 echo "=== NEGATIVE checks (still-unbuilt — expect NOT present) ==="
-grep -q "tokens_folded" "$SRC/core/session_store.py" 2>/dev/null \
+grep -q "tokens_folded" "$ROOTDIR/agentkern/session_store.py" 2>/dev/null \
   && echo "  !!  UNEXPECTED tokens_folded (§8-C was unbuilt)" || echo "  OK  tokens_folded still absent (§8-C)"
 # B1 frontier: snapshots TABLE present, snapshot CODE absent (clean build)
 grep -q "CREATE TABLE IF NOT EXISTS snapshots" "$ROOTDIR/agentkern/store_db.py" 2>/dev/null \
   && echo "  OK  snapshots table present (B1 substrate)" || echo "  !!  snapshots table MISSING from store_db"
-if grep -rqE "def create_snapshot|def restore_snapshot" "$SRC/core/" 2>/dev/null; then
+if grep -rqE "def create_snapshot|def restore_snapshot" "$ROOTDIR/agentkern/" 2>/dev/null; then
   echo "  OK  snapshot create/restore code present (B1 COMPLETE 339-355)"
 else
   echo "  !!  snapshot code MISSING — B1 REGRESSION"
