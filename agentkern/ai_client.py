@@ -305,6 +305,13 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
         _emit(AgentEvent(type="compaction_noop", data={
             "keep_recent_tokens": keep_recent_tokens}))
         return messages
+    # patch601: keep-from is its OWN step, BEFORE summarizing (rldeck scar).
+    # Advisory: skipped when forced (an over-protective resolver must not
+    # make a hard-budget fold a no-op).
+    if (options or {}).get("agent_keep_from", True) and not (options or {}).get("force_compact_now"):
+        from agentkern.compaction import resolve_effective_cut, choose_keep_from_llm
+        _proposed = choose_keep_from_llm(model_config, messages, cut_idx)
+        cut_idx = resolve_effective_cut(messages, cut_idx, _proposed)
     cut_region = messages[:cut_idx]
     to_keep = messages[cut_idx:]
     # patch99: SEGMENTED model. Prior summaries are NOT re-summarized and NOT

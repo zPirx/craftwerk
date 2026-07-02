@@ -65,7 +65,11 @@ class TerminalPanel(QWidget):
         toolbar.addWidget(lbl_env)
         
         self.env_combo = QComboBox()
-        self.env_combo.setMinimumWidth(180)
+        self.env_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.env_combo.setMinimumContentsLength(6)
+        self.env_combo.setMinimumWidth(70)
+        from PySide6.QtWidgets import QSizePolicy as _SP
+        self.env_combo.setSizePolicy(_SP.Policy.Expanding, _SP.Policy.Fixed)
         self.env_combo.setStyleSheet("background: #0d1117; color: #d4d4d4; border: 1px solid #2d2d2d; padding: 2px; font-size: 11px;")
         self._load_envs()
         self.env_combo.currentTextChanged.connect(self.restart_shell)

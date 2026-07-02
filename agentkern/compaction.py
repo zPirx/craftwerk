@@ -263,3 +263,61 @@ def summarize_with_llm(model_config, text: str, on_delta=None) -> str:
         return "".join(acc) or f"Error during summarization: {e}"
 
 
+
+
+# --- patch601: keep-from resolver (rldeck 086/087 port) ---
+def resolve_effective_cut(messages, candidate_cut, proposed):
+    """Agent keep-from: the agent may only PROTECT more recent turns -
+    pull the cut EARLIER, never fold closer. Snap back to a UserMessage."""
+    from agentkern.agent_types import UserMessage
+    if not isinstance(proposed, int):
+        return candidate_cut
+    if not (0 < proposed < candidate_cut):
+        return candidate_cut
+    snapped = proposed
+    for k in range(proposed, 0, -1):
+        if isinstance(messages[k], UserMessage):
+            snapped = k
+            break
+    return max(1, snapped)
+
+
+def choose_keep_from_llm(model_config, messages, candidate_cut):
+    """Temp-0 micro-call: list the ~20 turns before the cut; parse
+    'KEEP-FROM: <index>' or NONE. Returns int index or None; never raises."""
+    import re as _re, requests
+    from agentkern.agent_types import CompactionMessage
+    lo = max(0, candidate_cut - 20)
+    lines = []
+    for _idx in range(lo, candidate_cut):
+        _m = messages[_idx]
+        if isinstance(_m, CompactionMessage):
+            continue
+        _role = getattr(_m, "role", type(_m).__name__)
+        _body = (getattr(_m, "content", "") or "")[:300].replace("\n", " ")
+        lines.append(f"[{_idx}] {_role}: {_body}")
+    if not lines:
+        return None
+    kf_prompt = (
+        "These conversation turns are about to be folded into a summary "
+        "to reclaim context. If any is still load-bearing for the current "
+        "task and must stay verbatim, reply with one line 'KEEP-FROM: "
+        "<index>' giving the EARLIEST such turn's [index] - everything from "
+        "there on stays live. If nothing must be kept, reply 'KEEP-FROM: "
+        "NONE'. Reply with ONLY that one line.\n\n" + "\n".join(lines))
+    url = f"http://{model_config['host']}:{model_config['port']}/v1/chat/completions"
+    payload = {"messages": [{"role": "user", "content": kf_prompt}],
+               "temperature": 0.0, "stream": False, "max_tokens": 32}
+    try:
+        r = requests.post(url, json=payload, timeout=30)
+        r.raise_for_status()
+        txt = r.json()["choices"][0]["message"]["content"] or ""
+    except Exception:
+        return None
+    _mt = _re.search(r"KEEP-FROM:\s*(\d+)", txt)
+    if not _mt:
+        return None
+    import logging
+    logging.info("[COMPACT] keep-from: agent protects from index %s", _mt.group(1))
+    return int(_mt.group(1))
+# --- end patch601 ---
