@@ -43,7 +43,7 @@ class DevCenterWindow(QMainWindow):
         self._initial_prompt = initial_prompt  # [onboard-mainwin-v1]
         self._initial_agent_mode = initial_agent_mode  # [onboard-mainwin-v1]
         self._initial_enable_thinking = initial_enable_thinking  # [onboard-mainwin-v1]
-        self.setWindowTitle(f"Dev-Center — {project_path.name}")
+        self.setWindowTitle(f"Craftwerk — {project_path.name}")
         self.resize(1500, 1000)
 
         self.project_path = project_path

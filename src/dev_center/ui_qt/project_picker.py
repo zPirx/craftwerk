@@ -361,7 +361,7 @@ class WelcomeWindow(QDialog):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Dev-Center | Projects")
+        self.setWindowTitle("Craftwerk | Projects")
         self.resize(980, 620)
         # Scoped styling. Use objectName selectors and only target widgets
         # we explicitly want decorated — no inherited borders or backgrounds
