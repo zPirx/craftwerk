@@ -33,12 +33,20 @@ class PasteRunEdit(QPlainTextEdit):
             pass
 
 
+_active_terminal = None  # 591e: logs-panel pager seam
+
+
 class TerminalPanel(QWidget):
     def __init__(self, project_path, app_config):
         super().__init__()
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.project_path = Path(project_path)
         self.app_config = app_config
+        # patch591: state machine + history ring
+        self.busy = False
+        self._hist = []          # sealed: {cmd, output, rc}
+        self._hist_pos = -1      # -1 = live tail
+        self._cur = None         # accumulating {cmd, output}
         self.ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
 
         layout = QVBoxLayout(self)
@@ -73,6 +81,23 @@ class TerminalPanel(QWidget):
         btn_rem_env.setStyleSheet("QPushButton { color: #8b949e; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 4px; margin-top: 1px;} QPushButton:hover { color: #f85149; }")
         btn_rem_env.clicked.connect(self._delete_env)
         toolbar.addWidget(btn_rem_env)
+
+        # patch591: busy LED + history pager
+        self.led = QLabel("\u25cf")
+        self.led.setToolTip("green = shell idle, red = command running")
+        self.led.setStyleSheet("color: #3fb950; font-size: 12px; padding: 0 4px;")
+        toolbar.addWidget(self.led)
+        self.btn_hist_prev = QPushButton("\u276e\u276e")
+        self.btn_hist_next = QPushButton("\u276f\u276f")
+        self.lbl_hist = QLabel("")
+        for b in (self.btn_hist_prev, self.btn_hist_next):
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setStyleSheet("QPushButton { color: #8b949e; background: transparent; border: none; font-size: 9px; padding: 2px 4px; } QPushButton:hover { color: #79c0ff; }")
+        self.lbl_hist.setStyleSheet("color: #8b949e; font-size: 11px; padding: 0 2px;")
+        self.btn_hist_prev.clicked.connect(lambda: self._hist_nav(-1))
+        self.btn_hist_next.clicked.connect(lambda: self._hist_nav(+1))
+        toolbar.addWidget(self.btn_hist_prev); toolbar.addWidget(self.lbl_hist); toolbar.addWidget(self.btn_hist_next)
+        self._hist_update_label()
 
         toolbar.addStretch()
 
@@ -120,6 +145,8 @@ class TerminalPanel(QWidget):
         in_lay.addLayout(send_row)
         layout.addWidget(in_wrap)
 
+        global _active_terminal
+        _active_terminal = self  # 591e
         self.process = None
         self.restart_shell(self.env_combo.currentText())
 
@@ -187,8 +214,63 @@ class TerminalPanel(QWidget):
             self.process.write((env_cmd + "\n").encode("utf-8"))
 
     @Slot()
+    def _set_busy(self, v):
+        self.busy = bool(v)
+        try:  # 591d: mirror seam - logs panel LED/pager follow
+            from dev_center.ui_qt.shared import global_logs as _gl
+            _gl.append("__term_state__", "busy" if v else "idle")
+        except Exception:
+            pass
+        try:
+            self.led.setStyleSheet("color: %s; font-size: 12px; padding: 0 4px;" % ("#f85149" if v else "#3fb950"))
+        except Exception:
+            pass
+
+    def _hist_update_label(self):
+        n = len(self._hist)
+        pos = n if self._hist_pos < 0 else self._hist_pos + 1
+        self.lbl_hist.setText(f"{pos}/{n}" if n else "0/0")
+
+    def _hist_nav(self, step):
+        if not self._hist:
+            return
+        cur = len(self._hist) - 1 if self._hist_pos < 0 else self._hist_pos
+        cur = max(0, min(len(self._hist) - 1, cur + step))
+        self._hist_pos = cur
+        e = self._hist[cur]
+        global_logs.append("Execution Output", "\fSTART_EXECUTION\f")
+        global_logs.append("Execution Output",
+            f"\n\u2039history {cur+1}/{len(self._hist)}\u203a $ {e['cmd']}\n{e['output']}\n[exit {e['rc']}]\n")
+        self._hist_update_label()
+
+    def _seal(self, rc):
+        if self._cur is not None:
+            self._cur["rc"] = rc
+            self._hist.append(self._cur)
+            if len(self._hist) > 50:
+                self._hist.pop(0)
+            self._cur = None
+        self._hist_pos = -1
+        self._set_busy(False)
+        self._hist_update_label()
+        try:  # 591d: pager mirror
+            from dev_center.ui_qt.shared import global_logs as _gl
+            _gl.append("__term_state__", "hist:" + self.lbl_hist.text())
+        except Exception:
+            pass
+
     def on_output(self):
         data = self.process.readAllStandardOutput().data().decode("utf-8", errors="replace")
+        # patch591: strip + act on the completion sentinel BEFORE display
+        m = re.search(r"@@DC_DONE:(\d+)@@\n?", data)
+        if m:
+            data = data.replace(m.group(0), "")
+            rc = int(m.group(1))
+            if self._cur is not None:
+                self._cur["output"] += self.ansi_escape.sub('', data)
+            self._seal(rc)
+        elif self._cur is not None:
+            self._cur["output"] += self.ansi_escape.sub('', data)
         clean_data = self.ansi_escape.sub('', data)
         if clean_data:
             global_logs.append("Execution Output", clean_data)
@@ -207,12 +289,24 @@ class TerminalPanel(QWidget):
         if self.process is None or \
                 self.process.state() != _QProc.ProcessState.Running:
             global_logs.append("System Log",
-                "[TERMINAL] shell not ready — command not sent.")
-            return
+                "[TERMINAL] shell not ready — respawning and retrying once (591).")
+            self.restart_shell(self.env_combo.currentText())
+            if self.process is None or \
+                    self.process.state() != _QProc.ProcessState.Running:
+                global_logs.append("System Log", "[TERMINAL] respawn FAILED — command not sent.")
+                return
         global_logs.append("Execution Output", "\fSTART_EXECUTION\f")
         if self.app_config.settings.get("echo_terminal_commands", True):
             global_logs.append("Execution Output", f"\n$ {cmd}\n")
         # clear only after a successful write so a failed send leaves the
         # text in place rather than silently vanishing.
-        if self.process.write((cmd + "\n").encode("utf-8")) != -1:
+        # patch591: dead shell -> respawn + retry ONCE (the permanent-lockup fix)
+        # 591c: PURE-ASCII sentinel via echo (4 escaping layers killed the BEL)
+        wrapped = cmd + "\necho \"@@DC_DONE:$?@@\"\n"
+        self._cur = {"cmd": cmd, "output": ""}
+        self._set_busy(True)
+        if self.process.write(wrapped.encode("utf-8")) != -1:
             self.input_view.clear()
+        else:
+            self._cur = None
+            self._set_busy(False)
