@@ -295,7 +295,8 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
                 pass
 
     if keep_recent_tokens is None:
-        keep_recent_tokens = 20000
+        # 615: option-threaded (harness/testability); default unchanged
+        keep_recent_tokens = int((options or {}).get("keep_recent_tokens", 20000) or 20000)
     keep_head = int((options or {}).get("keep_head_turns", 2) or 0)
     cut_idx = find_cut_point(messages, keep_recent_tokens, keep_head)
     if cut_idx <= 0:
@@ -310,8 +311,11 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
     # make a hard-budget fold a no-op).
     if (options or {}).get("agent_keep_from", True) and not (options or {}).get("force_compact_now"):
         from agentkern.compaction import resolve_effective_cut, choose_keep_from_llm
+        _candidate613 = cut_idx
         _proposed = choose_keep_from_llm(model_config, messages, cut_idx)
         cut_idx = resolve_effective_cut(messages, cut_idx, _proposed)
+        _emit(AgentEvent(type="compaction_cut", data={
+            "candidate": _candidate613, "proposed": _proposed, "resolved": cut_idx}))
     cut_region = messages[:cut_idx]
     to_keep = messages[cut_idx:]
     # patch99: SEGMENTED model. Prior summaries are NOT re-summarized and NOT

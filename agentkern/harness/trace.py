@@ -31,18 +31,14 @@ class Trace:
         return [e.data["name"] for e in self.of_type("tool_start")]
 
     def fold_fired(self) -> bool:
-        """A compaction ran (compaction_start or a compaction_status crossing)."""
-        if self.of_type("compaction_start"):
-            return True
-        return any(e.data.get("over_soft") for e in self.of_type("compaction_status")
-                   if isinstance(e.data, dict))
+        """A compaction actually FOLDED (615: a noop or over_soft is NOT a fold)."""
+        return bool(self.of_type("compaction_start") or self.of_type("compaction_cut")
+                    or self.of_type("compaction_summary"))
 
     def keep_from(self):
-        """The resolved keep-from cut, if a fold emitted one (601). None if absent."""
-        for e in self.of_type("compaction_start"):
-            if isinstance(e.data, dict) and "keep_from" in e.data:
-                return e.data["keep_from"]
-        return None
+        """The keep-from resolution (601): {'candidate','proposed','resolved'} or None."""
+        evs = self.of_type("compaction_cut")
+        return evs[-1].data if evs else None
 
     def thinking_tokens(self) -> int:
         """Approx thinking volume: sum of thinking delta lengths (chars/4)."""

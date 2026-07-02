@@ -41,13 +41,14 @@ class HarnessRun:
             self.project_root = root
 
     def __init__(self, script=None, live=False, options=None, session_id="qt_session",
-                 files: dict | None = None):
+                 files: dict | None = None, keep_from_answer=None):
         if script is None and not live:
             raise ValueError("stubbed default: pass script=ScriptedLLM(...) or live=True")
         self.script, self.live = script, live
         self.session_id = session_id
         self.options = {"tool_call_limit": 25, **(options or {})}
         self.files = files or {}
+        self.keep_from_answer = keep_from_answer
         self.trace = None
         self._tmpd = None
         self._saved = {}
@@ -77,10 +78,17 @@ class HarnessRun:
         except Exception:
             pass
 
-        # 3. STUB the LLM seam (module-level stream_llama)
+        # 3. STUB the LLM seams: stream (module-level) + the two compaction
+        #    micro-calls (raw requests.post inside - stub the FNs, not transport)
         if not self.live:
             self._saved["stream_llama"] = ai_client.stream_llama
             ai_client.stream_llama = self.script
+            from agentkern import compaction as _cmp
+            self._saved["choose_keep_from_llm"] = _cmp.choose_keep_from_llm
+            self._saved["summarize_with_llm"] = _cmp.summarize_with_llm
+            _kfa = self.keep_from_answer
+            _cmp.choose_keep_from_llm = lambda mc, msgs, cut: _kfa
+            _cmp.summarize_with_llm = lambda mc, text, on_delta=None: "[scripted summary]"
 
         # 3b. TMP PROJECT DIR (jail-safe root) + scenario file setup
         proj_root = self._tmpd / "project"
@@ -133,6 +141,9 @@ class HarnessRun:
         store_db.db_path = self._saved["db_path"]
         if "stream_llama" in self._saved:
             ai_client.stream_llama = self._saved["stream_llama"]
+            from agentkern import compaction as _cmp
+            _cmp.choose_keep_from_llm = self._saved["choose_keep_from_llm"]
+            _cmp.summarize_with_llm = self._saved["summarize_with_llm"]
         if "log_dir" in self._saved:
             from agentkern import debug as _dbg
             _dbg.log_dir = self._saved["log_dir"]

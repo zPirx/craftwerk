@@ -15,14 +15,18 @@ def run_scenario(path: Path, live: bool = False) -> int:
     turns = [[tuple(ev) for ev in turn] for turn in spec.get("script", [])]
     script = None if live else ScriptedLLM(turns)
     with HarnessRun(script=script, live=live,
-                    options=spec.get("options"), files=spec.get("files")) as h:
+                    options=spec.get("options"), files=spec.get("files"),
+                    keep_from_answer=spec.get("keep_from_answer")) as h:
         trace = h.run(spec["prompt"])
     s = trace.summary()
     fails = 0
     print(f"== scenario: {spec.get('name', path.stem)} ==")
     for key, want in spec.get("expect", {}).items():
         got = s.get(key)
-        ok = (got == want)
+        if isinstance(want, dict) and isinstance(got, dict):
+            ok = all(got.get(k) == v for k, v in want.items())
+        else:
+            ok = (got == want)
         fails += (not ok)
         print(f"  {'OK ' if ok else '!! '} {key}: want={want} got={got}")
     print(f"trace: {s}")

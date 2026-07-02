@@ -1,12 +1,46 @@
 {
   "name": "whale_583",
   "prompt": "read the big file",
-  "options": { "context_window": 10000 },
-  "files": { "whale.txt": { "content": "lorem ipsum dolor sit amet consectetur ", "repeat": 1200 } },
+  "options": {
+    "context_window": 10000
+  },
+  "files": {
+    "whale.txt": {
+      "content": "lorem ipsum dolor sit amet consectetur ",
+      "repeat": 1200
+    }
+  },
   "script": [
-    [ ["tool_start", {"id": "tc1", "name": "read_file", "index": 0}],
-      ["tool_arg",   {"index": 0, "chunk": "{\"path\": \"whale.txt\"}"}] ],
-    [ ["text", "done - the file was long"] ]
+    [
+      [
+        "tool_start",
+        {
+          "id": "tc1",
+          "name": "read_file",
+          "index": 0
+        }
+      ],
+      [
+        "tool_arg",
+        {
+          "index": 0,
+          "chunk": "{\"path\": \"whale.txt\"}"
+        }
+      ]
+    ],
+    [
+      [
+        "text",
+        "done - the file was long"
+      ]
+    ]
   ],
-  "expect": { "turns": 2, "tools": ["read_file"], "fold_fired": true, "evicted": 1 }
+  "expect": {
+    "turns": 2,
+    "tools": [
+      "read_file"
+    ],
+    "fold_fired": false,
+    "evicted": 1
+  }
 }

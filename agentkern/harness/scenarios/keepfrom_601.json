@@ -1,0 +1,156 @@
+{
+  "name": "keepfrom_601",
+  "prompt": "trigger a natural fold\nfiller words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test",
+  "options": {
+    "context_hard_limit": 80000,
+    "compaction_trigger_tokens": 5000,
+    "keep_recent_tokens": 3000
+  },
+  "keep_from_answer": 3,
+  "script": [
+    [
+      [
+        "text",
+        "filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test"
+      ],
+      [
+        "tool_start",
+        {
+          "id": "tc0",
+          "name": "read_file",
+          "index": 0
+        }
+      ],
+      [
+        "tool_arg",
+        {
+          "index": 0,
+          "chunk": "{\"path\": \"pad.txt\"}"
+        }
+      ]
+    ],
+    [
+      [
+        "text",
+        "filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test"
+      ],
+      [
+        "tool_start",
+        {
+          "id": "tc1",
+          "name": "read_file",
+          "index": 0
+        }
+      ],
+      [
+        "tool_arg",
+        {
+          "index": 0,
+          "chunk": "{\"path\": \"pad.txt\"}"
+        }
+      ]
+    ],
+    [
+      [
+        "text",
+        "filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test"
+      ],
+      [
+        "tool_start",
+        {
+          "id": "tc2",
+          "name": "read_file",
+          "index": 0
+        }
+      ],
+      [
+        "tool_arg",
+        {
+          "index": 0,
+          "chunk": "{\"path\": \"pad.txt\"}"
+        }
+      ]
+    ],
+    [
+      [
+        "text",
+        "filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test"
+      ],
+      [
+        "tool_start",
+        {
+          "id": "tc3",
+          "name": "read_file",
+          "index": 0
+        }
+      ],
+      [
+        "tool_arg",
+        {
+          "index": 0,
+          "chunk": "{\"path\": \"pad.txt\"}"
+        }
+      ]
+    ],
+    [
+      [
+        "text",
+        "filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test"
+      ],
+      [
+        "tool_start",
+        {
+          "id": "tc4",
+          "name": "read_file",
+          "index": 0
+        }
+      ],
+      [
+        "tool_arg",
+        {
+          "index": 0,
+          "chunk": "{\"path\": \"pad.txt\"}"
+        }
+      ]
+    ],
+    [
+      [
+        "text",
+        "filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test filler words to burn tokens for the fold test"
+      ],
+      [
+        "tool_start",
+        {
+          "id": "tc5",
+          "name": "read_file",
+          "index": 0
+        }
+      ],
+      [
+        "tool_arg",
+        {
+          "index": 0,
+          "chunk": "{\"path\": \"pad.txt\"}"
+        }
+      ]
+    ],
+    [
+      [
+        "text",
+        "done after fold"
+      ]
+    ]
+  ],
+  "expect": {
+    "fold_fired": true,
+    "keep_from": {
+      "proposed": 3
+    }
+  },
+  "files": {
+    "pad.txt": {
+      "content": "lorem ipsum dolor amet ",
+      "repeat": 400
+    }
+  }
+}
