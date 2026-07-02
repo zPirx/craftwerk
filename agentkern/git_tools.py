@@ -87,6 +87,63 @@ def ensure_shadow_branch(root: Path, session_id: str) -> str | None:
     return name
 
 
+# --- patch589: plumbing commit - HEAD never moves ---
+def _git_commit_file_plumbing(root: "Path", rel_path: str, branch: str, message: str):
+    """Commit one file onto `branch` WITHOUT checkout (589): temp index seeded
+    from the branch tip (or empty repo), blob hashed in, tree written,
+    commit-tree parented on the tip, update-ref. The working tree, HEAD and the
+    user's index are never touched. Returns SHA or None; failures log loud."""
+    import os, tempfile, logging
+    try:
+        if not is_git_repo(root):
+            if not ensure_repo(root):
+                return None
+        tip = _git(["rev-parse", "--verify", branch], root)
+        parent = tip.stdout.strip() if tip.returncode == 0 else None
+        if parent is None:
+            head = _git(["rev-parse", "--verify", "HEAD"], root)
+            parent = head.stdout.strip() if head.returncode == 0 else None
+        fd, idx = tempfile.mkstemp(prefix="dc_shadow_idx_")
+        os.close(fd)
+        env = dict(os.environ, GIT_INDEX_FILE=idx)
+        def _g(args):
+            import subprocess
+            return subprocess.run(["git", "-C", str(root)] + args,
+                                  capture_output=True, text=True, env=env)
+        try:
+            if parent:
+                r = _g(["read-tree", parent])
+                if r.returncode != 0:
+                    logging.warning("[shadow-commit] read-tree failed: %s", r.stderr.strip()); return None
+            r = _g(["add", "--", rel_path])
+            if r.returncode != 0:
+                logging.warning("[shadow-commit] add failed: %s", r.stderr.strip()); return None
+            if parent:
+                d = _g(["diff-index", "--cached", "--quiet", parent])
+                if d.returncode == 0:
+                    return None  # identical content - no commit, not an error
+            t = _g(["write-tree"])
+            if t.returncode != 0:
+                logging.warning("[shadow-commit] write-tree failed: %s", t.stderr.strip()); return None
+            args = ["commit-tree", t.stdout.strip(), "-m", message]
+            if parent:
+                args[2:2] = ["-p", parent]
+            c = _g(args)
+            if c.returncode != 0:
+                logging.warning("[shadow-commit] commit-tree failed: %s", c.stderr.strip()); return None
+            sha = c.stdout.strip()
+            u = _git(["update-ref", f"refs/heads/{branch}", sha], root)
+            if u.returncode != 0:
+                logging.warning("[shadow-commit] update-ref failed: %s", u.stderr.strip()); return None
+            return sha
+        finally:
+            try: os.unlink(idx)
+            except OSError: pass
+    except Exception as e:
+        logging.warning("[shadow-commit] plumbing commit failed: %s", e)
+        return None
+
+
 # --- patch28:commit_edit ---
 def _git_commit_file(root: "Path", rel_path: str, branch: str, message: str):
     """Stage one file and commit it onto `branch` of the repo at `root`.
@@ -149,7 +206,7 @@ def commit_edit(event_id: str, file_path, session_id: str):
         branch = shadow_branch_name(session_id) if session_id else "dev-center/session-unknown"
         msg = (f"[dev-center] edit {rel}\n\n"
                f"event={event_id} session={session_id}")
-        sha = _git_commit_file(root, rel, branch, msg)
+        sha = _git_commit_file_plumbing(root, rel, branch, msg)
         if sha:
             c = connect()
             try:
