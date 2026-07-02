@@ -62,7 +62,13 @@ echo "############ PHASE 3 — VERIFY (paths + §11 reconcile) ############"
 S11LOG="$(mktemp /tmp/s11_XXXX.log)"
 exec > >(tee "$S11LOG") 2>&1
 
-echo "=== GIT ==="; git log --oneline -3; git status -sb; echo
+echo "=== GIT ===
+# patch593: fossil-incident guard - HEAD must be on the main family, never a shadow branch
+_head_branch=$(git rev-parse --abbrev-ref HEAD)
+case "$_head_branch" in
+  main|master) echo "  OK  HEAD on $_head_branch (no shadow checkout)";;
+  *) echo "  !!  HEAD on '$_head_branch' - shadow/fossil checkout? (589 class)";;
+esac"; git log --oneline -3; git status -sb; echo
 
 echo "=== pytest-qt (else test_agent_review is a SILENTLY INERT guard) ==="
 PYTHONPATH=src "$PY" -c "import pytestqt; print('  OK  pytest-qt installed')" \

@@ -74,7 +74,7 @@ def timeline(conn: sqlite3.Connection, limit: int = 200, stream: str | None = No
 # _project_root/connect back from here (one-way, no cycle).
 from agentkern.git_tools import (
     git_available, _git, is_git_repo, ensure_repo, shadow_branch_name,
-    ensure_shadow_branch, _git_commit_file, commit_edit,
+    ensure_shadow_branch, commit_edit,
 )
 
 
