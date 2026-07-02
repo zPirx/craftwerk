@@ -511,7 +511,7 @@ class AgentLoop:
                         summary=getattr(self.messages[0], "summary", "")
                         if self.messages else "")
     # 582: ephemeral context hygiene (ported rldeck 126)
-    EPHEMERAL_TOOLS = {"context_manifest", "list_summaries"}
+    EPHEMERAL_TOOLS = {"context_manifest", "list_summaries", "get_context_status"}
 
     # 583: turn-end size cap (ported rldeck 136), pressure-gated
     RESULT_CAP_TOKENS = 8000
@@ -753,6 +753,21 @@ class AgentLoop:
             except Exception:
                 pass
             system_prompt = _build_system(self.options, project_root)
+            try:  # 585: per-turn budget line - recomputed, never accreted, no trigger
+                from agentkern.tool_registry import context_status
+                _sid585 = getattr(self, "chat_session_id", None) or (
+                    self.context.get("chat_session_id") if self.context else None) or "qt_session"
+                _st = context_status(_sid585, self.messages, self.options)
+                if not _st.get("error"):
+                    _pct = f" ({_st['pct']}%)" if _st.get("pct") is not None else ""
+                    _w = _st.get("window") or "?"
+                    system_prompt += (f"\n\n## CONTEXT\n{_st['used_tokens']}/{_w} tok{_pct} | "
+                                      f"{_st['evictable_results']} evictable results, "
+                                      f"{_st['whales_gt4k']} >4k, {_st['stale_candidates']} stale. "
+                                      "Awareness only - evict/distill when YOU judge it useful, "
+                                      "at any fill level; prefer extract-then-evict (save_finding).")
+            except Exception:
+                pass
 
             self.emit(AgentEvent(type="agent_start"))
             limit = self.options.get("tool_call_limit", 25)

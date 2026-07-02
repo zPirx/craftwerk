@@ -1694,7 +1694,65 @@ class EvictContextArgs(BaseModel):
     skill: str = Field("", description="The skill you used to produce this finding, if any.")
 
 
+def context_status(session_id, messages=None, options=None):
+    """585: ONE status algorithm - tool AND injection line call this (s6 rule).
+    Pure read; never raises. window resolved from options n_ctx/context_limit."""
+    try:
+        from agentkern.compaction import compute_context_tokens
+        from agentkern.store_cleanup import context_manifest
+        used = 0
+        if messages is not None:
+            try:
+                used = int(compute_context_tokens(messages, options=options))
+            except Exception:
+                used = 0
+        window = None
+        if options:
+            for k in ("n_ctx", "context_limit", "max_context"):
+                v = options.get(k) if isinstance(options, dict) else getattr(options, k, None)
+                if v:
+                    window = int(v); break
+        whales = stale = evictable = 0
+        try:
+            for i in context_manifest(session_id):
+                if i.get("kind") != "turn" or not i.get("in_assembler"):
+                    continue
+                if i.get("role") == "tool_result" and not i.get("pinned"):
+                    evictable += 1
+                    if (i.get("tokens") or 0) > 4000:
+                        whales += 1
+                    if (i.get("staleness_score") or 0) >= 0.6:
+                        stale += 1
+        except Exception:
+            pass
+        pct = round(100.0 * used / window, 1) if window and used else None
+        return {"used_tokens": used, "window": window, "pct": pct,
+                "headroom": (window - used) if window else None,
+                "evictable_results": evictable, "whales_gt4k": whales,
+                "stale_candidates": stale}
+    except Exception as e:
+        return {"error": str(e)}
+
+
 @registry.register
+class GetContextStatusTool(Tool):
+    """585: the agent's own budget - cheap, bounded, through the one gate."""
+    name = "get_context_status"
+    description = ("Returns YOUR OWN context budget: used_tokens, window, pct, "
+                   "headroom, evictable_results, whales_gt4k (results >4k tok), "
+                   "stale_candidates. Cheap and bounded. Awareness only - YOU "
+                   "decide if/when to evict, distill (save_finding) or propose "
+                   "compaction; no automatic action is attached to any value.")
+    requires_confirmation = False
+
+    def execute(self, args, context=None):
+        import json as _json
+        sid = (context or {}).get("chat_session_id") or "qt_session"
+        msgs = (context or {}).get("_loop_messages")
+        opts = (context or {}).get("options")
+        return ToolResult(content=_json.dumps(context_status(sid, msgs, opts), indent=1))
+
+
 @registry.register
 class CleanupDuplicatesTool(Tool):
     """Evict every turn flagged is_duplicate_of an earlier identical turn. The
