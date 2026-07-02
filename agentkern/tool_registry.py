@@ -1708,9 +1708,9 @@ def context_status(session_id, messages=None, options=None):
                 used = 0
         window = None
         if options:
-            for k in ("n_ctx", "context_limit", "max_context"):
+            for k in ("context_hard_limit", "context_window", "n_ctx"):  # 586: patch58 keys
                 v = options.get(k) if isinstance(options, dict) else getattr(options, k, None)
-                if v:
+                if v and int(v) > 0:
                     window = int(v); break
         whales = stale = evictable = 0
         try:
@@ -1749,6 +1749,12 @@ class GetContextStatusTool(Tool):
         import json as _json
         sid = (context or {}).get("chat_session_id") or "qt_session"
         msgs = (context or {}).get("_loop_messages")
+        if msgs is None:  # 586: self-serve - the gate passes no live message list
+            try:
+                from agentkern.session_store import load_active_context
+                msgs = load_active_context(sid)
+            except Exception:
+                msgs = None
         opts = (context or {}).get("options")
         return ToolResult(content=_json.dumps(context_status(sid, msgs, opts), indent=1))
 

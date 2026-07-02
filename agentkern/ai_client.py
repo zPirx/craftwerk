@@ -525,11 +525,11 @@ class AgentLoop:
         try:
             from agentkern.compaction import compute_context_tokens
             from agentkern.tokenizer import count_text
-            opts = self.context.get("options") if self.context else None
+            opts = self.options  # 586: the loop's own options (patch58 home)
             window = None
-            for k in ("n_ctx", "context_limit", "max_context"):
+            for k in ("context_hard_limit", "context_window", "n_ctx"):
                 v = (opts or {}).get(k) if isinstance(opts, dict) else getattr(opts, k, None)
-                if v:
+                if v and int(v) > 0:
                     window = int(v); break
             if window:
                 used = compute_context_tokens(self.messages, options=opts)
