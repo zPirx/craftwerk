@@ -239,7 +239,7 @@ def main():
     parser.add_argument("-gpulimit", action="store_true",
                         help="Apply nvidia-smi power limit + fan curve at startup")
     # patch132: bypass the picker and open a project directly.
-    parser.add_argument("--dev-center", dest="dev_center",
+    parser.add_argument("--craftwerk", "--dev-center", dest="dev_center",
                         action="store_true",
                         help="Open the dev-center repo itself "
                              "(skip the project picker).")
@@ -264,7 +264,19 @@ def main():
         _repo_root = Path(__file__).resolve().parents[2]
         if _repo_root.exists():
             selected_path = _repo_root
-            save_project("Dev-Center", str(selected_path))
+            save_project("Craftwerk", str(selected_path))
+    # patch604: --p-<flag> resolves a project by its 'flag' field in projects.json.
+    if not selected_path:
+        _pf = [a[4:] for a in sys.argv if a.startswith("--p-")]
+        if _pf:
+            from dev_center.ui_qt.shared import load_projects
+            _hit = next((e for e in load_projects() if e.get("flag") == _pf[0]), None)
+            if _hit and Path(_hit["path"]).exists():
+                selected_path = Path(_hit["path"])
+                save_project(_hit["name"], str(selected_path))
+            else:
+                import logging
+                logging.error("[CLI] --p-%s: no project with that flag", _pf[0])
     if not selected_path and getattr(args, 'project_path', None):
         _p = Path(args.project_path).expanduser().resolve()
         if _p.exists():

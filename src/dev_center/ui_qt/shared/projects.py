@@ -89,9 +89,21 @@ def load_projects():
 def save_project(name, path_str):
     GLOBAL_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     projects = load_projects()
+    _old = next((p for p in projects if p["path"] == path_str), None)  # patch604
     projects = [p for p in projects if p["path"] != path_str]
-    projects.insert(0, {"name": name, "path": path_str, "last_opened": datetime.now().isoformat()})
+    _entry = {"name": name, "path": path_str, "last_opened": datetime.now().isoformat()}
+    if _old and _old.get("flag"): _entry["flag"] = _old["flag"]
+    projects.insert(0, _entry)
     PROJECTS_FILE.write_text(json.dumps(projects[:20], indent=2))
+
+
+def set_project_flag(path_str, flag):  # patch604: '' clears
+    projects = load_projects()
+    for p in projects:
+        if p["path"] == path_str:
+            if flag: p["flag"] = flag
+            else: p.pop("flag", None)
+    PROJECTS_FILE.write_text(json.dumps(projects, indent=2))
 
 
 def remove_project_from_list(path_str):

@@ -556,6 +556,12 @@ class WelcomeWindow(QDialog):
         self.btn_open.setStyleSheet(_link_qss("#3fb950", "#7ee787", size=13))
         self.btn_open.clicked.connect(self.open_selected_project)
         actions.addWidget(self.btn_open)
+        # patch604: per-project start flag ('cw' -> launch via --p-cw)
+        from PySide6.QtWidgets import QLineEdit
+        self.ed_flag = QLineEdit(); self.ed_flag.setPlaceholderText("start flag (--p-...)")
+        self.ed_flag.setFixedWidth(140)
+        self.ed_flag.editingFinished.connect(self._save_flag_604)
+        actions.addWidget(self.ed_flag)
 
         self.btn_rename = QPushButton("✎ Rename")
         self.btn_rename.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1240,6 +1246,9 @@ class WelcomeWindow(QDialog):
             self.val_opened.setText(_format_age(ts))
         except Exception:
             self.val_opened.setText(last[:10] if last else "—")
+        if hasattr(self, "ed_flag"):  # patch604
+            self.ed_flag.setText(data.get("flag", ""))
+            self._flag_path_604 = data.get("path", "")
 
         cached = _load_cached_metrics(path)
         if cached is None and path.exists():
@@ -1347,6 +1356,12 @@ class WelcomeWindow(QDialog):
 
     # ── Open / onboard ─────────────────────────────────────────────
     @Slot()
+    def _save_flag_604(self):
+        p = getattr(self, "_flag_path_604", "")
+        if p:
+            from dev_center.ui_qt.shared.projects import set_project_flag
+            set_project_flag(p, self.ed_flag.text().strip())
+
     def open_selected_project(self):
         items = self.project_list.selectedItems()
         if not items:
