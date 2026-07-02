@@ -5,7 +5,7 @@ Extracted from components/__init__.py in patch 11.
 
 from PySide6.QtCore import Qt, Slot, Signal, QTimer
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox, QCheckBox,
+    QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox, QCheckBox, QLabel,
     QPlainTextEdit, QSplitter, QToolButton, QMenu, QApplication, QSizePolicy,
 )
 
@@ -33,6 +33,7 @@ class DynamicLogPane(QWidget):
         layout.setSpacing(0)
 
         hdr = QHBoxLayout()
+        hdr.setSpacing(4)  # patch599
         self.combo = QComboBox()
         self.combo.addItems(global_logs.buffers.keys())
         self.combo.setCurrentText(initial_log)
@@ -84,15 +85,12 @@ class DynamicLogPane(QWidget):
         self.autocopy_cb.setVisible(False)
         self.autocopy_cb.toggled.connect(self._set_auto_copy)
         from PySide6.QtWidgets import QLabel as _QLabel
-        self.copy_led = _QLabel("●")
-        self.copy_led.setToolTip("Flashes when output is copied.")
-        self.copy_led.setStyleSheet("color: #30363d; font-size: 9px; padding: 0 2px;")
-        self.copy_led.setVisible(False)
+        # patch595: copy_led removed
         from PySide6.QtCore import QTimer as _QTimer
         self._led_timer = _QTimer(self)
         self._led_timer.setSingleShot(True)
         self._led_timer.timeout.connect(
-            lambda: self.copy_led.setStyleSheet("color: #30363d; font-size: 9px; padding: 0 2px;"))
+            lambda: None)  # patch595: copy_led removed
 
         self.close_btn = QPushButton("✕")
         self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -136,6 +134,30 @@ class DynamicLogPane(QWidget):
 
         hdr.addWidget(self.combo)
         hdr.addWidget(self.src_lbl)
+        # --- patch594: Execution Output pager + terminal LED (591 withdrawn redo) ---
+        self.term_led = QLabel("\u25cf")
+        self.term_led.setToolTip("terminal: green = idle, red = running")
+        self.term_led.setStyleSheet("color: #3fb950; font-size: 12px; padding: 0 4px;")
+        self.pager_prev = QPushButton("\u2039")
+        self.pager_next = QPushButton("\u203a")
+        self.pager_lbl = QLabel("live")
+        self.pager_lbl.setStyleSheet("color: #8b949e; font-size: 10px; padding: 0 2px;")
+        for _b in (self.pager_prev, self.pager_next):
+            _b.setFixedSize(20, 18)  # patch599
+            _b.setStyleSheet("QPushButton { background: #21262d; color: #8b949e; border: none; padding: 0px; } QPushButton:hover { color: #79c0ff; }")
+        self._pager_idx = None  # None = live tail; int = history position
+        self.pager_prev.clicked.connect(lambda: self._pager_nav(-1))
+        self.pager_next.clicked.connect(lambda: self._pager_nav(+1))
+        hdr.addSpacing(8)  # patch597
+        from PySide6.QtCore import Qt as _Qt599
+        for _w in (self.pager_prev, self.pager_lbl, self.pager_next, self.term_led):
+            hdr.addWidget(_w, 0, _Qt599.AlignmentFlag.AlignVCenter)  # patch599
+        def _pager_vis():
+            _on = self.combo.currentText() == "Execution Output"
+            for _w in (self.term_led, self.pager_prev, self.pager_lbl, self.pager_next):
+                _w.setVisible(_on)
+        self._pager_vis = _pager_vis
+        self.combo.currentTextChanged.connect(lambda _t: self._pager_vis())
         self.combo.currentTextChanged.connect(self._update_src_lbl)
         try:
             from dev_center.ui_qt.shared import llm_manager as _lm0
@@ -146,7 +168,6 @@ class DynamicLogPane(QWidget):
         hdr.addWidget(self.filter_btn)
         hdr.addStretch()
         hdr.addWidget(self.autocopy_cb)
-        hdr.addWidget(self.copy_led)
         hdr.addWidget(self.copy_btn)
         hdr.addWidget(self.close_btn)
         layout.addLayout(hdr)
@@ -166,6 +187,53 @@ class DynamicLogPane(QWidget):
 
         global_logs.log_updated.connect(self.on_log)
         self.switch(initial_log)
+        self._pager_vis()  # patch594: initial visibility
+
+    # --- patch594: pager mechanics (replay = direct text write, NEVER global_logs) ---
+    def _term(self):
+        try:
+            from dev_center.ui_qt.components import terminal as _t
+            return _t._active_terminal
+        except Exception:
+            return None
+
+    def _pager_nav(self, step):
+        t = self._term()
+        hist = getattr(t, "_hist", None) if t else None
+        if not hist:
+            return
+        cur = len(hist) - 1 if self._pager_idx is None else self._pager_idx
+        nxt = cur + step
+        if nxt >= len(hist):          # stepped past newest -> back to live
+            self._pager_idx = None
+            self.pager_lbl.setText("live")
+            self.switch("Execution Output")   # re-render the live buffer
+            return
+        if nxt < 0:
+            return
+        self._pager_idx = nxt
+        e = hist[nxt]
+        self.pager_lbl.setText(f"{nxt + 1}/{len(hist)}")
+        self.text.setPlainText(
+            f"\u2039history {nxt + 1}/{len(hist)}\u203a $ {e['cmd']}\n{e['output']}\n[exit {e['rc']}]")
+
+    def _pager_term_state(self, state):
+        # patch596: hist: events carry pager info, NOT run state - skip color
+        if state.startswith("hist:"):
+            if self._pager_idx is None:
+                t = self._term()
+                n = len(getattr(t, "_hist", []) or []) if t else 0
+                self.pager_lbl.setText(f"live ({n})" if n else "live")
+            return
+        col = {"busy": "#f85149", "long": "#d29922"}.get(state, "#3fb950")
+        self.term_led.setStyleSheet(f"color: {col}; font-size: 12px; padding: 0 4px;")
+        if state == "busy" and self._pager_idx is not None:
+            self._pager_idx = None      # new command -> snap back to live
+        # 594b: label always reflects reality (live + current ring size)
+        if self._pager_idx is None:
+            t = self._term()
+            n = len(getattr(t, "_hist", []) or []) if t else 0
+            self.pager_lbl.setText(f"live ({n})" if n else "live")
 
 
     def _copy_to_clipboard(self):
@@ -198,7 +266,7 @@ class DynamicLogPane(QWidget):
 
     def _flash_led(self):
         try:
-            self.copy_led.setStyleSheet("color: #3fb950; font-size: 9px; padding: 0 2px;")
+            pass  # patch595: copy_led removed
             self._led_timer.start(200)
         except Exception:
             pass
@@ -243,7 +311,6 @@ class DynamicLogPane(QWidget):
         self.filter_btn.setVisible(name == "System Log")
         _is_exec = (name == "Execution Output")
         self.autocopy_cb.setVisible(_is_exec)
-        self.copy_led.setVisible(_is_exec)
         if _is_exec:
             try:
                 _pref = bool(self._app_config.settings.get("exec_auto_copy", False)) if self._app_config else self._auto_copy_enabled
@@ -269,10 +336,24 @@ class DynamicLogPane(QWidget):
     @Slot(str, str)
     @Slot(str, str)
     def on_log(self, name, txt):
+        # patch594: __term_state__ mirror (591d seam) drives the header LED
+        if name == "__term_state__":
+            try:
+                # patch597: buffers are STRINGS (one growing blob), not lists -
+                # st[-1] read a single char; parse the last LINE instead.
+                buf = global_logs.buffers.get("__term_state__", "")
+                lines = buf.strip().splitlines()
+                self._pager_term_state(lines[-1] if lines else "idle")
+            except Exception:
+                pass
+            return
+        if name == "Execution Output" and self._pager_idx is not None:
+            return  # browsing history: do not clobber with live stream
         if txt == "\fSTART_EXECUTION\f":
             if self.combo.currentText() == name and getattr(self, "_auto_clear_enabled", True):
                 self.text.clear()
-                from dev_center.ui_qt.shared import global_logs
+                # patch597b: inner import made global_logs LOCAL for the whole
+                # fn -> UnboundLocalError in the __term_state__ branch (swallowed)
                 global_logs.buffers[name] = ""
             return
         if self.combo.currentText() == name and self._matches_filter(txt):

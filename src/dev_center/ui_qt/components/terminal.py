@@ -57,7 +57,8 @@ class TerminalPanel(QWidget):
         toolbar_w = QWidget()
         toolbar_w.setStyleSheet("background-color: #161b22; border: none;")
         toolbar = QHBoxLayout(toolbar_w)
-        toolbar.setContentsMargins(12, 6, 12, 6)
+        toolbar.setContentsMargins(12, 4, 12, 4)
+        toolbar.setSpacing(4)  # patch599
         
         lbl_env = QLabel("Env:")
         lbl_env.setStyleSheet("color: #8b949e; font-size: 11px;")
@@ -70,33 +71,46 @@ class TerminalPanel(QWidget):
         self.env_combo.currentTextChanged.connect(self.restart_shell)
         toolbar.addWidget(self.env_combo)
         
-        btn_add_env = QPushButton("＋ add")
+        btn_add_env = QPushButton("+ add")  # patch600
         btn_add_env.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_add_env.setStyleSheet("QPushButton { color: #8b949e; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 4px; margin-top: 1px;} QPushButton:hover { color: #79c0ff; }")
+        btn_add_env.setStyleSheet("QPushButton { color: #8b949e; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 4px;} QPushButton:hover { color: #79c0ff; }")
         btn_add_env.clicked.connect(self._add_env)
         toolbar.addWidget(btn_add_env)
 
-        btn_rem_env = QPushButton("－ del")
+        btn_rem_env = QPushButton("− del")  # patch600: U+2212 matches + metrics
         btn_rem_env.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_rem_env.setStyleSheet("QPushButton { color: #8b949e; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 4px; margin-top: 1px;} QPushButton:hover { color: #f85149; }")
+        btn_rem_env.setStyleSheet("QPushButton { color: #8b949e; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 4px;} QPushButton:hover { color: #f85149; }")
         btn_rem_env.clicked.connect(self._delete_env)
-        toolbar.addWidget(btn_rem_env)
+        # patch599b: fullwidth-glyph baseline drift - pin height + VCenter
+        from PySide6.QtCore import Qt as _Qt599b
+        for _b in (btn_add_env, btn_rem_env):
+            _b.setFixedSize(48, 18)  # patch599d: identical box kills baseline drift
+            _b.setStyleSheet(_b.styleSheet().replace("padding: 2px 4px;", "padding: 0px;"))
+        toolbar.removeWidget(btn_add_env)
+        toolbar.addWidget(btn_add_env, 0, _Qt599b.AlignmentFlag.AlignVCenter)
+        toolbar.addWidget(btn_rem_env, 0, _Qt599b.AlignmentFlag.AlignVCenter)
 
         # patch591: busy LED + history pager
         self.led = QLabel("\u25cf")
         self.led.setToolTip("green = shell idle, red = command running")
         self.led.setStyleSheet("color: #3fb950; font-size: 12px; padding: 0 4px;")
-        toolbar.addWidget(self.led)
-        self.btn_hist_prev = QPushButton("\u276e\u276e")
-        self.btn_hist_next = QPushButton("\u276f\u276f")
+        # patch596: LED sits RIGHT of the pager (addWidget moved below)
+        # patch595: match the 594 output-panel pager look
+        self.btn_hist_prev = QPushButton("\u2039")
+        self.btn_hist_next = QPushButton("\u203a")
         self.lbl_hist = QLabel("")
         for b in (self.btn_hist_prev, self.btn_hist_next):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setStyleSheet("QPushButton { color: #8b949e; background: transparent; border: none; font-size: 9px; padding: 2px 4px; } QPushButton:hover { color: #79c0ff; }")
-        self.lbl_hist.setStyleSheet("color: #8b949e; font-size: 11px; padding: 0 2px;")
+            b.setFixedSize(20, 18)  # patch599
+            b.setStyleSheet("QPushButton { background: #21262d; color: #8b949e; border: none; padding: 0px; } QPushButton:hover { color: #79c0ff; }")
+        self.lbl_hist.setStyleSheet("color: #8b949e; font-size: 10px; padding: 0 2px;")
         self.btn_hist_prev.clicked.connect(lambda: self._hist_nav(-1))
         self.btn_hist_next.clicked.connect(lambda: self._hist_nav(+1))
-        toolbar.addWidget(self.btn_hist_prev); toolbar.addWidget(self.lbl_hist); toolbar.addWidget(self.btn_hist_next)
+        toolbar.addSpacing(2)  # patch597
+        from PySide6.QtCore import Qt as _Qt599
+        for _w in (self.btn_hist_prev, self.lbl_hist, self.btn_hist_next):
+            toolbar.addWidget(_w, 0, _Qt599.AlignmentFlag.AlignVCenter)  # patch599
+        toolbar.addWidget(self.led, 0, _Qt599.AlignmentFlag.AlignVCenter)  # patch596/599
         self._hist_update_label()
 
         toolbar.addStretch()
@@ -207,6 +221,11 @@ class TerminalPanel(QWidget):
         
         # Use standard non-interactive bash. It doesn't echo and has no prompt!
         self.process.start("/bin/bash", [])
+        # patch595: a respawn MUST reset the state machine - busy stuck True
+        # made the escape hatch itself look dead (the lockup-behind-the-lockup).
+        self._cur = None
+        self._sent_text = None
+        self._set_busy(False)
         global_logs.append("System Log", f"[TERMINAL] Restarted bash session (env: {env_cmd})")
 
         
@@ -216,6 +235,19 @@ class TerminalPanel(QWidget):
     @Slot()
     def _set_busy(self, v):
         self.busy = bool(v)
+        # patch595: busy watchdog - long-running is FINE, but say so (orange)
+        try:
+            from PySide6.QtCore import QTimer as _QT
+            if not hasattr(self, "_busy_watch"):
+                self._busy_watch = _QT(self)
+                self._busy_watch.setSingleShot(True)
+                self._busy_watch.timeout.connect(self._busy_long)
+            if v:
+                self._busy_watch.start(15000)
+            else:
+                self._busy_watch.stop()
+        except Exception:
+            pass
         try:  # 591d: mirror seam - logs panel LED/pager follow
             from dev_center.ui_qt.shared import global_logs as _gl
             _gl.append("__term_state__", "busy" if v else "idle")
@@ -226,21 +258,34 @@ class TerminalPanel(QWidget):
         except Exception:
             pass
 
+    def _busy_long(self):
+        # patch595: 15s busy - not an error (sleep/builds), but surface it.
+        # A silently-eaten sentinel (open heredoc/quote in a paste) looks
+        # IDENTICAL to a long run - the orange LED + hint is the tell.
+        try:
+            self.led.setStyleSheet("color: #d29922; font-size: 12px; padding: 0 4px;")
+            self.led.setToolTip("still running >15s - if stuck (open heredoc?), press \u21bb to respawn")
+            from dev_center.ui_qt.shared import global_logs as _gl596
+            _gl596.append("__term_state__", "long")  # patch596: mirror orange
+            pass  # patch598: hint message removed (orange LED is the signal)
+        except Exception:
+            pass
+
     def _hist_update_label(self):
         n = len(self._hist)
         pos = n if self._hist_pos < 0 else self._hist_pos + 1
         self.lbl_hist.setText(f"{pos}/{n}" if n else "0/0")
 
     def _hist_nav(self, step):
+        # patch598: browse = fill the INPUT field only; Enter/send runs it.
+        # Never writes to output, never autosends (output browse = logs pager).
         if not self._hist:
             return
         cur = len(self._hist) - 1 if self._hist_pos < 0 else self._hist_pos
         cur = max(0, min(len(self._hist) - 1, cur + step))
         self._hist_pos = cur
         e = self._hist[cur]
-        global_logs.append("Execution Output", "\fSTART_EXECUTION\f")
-        global_logs.append("Execution Output",
-            f"\n\u2039history {cur+1}/{len(self._hist)}\u203a $ {e['cmd']}\n{e['output']}\n[exit {e['rc']}]\n")
+        self.input_view.setPlainText(e["cmd"])
         self._hist_update_label()
 
     def _seal(self, rc):
@@ -252,6 +297,14 @@ class TerminalPanel(QWidget):
             self._cur = None
         self._hist_pos = -1
         self._set_busy(False)
+        # patch595: command processed -> clear input, unless user typed since
+        try:
+            if getattr(self, "_sent_text", None) is not None and \
+                    self.input_view.toPlainText() == self._sent_text:
+                self.input_view.clear()
+            self._sent_text = None
+        except Exception:
+            pass
         self._hist_update_label()
         try:  # 591d: pager mirror
             from dev_center.ui_qt.shared import global_logs as _gl
@@ -262,10 +315,12 @@ class TerminalPanel(QWidget):
     def on_output(self):
         data = self.process.readAllStandardOutput().data().decode("utf-8", errors="replace")
         # patch591: strip + act on the completion sentinel BEFORE display
-        m = re.search(r"@@DC_DONE:(\d+)@@\n?", data)
-        if m:
-            data = data.replace(m.group(0), "")
-            rc = int(m.group(1))
+        # patch595: consume EVERY sentinel in the chunk (search took only one)
+        ms = list(re.finditer(r"@@DC_DONE:(\d+)@@\n?", data))
+        if ms:
+            rc = int(ms[-1].group(1))
+            for m in ms:
+                data = data.replace(m.group(0), "")
             if self._cur is not None:
                 self._cur["output"] += self.ansi_escape.sub('', data)
             self._seal(rc)
@@ -306,7 +361,8 @@ class TerminalPanel(QWidget):
         self._cur = {"cmd": cmd, "output": ""}
         self._set_busy(True)
         if self.process.write(wrapped.encode("utf-8")) != -1:
-            self.input_view.clear()
+            # patch595: keep the input visible until the command SEALS
+            self._sent_text = self.input_view.toPlainText()
         else:
             self._cur = None
             self._set_busy(False)
