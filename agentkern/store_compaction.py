@@ -143,7 +143,7 @@ def load_active_context(session_id, include_hidden=False, max_seq=None):
             "       COALESCE(t.in_context, 1), COALESCE(t.pinned, 0), e.seq, "
             "       t.evict_stub "
             "FROM chat_turns t JOIN events e ON e.id = t.event_id "
-            "WHERE e.session_id = ? AND t.status IN ('active','hidden') "
+            "WHERE e.session_id = ? AND t.status IN ('active','dropped') "
             + ("AND e.seq <= ? " if max_seq is not None else "") +
             "ORDER BY e.seq ASC",
             ((session_id, max_seq) if max_seq is not None else (session_id,))).fetchall()
@@ -154,7 +154,7 @@ def load_active_context(session_id, include_hidden=False, max_seq=None):
         if not include_hidden:
             rows = [r for r in rows if r[6] == 'active']
         else:
-            _hidden_ids = {r[0] for r in rows if r[6] == 'hidden'}
+            _hidden_ids = {r[0] for r in rows if r[6] == 'dropped'}
         ordered = []
         for (tid, role, content, thinking, tcj, details,
              status, in_ctx, pinned, seq, evict_stub) in rows:

@@ -210,7 +210,7 @@ def set_turn_status_range(event_id, status, session_id):
     """Hide/drop a WHOLE turn as a unit: from the clicked row's owning user
     prompt through to (not including) the next user row. Append-only overlay;
     strict <hi protects the neighbour; hi=None -> trailing tail only."""
-    if status not in ("active", "hidden", "dropped"):
+    if status not in ("active", "dropped"):
         raise ValueError(f"bad status: {status}")
     c = connect()
     try:
@@ -304,7 +304,7 @@ def load_turns(session_id, include_hidden=False):
 
 def set_turn_status(turn_id, status):
     """active|hidden|dropped. Append-only overlay — row stays, only the flag."""
-    if status not in ("active", "hidden", "dropped"):
+    if status not in ("active", "dropped"):
         raise ValueError(f"bad status: {status}")
     c = connect()
     try:
