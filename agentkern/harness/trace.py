@@ -1,0 +1,88 @@
+"""Trace: the assertion vocabulary - queries over emitted AgentEvents.
+
+This IS the harness API (decided before scenario #2, per H5 spec). A scenario
+asserts SHAPE, not strings: fold_fired, keep_from, tool_sequence,
+thinking_tokens, evictions, reread_after_own_edit.
+"""
+from __future__ import annotations
+from typing import Any
+
+
+class Trace:
+    """Recorder + query surface over one HarnessRun's AgentEvents."""
+
+    def __init__(self):
+        self.events: list = []  # AgentEvent, in emit order
+
+    # -- recorder (subscribe target) --
+    def __call__(self, event):
+        self.events.append(event)
+
+    # -- primitive queries --
+    def of_type(self, etype: str) -> list:
+        return [e for e in self.events if e.type == etype]
+
+    def count(self, etype: str) -> int:
+        return len(self.of_type(etype))
+
+    # -- vocabulary --
+    def tool_sequence(self) -> list[str]:
+        """Tool names in call order (tool_start events)."""
+        return [e.data["name"] for e in self.of_type("tool_start")]
+
+    def fold_fired(self) -> bool:
+        """A compaction ran (compaction_start or a compaction_status crossing)."""
+        if self.of_type("compaction_start"):
+            return True
+        return any(e.data.get("over_soft") for e in self.of_type("compaction_status")
+                   if isinstance(e.data, dict))
+
+    def keep_from(self):
+        """The resolved keep-from cut, if a fold emitted one (601). None if absent."""
+        for e in self.of_type("compaction_start"):
+            if isinstance(e.data, dict) and "keep_from" in e.data:
+                return e.data["keep_from"]
+        return None
+
+    def thinking_tokens(self) -> int:
+        """Approx thinking volume: sum of thinking delta lengths (chars/4)."""
+        n = sum(len(e.data.get("delta", "")) for e in self.of_type("message_update")
+                if isinstance(e.data, dict) and e.data.get("type") == "thinking")
+        return n // 4
+
+    def evictions(self) -> list[str]:
+        """Names of tools whose results were auto-evicted (582/583) - read from
+        the store, not events: query evict_stub rows written during the run."""
+        from agentkern import store_db
+        with store_db.connect() as c:
+            rows = c.execute(
+                "SELECT event_id FROM chat_turns WHERE in_context=2").fetchall()
+        return [r[0] for r in rows]
+
+    def reread_after_own_edit(self) -> list[str]:
+        """Paths read AFTER this run edited them (discipline assert, 387-class)."""
+        edited, violations = set(), []
+        write_tools = {"apply_patch", "write_file", "replace_text", "replace_regex"}
+        for e in self.of_type("tool_start"):
+            name = e.data["name"]
+            if name in write_tools:
+                edited.add(e.data.get("id"))
+        # coarse v1: any read_file tool_start following any write in event order
+        seen_write = False
+        for e in self.of_type("tool_start"):
+            if e.data["name"] in write_tools:
+                seen_write = True
+            elif e.data["name"] == "read_file" and seen_write:
+                violations.append(e.data.get("id", "?"))
+        return violations
+
+    def summary(self) -> dict[str, Any]:
+        return {
+            "evicted": getattr(self, "evicted_count", 0),
+            "events": len(self.events),
+            "turns": self.count("turn_start"),
+            "tools": self.tool_sequence(),
+            "fold_fired": self.fold_fired(),
+            "keep_from": self.keep_from(),
+            "thinking_tokens": self.thinking_tokens(),
+        }

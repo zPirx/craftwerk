@@ -1,0 +1,140 @@
+"""HarnessRun: construct AgentLoop headless on a TEMP DB copy, stubbed LLM.
+
+DO-NOT (H5): never drive the live store - temp-copy DB AND redirect logs/KB;
+smoke the fresh path too (565 scar: copy branch != no-DB branch).
+"""
+from __future__ import annotations
+import shutil, tempfile
+from pathlib import Path
+
+
+class ScriptedLLM:
+    """stream_llama stand-in: yields pre-scripted (etype, edata) event turns.
+
+    turns = [ [ (etype, edata), ... ],  # LLM response for loop iteration 1
+              [ ... ] ]                 # iteration 2, etc.
+    A turn with no tool_start events ends the run (natural exit).
+    """
+
+    def __init__(self, turns: list[list[tuple]]):
+        self.turns = list(turns)
+        self.calls = 0
+
+    def __call__(self, model_config, system_prompt, llm_messages, tools, options):
+        self.calls += 1
+        if not self.turns:
+            yield ("text", "[scripted: no turns left]")
+            return
+        for etype, edata in self.turns.pop(0):
+            yield (etype, edata)
+
+
+class HarnessRun:
+    """One headless run. Usage:
+        with HarnessRun(script=ScriptedLLM([...])) as h:
+            h.run("do the thing")
+            assert h.trace.fold_fired()
+    """
+
+    class _Project:  # minimal host project: what the gate + ReadFile need
+        def __init__(self, root: Path):
+            self.project_root = root
+
+    def __init__(self, script=None, live=False, options=None, session_id="qt_session",
+                 files: dict | None = None):
+        if script is None and not live:
+            raise ValueError("stubbed default: pass script=ScriptedLLM(...) or live=True")
+        self.script, self.live = script, live
+        self.session_id = session_id
+        self.options = {"tool_call_limit": 25, **(options or {})}
+        self.files = files or {}
+        self.trace = None
+        self._tmpd = None
+        self._saved = {}
+
+    # -- lifecycle --
+    def __enter__(self):
+        from agentkern import store_db, ai_client
+        from agentkern.harness.trace import Trace
+
+        # 1. TEMP DB (404 pattern; 565: handle the fresh path - no real DB yet)
+        self._tmpd = Path(tempfile.mkdtemp(prefix="harness_"))
+        real = store_db.db_path()
+        tmp = self._tmpd / (real.name if real else "harness.db")
+        if real and Path(real).exists():
+            shutil.copy2(real, tmp)          # copy path
+        # else: fresh path - store_db creates schema on first connect
+        self._saved["db_path"] = store_db.db_path
+        store_db.db_path = lambda: tmp        # repoint ALL connects
+
+        # 2. LOG/KB REDIRECT rides the DB repoint (same db_path chokepoint);
+        #    debug channel files: point the debug log dir into the tmpdir.
+        try:
+            from agentkern import debug as _dbg
+            if hasattr(_dbg, "log_dir"):
+                self._saved["log_dir"] = _dbg.log_dir
+                _dbg.log_dir = lambda: self._tmpd
+        except Exception:
+            pass
+
+        # 3. STUB the LLM seam (module-level stream_llama)
+        if not self.live:
+            self._saved["stream_llama"] = ai_client.stream_llama
+            ai_client.stream_llama = self.script
+
+        # 3b. TMP PROJECT DIR (jail-safe root) + scenario file setup
+        proj_root = self._tmpd / "project"
+        proj_root.mkdir(exist_ok=True)
+        for rel, spec in self.files.items():
+            body = spec.get("content", "") * int(spec.get("repeat", 1))
+            fp = proj_root / rel
+            fp.parent.mkdir(parents=True, exist_ok=True)
+            fp.write_text(body)
+
+        # 3c. eviction BASELINE (tmp DB is a copy - pre-existing ic2 rows exist)
+        from agentkern import store_db as _sdb
+        with _sdb.connect() as _c:
+            self._evict_base = _c.execute(
+                "SELECT COUNT(*) FROM chat_turns WHERE in_context=2").fetchone()[0]
+
+        # 4. Headless AgentLoop = third bus host
+        self.trace = Trace()
+        self.loop = ai_client.AgentLoop(
+            model_config={}, options=self.options,
+            context={"chat_session_id": self.session_id,
+                     "project": self._Project(proj_root),
+                     "project_root": str(proj_root),
+                     "options": self.options})
+        self.loop.subscribe(self.trace)
+        return self
+
+    def run(self, prompt: str):
+        # HOST DUTY: persist turns as they land (the Qt host's 516 debounce
+        # twin) - the 582/583 evict legs resolve tool_call_ids via the STORE.
+        from agentkern import session_store as _ss
+
+        def _persist(_ev):
+            if _ev.type in ("message_end", "turn_end"):
+                try:
+                    _ss.save_turns(self.loop.messages, self.session_id)
+                except Exception as e:
+                    print(f"[harness] persist failed: {e}")  # loud, s4
+        self.loop.subscribe(_persist)
+        self.loop.run(prompt)
+        _ss.save_turns(self.loop.messages, self.session_id)  # final flush
+        return self.trace
+
+    def __exit__(self, *exc):
+        from agentkern import store_db, ai_client
+        try:  # capture eviction ground truth BEFORE the tmp store dies
+            self.trace.evicted_count = len(self.trace.evictions()) - getattr(self, "_evict_base", 0)
+        except Exception:
+            self.trace.evicted_count = -1  # store query failed - visible, not silent
+        store_db.db_path = self._saved["db_path"]
+        if "stream_llama" in self._saved:
+            ai_client.stream_llama = self._saved["stream_llama"]
+        if "log_dir" in self._saved:
+            from agentkern import debug as _dbg
+            _dbg.log_dir = self._saved["log_dir"]
+        shutil.rmtree(self._tmpd, ignore_errors=True)
+        return False
