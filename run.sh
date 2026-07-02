@@ -1,4 +1,11 @@
 #!/bin/bash
+# --here: run in the current terminal (no konsole spawn); also the internal
+# flag the konsole child uses. --debug: CDP on :9222 (tools/jseval.py).
+if [[ "$1" != "--here" ]]; then
+    konsole --workdir "$(pwd)" -e "$(realpath "$0")" --here "$@" &
+    exit 0
+fi
+shift  # drop --here
 if [[ -z "$VIRTUAL_ENV" ]]; then
     if [ -f "venv/bin/activate" ]; then
         source venv/bin/activate
@@ -7,9 +14,6 @@ if [[ -z "$VIRTUAL_ENV" ]]; then
         exit 1
     fi
 fi
-
-# Pass all arguments to run.py using "$@"
-# --debug: CDP remote-control on :9222 (tools/jseval.py drives the live UI)
 if [[ "$1" == "--debug" ]]; then
     shift
     export QTWEBENGINE_REMOTE_DEBUGGING=9222

@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+
+# --- VENV-AUTO: self-activate for this script's python calls ---
+if [[ -z "$VIRTUAL_ENV" ]]; then
+    if [ -f "venv/bin/activate" ]; then
+        source venv/bin/activate
+        echo ">> venv activated (script scope)"
+    else
+        echo "!! venv/ not found - python calls may use system interpreter"
+    fi
+fi
 # session_start.sh (V10) — checkout hygiene, three gated phases:
 #   1) GIT  2) CLEAN .bak  3) VERIFY (paths + ROADMAP_V11 §11 reconcile)
 # §11 imports the moved store_* families (322-329) so shims are tested, not

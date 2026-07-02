@@ -517,24 +517,24 @@ class DevCenterWindow(QMainWindow):
 
 
     @Slot()
+
+    # --- patch592: process re-exec (the ONLY restart mechanism) ---
+    def _reexec(self, project_path):
+        """Replace this process via os.execv so edited code actually reloads.
+        closeEvent (save_layout, shutdown) runs via close() BEFORE exec."""
+        import os, sys as _sys
+        self._is_switching = True   # closeEvent: keep llm alive across restart
+        self.close()
+        run_py = Path(__file__).resolve().parents[3] / "run.py"
+        argv = [_sys.executable, str(run_py), "--project", str(project_path)]
+        os.execv(_sys.executable, argv)
+
     def _do_restart(self):
         target = getattr(self, "_restart_target", None)
         if target == "__picker__":
             self._switch_project()
             return
-        from pathlib import Path as _Path
-        if target:
-            new_window = DevCenterWindow(_Path(target))
-            self._is_switching = True
-            new_window.show()
-            from PySide6.QtCore import QTimer as _QTimer
-            _QTimer.singleShot(100, self.close)
-            return
-        new_window = DevCenterWindow(_Path(self.project_path))
-        self._is_switching = True
-        new_window.show()
-        from PySide6.QtCore import QTimer as _QTimer
-        _QTimer.singleShot(100, self.close)
+        self._reexec(target if target else self.project_path)
 
     def _switch_project(self):  # [onboard-mainwin-v1]
         """Re-open the project picker. If the user picks a different project
@@ -545,18 +545,9 @@ class DevCenterWindow(QMainWindow):
         picker = WelcomeWindow()
         if picker.exec() != QDialog.DialogCode.Accepted or not picker.selected_path:
             return
-        new_window = DevCenterWindow(
-            picker.selected_path,
-            initial_prompt=getattr(picker, "initial_prompt", ""),
-            initial_agent_mode=getattr(picker, "initial_agent_mode", ""),
-            initial_enable_thinking=getattr(picker, "initial_enable_thinking", None),
-        )
-        self._is_switching = True
-        new_window.show()
-        # Defer close so the new window has time to lay out before this one
-        # tears down its docks (which would otherwise flash an empty screen).
-        from PySide6.QtCore import QTimer as _QTimer
-        _QTimer.singleShot(100, self.close)
+        # patch592: re-exec into the picked project (fresh process; picker
+        # prompt/mode extras are a picker-launch feature, not a restart one).
+        self._reexec(picker.selected_path)
 
     def closeEvent(self, event):
         self.save_layout()
