@@ -759,11 +759,14 @@ class AgentLoop:
                     self.context.get("chat_session_id") if self.context else None) or "qt_session"
                 _st = context_status(_sid585, self.messages, self.options)
                 if not _st.get("error"):
-                    _pct = f" ({_st['pct']}%)" if _st.get("pct") is not None else ""
+                    # 587: QUANTIZED - byte-stable until the situation moves, or the
+                    # changing prefix invalidates the server's whole KV cache per turn.
+                    _uq = (int(_st['used_tokens']) // 2000) * 2  # nearest 2k, in k
+                    _pq = f" (~{int(_st['pct'] // 5) * 5}%)" if _st.get("pct") is not None else ""
                     _w = _st.get("window") or "?"
-                    system_prompt += (f"\n\n## CONTEXT\n{_st['used_tokens']}/{_w} tok{_pct} | "
-                                      f"{_st['evictable_results']} evictable results, "
-                                      f"{_st['whales_gt4k']} >4k, {_st['stale_candidates']} stale. "
+                    _wk = f"{int(_w) // 1000}k" if _w != "?" else "?"
+                    system_prompt += (f"\n\n## CONTEXT\n~{_uq}k/{_wk} tok{_pq} | "
+                                      f"{_st['whales_gt4k']} results >4k, {_st['stale_candidates']} stale. "
                                       "Awareness only - evict/distill when YOU judge it useful, "
                                       "at any fill level; prefer extract-then-evict (save_finding).")
             except Exception:
