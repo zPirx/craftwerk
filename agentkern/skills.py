@@ -268,9 +268,9 @@ def discover_skills(project_root: Path | None, app_root: Path | None = None,
 
     # 1. Defaults
     if app_root is None:
-        # dev_center/core/skills.py → parent = core/ → parent.parent = dev_center/
-        app_root = Path(__file__).resolve().parent.parent
-    default_dir = app_root / "core" / "skills"
+        # patch602: post-H1 home - agentkern/skills.py -> sibling skills/ dir
+        app_root = Path(__file__).resolve().parent
+    default_dir = app_root / "skills"
     if default_dir.is_dir():
         for f in sorted(default_dir.glob("*/SKILL.md")):
             skill = _load_skill_file(f, source="default", base_for_relpath=app_root)
