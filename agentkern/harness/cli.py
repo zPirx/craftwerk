@@ -33,10 +33,35 @@ def run_scenario(path: Path, live: bool = False) -> int:
     return fails
 
 
+def run_task(task: str) -> int:
+    """684 sub-agent entry: live child AgentLoop, opts via HARNESS_CHILD_OPTS env
+    (exclude_tools guards grandchildren at schema level). Prints ONLY the final
+    assistant message - the parent tool captures stdout."""
+    import os
+    from agentkern.harness.driver import HarnessRun
+    opts = json.loads(os.environ.get("HARNESS_CHILD_OPTS") or "{}")
+    with HarnessRun(live=True, options=opts) as h:
+        h.run(task)
+        final = ""
+        for m in reversed(h.loop.messages):
+            c = getattr(m, "content", None)
+            if type(m).__name__ == "AssistantMessage" and c:
+                final = c
+                break
+    print(final or "[sub-agent produced no final message]")
+    return 0
+
+
 def main():
+    if "--task" in sys.argv:
+        i = sys.argv.index("--task")
+        if i + 1 >= len(sys.argv):
+            print("usage: ... --task \"<prompt>\" --live")
+            return 2
+        return run_task(sys.argv[i + 1])
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if not args:
-        print("usage: python -m agentkern.harness.cli <scenario.json> [--live]")
+        print("usage: python -m agentkern.harness.cli <scenario.json> [--live] | --task \"<prompt>\" --live")
         return 2
     return run_scenario(Path(args[0]), live="--live" in sys.argv)
 

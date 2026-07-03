@@ -71,8 +71,11 @@ class ToolRegistry:
         self._tools[tool_instance.name] = tool_instance
         return tool_cls
 
-    def get_schemas(self) -> list[dict[str, Any]]:
-        return [tool.to_schema() for tool in self._tools.values()]
+    def get_schemas(self, exclude=None) -> list[dict[str, Any]]:
+        # 684: schema-level filter (grandchild guard) - NOT a second gate;
+        # excluded tools simply never reach the child model.
+        _ex = exclude or set()
+        return [tool.to_schema() for n, tool in self._tools.items() if n not in _ex]
 
     def get_tool(self, name: str) -> Tool | None:
         return self._tools.get(name)
@@ -620,6 +623,55 @@ class ProtectPathsTool(Tool):
         return ToolResult(
             content=f"Protected '{pat}' ({reason}). One-way: removal is human-only.",
             details=f"deny-list now {len(existing) + 1} lines")
+
+
+@registry.register
+class SubAgentTool(Tool):
+    """H5 sub-agent: child AgentLoop in a SUBPROCESS (same isolation reason as
+    683). Jail inherited via env-passed options; NO grandchildren (child gets
+    exclude_tools={run_scenario, sub_agent}); hard turn budget + timeout; only
+    output = the child's final message, returned through THIS (parent) gate.
+    Child DB is tmp - it never writes the parent store; parent decides any
+    save_finding.
+    """
+    name = "sub_agent"
+    description = ("Delegate a bounded task to a disposable child agent (live model, "
+                   "isolated temp store, jail inherited, no nesting). Returns the "
+                   "child's final answer as a finding-shaped text. budget_turns "
+                   "caps tool calls (default 10); hard timeout 300s.")
+
+    class Args(BaseModel):
+        task: str
+        budget_turns: int = 10
+
+    args_schema = Args
+
+    def execute(self, args, context):
+        import subprocess, os, json as _j, sys as _sys
+        _root = context.get("project_root") or (context.get("options", {}) or {}).get("project_root") or "."
+        _popts = (context.get("options", {}) or {})
+        _child_opts = {
+            "tool_call_limit": max(1, min(int(args.budget_turns), 25)),
+            "sandbox_jail": _popts.get("sandbox_jail", True),
+            "jail_roots": _popts.get("jail_roots"),
+            "exclude_tools": ["run_scenario", "sub_agent"],
+        }
+        env = {**os.environ, "PYTHONPATH": "src",
+               "HARNESS_CHILD_OPTS": _j.dumps(_child_opts)}
+        try:
+            proc = subprocess.run(
+                [_sys.executable, "-m", "agentkern.harness.cli",
+                 "--task", args.task, "--live"],
+                capture_output=True, text=True, timeout=300, cwd=str(_root), env=env)
+        except subprocess.TimeoutExpired:
+            return ToolResult(content="Error: sub-agent timed out (300s budget).", is_error=True)
+        out = (proc.stdout or "").strip()
+        if proc.returncode != 0:
+            tail = (proc.stderr or "")[-800:]
+            return ToolResult(content=f"sub-agent FAILED (rc={proc.returncode}):\n{out[-2000:]}\n[stderr]\n{tail}", is_error=True)
+        if len(out) > 6000:
+            out = out[:6000] + "\n...[truncated]"
+        return ToolResult(content=f"SUB-AGENT FINDING:\n{out}")
 
 
 @registry.register

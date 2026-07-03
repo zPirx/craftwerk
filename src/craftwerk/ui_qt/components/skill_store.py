@@ -84,6 +84,11 @@ class SkillStorePanel(QWidget):
         self._split.addWidget(_tw)
         _det = QWidget(); _dv = QVBoxLayout(_det)
         _dv.setContentsMargins(10, 8, 10, 8); _dv.setSpacing(8)
+        # 686: scrollable detail pane (text was clipped/compressed unreadably)
+        from PySide6.QtWidgets import QScrollArea as _QSA686
+        _scr = _QSA686(); _scr.setWidget(_det); _scr.setWidgetResizable(True)
+        _scr.setFrameShape(_QSA686.Shape.NoFrame)
+        _scr.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         from PySide6.QtWidgets import QFrame as _QF480, QGridLayout as _QG480
         self._d_name = QLabel("")
         self._d_name.setTextFormat(Qt.TextFormat.RichText)
@@ -124,7 +129,7 @@ class SkillStorePanel(QWidget):
         _dv.addStretch()
         _det.setObjectName("skillDetail")
         _det.setStyleSheet("#skillDetail { background: #0d1117; border: 1px solid #2d2d2d; }")
-        self._split.addWidget(_det)
+        self._split.addWidget(_scr)  # 686: scroll wrapper hosts _det
         self._split.setSizes([300, 280])
         self._split.setStyleSheet("QSplitter::handle { background: #2d2d2d; width: 4px; }")
         self._sel = None

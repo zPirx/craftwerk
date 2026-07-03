@@ -41,7 +41,8 @@ class HarnessRun:
             self.project_root = root
 
     def __init__(self, script=None, live=False, options=None, session_id="qt_session",
-                 files: dict | None = None, keep_from_answer=None, copy_store=False):
+                 files: dict | None = None, keep_from_answer=None, copy_store=False,
+                 model_config=None):
         if script is None and not live:
             raise ValueError("stubbed default: pass script=ScriptedLLM(...) or live=True")
         self.script, self.live = script, live
@@ -50,6 +51,13 @@ class HarnessRun:
         self.files = files or {}
         self.keep_from_answer = keep_from_answer
         self.copy_store = copy_store
+        # 685: live needs a REAL host/port (stubbed path never reads it)
+        self.model_config = model_config
+        if live and not self.model_config:
+            from agentkern.ai_client import get_available_models
+            _ms = get_available_models()
+            self.model_config = _ms[0] if _ms else {"host": "127.0.0.1", "port": "8080"}
+        self.model_config = self.model_config or {}
         self.trace = None
         self._tmpd = None
         self._saved = {}
@@ -109,7 +117,7 @@ class HarnessRun:
         # 4. Headless AgentLoop = third bus host
         self.trace = Trace()
         self.loop = ai_client.AgentLoop(
-            model_config={}, options=self.options,
+            model_config=self.model_config, options=self.options,
             context={"chat_session_id": self.session_id,
                      "project": self._Project(proj_root),
                      "project_root": str(proj_root),

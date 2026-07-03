@@ -874,7 +874,7 @@ class AgentLoop:
 
                 self.emit(AgentEvent(type="turn_start"))
                 llm_messages = convert_to_llm(self.messages)
-                tool_schemas = registry.get_schemas()
+                tool_schemas = registry.get_schemas(exclude=set((self.context.get("options", {}) or {}).get("exclude_tools") or []))
 
                 # ── 3. LLM STREAM WITH OVERFLOW RETRY ─────────────────────────
                 stream_retries = 0

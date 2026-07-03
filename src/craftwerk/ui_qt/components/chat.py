@@ -227,7 +227,7 @@ class ChatPanel(QWidget):
         self.cmb_mode.currentTextChanged.connect(self._on_mode_changed)
         self.cb_allow_delete = QCheckBox("allow delete")
         self.cb_allow_delete.setChecked(bool(self.app_config.settings.get("allow_agent_delete", False)))
-        self.cb_allow_delete.setStyleSheet("QCheckBox { color: #8b949e; font-size: 11px; spacing: 4px; border: none; outline: none; } QCheckBox:hover { color: #f85149; }")
+        self.cb_allow_delete.setStyleSheet(cb_style)  # 686: matches settings container; moved to row3c
         self.cb_allow_delete.setToolTip("Permit the agent to PERMANENTLY delete turns this session (unrecoverable; each call still asks).")
         self.cb_allow_delete.toggled.connect(self._on_allow_delete)
 
@@ -238,7 +238,6 @@ class ChatPanel(QWidget):
         lbl_mode.setStyleSheet("color: #6e7681; font-size: 11px;")
         row2.addWidget(lbl_mode)
         row2.addWidget(self.cmb_mode)
-        row2.addWidget(self.cb_allow_delete)
         ab_layout.addLayout(row2)
 
         # patch42: hidden settings block — TWO lines, opened by the arrow.
@@ -307,6 +306,7 @@ class ChatPanel(QWidget):
         row3b.addWidget(self.cb_autoexp)
         row3b.addStretch()
         row3c.addWidget(self.cb_auto_collapse)
+        row3c.addWidget(self.cb_allow_delete)  # 686: moved from row2
         row3c.addStretch()
         _sv.addLayout(row3a)
         _sv.addLayout(row3b)
