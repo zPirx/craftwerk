@@ -314,7 +314,11 @@ def main():
         window = DevCenterWindow(selected_path, initial_prompt=initial_prompt,
                                   initial_agent_mode=initial_agent_mode,
                                   initial_enable_thinking=initial_enable_thinking)
+        if "picker" in dir():
+            picker.deleteLater()  # patch667: a live accepted dialog holds WM activation
         window.show()
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(0, lambda: (window.raise_(), window.activateWindow()))  # patch667: WM grants only post-loop
         app.exec()
         import logging
         logging.shutdown()

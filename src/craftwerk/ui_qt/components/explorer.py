@@ -125,7 +125,8 @@ class ExplorerPanel(FileTreePanelBase):
                 sel = [self.proxy_model.data(idx, Qt.UserRole)]
         if not sel: return
 
-        ex_file = self.project_path / ".craftwerk" / "excludes.txt"
+        from agentkern.config import dc_dir as _dc665
+        ex_file = _dc665(self.project_path) / "excludes.txt"
         ex_file.parent.mkdir(parents=True, exist_ok=True)
         existing = ex_file.read_text(encoding="utf-8").splitlines() if ex_file.exists() else []
         added = 0
