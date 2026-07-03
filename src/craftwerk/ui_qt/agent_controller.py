@@ -11,7 +11,7 @@ It owns:
 
 It reaches the UI panels through `self.window` (chat_panel, diff_panel,
 approval_panel, central_tabs) and shared config/context via the window.
-DevCenterWindow keeps thin delegate methods so existing call sites and
+CraftwerkWindow keeps thin delegate methods so existing call sites and
 signal connections are unchanged.
 
 The cross-thread review flow (worker thread emits review_bridge signal →
@@ -220,7 +220,7 @@ class AgentSessionController(QObject):
             "max_read_chars":           s.get("max_read_chars", 80000),
             "confirmation_timeout":    s.get("confirmation_timeout", 300),
             "sandbox_use_docker":      s.get("sandbox_use_docker", False),
-            "sandbox_docker_image":    s.get("sandbox_docker_image", "dev-center-sandbox"),
+            "sandbox_docker_image":    s.get("sandbox_docker_image", "craftwerk-sandbox"),
             "stream_timeout":          s.get("stream_timeout", 300),
             "context_window":          s.get("context_window", 80000),
             # patch58: hard limit read from the active model's n_ctx by

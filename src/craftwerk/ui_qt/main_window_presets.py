@@ -5,7 +5,7 @@ window instance; they drive window.project_context and
 window.context_panel exactly as the original methods did. All imports
 are deferred inside the functions (as in the originals).
 
-The DevCenterWindow keeps thin @Slot-decorated delegate methods that
+The CraftwerkWindow keeps thin @Slot-decorated delegate methods that
 call these — Qt requires the decorator on the connected method.
 """
 

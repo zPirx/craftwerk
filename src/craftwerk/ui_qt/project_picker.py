@@ -841,14 +841,14 @@ class WelcomeWindow(QDialog):
         self.btn_docker_build = QPushButton("🔨 Build Image")
         self.btn_docker_build.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_docker_build.setStyleSheet(_link_qss("#d29922", "#f0a93b", size=11))
-        self.btn_docker_build.setToolTip("Builds the 'dev-center-sandbox' docker image required for execution.\nRebuild this if project requirements change or you need fresh dependencies.")
+        self.btn_docker_build.setToolTip("Builds the 'craftwerk-sandbox' docker image required for execution.\nRebuild this if project requirements change or you need fresh dependencies.")
         self.btn_docker_build.setVisible(False)
         env_row1.addWidget(self.btn_docker_build)
 
         self.btn_docker_remove = QPushButton("🗑 Remove Image")
         self.btn_docker_remove.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_docker_remove.setStyleSheet(_link_qss("#f85149", "#ffa198", size=11))
-        self.btn_docker_remove.setToolTip("Removes the 'dev-center-sandbox' docker image.")
+        self.btn_docker_remove.setToolTip("Removes the 'craftwerk-sandbox' docker image.")
         self.btn_docker_remove.setVisible(False)
         env_row1.addWidget(self.btn_docker_remove)
 
@@ -1004,8 +1004,8 @@ class WelcomeWindow(QDialog):
             def task():
                 from pathlib import Path
                 df_content = "FROM python:3.11-slim\nWORKDIR /workspace\nCMD [\"/bin/bash\"]"
-                Path("/tmp/devcenter_Dockerfile").write_text(df_content)
-                r = subprocess.run(["docker", "build", "-t", "dev-center-sandbox", "-f", "/tmp/devcenter_Dockerfile", "/tmp"], capture_output=True)
+                Path("/tmp/craftwerk_Dockerfile").write_text(df_content)
+                r = subprocess.run(["docker", "build", "-t", "craftwerk-sandbox", "-f", "/tmp/craftwerk_Dockerfile", "/tmp"], capture_output=True)
                 def _update():
                     self.btn_docker_build.setText("✓ Built" if r.returncode == 0 else "✗ Failed")
                     self.btn_docker_build.setEnabled(True)
@@ -1020,7 +1020,7 @@ class WelcomeWindow(QDialog):
             self.btn_docker_remove.setText("Removing...")
             self.btn_docker_remove.setEnabled(False)
             def task():
-                r = subprocess.run(["docker", "rmi", "-f", "dev-center-sandbox"], capture_output=True)
+                r = subprocess.run(["docker", "rmi", "-f", "craftwerk-sandbox"], capture_output=True)
                 def _update():
                     self.btn_docker_remove.setText("✓ Removed" if r.returncode == 0 else "✗ Failed")
                     self.btn_docker_remove.setEnabled(True)

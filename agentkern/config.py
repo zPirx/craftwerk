@@ -260,7 +260,11 @@ class ProjectConfig:
         self._base.mkdir(parents=True, exist_ok=True)
 
         # Public paths — all code should use these, not hardcoded strings
-        self.config_file              = self._base / "dev_center_settings.json"
+        self.config_file              = self._base / "craftwerk_settings.json"
+        # patch669b: legacy fallback - adopt the old file if the new one is absent
+        _legacy669 = self._base / "dev_center_settings.json"
+        if not self.config_file.exists() and _legacy669.exists():
+            self.config_file = _legacy669
         self.context_dir              = self._base / "context"
         self.presets_dir              = self.context_dir   # deprecated alias
         self.scripts_dir              = self._base / "scripts"

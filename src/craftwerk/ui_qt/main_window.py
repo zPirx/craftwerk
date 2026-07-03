@@ -35,10 +35,10 @@ from PySide6.QtCore import QObject, Signal
 class ReviewBridge(QObject):
     review_requested = Signal(str, str, str, str, object)
 
-class DevCenterWindow(QMainWindow):
+class CraftwerkWindow(QMainWindow):
     def __init__(self, project_path: Path, initial_prompt: str = '', initial_agent_mode: str = '', initial_enable_thinking=None):  # [onboard-mainwin-v1]
         super().__init__()
-        self.setObjectName('DevCenterMainWindow')
+        self.setObjectName('CraftwerkMainWindow')
         os.environ["DEV_CENTER_PROJECT_ROOT"] = str(project_path)
         self._initial_prompt = initial_prompt  # [onboard-mainwin-v1]
         self._initial_agent_mode = initial_agent_mode  # [onboard-mainwin-v1]

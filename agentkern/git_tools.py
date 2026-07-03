@@ -65,7 +65,7 @@ def ensure_repo(root: Path) -> bool:
 
 
 def shadow_branch_name(session_id: str) -> str:
-    return f"dev-center/session-{session_id}"
+    return f"craftwerk/session-{session_id}"
 
 
 def ensure_shadow_branch(root: Path, session_id: str) -> str | None:
@@ -203,7 +203,7 @@ def commit_edit(event_id: str, file_path, session_id: str):
         else:
             rel = str(fp)
 
-        branch = shadow_branch_name(session_id) if session_id else "dev-center/session-unknown"
+        branch = shadow_branch_name(session_id) if session_id else "craftwerk/session-unknown"
         msg = (f"[dev-center] edit {rel}\n\n"
                f"event={event_id} session={session_id}")
         sha = _git_commit_file_plumbing(root, rel, branch, msg)

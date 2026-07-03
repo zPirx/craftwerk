@@ -7,7 +7,7 @@ sys.argv.extend(["--enable-features=SmoothScrolling", "--enable-smooth-scrolling
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from craftwerk.ui_qt.project_picker import WelcomeWindow
-from craftwerk.ui_qt.main_window import DevCenterWindow
+from craftwerk.ui_qt.main_window import CraftwerkWindow
 from craftwerk.ui_qt.shared import save_project
 
 
@@ -311,7 +311,7 @@ def main():
         initial_prompt = getattr(picker, "initial_prompt", "") if "picker" in dir() else ""  # [onboard-main-v1]
         initial_agent_mode = getattr(picker, "initial_agent_mode", "") if "picker" in dir() else ""  # [onboard-main-v1]
         initial_enable_thinking = getattr(picker, "initial_enable_thinking", None) if "picker" in dir() else None  # [onboard-main-v1]
-        window = DevCenterWindow(selected_path, initial_prompt=initial_prompt,
+        window = CraftwerkWindow(selected_path, initial_prompt=initial_prompt,
                                   initial_agent_mode=initial_agent_mode,
                                   initial_enable_thinking=initial_enable_thinking)
         if "picker" in dir():

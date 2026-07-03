@@ -929,8 +929,8 @@ class SettingsPanel(QWidget):
         self._docker_build_btn = _btn("🔨 Build Image", "#d29922", "#f0a93b")
         self._docker_remove_btn = _btn("🗑 Remove Image", "#f85149", "#ffa198")
 
-        self._docker_build_btn.setToolTip("Builds the 'dev-center-sandbox' docker image required for execution.\nRebuild this if project requirements change or you need fresh dependencies.")
-        self._docker_remove_btn.setToolTip("Removes the 'dev-center-sandbox' docker image.")
+        self._docker_build_btn.setToolTip("Builds the 'craftwerk-sandbox' docker image required for execution.\nRebuild this if project requirements change or you need fresh dependencies.")
+        self._docker_remove_btn.setToolTip("Removes the 'craftwerk-sandbox' docker image.")
 
         self._docker_start_btn.clicked.connect(self._start_docker_daemon)
         self._docker_stop_btn.clicked.connect(self._stop_docker_daemon)
@@ -1084,8 +1084,8 @@ class SettingsPanel(QWidget):
         def task():
             from pathlib import Path
             df_content = "FROM python:3.11-slim\nWORKDIR /workspace\nCMD [\"/bin/bash\"]"
-            Path("/tmp/devcenter_Dockerfile").write_text(df_content)
-            r = subprocess.run(["docker", "build", "-t", "dev-center-sandbox", "-f", "/tmp/devcenter_Dockerfile", "/tmp"], capture_output=True)
+            Path("/tmp/craftwerk_Dockerfile").write_text(df_content)
+            r = subprocess.run(["docker", "build", "-t", "craftwerk-sandbox", "-f", "/tmp/craftwerk_Dockerfile", "/tmp"], capture_output=True)
             def _update():
                 self._docker_build_btn.setText("✓ Built" if r.returncode == 0 else "✗ Failed")
                 self._docker_build_btn.setEnabled(True)
@@ -1100,7 +1100,7 @@ class SettingsPanel(QWidget):
         self._docker_remove_btn.setText("Removing...")
         self._docker_remove_btn.setEnabled(False)
         def task():
-            r = subprocess.run(["docker", "rmi", "-f", "dev-center-sandbox"], capture_output=True)
+            r = subprocess.run(["docker", "rmi", "-f", "craftwerk-sandbox"], capture_output=True)
             def _update():
                 self._docker_remove_btn.setText("✓ Removed" if r.returncode == 0 else "✗ Failed")
                 self._docker_remove_btn.setEnabled(True)
@@ -2117,8 +2117,8 @@ class SettingsPanel(QWidget):
         self._docker_build_btn = _btn("🔨 Build Image", "#d29922", "#f0a93b")
         self._docker_remove_btn = _btn("🗑 Remove Image", "#f85149", "#ffa198")
 
-        self._docker_build_btn.setToolTip("Builds the 'dev-center-sandbox' docker image required for execution.\nRebuild this if project requirements change or you need fresh dependencies.")
-        self._docker_remove_btn.setToolTip("Removes the 'dev-center-sandbox' docker image.")
+        self._docker_build_btn.setToolTip("Builds the 'craftwerk-sandbox' docker image required for execution.\nRebuild this if project requirements change or you need fresh dependencies.")
+        self._docker_remove_btn.setToolTip("Removes the 'craftwerk-sandbox' docker image.")
 
         self._docker_start_btn.clicked.connect(self._start_docker_daemon)
         self._docker_stop_btn.clicked.connect(self._stop_docker_daemon)
@@ -2272,8 +2272,8 @@ class SettingsPanel(QWidget):
         def task():
             from pathlib import Path
             df_content = "FROM python:3.11-slim\nWORKDIR /workspace\nCMD [\"/bin/bash\"]"
-            Path("/tmp/devcenter_Dockerfile").write_text(df_content)
-            r = subprocess.run(["docker", "build", "-t", "dev-center-sandbox", "-f", "/tmp/devcenter_Dockerfile", "/tmp"], capture_output=True)
+            Path("/tmp/craftwerk_Dockerfile").write_text(df_content)
+            r = subprocess.run(["docker", "build", "-t", "craftwerk-sandbox", "-f", "/tmp/craftwerk_Dockerfile", "/tmp"], capture_output=True)
             def _update():
                 self._docker_build_btn.setText("✓ Built" if r.returncode == 0 else "✗ Failed")
                 self._docker_build_btn.setEnabled(True)
@@ -2288,7 +2288,7 @@ class SettingsPanel(QWidget):
         self._docker_remove_btn.setText("Removing...")
         self._docker_remove_btn.setEnabled(False)
         def task():
-            r = subprocess.run(["docker", "rmi", "-f", "dev-center-sandbox"], capture_output=True)
+            r = subprocess.run(["docker", "rmi", "-f", "craftwerk-sandbox"], capture_output=True)
             def _update():
                 self._docker_remove_btn.setText("✓ Removed" if r.returncode == 0 else "✗ Failed")
                 self._docker_remove_btn.setEnabled(True)
