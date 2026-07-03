@@ -5,7 +5,8 @@ import logging
 def load_project_hooks(project_root: Path, registry):
     """Load .craftwerk/hooks/*.py files."""
     # Accommodate both old tree and new tree layouts during migration
-    hooks_dir = project_root / ".craftwerk" / "hooks"
+    from agentkern.config import dc_dir as _dc665
+    hooks_dir = _dc665(project_root) / "hooks"
     if not hooks_dir.exists():
         hooks_dir = project_root / "craftwerk" / "user" / "hooks"
 

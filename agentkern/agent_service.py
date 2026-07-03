@@ -20,7 +20,8 @@ class AgentService:
         if "jail_roots" not in self.options:
             try:
                 import json as _j
-                _cfg = Path(str(_proot)) / ".craftwerk" / "agent.json"
+                from agentkern.config import dc_dir as _dc665
+                _cfg = _dc665(str(_proot)) / "agent.json"
                 _jr = _j.loads(_cfg.read_text()).get("jail_roots") if _cfg.exists() else None
             except Exception:
                 import logging as _lg

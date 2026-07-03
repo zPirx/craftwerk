@@ -150,6 +150,19 @@ class RoutedDict(dict):
 # ── patch142: project instructions filename + fallback resolver ───────────────
 INSTRUCTIONS_FILENAME = "agent_instructions.md"
 
+
+def dc_dir(project_root=".") -> "Path":
+    """patch665: THE project data-dir resolver. .craftwerk if present, else
+    legacy .dev_center (non-migrated projects), else .craftwerk (fresh)."""
+    from pathlib import Path as _P
+    r = _P(project_root)
+    new = r / ".craftwerk"
+    if new.exists(): return new
+    old = r / ".dev_center"
+    if old.exists(): return old
+    return new
+
+
 def resolve_instructions_path(dc_dir):
     """Return the project-instructions path (agent_instructions.md)."""
     from pathlib import Path as _P

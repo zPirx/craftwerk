@@ -25,7 +25,8 @@ def setup_logging():
     project_root = os.environ.get("DEV_CENTER_PROJECT_ROOT",
         os.environ.get("DEV_CENTER_PROJECT_ROOT", ""))
     if project_root:
-        log_dir = Path(project_root) / ".craftwerk" / "logs"
+        from agentkern.config import dc_dir as _dc665
+        log_dir = _dc665(project_root) / "logs"
     else:
         log_dir = Path.home() / ".config" / "craftwerk" / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)

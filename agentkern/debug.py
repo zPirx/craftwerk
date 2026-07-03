@@ -103,7 +103,8 @@ def _debug_dir() -> Optional[Path]:
     if root is None:
         return None
     try:
-        d = Path(root) / ".craftwerk" / "logs" / "debug"
+        from agentkern.config import dc_dir as _dc665
+        d = _dc665(root) / "logs" / "debug"
         d.mkdir(parents=True, exist_ok=True)
         return d
     except Exception:

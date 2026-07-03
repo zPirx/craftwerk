@@ -181,10 +181,11 @@ def install_pending_skill(project_root, name: str) -> Path:
     Human-invoked only (bridge/CLI); marks the pending_tasks row done (best-effort)."""
     import shutil as _sh
     root = Path(project_root)
-    src = root / ".craftwerk" / "pending_skills" / name
+    from agentkern.config import dc_dir as _dc665
+    src = _dc665(root) / "pending_skills" / name
     if not (src / "SKILL.md").exists():
         raise FileNotFoundError(f"no pending skill '{name}'")
-    dst = root / ".craftwerk" / "skills" / name
+    dst = _dc665(root) / "skills" / name
     if dst.exists():
         raise FileExistsError(f"skill '{name}' already installed")
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -221,7 +222,8 @@ def install_pending_skill(project_root, name: str) -> Path:
 
 # --- patch459: discovery-level enable/disable overlay + human-only delete ---
 def _agent_json(project_root) -> Path:
-    return Path(project_root) / ".craftwerk" / "agent.json"
+    from agentkern.config import dc_dir as _dc665
+    return _dc665(project_root) / "agent.json"
 
 def load_disabled_skills(project_root) -> set:
     import json
@@ -247,7 +249,8 @@ def set_skill_enabled(project_root, name: str, enabled: bool) -> None:
 def delete_skill(project_root, name: str) -> None:
     """HUMAN-ONLY. Project skills only; system (shipped) skills are locked."""
     import shutil as _sh
-    d = Path(project_root) / ".craftwerk" / "skills" / name
+    from agentkern.config import dc_dir as _dc665
+    d = _dc665(project_root) / "skills" / name
     if not (d / "SKILL.md").exists():
         raise FileNotFoundError(f"no project skill '{name}' (system skills are locked)")
     _sh.rmtree(d)
@@ -279,7 +282,8 @@ def discover_skills(project_root: Path | None, app_root: Path | None = None,
 
     # 2. Project-local (overrides defaults by name)
     if project_root is not None:
-        project_dir = Path(project_root) / ".craftwerk" / "skills"
+        from agentkern.config import dc_dir as _dc665
+        project_dir = _dc665(project_root) / "skills"
         if project_dir.is_dir():
             for f in sorted(project_dir.glob("*/SKILL.md")):
                 skill = _load_skill_file(f, source="project",

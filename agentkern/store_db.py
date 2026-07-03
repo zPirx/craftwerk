@@ -32,7 +32,8 @@ def _project_root() -> Path:
 
 
 def db_path() -> Path:
-    return _project_root() / ".craftwerk" / DB_FILENAME
+    from agentkern.config import dc_dir as _dc665
+    return _dc665(_project_root()) / DB_FILENAME
 
 
 def _now() -> str:

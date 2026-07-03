@@ -122,7 +122,8 @@ def load_ignore_patterns(project_root):
     """gitignore-LITE: one pattern per line, '#' comments, NO negation by
     design (a '!' line the agent could append would be a removal tool through
     the back door - loosening is human-only, by deleting lines)."""
-    f = Path(project_root) / ".craftwerk" / "ignore"
+    from agentkern.config import dc_dir as _dc665
+    f = _dc665(project_root) / "ignore"
     pats = []
     try:
         if f.exists():
