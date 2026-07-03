@@ -51,6 +51,7 @@ GLOBAL_KEYS = {
     "gpu_power_limit_w", "gpu_fix_fans", "gpu_apply_on_startup",
     "gpu_fan_speed_pct",
     "search_delay_ms",
+    "tooltip_delay_ms",
     "auto_expand_presets",
     "agent_auto_open",
     "agent_auto_expand",

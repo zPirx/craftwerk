@@ -69,9 +69,9 @@ class BaseTreePanel(QWidget):
         self.btn_cols.setToolTip("Toggle visible columns")
         self.btn_cols.setCursor(Qt.CursorShape.PointingHandCursor)
 
-        self.btn_excl = QPushButton("excl. [on]")
+        self.btn_excl = QPushButton("excl.")
         self.btn_excl.setStyleSheet(link_style)
-        self.btn_excl.setToolTip("Toggle excluded files visibility")
+        self.btn_excl.setToolTip("Excluded files: hidden")  # patch622: default apply_excludes=True
         self.btn_excl.setCursor(Qt.CursorShape.PointingHandCursor)
 
         for b in [self.btn_sel_all, self.btn_clear, self.btn_exp_sel, self.btn_expand, self.btn_collapse, self.btn_cols, self.btn_excl]:
@@ -174,9 +174,18 @@ class FileTreePanelBase(BaseTreePanel):
 
         self.file_model.modelLoaded.connect(self._on_model_loaded)
         self._load_tree()
+        self._sync_excl_style()  # patch623: reflect apply_excludes at startup
         self._init_done = True
         self.restore_header_state()
         self._install_watcher()
+
+    def _sync_excl_style(self):  # patch623
+        self.btn_excl.setStyleSheet(
+            "QPushButton { background: transparent; color: #3fb950; font-size: 11px; text-align: left; font-weight: bold; border: none; } QPushButton:hover { color: #56d364; text-decoration: none; }"
+            if self.apply_excludes else
+            "QPushButton { background: transparent; color: #6e7681; font-size: 11px; text-align: left; font-weight: normal; border: none; } QPushButton:hover { color: #79c0ff; text-decoration: none; }"
+        )
+        self.btn_excl.setToolTip("Excluded files: hidden" if self.apply_excludes else "Excluded files: shown")
 
     def _load_tree(self):
         # patch302: no os.chdir — scan_files takes root explicitly now; the
@@ -389,12 +398,12 @@ class FileTreePanelBase(BaseTreePanel):
 
         self.apply_excludes = not self.apply_excludes
         global_logs.append("System Log", f"[EXCLUDES] Visibility toggled. Filter active: {self.apply_excludes}")
-        self.btn_excl.setText("excl. [on]" if self.apply_excludes else "excl. [off]")
         self.btn_excl.setStyleSheet(
-            "QPushButton { background: transparent; color: #6e7681; font-size: 11px; text-align: left; font-weight: normal; border: none; } QPushButton:hover { color: #79c0ff; text-decoration: none; }"
+            "QPushButton { background: transparent; color: #3fb950; font-size: 11px; text-align: left; font-weight: bold; border: none; } QPushButton:hover { color: #56d364; text-decoration: none; }"
             if self.apply_excludes else
-            "QPushButton { background: transparent; color: #d29922; font-size: 11px; text-align: left; font-weight: bold; border: none; } QPushButton:hover { color: #f0a93b; text-decoration: none; }"
+            "QPushButton { background: transparent; color: #6e7681; font-size: 11px; text-align: left; font-weight: normal; border: none; } QPushButton:hover { color: #79c0ff; text-decoration: none; }"
         )
+        self.btn_excl.setToolTip("Excluded files: hidden" if self.apply_excludes else "Excluded files: shown")  # patch622
         self._load_tree()
 
         from PySide6.QtCore import QTimer as _QTimerExcl

@@ -254,6 +254,23 @@ def main():
         _apply_gpu_limit()  # reads saved power/fan settings from AppConfig
 
     app = QApplication(sys.argv)
+    # patch624: global tooltip wake-up delay from settings
+    try:
+        from PySide6.QtWidgets import QProxyStyle, QStyle
+        from agentkern.config import AppConfig as _AC624
+        import json as _json627
+        _tt_file = _AC624().global_cfg.config_file  # patch627: global cfg on disk
+        class _TooltipStyle(QProxyStyle):
+            def styleHint(self, hint, option=None, widget=None, returnData=None):
+                if hint == QStyle.StyleHint.SH_ToolTip_WakeUpDelay:
+                    try:
+                        return int(_json627.loads(_tt_file.read_text(encoding='utf-8')).get('tooltip_delay_ms', 700))
+                    except Exception:
+                        return 700
+                return super().styleHint(hint, option, widget, returnData)
+        app.setStyle(_TooltipStyle(app.style()))
+    except Exception as _e624:
+        import logging; logging.warning('tooltip delay style failed: %s', _e624)
 
     selected_path = None
 

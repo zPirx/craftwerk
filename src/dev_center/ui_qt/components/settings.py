@@ -1453,6 +1453,15 @@ class SettingsPanel(QWidget):
         grid.addLayout(d_lay1, 7, 0)
         grid.addLayout(d_lay2, 7, 1)
 
+        lbl_tt = QLabel("Tooltip Delay (ms):")  # patch621
+        spin_tt = QSpinBox()
+        spin_tt.setRange(0, 3000)
+        spin_tt.setSingleStep(50)
+        spin_tt.setValue(self.app_config.settings.get("tooltip_delay_ms", 700))
+        spin_tt.valueChanged.connect(lambda v: [self.app_config.settings.update({"tooltip_delay_ms": v}), self.app_config.save()])
+        d_lay3 = QHBoxLayout(); d_lay3.addWidget(lbl_tt); d_lay3.addWidget(spin_tt)
+        grid.addLayout(d_lay3, 7, 2)  # patch625: (8,0) collided with live-speed label
+
         sec.addLayout(grid)
 
         self.btn_update_monaco = QPushButton("⬇ Download Offline Monaco")
