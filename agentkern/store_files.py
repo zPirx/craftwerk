@@ -66,7 +66,7 @@ def stage_or_load_file(path, content, session_id, load=True, notify=True):
         try:  # patch490: surface where the human LOOKS (s4)
             import logging
             logging.warning("[stage] save_turns failed: %s", _e)
-            from dev_center.ui_qt.shared import global_logs as _gl490
+            from craftwerk.ui_qt.shared import global_logs as _gl490
             _gl490.append("System Log",
                 "[STAGE] save_turns FAILED for %s: %s" % (path, _e))
         except Exception:
@@ -79,7 +79,7 @@ def stage_or_load_file(path, content, session_id, load=True, notify=True):
             try:  # patch490: surface where the human LOOKS (s4)
                 import logging
                 logging.warning("[stage] fold failed: %s", _e)
-                from dev_center.ui_qt.shared import global_logs as _gl490
+                from craftwerk.ui_qt.shared import global_logs as _gl490
                 _gl490.append("System Log",
                     "[STAGE] fold FAILED for %s: %s" % (path, _e))
             except Exception:

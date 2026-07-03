@@ -1,0 +1,394 @@
+"""Terminal input panel — persistent bash session."""
+import re
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QProcess, QObject, QEvent, Slot
+from PySide6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
+    QPlainTextEdit, QComboBox, QLabel, QSizePolicy, QMenu, QCheckBox
+)
+
+from craftwerk.ui_qt.shared import global_logs
+from craftwerk.utils.helpers import DarkDialog
+
+class TerminalInputFilter(QObject):
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.KeyPress and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                return False
+            obj.parentWidget().run_command()
+            return True
+        return False
+
+class PasteRunEdit(QPlainTextEdit):
+    def __init__(self, panel):
+        super().__init__()
+        self._panel = panel
+    def insertFromMimeData(self, source):
+        super().insertFromMimeData(source)
+        try:
+            if self._panel.cb_autosend.isChecked():
+                self._panel.run_command()
+        except Exception:
+            pass
+
+
+_active_terminal = None  # 591e: logs-panel pager seam
+
+
+class TerminalPanel(QWidget):
+    def __init__(self, project_path, app_config):
+        super().__init__()
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.project_path = Path(project_path)
+        self.app_config = app_config
+        # patch591: state machine + history ring
+        self.busy = False
+        self._hist = []          # sealed: {cmd, output, rc}
+        self._hist_pos = -1      # -1 = live tail
+        self._cur = None         # accumulating {cmd, output}
+        self.ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        # Toolbar
+        toolbar_w = QWidget()
+        toolbar_w.setStyleSheet("background-color: #161b22; border: none;")
+        toolbar = QHBoxLayout(toolbar_w)
+        toolbar.setContentsMargins(12, 4, 12, 4)
+        toolbar.setSpacing(4)  # patch599
+        
+        
+        self.env_combo = QComboBox()
+        self.env_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.env_combo.setMinimumContentsLength(14)  # patch658: wider env display
+        self.env_combo.setMinimumWidth(70)
+        from PySide6.QtWidgets import QSizePolicy as _SP
+        self.env_combo.setSizePolicy(_SP.Policy.Expanding, _SP.Policy.Fixed)
+        self.env_combo.setStyleSheet("background: #0d1117; color: #d4d4d4; border: 1px solid #2d2d2d; padding: 2px; font-size: 11px;")
+        self._load_envs()
+        self.env_combo.currentTextChanged.connect(self.restart_shell)
+        toolbar.addWidget(self.env_combo)
+        
+        btn_add_env = QPushButton("add")  # patch656: text-only, color=meaning
+        btn_add_env.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_add_env.setStyleSheet("QPushButton { color: #3fb950; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 3px;} QPushButton:hover { color: #56d364; }")
+        btn_add_env.clicked.connect(self._add_env)
+        btn_add_env.setToolTip("Add a new environment command")  # patch619
+        toolbar.addWidget(btn_add_env)
+
+        btn_rem_env = QPushButton("del")  # patch656: text-only
+        btn_rem_env.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_rem_env.setStyleSheet("QPushButton { color: #f85149; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 3px;} QPushButton:hover { color: #ff7b72; }")
+        btn_rem_env.clicked.connect(self._delete_env)
+        btn_rem_env.setToolTip("Delete the selected environment")  # patch619
+        # patch599b: fullwidth-glyph baseline drift - pin height + VCenter
+        from PySide6.QtCore import Qt as _Qt599b
+        for _b in (btn_add_env, btn_rem_env):
+            _b.setFixedHeight(18)  # patch656: height only; width = content
+            _b.setStyleSheet(_b.styleSheet().replace("padding: 2px 4px;", "padding: 0px;"))
+        toolbar.removeWidget(btn_add_env)
+        from PySide6.QtWidgets import QHBoxLayout as _QHB619  # patch619
+        _env_btns = _QHB619()
+        _env_btns.setContentsMargins(0, 0, 0, 0)
+        _env_btns.setSpacing(0)  # patch654: tightest +add/-del gap
+        _env_btns.addWidget(btn_add_env, 0, _Qt599b.AlignmentFlag.AlignVCenter)
+        _env_btns.addWidget(btn_rem_env, 0, _Qt599b.AlignmentFlag.AlignVCenter)
+        toolbar.addLayout(_env_btns)
+
+        # patch591: busy LED + history pager
+        self.led = QLabel("\u25cf")
+        self.led.setToolTip("green = shell idle, red = command running")
+        self.led.setStyleSheet("color: #3fb950; font-size: 12px; padding: 0 4px;")
+        # patch596: LED sits RIGHT of the pager (addWidget moved below)
+        # patch595: match the 594 output-panel pager look
+        self.btn_hist_prev = QPushButton("\u2039")
+        self.btn_hist_next = QPushButton("\u203a")
+        self.lbl_hist = QLabel("")
+        for b in (self.btn_hist_prev, self.btn_hist_next):
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setFixedSize(20, 18)  # patch599
+            b.setStyleSheet("QPushButton { background: #21262d; color: #8b949e; border: none; padding: 0px; } QPushButton:hover { color: #79c0ff; }")
+        self.lbl_hist.setStyleSheet("color: #8b949e; font-size: 10px; padding: 0 2px;")
+        self.btn_hist_prev.clicked.connect(lambda: self._hist_nav(-1))
+        self.btn_hist_next.clicked.connect(lambda: self._hist_nav(+1))
+        toolbar.addSpacing(2)  # patch597
+        from PySide6.QtCore import Qt as _Qt599
+        for _w in (self.btn_hist_prev, self.lbl_hist, self.btn_hist_next):
+            toolbar.addWidget(_w, 0, _Qt599.AlignmentFlag.AlignVCenter)  # patch599
+        toolbar.addWidget(self.led, 0, _Qt599.AlignmentFlag.AlignVCenter)  # patch596/599
+        self._hist_update_label()
+
+        toolbar.addStretch()
+
+        btn_restart = QPushButton("↻")
+        btn_restart.setToolTip("Restart background bash session")
+        btn_restart.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_restart.setStyleSheet("QPushButton { color: #8b949e; background: transparent; border: none; font-size: 13px; font-weight: bold; padding: 2px 4px; margin-top: 1px;} QPushButton:hover { color: #d4d4d4; }")
+        btn_restart.clicked.connect(lambda: self.restart_shell(self.env_combo.currentText()))
+        toolbar.addWidget(btn_restart)
+
+        # patch639: responsive header - squish spacing + shrink dropdown when narrow
+        self._tb_lay = toolbar
+        self._tb_w = toolbar_w
+        _orig_rz = toolbar_w.resizeEvent
+        def _tb_resize(e, _o=_orig_rz):
+            _o(e)
+            avail = e.size().width()
+            nat = self._tb_lay.sizeHint().width()
+            narrow = avail < nat
+            self._tb_lay.setSpacing(1 if narrow else 4)
+            if narrow:
+                self.env_combo.setMinimumWidth(40)
+                self.env_combo.setSizePolicy(_SP.Policy.Preferred, _SP.Policy.Fixed)
+            else:
+                self.env_combo.setMinimumWidth(70)
+                self.env_combo.setSizePolicy(_SP.Policy.Expanding, _SP.Policy.Fixed)
+        toolbar_w.resizeEvent = _tb_resize
+        layout.addWidget(toolbar_w)
+
+        # Input View
+        in_wrap = QWidget()
+        in_wrap.setStyleSheet("background: #1e1e1e;")
+        in_lay = QVBoxLayout(in_wrap)
+        in_lay.setContentsMargins(5, 5, 5, 5)
+        
+        self.cb_autosend = QCheckBox("auto-send")
+        self.cb_autosend.setToolTip("Auto-run pasted text immediately.")
+        self.cb_autosend.setStyleSheet("QCheckBox { color: #8b949e; font-size: 11px; spacing: 4px; } QCheckBox:hover { color: #d4d4d4; }")
+        self.cb_autosend.setChecked(bool(self.app_config.settings.get("terminal_autosend", False)))
+        self.cb_autosend.toggled.connect(self._on_autosend_toggled)
+
+        self.input_view = PasteRunEdit(self)
+        self.input_view.setMinimumHeight(60)
+        self.input_view.setStyleSheet("background: #0d1117; color: #d4d4d4; border: 1px solid #2d2d2d; border-radius: 3px; font-family: 'DejaVu Sans Mono', monospace; font-size: 13px;")
+        self.input_view.setPlaceholderText("Enter command (Shift+Enter for newline, Enter to run)...")
+        
+        self.input_filter = TerminalInputFilter()
+        self.input_view.installEventFilter(self.input_filter)
+        self.input_view.setParent(in_wrap)
+        in_wrap.run_command = self.run_command
+        
+        in_lay.addWidget(self.input_view)
+        send_row = QHBoxLayout()
+        send_row.setContentsMargins(0, 2, 0, 0)
+        send_row.addWidget(self.cb_autosend)
+        send_row.addStretch()
+        self.btn_send = QPushButton("send")
+        self.btn_send.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_send.setStyleSheet("QPushButton { background: transparent; color: #3fb950; font-weight: bold; border: none; font-size: 11px; padding: 2px 6px; } QPushButton:hover { color: #56d364; }")
+        self.btn_send.clicked.connect(self.run_command)
+        send_row.addWidget(self.btn_send)
+        in_lay.addLayout(send_row)
+        layout.addWidget(in_wrap)
+
+        global _active_terminal
+        _active_terminal = self  # 591e
+        self.process = None
+        self.restart_shell(self.env_combo.currentText())
+
+    def _load_envs(self):
+        envs = self.app_config.settings.get("saved_envs", ["source venv/bin/activate"])
+        self.env_combo.blockSignals(True)
+        self.env_combo.clear()
+        self.env_combo.addItem("None (Default shell)")
+        for env in envs:
+            self.env_combo.addItem(env)
+        
+        last_env = self.app_config.settings.get("last_env", "None (Default shell)")
+        if last_env in envs or last_env == "None (Default shell)":
+            self.env_combo.setCurrentText(last_env)
+        self.env_combo.blockSignals(False)
+
+    def _add_env(self):
+        text = DarkDialog.askstring(self, "Add Environment", "Enter activation command (e.g. source venv/bin/activate):")
+        if text and text.strip():
+            envs = self.app_config.settings.get("saved_envs", ["source venv/bin/activate"])
+            if text.strip() not in envs:
+                envs.append(text.strip())
+                self.app_config.settings["saved_envs"] = envs
+                self.app_config.save()
+                self._load_envs()
+                self.env_combo.setCurrentText(text.strip())
+
+    def _delete_env(self):
+        env = self.env_combo.currentText()
+        if env == "None (Default shell)": return
+        envs = self.app_config.settings.get("saved_envs", ["source venv/bin/activate"])
+        if env in envs:
+            envs.remove(env)
+            self.app_config.settings["saved_envs"] = envs
+            self.app_config.save()
+            self._load_envs()
+            self.restart_shell(self.env_combo.currentText())
+
+    def restart_shell(self, env_cmd=None):
+        if self.process:
+            try:
+                self.process.readyReadStandardOutput.disconnect()
+            except: pass
+            self.process.kill()
+            self.process.deleteLater()
+            self.process = None
+        
+        if env_cmd is None or isinstance(env_cmd, int):
+            env_cmd = self.env_combo.currentText()
+            
+        self.app_config.settings["last_env"] = env_cmd
+        self.app_config.save()
+        
+        self.process = QProcess(self)
+        self.process.setWorkingDirectory(str(self.project_path))
+        self.process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self.process.readyReadStandardOutput.connect(self.on_output)
+        
+        # Use standard non-interactive bash. It doesn't echo and has no prompt!
+        self.process.start("/bin/bash", [])
+        # patch595: a respawn MUST reset the state machine - busy stuck True
+        # made the escape hatch itself look dead (the lockup-behind-the-lockup).
+        self._cur = None
+        self._sent_text = None
+        self.input_view.clear()  # patch618: respawn clears input panel
+        self._set_busy(False)
+        global_logs.append("System Log", f"[TERMINAL] Restarted bash session (env: {env_cmd})")
+
+        
+        if env_cmd and env_cmd != "None (Default shell)":
+            self.process.write((env_cmd + "\n").encode("utf-8"))
+
+    @Slot()
+    def _set_busy(self, v):
+        self.busy = bool(v)
+        # patch595: busy watchdog - long-running is FINE, but say so (orange)
+        try:
+            from PySide6.QtCore import QTimer as _QT
+            if not hasattr(self, "_busy_watch"):
+                self._busy_watch = _QT(self)
+                self._busy_watch.setSingleShot(True)
+                self._busy_watch.timeout.connect(self._busy_long)
+            if v:
+                self._busy_watch.start(15000)
+            else:
+                self._busy_watch.stop()
+        except Exception:
+            pass
+        try:  # 591d: mirror seam - logs panel LED/pager follow
+            from craftwerk.ui_qt.shared import global_logs as _gl
+            _gl.append("__term_state__", "busy" if v else "idle")
+        except Exception:
+            pass
+        try:
+            self.led.setStyleSheet("color: %s; font-size: 12px; padding: 0 4px;" % ("#f85149" if v else "#3fb950"))
+        except Exception:
+            pass
+
+    def _busy_long(self):
+        # patch595: 15s busy - not an error (sleep/builds), but surface it.
+        # A silently-eaten sentinel (open heredoc/quote in a paste) looks
+        # IDENTICAL to a long run - the orange LED + hint is the tell.
+        try:
+            self.led.setStyleSheet("color: #d29922; font-size: 12px; padding: 0 4px;")
+            self.led.setToolTip("still running >15s - if stuck (open heredoc?), press \u21bb to respawn")
+            from craftwerk.ui_qt.shared import global_logs as _gl596
+            _gl596.append("__term_state__", "long")  # patch596: mirror orange
+            pass  # patch598: hint message removed (orange LED is the signal)
+        except Exception:
+            pass
+
+    def _hist_update_label(self):
+        n = len(self._hist)
+        pos = n if self._hist_pos < 0 else self._hist_pos + 1
+        self.lbl_hist.setText(f"{pos}/{n}" if n else "0/0")
+
+    def _hist_nav(self, step):
+        # patch598: browse = fill the INPUT field only; Enter/send runs it.
+        # Never writes to output, never autosends (output browse = logs pager).
+        if not self._hist:
+            return
+        cur = len(self._hist) - 1 if self._hist_pos < 0 else self._hist_pos
+        cur = max(0, min(len(self._hist) - 1, cur + step))
+        self._hist_pos = cur
+        e = self._hist[cur]
+        self.input_view.setPlainText(e["cmd"])
+        self._hist_update_label()
+
+    def _seal(self, rc):
+        if self._cur is not None:
+            self._cur["rc"] = rc
+            self._hist.append(self._cur)
+            if len(self._hist) > 50:
+                self._hist.pop(0)
+            self._cur = None
+        self._hist_pos = -1
+        self._set_busy(False)
+        # patch595: command processed -> clear input, unless user typed since
+        try:
+            if getattr(self, "_sent_text", None) is not None and \
+                    self.input_view.toPlainText() == self._sent_text:
+                self.input_view.clear()
+            self._sent_text = None
+        except Exception:
+            pass
+        self._hist_update_label()
+        try:  # 591d: pager mirror
+            from craftwerk.ui_qt.shared import global_logs as _gl
+            _gl.append("__term_state__", "hist:" + self.lbl_hist.text())
+        except Exception:
+            pass
+
+    def on_output(self):
+        data = self.process.readAllStandardOutput().data().decode("utf-8", errors="replace")
+        # patch591: strip + act on the completion sentinel BEFORE display
+        # patch595: consume EVERY sentinel in the chunk (search took only one)
+        ms = list(re.finditer(r"@@DC_DONE:(\d+)@@\n?", data))
+        if ms:
+            rc = int(ms[-1].group(1))
+            for m in ms:
+                data = data.replace(m.group(0), "")
+            if self._cur is not None:
+                self._cur["output"] += self.ansi_escape.sub('', data)
+            self._seal(rc)
+        elif self._cur is not None:
+            self._cur["output"] += self.ansi_escape.sub('', data)
+        clean_data = self.ansi_escape.sub('', data)
+        if clean_data:
+            global_logs.append("Execution Output", clean_data)
+
+    def _on_autosend_toggled(self, v):
+        self.app_config.settings["terminal_autosend"] = bool(v)
+        self.app_config.save()
+
+    def run_command(self):
+        cmd = self.input_view.toPlainText().strip()
+        if not cmd:
+            return
+        # patch162: never write into a dead/restarting shell — that race
+        # surfaced pasted text in the input box (autosend off) intermittently.
+        from PySide6.QtCore import QProcess as _QProc
+        if self.process is None or \
+                self.process.state() != _QProc.ProcessState.Running:
+            global_logs.append("System Log",
+                "[TERMINAL] shell not ready — respawning and retrying once (591).")
+            self.restart_shell(self.env_combo.currentText())
+            if self.process is None or \
+                    self.process.state() != _QProc.ProcessState.Running:
+                global_logs.append("System Log", "[TERMINAL] respawn FAILED — command not sent.")
+                return
+        global_logs.append("Execution Output", "\fSTART_EXECUTION\f")
+        if self.app_config.settings.get("echo_terminal_commands", True):
+            global_logs.append("Execution Output", f"\n$ {cmd}\n")
+        # clear only after a successful write so a failed send leaves the
+        # text in place rather than silently vanishing.
+        # patch591: dead shell -> respawn + retry ONCE (the permanent-lockup fix)
+        # 591c: PURE-ASCII sentinel via echo (4 escaping layers killed the BEL)
+        wrapped = cmd + "\necho \"@@DC_DONE:$?@@\"\n"
+        self._cur = {"cmd": cmd, "output": ""}
+        self._set_busy(True)
+        if self.process.write(wrapped.encode("utf-8")) != -1:
+            # patch595: keep the input visible until the command SEALS
+            self._sent_text = self.input_view.toPlainText()
+        else:
+            self._cur = None
+            self._set_busy(False)

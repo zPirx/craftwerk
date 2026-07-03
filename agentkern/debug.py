@@ -164,7 +164,7 @@ def log(channel: str, msg: str) -> None:
     line = "[" + str(channel) + "] " + str(msg)
     # Sink 1: System Log (live UI). Lazy import keeps core headless-safe.
     try:
-        from dev_center.ui_qt.shared.logs import global_logs
+        from craftwerk.ui_qt.shared.logs import global_logs
         global_logs.append("System Log", line)
     except Exception:
         pass

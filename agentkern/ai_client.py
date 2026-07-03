@@ -15,7 +15,7 @@ from agentkern.agent_types import (
 from agentkern.tool_registry import registry
 
 def get_available_models():
-    models_dir = Path.home() / ".config" / "dev_center" / "models"
+    models_dir = Path.home() / ".config" / "craftwerk" / "models"
     if not models_dir.exists(): return []
     models = []
     for f in models_dir.glob("*.yaml"):
@@ -32,7 +32,7 @@ def get_available_models():
 
 def _load_context_list(project_root: Path = None):
     """List context presets from <project>/.dev_center/context/.
-    Legacy dev_center/user/context/ is no longer consulted."""
+    Legacy craftwerk/user/context/ is no longer consulted."""
     if project_root is None:
         return []
     presets_dir = Path(project_root) / ".dev_center" / "context"

@@ -19,7 +19,7 @@ def setup_logging():
 
     Uses DEV_CENTER_PROJECT_ROOT (set by main_window at startup) to find the
     project. Falls back to ~/.config/dev_center/logs/ if no project is
-    set — never writes to dev_center/user/, which was a legacy path.
+    set — never writes to craftwerk/user/, which was a legacy path.
     """
     import os
     project_root = os.environ.get("DEV_CENTER_PROJECT_ROOT",
@@ -27,7 +27,7 @@ def setup_logging():
     if project_root:
         log_dir = Path(project_root) / ".dev_center" / "logs"
     else:
-        log_dir = Path.home() / ".config" / "dev_center" / "logs"
+        log_dir = Path.home() / ".config" / "craftwerk" / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
 
     logger = logging.getLogger()
@@ -39,7 +39,7 @@ def setup_logging():
 
     formatter = logging.Formatter("[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s", datefmt="%H:%M:%S")
 
-    fh = RotatingFileHandler(log_dir / "dev_center.log", maxBytes=5*1024*1024, backupCount=3, encoding="utf-8")
+    fh = RotatingFileHandler(log_dir / "craftwerk.log", maxBytes=5*1024*1024, backupCount=3, encoding="utf-8")
     fh.setFormatter(formatter)
     logger.addHandler(fh)
 

@@ -80,7 +80,7 @@ class _FakeWindow:
 
 def _make_controller(store, monkeypatch):
     # Build a controller without running its full __init__ (which needs Qt).
-    from dev_center.ui_qt import agent_controller as ac
+    from craftwerk.ui_qt import agent_controller as ac
     ctrl = ac.AgentSessionController.__new__(ac.AgentSessionController)
     ctrl.window = _FakeWindow()
     ctrl.chat_session_id = "qt_session"

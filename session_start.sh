@@ -17,7 +17,7 @@ fi
 set -u
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$ROOT" || { echo "not a git repo"; exit 1; }
-SRC="src/dev_center"
+SRC="src/craftwerk"
 ROOTDIR="$(git rev-parse --show-toplevel)"
 if [ -z "${VIRTUAL_ENV:-}" ] && [ -f "venv/bin/activate" ]; then
   echo ">> venv not active — activating venv/"; source venv/bin/activate
@@ -124,9 +124,9 @@ has("agentkern.store_compaction","load_active_context","rollup_summaries")
 has("agentkern.store_skills","tool_result_ids_in_span")
 has("agentkern.store_files","save_finding","loaded_files_in_context")
 has("agentkern.git_tools","commit_edit","ensure_repo")
-has("dev_center.ui_qt.shared.threads",
+has("craftwerk.ui_qt.shared.threads",
     "_StoreScanThread","_IdleCompactionThread","_L2RollupThread","_TokenCountThread")
-has("dev_center.ui_qt.chat_replay_manager","chat_history_to_js")
+has("craftwerk.ui_qt.chat_replay_manager","chat_history_to_js")
 has("agentkern.file_tree_state","dir_state","selected_files")
 # 329: store_db must NOT import session_store (the cycle stays dead)
 import ast, pathlib
@@ -135,11 +135,11 @@ cyc = [n for n in ast.walk(ast.parse(sdb))
        if isinstance(n, ast.ImportFrom) and n.module and "session_store" in n.module]
 (bad if cyc else ok)("store_db imports NO session_store (cycle dead, 329)")
 # 327: controller shim for moved threads
-import dev_center.ui_qt.agent_controller as ac, dev_center.ui_qt.shared.threads as th
+import craftwerk.ui_qt.agent_controller as ac, craftwerk.ui_qt.shared.threads as th
 for n in ("_IdleCompactionThread","_L2RollupThread","_TokenCountThread"):
     (ok if getattr(ac,n,None) is getattr(th,n) else bad)(f"agent_controller shim -> threads.{n}")
 # 328: dead methods gone
-src = open("src/dev_center/ui_qt/agent_controller.py").read()
+src = open("src/craftwerk/ui_qt/agent_controller.py").read()
 for n in ("_dedup_skill_bodies_in_store","_dedup_reread_in_store"):
     (bad if n in src else ok)(f"328 swept: {n} ABSENT")
 # A5 (332/333): delete IS a gated agent tool now (NOT L3-UI-only anymore)
@@ -158,7 +158,7 @@ has("agentkern.skills", "install_pending_skill")
 from agentkern.sandbox_policy import is_policy_bearing as _ipb458
 from pathlib import Path as _P458
 (ok if not _ipb458(_P458(".dev_center/pending_skills/x/SKILL.md"), _P458(".")) else bad)("pending_skills carve-out in is_policy_bearing (451)")
-has("dev_center.ui_qt.components.skill_store", "SkillStorePanel")
+has("craftwerk.ui_qt.components.skill_store", "SkillStorePanel")
 has("agentkern.store_db", "list_pending_tasks")
 PY
 echo

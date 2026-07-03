@@ -60,7 +60,7 @@ _HF_SOURCES = {
 
 def _config_root() -> Path:
     return Path(os.environ.get("DEV_CENTER_CONFIG",
-                               Path.home() / ".config" / "dev_center"))
+                               Path.home() / ".config" / "craftwerk"))
 
 
 def _vocab_cache_path(adapter_id: str) -> Path:

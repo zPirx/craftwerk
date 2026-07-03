@@ -7,7 +7,7 @@ def load_project_hooks(project_root: Path, registry):
     # Accommodate both old tree and new tree layouts during migration
     hooks_dir = project_root / ".dev_center" / "hooks"
     if not hooks_dir.exists():
-        hooks_dir = project_root / "dev_center" / "user" / "hooks"
+        hooks_dir = project_root / "craftwerk" / "user" / "hooks"
 
     if not hooks_dir.exists():
         return

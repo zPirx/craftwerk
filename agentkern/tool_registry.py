@@ -1,4 +1,4 @@
-# dev_center/core/tool_registry.py
+# craftwerk/core/tool_registry.py
 
 import json
 import re
@@ -213,7 +213,7 @@ registry = ToolRegistry()
 # =========================================================================
 
 class ReadFileArgs(BaseModel):
-    path: str = Field(..., description="Path RELATIVE TO THE PROJECT ROOT. Always. Even if you just listed a parent directory, do NOT prepend its name again - the listing output already includes the prefix. Example: after `list_directory(\"src\")` returns `src/dev_center`, the next call is `list_directory(\"src/dev_center\")`, NOT `list_directory(\"src/src/dev_center\")`.")
+    path: str = Field(..., description="Path RELATIVE TO THE PROJECT ROOT. Always. Even if you just listed a parent directory, do NOT prepend its name again - the listing output already includes the prefix. Example: after `list_directory(\"src\")` returns `src/craftwerk`, the next call is `list_directory(\"src/craftwerk\")`, NOT `list_directory(\"src/src/craftwerk\")`.")
     line_start: int | None = Field(None, description="Starting line number (1-indexed).")
     line_end: int | None = Field(None, description="Ending line number.")
     force: bool = Field(False, description="Almost always leave false. If the file is already in context and unchanged on disk, the read returns a short UNCHANGED notice instead of duplicate bytes - that notice IS a successful re-read confirmation. Set true ONLY if the user explicitly demands re-loading identical bytes.")
@@ -1020,7 +1020,7 @@ class ListContextTool(Tool):
         data = _load_context_list()
         if data:
             return ToolResult(content=json.dumps(data, indent=2))
-        return ToolResult(content="No presets found. Check dev_center/user/context/ directory.")
+        return ToolResult(content="No presets found. Check craftwerk/user/context/ directory.")
 
 class LoadContextArgs(BaseModel):
     name: str = Field(..., description="Preset name as returned by list_context")
@@ -1260,7 +1260,7 @@ class ExecuteBashArgs(BaseModel):
         description=(
             "The bash command to run inside the Docker sandbox. "
             "The /workspace directory is the project root. "
-            "Examples: 'python dev_center/user/scripts/test.py', "
+            "Examples: 'python craftwerk/user/scripts/test.py', "
             "'python -m pytest tests/ -x -q', "
             "'pip list | grep torch'."
         )
@@ -1426,7 +1426,7 @@ class ExecuteBashTool(Tool):
             result_text = f"{status_line}\n\n{full_output}"
 
             try:
-                from dev_center.ui_qt.shared import global_logs
+                from craftwerk.ui_qt.shared import global_logs
                 global_logs.append("Agent Shell", f"\n--- 🤖 Agent Executed: {args.command} ---\n{status_line}\n{full_output}\n")
             except Exception:
                 pass
@@ -1555,7 +1555,7 @@ class ListDirectoryArgs(BaseModel):
     path: str = Field(
         "",
         description=(
-            "Path RELATIVE TO THE PROJECT ROOT. Always. Even if you just listed a parent directory, do NOT prepend its name again - the listing output already includes the prefix. Example: after `list_directory(\"src\")` returns `src/dev_center`, the next call is `list_directory(\"src/dev_center\")`, NOT `list_directory(\"src/src/dev_center\")`. "
+            "Path RELATIVE TO THE PROJECT ROOT. Always. Even if you just listed a parent directory, do NOT prepend its name again - the listing output already includes the prefix. Example: after `list_directory(\"src\")` returns `src/craftwerk`, the next call is `list_directory(\"src/craftwerk\")`, NOT `list_directory(\"src/src/craftwerk\")`. "
             "Pass NO argument or omit this field entirely to list the "
             "project root. Do not pass an empty string literal - just "
             "leave it out. Example: list_directory() lists the root; "

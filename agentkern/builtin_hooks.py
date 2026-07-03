@@ -92,7 +92,7 @@ def install_builtin_hooks(hook_registry, ui_callback, review_callback=None):
         else:
             return HookResult.passthrough()
 
-        from dev_center.ui_qt.shared import global_logs
+        from craftwerk.ui_qt.shared import global_logs
         global_logs.append("System Log", f"[DEBUG] Thread pausing for user review of {tool_name}...")
         event.wait(timeout=3600)
         global_logs.append("System Log", f"[DEBUG] Thread unpaused! Approved: {result_data.get('approved')}")

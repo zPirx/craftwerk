@@ -1,5 +1,5 @@
 """
-dev_center/core/config.py
+craftwerk/core/config.py
 =========================
 M-001: Split AppConfig into GlobalConfig + ProjectConfig.
 
@@ -21,7 +21,7 @@ Migration
 ---------
 Settings live in ~/.config/dev_center/settings.json.
 
-If <project>/.dev_center/ does not exist but dev_center/user/ exists,
+If <project>/.dev_center/ does not exist but craftwerk/user/ exists,
 ProjectConfig leaves the old paths in place and logs a warning so the
 M-003 migration helper can be run explicitly.
 """
@@ -178,7 +178,7 @@ def resolve_agent_name(dc_dir):
 class GlobalConfig:
     """User preferences stored in ~/.config/dev_center/settings.json."""
 
-    CONFIG_DIR = Path.home() / ".config" / "dev_center"
+    CONFIG_DIR = Path.home() / ".config" / "craftwerk"
 
     def __init__(self):
         self.config_dir = self.CONFIG_DIR
@@ -237,10 +237,10 @@ class ProjectConfig:
         if self._legacy:
             logging.info(
                 "[M-001] Project '%s' has no .dev_center/ — using legacy "
-                "dev_center/user/ layout. Run the M-003 migration helper to upgrade.",
+                "craftwerk/user/ layout. Run the M-003 migration helper to upgrade.",
                 self.project_root.name,
             )
-            self._base = self.project_root / "dev_center" / "user"
+            self._base = self.project_root / "craftwerk" / "user"
         else:
             self._base = self.dc_dir
 

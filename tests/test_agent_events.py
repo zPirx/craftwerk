@@ -9,7 +9,7 @@ will point both at the same extracted controller method.
 import json
 
 from agentkern.agent_types import AgentEvent
-from dev_center.ui_qt.agent_thread import AgentWorkerThread
+from craftwerk.ui_qt.agent_thread import AgentWorkerThread
 from fakes import FakeAgentService
 
 

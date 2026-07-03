@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
 # Run the proper main function
-from dev_center.main import main
+from craftwerk.main import main
 
 if __name__ == '__main__':
     main()
