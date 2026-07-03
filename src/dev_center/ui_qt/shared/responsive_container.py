@@ -8,8 +8,8 @@ Classes are content-driven, not magic px: 'full' (everything fits at max),
 'compact' (fits only when children shrink), 'min' (floor). Consumers decide what
 each class means for them - the container only measures and announces.
 """
-from PySide6.QtWidgets import QWidget, QHBoxLayout, QSizePolicy
-from PySide6.QtCore import Signal
+from dev_center.ui_qt.shared.qtcompat import (
+    QWidget, QHBoxLayout, QSizePolicy, Signal)
 
 
 class ResponsiveContainer(QWidget):
