@@ -17,7 +17,7 @@ class ExplorerPanel(FileTreePanelBase):
     def __init__(self, project_path, app_config):
         super().__init__(project_path, app_config, "explorer", apply_excludes=True)
 
-        from craftwerk.ui_qt.shared.responsive_bar import ResponsiveBar  # patch634
+        from qtflex.responsive_bar import ResponsiveBar  # patch634
         self._ftr_bar = ResponsiveBar(min_spacing=1, max_spacing=6, margins=(0, 0, 0, 0))
         _cp = "#79c0ff"; _cph = "#a5d6ff"
         self.btn_copy = self._ftr_bar.add_button(["copy ({n})"],

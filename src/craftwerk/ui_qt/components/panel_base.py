@@ -55,7 +55,7 @@ class BaseTreePanel(QWidget):
         _search_w = QWidget(); _search_w.setLayout(_search_row)
         self.main_layout.addWidget(_search_w)
 
-        from craftwerk.ui_qt.shared.responsive_bar import ResponsiveBar  # patch635
+        from qtflex.responsive_bar import ResponsiveBar  # patch635
         link_style = "QPushButton { background: transparent; color: #6e7681; font-size: 11px; text-align: left; font-weight: normal; border: none; } QPushButton:hover { color: #79c0ff; text-decoration: none; }"
         self._top_bar = ResponsiveBar(min_spacing=1, max_spacing=6, margins=(5, 0, 5, 5))
         self.btn_sel_all = self._top_bar.add_button(["all"], tooltip="Select all", style=link_style)
