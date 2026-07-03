@@ -100,7 +100,10 @@ class HarnessRun:
             _cmp.summarize_with_llm = lambda mc, text, on_delta=None: "[scripted summary]"
 
         # 3b. TMP PROJECT DIR (jail-safe root) + scenario file setup
-        proj_root = self._tmpd / "project"
+        # patch689: an explicit options project_root (sub_agent real-tree
+        # delegation) wins over the tmp ghost dir; DB stays tmp regardless.
+        _override = self.options.get("project_root")
+        proj_root = Path(_override) if _override else (self._tmpd / "project")
         proj_root.mkdir(exist_ok=True)
         for rel, spec in self.files.items():
             body = spec.get("content", "") * int(spec.get("repeat", 1))

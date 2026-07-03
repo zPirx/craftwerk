@@ -665,6 +665,7 @@ class SubAgentTool(Tool):
             "sandbox_jail": _popts.get("sandbox_jail", True),
             "jail_roots": _popts.get("jail_roots"),
             "exclude_tools": ["run_scenario", "sub_agent"],
+            "project_root": str(_root),  # patch689: child works the REAL tree
         }
         env = {**os.environ, "PYTHONPATH": "src",
                "HARNESS_CHILD_OPTS": _j.dumps(_child_opts)}

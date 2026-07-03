@@ -53,6 +53,13 @@ def run_task(task: str) -> int:
 
 
 def main():
+    if "--replay" in sys.argv:  # patch690: replay_session self-calibration
+        i = sys.argv.index("--replay")
+        sid = sys.argv[i + 1] if i + 1 < len(sys.argv) and not sys.argv[i + 1].startswith("--") else "qt_session"
+        from agentkern.harness.replay import replay_session
+        s = replay_session(sid)
+        print(json.dumps(s, indent=2, default=str))
+        return 1 if s.get("error") else 0
     if "--task" in sys.argv:
         i = sys.argv.index("--task")
         if i + 1 >= len(sys.argv):
