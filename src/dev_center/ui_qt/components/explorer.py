@@ -33,6 +33,7 @@ class ExplorerPanel(FileTreePanelBase):
             style="QPushButton { background: transparent; color: #d29922; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #f0a93b; }")
         self._ftr_bar.add_stretch()
         self.f_ftr_layout.addWidget(self._ftr_bar)
+        self._concert_bars.append(self._ftr_bar)  # patch653: footer joins concert
 
         self.btn_new_ctx.clicked.connect(self._save_selection_as_context)
         self.lbl_del_count.clicked.connect(self._delete_selected)  # patch158

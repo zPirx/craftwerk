@@ -66,6 +66,7 @@ class BaseTreePanel(QWidget):
         self.btn_cols = self._top_bar.add_button(["▦ cols", "▦"], tooltip="Toggle visible columns", style=link_style)
         self.btn_excl = self._top_bar.add_button(["excl"], tooltip="Excluded files: hidden", style=link_style)
         self._top_bar.add_stretch()
+        self._concert_bars = [self._top_bar]  # patch653: driven off panel width
         self.main_layout.addWidget(self._top_bar)
 
         self.tree_container = QVBoxLayout()
@@ -98,6 +99,12 @@ class BaseTreePanel(QWidget):
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.f_ftr_layout.addWidget(btn)
         return btn
+
+    def resizeEvent(self, e):  # patch653: concert off REAL panel width
+        super().resizeEvent(e)
+        w = e.size().width()
+        for bar in getattr(self, '_concert_bars', []):
+            bar._apply_layout(w)
 
     def _toggle_header(self):
         if not hasattr(self, 'tree_view'): return
