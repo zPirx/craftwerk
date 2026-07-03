@@ -246,6 +246,12 @@ class ProjectConfig:
 
         # If .craftwerk/ doesn't exist yet, fall back to the old layout
         # so the app keeps working before M-003 migration is run.
+        # patch670: middle rung - a non-migrated project's .dev_center/ IS the
+        # data dir; without this, mkdir below creates a fresh empty .craftwerk
+        # and the app silently reads a shadow config (crowd-eye/rldeck bug).
+        _old670 = self.project_root / ".dev_center"
+        if not self.dc_dir.exists() and _old670.exists():
+            self.dc_dir = _old670
         self._legacy = not self.dc_dir.exists()
         if self._legacy:
             logging.info(
