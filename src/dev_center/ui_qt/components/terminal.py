@@ -60,9 +60,6 @@ class TerminalPanel(QWidget):
         toolbar.setContentsMargins(12, 4, 12, 4)
         toolbar.setSpacing(4)  # patch599
         
-        lbl_env = QLabel("Env:")
-        lbl_env.setStyleSheet("color: #8b949e; font-size: 11px;")
-        toolbar.addWidget(lbl_env)
         
         self.env_combo = QComboBox()
         self.env_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
@@ -79,20 +76,27 @@ class TerminalPanel(QWidget):
         btn_add_env.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_add_env.setStyleSheet("QPushButton { color: #8b949e; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 4px;} QPushButton:hover { color: #79c0ff; }")
         btn_add_env.clicked.connect(self._add_env)
+        btn_add_env.setToolTip("Add a new environment command")  # patch619
         toolbar.addWidget(btn_add_env)
 
         btn_rem_env = QPushButton("− del")  # patch600: U+2212 matches + metrics
         btn_rem_env.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_rem_env.setStyleSheet("QPushButton { color: #8b949e; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 4px;} QPushButton:hover { color: #f85149; }")
         btn_rem_env.clicked.connect(self._delete_env)
+        btn_rem_env.setToolTip("Delete the selected environment")  # patch619
         # patch599b: fullwidth-glyph baseline drift - pin height + VCenter
         from PySide6.QtCore import Qt as _Qt599b
         for _b in (btn_add_env, btn_rem_env):
             _b.setFixedSize(48, 18)  # patch599d: identical box kills baseline drift
             _b.setStyleSheet(_b.styleSheet().replace("padding: 2px 4px;", "padding: 0px;"))
         toolbar.removeWidget(btn_add_env)
-        toolbar.addWidget(btn_add_env, 0, _Qt599b.AlignmentFlag.AlignVCenter)
-        toolbar.addWidget(btn_rem_env, 0, _Qt599b.AlignmentFlag.AlignVCenter)
+        from PySide6.QtWidgets import QHBoxLayout as _QHB619  # patch619
+        _env_btns = _QHB619()
+        _env_btns.setContentsMargins(0, 0, 0, 0)
+        _env_btns.setSpacing(1)  # patch619: ~3px tighter than toolbar spacing (4)
+        _env_btns.addWidget(btn_add_env, 0, _Qt599b.AlignmentFlag.AlignVCenter)
+        _env_btns.addWidget(btn_rem_env, 0, _Qt599b.AlignmentFlag.AlignVCenter)
+        toolbar.addLayout(_env_btns)
 
         # patch591: busy LED + history pager
         self.led = QLabel("\u25cf")
@@ -229,6 +233,7 @@ class TerminalPanel(QWidget):
         # made the escape hatch itself look dead (the lockup-behind-the-lockup).
         self._cur = None
         self._sent_text = None
+        self.input_view.clear()  # patch618: respawn clears input panel
         self._set_busy(False)
         global_logs.append("System Log", f"[TERMINAL] Restarted bash session (env: {env_cmd})")
 
