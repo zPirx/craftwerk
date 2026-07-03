@@ -1301,13 +1301,13 @@
       _closeMenus();
       if (!wasOpen) {
         // patch224: grey the item that doesn't apply to this turn's
-        // current state. hidden turn -> can't hide; active -> can't restore.
+        // current state. dropped turn -> can't hide; active -> can't restore.
         const _bubble = e.target.closest('.msg');
-        const _hidden = !!(_bubble && _bubble.classList.contains('turn-hidden'));
+        const _dropped = !!(_bubble && _bubble.classList.contains('turn-dropped'));
         const _h = menu.querySelector('.act-hide');
         const _s = menu.querySelector('.act-show');
-        if (_h) _h.classList.toggle('disabled', _hidden);
-        if (_s) _s.classList.toggle('disabled', !_hidden);
+        if (_h) _h.classList.toggle('disabled', _dropped);
+        if (_s) _s.classList.toggle('disabled', !_dropped);
         // patch226: open downward by default; flip up if the menu would
         // spill past #chat's bottom edge (last short message was clipped).
         menu.classList.remove('flip-up');
@@ -1357,7 +1357,7 @@
       // patch219: no hiding inside an unfolded compaction (those turns are
       // already in_context=0; hiding would desync coverage). §3.6 guard.
       if (e.target.closest('.folded-area')) { _closeMenus(); e.stopPropagation(); return; }
-      // patch224: greyed 'hide' on an already-hidden turn is a no-op.
+      // patch224: greyed 'hide' on an already-dropped turn is a no-op.
       if (e.target.classList.contains('disabled')) {
         _closeMenus(); e.stopPropagation(); return; }
       const id = _turnIdOf(e.target);
@@ -1442,16 +1442,16 @@
   });
 
   function _ensureHiddenStyle() {
-    if (document.getElementById('hidden-turn-style')) return;
+    if (document.getElementById('dropped-turn-style')) return;
     var s = document.createElement('style');
-    s.id = 'hidden-turn-style';
+    s.id = 'dropped-turn-style';
     s.textContent =
-      '.turn-hidden:not(.msg) { opacity:0.55; filter:grayscale(0.7); }' +
-      '.msg.turn-hidden > *:not(.msg-tools):not(.hidden-note) { opacity:0.55; filter:grayscale(0.7); }' +
+      '.turn-dropped:not(.msg) { opacity:0.55; filter:grayscale(0.7); }' +
+      '.msg.turn-dropped > *:not(.msg-tools):not(.dropped-note) { opacity:0.55; filter:grayscale(0.7); }' +
       '.msg-menu .item.disabled { opacity:0.4; pointer-events:none; cursor:default; }' +
       '.msg-menu.flip-up { top:auto; bottom:18px; }' +
-      '.msg.turn-hidden { color: #6e7681; }' +
-      '.turn-hidden .hidden-note{display:inline-block;margin:2px 8px 4px 0;' +
+      '.msg.turn-dropped { color: #6e7681; }' +
+      '.turn-dropped .dropped-note{display:inline-block;margin:2px 8px 4px 0;' +
       'font-size:10px;color:#b0883b;font-weight:bold;}';
     document.head.appendChild(s);
   }
@@ -1460,11 +1460,11 @@
     var nodes = document.querySelectorAll('[data-turn-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
     if (!nodes.length) return;
     nodes.forEach(function (el) {
-      el.classList.add('turn-hidden');
-      if (!el.querySelector(':scope > .hidden-note')) {
+      el.classList.add('turn-dropped');
+      if (!el.querySelector(':scope > .dropped-note')) {
         var n = document.createElement('div');
-        n.className = 'hidden-note';
-        n.textContent = 'hidden';
+        n.className = 'dropped-note';
+        n.textContent = 'dropped';
         el.insertBefore(n, el.firstChild);
       }
     });
@@ -1473,8 +1473,8 @@
   function _ungreyTurn(id) {
     var nodes = document.querySelectorAll('[data-turn-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
     nodes.forEach(function (el) {
-      el.classList.remove('turn-hidden');
-      var n = el.querySelector(':scope > .hidden-note');
+      el.classList.remove('turn-dropped');
+      var n = el.querySelector(':scope > .dropped-note');
       if (n) n.remove();
     });
   }

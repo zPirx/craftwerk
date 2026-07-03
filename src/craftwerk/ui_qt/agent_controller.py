@@ -1382,7 +1382,7 @@ class AgentSessionController(QObject):
             for m in self.chat_history or []:
                 mid = getattr(m, "id", None)
                 if mid:
-                    _store.set_turn_status(mid, "hidden")
+                    _store.set_turn_status(mid, "dropped")
         except Exception as _e:
             from craftwerk.ui_qt.shared import global_logs
             global_logs.append("System Log", f"[CHAT] clear persist failed: {_e}")
@@ -1699,7 +1699,7 @@ class AgentSessionController(QObject):
         Both remove the turn from context; the raw turn stays on the spine."""
         from craftwerk.ui_qt.shared import global_logs
         # patch220: 'show' restores (status=active); was mis-mapping to dropped.
-        status = {"hide": "hidden", "show": "active"}.get(verb, "dropped")
+        status = {"hide": "dropped", "show": "active"}.get(verb, "dropped")
         try:
             from agentkern import session_store as _store
             import json as _json220
