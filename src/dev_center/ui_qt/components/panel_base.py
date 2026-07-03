@@ -55,29 +55,18 @@ class BaseTreePanel(QWidget):
         _search_w = QWidget(); _search_w.setLayout(_search_row)
         self.main_layout.addWidget(_search_w)
 
-        row1_widget = QWidget()
-        row1 = QHBoxLayout(row1_widget)
-        row1.setContentsMargins(5, 0, 5, 5)
+        from dev_center.ui_qt.shared.responsive_bar import ResponsiveBar  # patch635
         link_style = "QPushButton { background: transparent; color: #6e7681; font-size: 11px; text-align: left; font-weight: normal; border: none; } QPushButton:hover { color: #79c0ff; text-decoration: none; }"
-
-        self.btn_sel_all = QPushButton("all"); self.btn_sel_all.setStyleSheet(link_style)
-        self.btn_clear = QPushButton("none"); self.btn_clear.setStyleSheet(link_style)
-        self.btn_exp_sel = QPushButton("exp. selected"); self.btn_exp_sel.setStyleSheet(link_style)
-        self.btn_expand = QPushButton("expand"); self.btn_expand.setStyleSheet(link_style)
-        self.btn_collapse = QPushButton("collapse"); self.btn_collapse.setStyleSheet(link_style)
-        self.btn_cols = QPushButton("▦ cols"); self.btn_cols.setStyleSheet(link_style)
-        self.btn_cols.setToolTip("Toggle visible columns")
-        self.btn_cols.setCursor(Qt.CursorShape.PointingHandCursor)
-
-        self.btn_excl = QPushButton("excl.")
-        self.btn_excl.setStyleSheet(link_style)
-        self.btn_excl.setToolTip("Excluded files: hidden")  # patch622: default apply_excludes=True
-        self.btn_excl.setCursor(Qt.CursorShape.PointingHandCursor)
-
-        for b in [self.btn_sel_all, self.btn_clear, self.btn_exp_sel, self.btn_expand, self.btn_collapse, self.btn_cols, self.btn_excl]:
-            row1.addWidget(b)
-        row1.addStretch()
-        self.main_layout.addWidget(row1_widget)
+        self._top_bar = ResponsiveBar(min_spacing=1, max_spacing=6, margins=(5, 0, 5, 5))
+        self.btn_sel_all = self._top_bar.add_button(["all"], tooltip="Select all", style=link_style)
+        self.btn_clear = self._top_bar.add_button(["none"], tooltip="Clear selection", style=link_style)
+        self.btn_exp_sel = self._top_bar.add_button(["expand selected", "exp selected", "exp sel"], tooltip="Expand selected", style=link_style)
+        self.btn_expand = self._top_bar.add_button(["expand", "exp"], tooltip="Expand all", style=link_style)
+        self.btn_collapse = self._top_bar.add_button(["collapse", "coll"], tooltip="Collapse all", style=link_style)
+        self.btn_cols = self._top_bar.add_button(["▦ cols", "▦"], tooltip="Toggle visible columns", style=link_style)
+        self.btn_excl = self._top_bar.add_button(["excl"], tooltip="Excluded files: hidden", style=link_style)
+        self._top_bar.add_stretch()
+        self.main_layout.addWidget(self._top_bar)
 
         self.tree_container = QVBoxLayout()
         self.tree_container.setContentsMargins(0,0,0,0)

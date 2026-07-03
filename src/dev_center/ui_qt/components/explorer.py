@@ -17,16 +17,27 @@ class ExplorerPanel(FileTreePanelBase):
     def __init__(self, project_path, app_config):
         super().__init__(project_path, app_config, "explorer", apply_excludes=True)
 
-        self.btn_copy = self.create_action_btn("copy (0)", "#79c0ff", "#a5d6ff")
-        self.btn_dup = self.create_action_btn("duplicate (0)", "#79c0ff", "#a5d6ff")
-        self.lbl_del_count = self.create_action_btn("delete (0)", "#f85149", "#ff7b72")
-        self.btn_new_ctx = self.create_action_btn("new context (0)", "#d29922", "#f0a93b")
-        self.f_ftr_layout.addStretch()
+        from dev_center.ui_qt.shared.responsive_bar import ResponsiveBar  # patch634
+        self._ftr_bar = ResponsiveBar(min_spacing=1, max_spacing=6, margins=(0, 0, 0, 0))
+        _cp = "#79c0ff"; _cph = "#a5d6ff"
+        self.btn_copy = self._ftr_bar.add_button(["copy ({n})"],
+            style="QPushButton { background: transparent; color: #79c0ff; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #a5d6ff; }")
+        self.btn_dup = self._ftr_bar.add_button(["duplicate ({n})", "dupl ({n})"],
+            tooltip="Duplicate selected",
+            style="QPushButton { background: transparent; color: #79c0ff; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #a5d6ff; }")
+        self.lbl_del_count = self._ftr_bar.add_button(["delete ({n})", "del ({n})"],
+            tooltip="Delete selected",
+            style="QPushButton { background: transparent; color: #f85149; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #ff7b72; }")
+        self.btn_new_ctx = self._ftr_bar.add_button(["add context ({n})", "add cont ({n})", "+ cont ({n})"],
+            tooltip="Save selection as a new context",
+            style="QPushButton { background: transparent; color: #d29922; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #f0a93b; }")
+        self._ftr_bar.add_stretch()
+        self.f_ftr_layout.addWidget(self._ftr_bar)
 
         self.btn_new_ctx.clicked.connect(self._save_selection_as_context)
         self.lbl_del_count.clicked.connect(self._delete_selected)  # patch158
         self.btn_dup.clicked.connect(self._duplicate_selected)  # patch159
-        self.file_model.selectionChanged.connect(lambda c: [self.btn_copy.setText(f"copy ({c})"), self.btn_dup.setText(f"duplicate ({c})"), self.lbl_del_count.setText(f"delete ({c})"), self.btn_new_ctx.setText(f"new context ({c})")])
+        self.file_model.selectionChanged.connect(lambda c: [self._ftr_bar.set_count(self.btn_copy, c), self._ftr_bar.set_count(self.btn_dup, c), self._ftr_bar.set_count(self.lbl_del_count, c), self._ftr_bar.set_count(self.btn_new_ctx, c)])  # patch634
 
         self.tree_view.doubleClicked.connect(self._on_double_click)
         self.tree_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)

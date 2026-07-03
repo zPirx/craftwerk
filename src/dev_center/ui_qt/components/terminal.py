@@ -130,6 +130,23 @@ class TerminalPanel(QWidget):
         btn_restart.clicked.connect(lambda: self.restart_shell(self.env_combo.currentText()))
         toolbar.addWidget(btn_restart)
 
+        # patch639: responsive header - squish spacing + shrink dropdown when narrow
+        self._tb_lay = toolbar
+        self._tb_w = toolbar_w
+        _orig_rz = toolbar_w.resizeEvent
+        def _tb_resize(e, _o=_orig_rz):
+            _o(e)
+            avail = e.size().width()
+            nat = self._tb_lay.sizeHint().width()
+            narrow = avail < nat
+            self._tb_lay.setSpacing(1 if narrow else 4)
+            if narrow:
+                self.env_combo.setMinimumWidth(40)
+                self.env_combo.setSizePolicy(_SP.Policy.Preferred, _SP.Policy.Fixed)
+            else:
+                self.env_combo.setMinimumWidth(70)
+                self.env_combo.setSizePolicy(_SP.Policy.Expanding, _SP.Policy.Fixed)
+        toolbar_w.resizeEvent = _tb_resize
         layout.addWidget(toolbar_w)
 
         # Input View
