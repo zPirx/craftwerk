@@ -14,7 +14,7 @@ def run_scenario(path: Path, live: bool = False) -> int:
     spec = json.loads(path.read_text())
     turns = [[tuple(ev) for ev in turn] for turn in spec.get("script", [])]
     script = None if live else ScriptedLLM(turns)
-    with HarnessRun(script=script, live=live,
+    with HarnessRun(script=script, live=live, copy_store=spec.get("copy_store", False),
                     options=spec.get("options"), files=spec.get("files"),
                     keep_from_answer=spec.get("keep_from_answer")) as h:
         trace = h.run(spec["prompt"])

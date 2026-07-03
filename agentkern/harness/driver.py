@@ -41,7 +41,7 @@ class HarnessRun:
             self.project_root = root
 
     def __init__(self, script=None, live=False, options=None, session_id="qt_session",
-                 files: dict | None = None, keep_from_answer=None):
+                 files: dict | None = None, keep_from_answer=None, copy_store=False):
         if script is None and not live:
             raise ValueError("stubbed default: pass script=ScriptedLLM(...) or live=True")
         self.script, self.live = script, live
@@ -49,6 +49,7 @@ class HarnessRun:
         self.options = {"tool_call_limit": 25, **(options or {})}
         self.files = files or {}
         self.keep_from_answer = keep_from_answer
+        self.copy_store = copy_store
         self.trace = None
         self._tmpd = None
         self._saved = {}
@@ -62,9 +63,9 @@ class HarnessRun:
         self._tmpd = Path(tempfile.mkdtemp(prefix="harness_"))
         real = store_db.db_path()
         tmp = self._tmpd / (real.name if real else "harness.db")
-        if real and Path(real).exists():
+        if self.copy_store and real and Path(real).exists():
             shutil.copy2(real, tmp)          # copy path
-        # else: fresh path - store_db creates schema on first connect
+        # else: FRESH path (DEFAULT since 681) - schema on first connect; copy_store=True opts in
         self._saved["db_path"] = store_db.db_path
         store_db.db_path = lambda: tmp        # repoint ALL connects
 
