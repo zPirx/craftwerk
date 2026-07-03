@@ -49,10 +49,10 @@ scanning the filesystem.
 ## Terminology
 
 _List any project-specific words the agent should disambiguate. Especially
-words that collide with Dev Center concepts. Example:_
+words that collide with Craftwerk concepts. Example:_
 
 - _**preset** — in this project, a YAML run config in `configs/`. Not the
-  same as a Dev Center **context preset** (file selection)._
+  same as a Craftwerk **context preset** (file selection)._
 
 ---
 
@@ -111,7 +111,7 @@ def remove_project_from_list(path_str):
     PROJECTS_FILE.write_text(json.dumps(projects, indent=2))
 
 
-def scaffold_dev_center(project_path: Path, agent_name: str = "Agent"):
+def scaffold_craftwerk(project_path: Path, agent_name: str = "Agent"):
     """Create the .craftwerk/ tree for a new project. Includes an empty
     services.json template — users edit it to register backend/frontend/
     other long-running services for this project. The status LEDs row at

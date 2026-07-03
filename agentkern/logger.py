@@ -18,7 +18,7 @@ def setup_logging():
     """Set up logging into the active project's .craftwerk/logs/ directory.
 
     Uses DEV_CENTER_PROJECT_ROOT (set by main_window at startup) to find the
-    project. Falls back to ~/.config/dev_center/logs/ if no project is
+    project. Falls back to ~/.config/craftwerk/logs/ if no project is
     set — never writes to craftwerk/user/, which was a legacy path.
     """
     import os

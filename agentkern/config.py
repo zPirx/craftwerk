@@ -3,7 +3,7 @@ craftwerk/core/config.py
 =========================
 M-001: Split AppConfig into GlobalConfig + ProjectConfig.
 
-GlobalConfig  — lives in ~/.config/dev_center/
+GlobalConfig  — lives in ~/.config/craftwerk/
                User preferences that survive across projects:
                window geometry, fonts, model selection, LLM settings.
 
@@ -19,7 +19,7 @@ AppConfig     — thin compatibility shim that owns both and exposes the
 
 Migration
 ---------
-Settings live in ~/.config/dev_center/settings.json.
+Settings live in ~/.config/craftwerk/settings.json.
 
 If <project>/.craftwerk/ does not exist but craftwerk/user/ exists,
 ProjectConfig leaves the old paths in place and logs a warning so the
@@ -189,7 +189,7 @@ def resolve_agent_name(dc_dir):
 # ── GlobalConfig ───────────────────────────────────────────────────────────────
 
 class GlobalConfig:
-    """User preferences stored in ~/.config/dev_center/settings.json."""
+    """User preferences stored in ~/.config/craftwerk/settings.json."""
 
     CONFIG_DIR = Path.home() / ".config" / "craftwerk"
 

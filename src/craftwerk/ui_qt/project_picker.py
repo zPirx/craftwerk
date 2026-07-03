@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QListWidget,
     QListWidgetItem, QPushButton, QFileDialog, QInputDialog, QMessageBox, QWidget, QCheckBox, QGridLayout, QFrame, QSplitter)
-from craftwerk.ui_qt.shared import load_projects, save_project, remove_project_from_list, scaffold_dev_center
+from craftwerk.ui_qt.shared import load_projects, save_project, remove_project_from_list, scaffold_craftwerk
 
 # [onboard-picker-v1] Restructured picker — single panel, three onboarding
 # buttons, review-mode checkbox.
@@ -1334,7 +1334,7 @@ class WelcomeWindow(QDialog):
             self, "Project Name", "Name this project:", text=path.name)
         if ok and name:
             agent_name = self._prompt_agent_name()
-            scaffold_dev_center(path, agent_name=agent_name)
+            scaffold_craftwerk(path, agent_name=agent_name)
             save_project(name, str(path))
             self.refresh_list()
 
@@ -1350,7 +1350,7 @@ class WelcomeWindow(QDialog):
             path = Path(target_dir) / name
             path.mkdir(parents=True, exist_ok=True)
             agent_name = self._prompt_agent_name()
-            scaffold_dev_center(path, agent_name=agent_name)
+            scaffold_craftwerk(path, agent_name=agent_name)
             save_project(name, str(path))
             self.refresh_list()
 

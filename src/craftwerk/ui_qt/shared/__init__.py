@@ -14,7 +14,7 @@ PROJECTS_FILE = GLOBAL_CONFIG_DIR / "projects.json"
 from .patterns import _compile_pattern, _match_glob_or_regex
 from .projects import (
     SCAFFOLD_INSTRUCTIONS_TEMPLATE, load_projects, save_project,
-    remove_project_from_list, scaffold_dev_center,
+    remove_project_from_list, scaffold_craftwerk,
 )
 # === End re-exports (patch 13a) ======================================
 

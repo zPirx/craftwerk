@@ -1,4 +1,4 @@
-"""Git layer for Dev-Center (extracted from session_store, patch308/D3).
+"""Git layer for Craftwerk (extracted from session_store, patch308/D3).
 
 Owns the shadow-branch commit-on-edit machinery. Byte-identical to the
 session_store original; isolates a git failure from a DB-txn failure.
@@ -47,12 +47,12 @@ def ensure_repo(root: Path) -> bool:
     # every call is safe and fixes commit-on-edit.
     # patch579: seed agent identity ONLY when the repo has none, so we
     # never clobber a user's own git identity (was unconditional -> external
-    # repos committed as "Dev-Center Agent"). Still satisfies patch134b:
+    # repos committed as "Craftwerk Agent"). Still satisfies patch134b:
     # an unborn-HEAD repo with no identity gets seeded for commit_edit.
     _id = _git(["config", "user.email"], root)
     if not (_id.returncode == 0 and _id.stdout.strip()):
-        _git(["config", "user.email", "agent@dev-center.local"], root)
-        _git(["config", "user.name", "Dev-Center Agent"], root)
+        _git(["config", "user.email", "agent@craftwerk.local"], root)
+        _git(["config", "user.name", "Craftwerk Agent"], root)
     gi = root / ".gitignore"
     line = ".craftwerk/"
     existing = gi.read_text(encoding="utf-8") if gi.exists() else ""

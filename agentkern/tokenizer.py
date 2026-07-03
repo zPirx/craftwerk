@@ -1,4 +1,4 @@
-"""Token counting for Dev-Center — exact when possible, honest when not.
+"""Token counting for Craftwerk — exact when possible, honest when not.
 
 Introduced in patch 30b-pre. Replaces the blind `len // 4` heuristic that
 compaction and the chat panel used. The aggregate of that heuristic was
@@ -21,7 +21,7 @@ Design (a strict, cached fallback ladder; never raises into callers):
             against Tier A once it loads.
 
 Scope of the vocab cache is PER MODEL FAMILY, not per project: the 12.8 MB
-tokenizer.json lives at ~/.config/dev_center/tokenizers/<adapter_id>.json
+tokenizer.json lives at ~/.config/craftwerk/tokenizers/<adapter_id>.json
 and is shared across every project. It is never copied into a project's
 .craftwerk/.
 

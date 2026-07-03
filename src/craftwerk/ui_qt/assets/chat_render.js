@@ -1,4 +1,4 @@
-/* chat_render.js — Dev-Center chat render layer (patch 116).
+/* chat_render.js — Craftwerk chat render layer (patch 116).
  *
  * Extracted from index.html's inline <script> (Slice 0 of the render-layer
  * cleanup). Concerns moved here: assistant/user/think/tool/batch/compaction

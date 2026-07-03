@@ -667,7 +667,7 @@ class SettingsPanel(QWidget):
     def build_llm_server_section(self):
         sec = self.create_section("LLM Server")
         _hint = QLabel("All settings auto-save the moment you change them - no save button needed. "
-                       "The server log follows ~/.config/dev_center/logs/llama-server.log, "
+                       "The server log follows ~/.config/craftwerk/logs/llama-server.log, "
                        "so a server left running survives app restarts WITH its log view.")
         _hint.setStyleSheet("color: #8b949e; font-size: 10px;")
         _hint.setWordWrap(True)
@@ -1855,7 +1855,7 @@ class SettingsPanel(QWidget):
     def build_llm_server_section(self):
         sec = self.create_section("LLM Server")
         _hint = QLabel("All settings auto-save the moment you change them - no save button needed. "
-                       "The server log follows ~/.config/dev_center/logs/llama-server.log, "
+                       "The server log follows ~/.config/craftwerk/logs/llama-server.log, "
                        "so a server left running survives app restarts WITH its log view.")
         _hint.setStyleSheet("color: #8b949e; font-size: 10px;")
         _hint.setWordWrap(True)

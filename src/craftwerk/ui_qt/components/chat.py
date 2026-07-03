@@ -722,7 +722,7 @@ class ChatPanel(QWidget):
         self._push_expand_config()
 
     def _do_save(self):
-        """Save the chat transcript to ~/.config/dev_center/logs/chat_<ts>.md"""
+        """Save the chat transcript to ~/.config/craftwerk/logs/chat_<ts>.md"""
         def _cb(text):
             if not text:
                 return
