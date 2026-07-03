@@ -623,6 +623,47 @@ class ProtectPathsTool(Tool):
 
 
 @registry.register
+class RunScenarioTool(Tool):
+    """H5: run a harness scenario headless in a SUBPROCESS (HarnessRun
+    monkeypatches db_path/stream_llama module-globals - never in-process
+    inside a live parent loop). Read-only: tmp-DB + tmp project, real store
+    untouched. Scenario path jail-checked via check_read (READ_TOOLS set).
+    """
+    name = "run_scenario"
+    description = ("Run a headless harness scenario file (JSON: name/prompt/script/expect) "
+                   "and return graded per-expectation verdicts. Path is relative to the "
+                   "project root. Runs isolated (temp DB, stubbed LLM); the real store is "
+                   "never touched. Hard timeout 120s.")
+
+    class Args(BaseModel):
+        path: str
+
+    args_schema = Args
+
+    def execute(self, args, context):
+        import subprocess, sys as _sys
+        _root = context.get("project_root") or (context.get("options", {}) or {}).get("project_root") or "."
+        _p = Path(args.path)
+        _abs = _p if _p.is_absolute() else Path(_root) / _p
+        if not _abs.exists():
+            return ToolResult(content=f"Error: scenario file not found: {args.path}", is_error=True)
+        try:
+            proc = subprocess.run(
+                [_sys.executable, "-m", "agentkern.harness.cli", str(_abs)],
+                capture_output=True, text=True, timeout=120,
+                cwd=str(_root), env={**__import__("os").environ, "PYTHONPATH": "src"})
+        except subprocess.TimeoutExpired:
+            return ToolResult(content="Error: scenario timed out (120s budget).", is_error=True)
+        out = (proc.stdout or "") + (("\n[stderr]\n" + proc.stderr) if proc.stderr else "")
+        if len(out) > 6000:
+            out = out[:6000] + "\n...[truncated]"
+        fails = proc.returncode
+        verdict = "ALL GREEN" if fails == 0 else f"{fails} expectation(s) FAILED"
+        return ToolResult(content=f"scenario verdict: {verdict}\n{out}",
+                          is_error=(fails != 0 and proc.returncode >= 2))
+
+
+@registry.register
 class SnapshotListTool(Tool):
     """patch348 (B1): list the session's snapshots — labeled recovery points
     (a chat-seq ceiling + a git sha). Pure read, NOT a WRITE_TOOL. Use before a
