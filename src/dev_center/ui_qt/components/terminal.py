@@ -63,7 +63,7 @@ class TerminalPanel(QWidget):
         
         self.env_combo = QComboBox()
         self.env_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.env_combo.setMinimumContentsLength(6)
+        self.env_combo.setMinimumContentsLength(14)  # patch658: wider env display
         self.env_combo.setMinimumWidth(70)
         from PySide6.QtWidgets import QSizePolicy as _SP
         self.env_combo.setSizePolicy(_SP.Policy.Expanding, _SP.Policy.Fixed)
@@ -72,28 +72,28 @@ class TerminalPanel(QWidget):
         self.env_combo.currentTextChanged.connect(self.restart_shell)
         toolbar.addWidget(self.env_combo)
         
-        btn_add_env = QPushButton("+ add")  # patch600
+        btn_add_env = QPushButton("add")  # patch656: text-only, color=meaning
         btn_add_env.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_add_env.setStyleSheet("QPushButton { color: #8b949e; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 4px;} QPushButton:hover { color: #79c0ff; }")
+        btn_add_env.setStyleSheet("QPushButton { color: #3fb950; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 3px;} QPushButton:hover { color: #56d364; }")
         btn_add_env.clicked.connect(self._add_env)
         btn_add_env.setToolTip("Add a new environment command")  # patch619
         toolbar.addWidget(btn_add_env)
 
-        btn_rem_env = QPushButton("− del")  # patch600: U+2212 matches + metrics
+        btn_rem_env = QPushButton("del")  # patch656: text-only
         btn_rem_env.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_rem_env.setStyleSheet("QPushButton { color: #8b949e; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 4px;} QPushButton:hover { color: #f85149; }")
+        btn_rem_env.setStyleSheet("QPushButton { color: #f85149; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 3px;} QPushButton:hover { color: #ff7b72; }")
         btn_rem_env.clicked.connect(self._delete_env)
         btn_rem_env.setToolTip("Delete the selected environment")  # patch619
         # patch599b: fullwidth-glyph baseline drift - pin height + VCenter
         from PySide6.QtCore import Qt as _Qt599b
         for _b in (btn_add_env, btn_rem_env):
-            _b.setFixedSize(48, 18)  # patch599d: identical box kills baseline drift
+            _b.setFixedHeight(18)  # patch656: height only; width = content
             _b.setStyleSheet(_b.styleSheet().replace("padding: 2px 4px;", "padding: 0px;"))
         toolbar.removeWidget(btn_add_env)
         from PySide6.QtWidgets import QHBoxLayout as _QHB619  # patch619
         _env_btns = _QHB619()
         _env_btns.setContentsMargins(0, 0, 0, 0)
-        _env_btns.setSpacing(1)  # patch619: ~3px tighter than toolbar spacing (4)
+        _env_btns.setSpacing(0)  # patch654: tightest +add/-del gap
         _env_btns.addWidget(btn_add_env, 0, _Qt599b.AlignmentFlag.AlignVCenter)
         _env_btns.addWidget(btn_rem_env, 0, _Qt599b.AlignmentFlag.AlignVCenter)
         toolbar.addLayout(_env_btns)
