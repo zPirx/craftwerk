@@ -83,7 +83,7 @@ echo
 
 echo "=== KEY FILES (exists? lines) ==="
 for f in \
-  docs/ROADMAP_V11.md docs/READ_FIRST_CLAUDE.md docs/USER_TODO.md \
+  docs/ROADMAP_V11.md docs/READ_FIRST.md docs/USER_TODO.md \
   docs/concepts/append-only-spine.md docs/concepts/context-management.md \
   docs/concepts/skill-system.md docs/concepts/engineering-lessons.md \
   docs/concepts/README.md patches/README_patches.md \
