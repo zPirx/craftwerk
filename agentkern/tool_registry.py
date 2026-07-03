@@ -100,6 +100,16 @@ class ToolRegistry:
         if not tool:
             return ToolResult(content=f"Error: Tool '{name}' is not registered.", is_error=True)
 
+        # patch688: runtime DEPTH GUARD - a harness child (HARNESS_CHILD_OPTS
+        # set by the parent, cli.py 684) may never spawn grandchildren. Schema
+        # exclude_tools is soft; this is the hard stop, IN the one gate.
+        import os as _os688
+        if name in ("run_scenario", "sub_agent") and _os688.environ.get("HARNESS_CHILD_OPTS"):
+            return ToolResult(
+                content=f"Blocked: '{name}' is unavailable inside a harness "
+                        f"child run (depth guard - no grandchildren).",
+                is_error=True,
+            )
         # Read-only enforcement. The mode is set per-session via the
         # dropdown in the chat panel and flows through opts → context.
         mode = (context.get("options", {}) or {}).get("agent_mode", "agent")
