@@ -32,7 +32,7 @@ def session_to_script_and_prompts(session_id: str):
 
 
 def replay_session(session_id: str = "qt_session", max_prompts: int | None = None,
-                   options: dict | None = None) -> dict:
+                   options: dict | None = None, rebaseline: bool = False) -> dict:
     """Replay -> trace summary dict. Tool RESULTS come from the CURRENT core
     executing the scripted calls - that is the calibration."""
     from agentkern.harness.driver import HarnessRun, ScriptedLLM
@@ -47,4 +47,50 @@ def replay_session(session_id: str = "qt_session", max_prompts: int | None = Non
         s = h.trace.summary()
     s["replayed_prompts"] = len(prompts)
     s["scripted_turns"] = len(turns)
+    # patch691: baseline diff (documents kind='replay_baseline', real store)
+    base = _load_baseline(session_id)
+    if base is None or rebaseline:
+        _persist_baseline(session_id, s)
+        s["baseline_diff"] = None
+        s["baseline_status"] = "written" if base is None else "rebaselined"
+    else:
+        s["baseline_diff"] = diff_summaries(base, s)
+        s["baseline_status"] = "compared"
     return s
+
+
+# --- patch691: baseline persistence + diff (REAL store, post-HarnessRun) ---
+_DIFF_KEYS = ("tools", "fold_fired", "keep_from", "evicted", "thinking_tokens", "turns")
+
+def _load_baseline(session_id):
+    import json as _j
+    from agentkern.store_db import connect
+    c = connect()
+    try:
+        row = c.execute(
+            "SELECT body FROM documents WHERE kind='replay_baseline' AND path=? "
+            "ORDER BY event_id DESC LIMIT 1", (session_id,)).fetchone()
+    finally:
+        c.close()
+    return _j.loads(row[0]) if row else None
+
+def _persist_baseline(session_id, summary):
+    import json as _j
+    from agentkern.store_db import connect, append_event
+    c = connect()
+    try:
+        eid, _seq = append_event(c, "session", "replay_baseline", session_id)
+        c.execute("INSERT INTO documents(event_id, kind, path, body) VALUES (?,?,?,?)",
+                  (eid, "replay_baseline", session_id, _j.dumps(summary)))
+        c.commit()
+    finally:
+        c.close()
+
+def diff_summaries(base, cur):
+    """Deltas over _DIFF_KEYS; equal -> {}."""
+    out = {}
+    for k in _DIFF_KEYS:
+        b, n = base.get(k), cur.get(k)
+        if b != n:
+            out[k] = {"baseline": b, "current": n}
+    return out

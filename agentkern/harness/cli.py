@@ -57,8 +57,20 @@ def main():
         i = sys.argv.index("--replay")
         sid = sys.argv[i + 1] if i + 1 < len(sys.argv) and not sys.argv[i + 1].startswith("--") else "qt_session"
         from agentkern.harness.replay import replay_session
-        s = replay_session(sid)
-        print(json.dumps(s, indent=2, default=str))
+        rb = "--rebaseline" in sys.argv
+        s = replay_session(sid, rebaseline=rb)
+        d = s.get("baseline_diff")
+        st = s.get("baseline_status")
+        if st in ("written", "rebaselined"):
+            print("BASELINE %s for session %r" % (st.upper(), sid))
+        elif d == {}:
+            print("REPLAY-DIFF CLEAN (matches baseline)")
+        elif d:
+            print("REPLAY-DIFF DELTAS:")
+            for k, v in d.items():
+                print("  %s: %r -> %r" % (k, v["baseline"], v["current"]))
+        if "--verbose" in sys.argv:  # patch691b: verdict-first, dump opt-in
+            print(json.dumps(s, indent=2, default=str))
         return 1 if s.get("error") else 0
     if "--task" in sys.argv:
         i = sys.argv.index("--task")
