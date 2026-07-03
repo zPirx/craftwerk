@@ -729,7 +729,7 @@ class ChatPanel(QWidget):
             # Project-scoped logs are the right home for chat transcripts —
             # they reference project files and travel with the project.
             if getattr(self, "project_root", None):
-                log_dir = Path(self.project_root) / ".dev_center" / "logs"
+                log_dir = Path(self.project_root) / ".craftwerk" / "logs"
             else:
                 # Fallback for code paths that haven't been migrated yet
                 log_dir = Path.home() / ".config" / "craftwerk" / "logs"

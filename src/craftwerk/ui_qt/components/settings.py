@@ -300,7 +300,7 @@ class SettingsPanel(QWidget):
         _help_body = QLabel(
             "The offline Monaco bundle is cached on disk and won't pick up new "
             "defaults until refreshed. Re-download when:\n\n"
-            "  - Dev-Center updates to a new Monaco version\n"
+            "  - Craftwerk updates to a new Monaco version\n"
             "  - A new editor option is added to the bundled template "
             "(word-wrap, minimap polish, scroll behavior, font defaults)\n"
             "  - The editor renders incorrectly on first open of a session\n"
@@ -948,7 +948,7 @@ class SettingsPanel(QWidget):
     def build_shutdown_section(self):
         sec = self.create_section("App Shutdown Behavior")
 
-        lbl = QLabel("When closing Dev-Center (via Quit or the X button):")
+        lbl = QLabel("When closing Craftwerk (via Quit or the X button):")
         lbl.setStyleSheet("color: #8b949e; margin-bottom: 5px;")
         sec.addWidget(lbl)
 
@@ -1488,7 +1488,7 @@ class SettingsPanel(QWidget):
         _help_body = QLabel(
             "The offline Monaco bundle is cached on disk and won't pick up new "
             "defaults until refreshed. Re-download when:\n\n"
-            "  - Dev-Center updates to a new Monaco version\n"
+            "  - Craftwerk updates to a new Monaco version\n"
             "  - A new editor option is added to the bundled template "
             "(word-wrap, minimap polish, scroll behavior, font defaults)\n"
             "  - The editor renders incorrectly on first open of a session\n"
@@ -2136,7 +2136,7 @@ class SettingsPanel(QWidget):
     def build_shutdown_section(self):
         sec = self.create_section("App Shutdown Behavior")
 
-        lbl = QLabel("When closing Dev-Center (via Quit or the X button):")
+        lbl = QLabel("When closing Craftwerk (via Quit or the X button):")
         lbl.setStyleSheet("color: #8b949e; margin-bottom: 5px;")
         sec.addWidget(lbl)
 

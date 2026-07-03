@@ -37,14 +37,14 @@ Time budget: aim for under 8 tool calls. If you need more, stop and ask.
 ## Procedure
 
 1. **Read the existing file.**
-   `read_file(".dev_center/agent_instructions.md")` to see what is
+   `read_file(".craftwerk/agent_instructions.md")` to see what is
    already there. If it is still the scaffold template (italic
    `_Fill in..._` placeholders), you are doing a fresh fill. Otherwise
    you are refreshing — preserve user-authored content where possible.
 
 2. **Map the top level.**
    `list_directory()` for the project root. For each top-level folder
-   that is not `.dev_center/`, `.git/`, `node_modules/`, `venv/`, or
+   that is not `.craftwerk/`, `.git/`, `node_modules/`, `venv/`, or
    similar, decide what it is:
    - Source roots (`src/`, `lib/`, `app/`, `apps/`) — if you see a source
      root, use `list_directory("<folder_name>", recursive=False)` to see
@@ -82,7 +82,7 @@ Time budget: aim for under 8 tool calls. If you need more, stop and ask.
    Add 2–4 rules at most. Do not invent conventions you cannot verify.
 
 6. **Write the file.**
-   `write_file(".dev_center/agent_instructions.md", ...)` with the
+   `write_file(".craftwerk/agent_instructions.md", ...)` with the
    populated map. Keep the section structure of the scaffold.
 
 7. **Confirm and hand off.** One sentence: what you wrote, plus a

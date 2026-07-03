@@ -79,7 +79,7 @@ class ToolRegistry:
 
     # Tools that mutate the filesystem, the selection, or run code.
     # Blocked when agent_mode != 'agent'.
-    # patch423: tools subject to the G2 deny-list (.dev_center/ignore)
+    # patch423: tools subject to the G2 deny-list (.craftwerk/ignore)
     READ_TOOLS = {"read_file", "search_file_content", "search_files"}
 
     WRITE_TOOLS = {
@@ -585,14 +585,14 @@ class ProtectPathsArgs(BaseModel):
 
 @registry.register
 class ProtectPathsTool(Tool):
-    """patch448 (G2-4): ONE-WAY append to .dev_center/ignore - the agent may
+    """patch448 (G2-4): ONE-WAY append to .craftwerk/ignore - the agent may
     TIGHTEN the deny-list, never loosen it. No removal tool exists (enforcement
     by absence, ROADMAP s8 G2-4); the file itself is POLICY-BEARING (G1-denied
     to every generic write tool). Deliberately NOT in WRITE_TOOLS: tightening
     is safe in any mode, including read-authority spans."""
     name = "protect_paths"
     description = ("Protect a path from ever being read into context: appends "
-                   "pattern + reason to the project deny-list (.dev_center/ignore). "
+                   "pattern + reason to the project deny-list (.craftwerk/ignore). "
                    "ONE-WAY - there is no tool to remove a protection; only the "
                    "human can loosen. No negation patterns.")
     args_schema = ProtectPathsArgs
@@ -609,7 +609,7 @@ class ProtectPathsTool(Tool):
             return ToolResult(content="protect_paths: a reason is required.", is_error=True)
         root = Path(context.get("project_root")
                     or (context.get("options", {}) or {}).get("project_root") or ".")
-        ig = root / ".dev_center" / "ignore"
+        ig = root / ".craftwerk" / "ignore"
         ig.parent.mkdir(parents=True, exist_ok=True)
         existing = ig.read_text().splitlines() if ig.exists() else []
         if any(l.split("#")[0].strip() == pat for l in existing):

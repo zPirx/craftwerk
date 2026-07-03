@@ -15,7 +15,7 @@ class QueueHandler(logging.Handler):
             self.handleError(record)
 
 def setup_logging():
-    """Set up logging into the active project's .dev_center/logs/ directory.
+    """Set up logging into the active project's .craftwerk/logs/ directory.
 
     Uses DEV_CENTER_PROJECT_ROOT (set by main_window at startup) to find the
     project. Falls back to ~/.config/dev_center/logs/ if no project is
@@ -25,7 +25,7 @@ def setup_logging():
     project_root = os.environ.get("DEV_CENTER_PROJECT_ROOT",
         os.environ.get("DEV_CENTER_PROJECT_ROOT", ""))
     if project_root:
-        log_dir = Path(project_root) / ".dev_center" / "logs"
+        log_dir = Path(project_root) / ".craftwerk" / "logs"
     else:
         log_dir = Path.home() / ".config" / "craftwerk" / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)

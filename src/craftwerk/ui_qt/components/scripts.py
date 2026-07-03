@@ -17,7 +17,7 @@ class ScriptsPanel(FileTreePanelBase):
     file_selected = Signal(Path)
 
     def __init__(self, project_path, app_config):
-        scripts_root = project_path / ".dev_center" / "scripts"
+        scripts_root = project_path / ".craftwerk" / "scripts"
         scripts_root.mkdir(parents=True, exist_ok=True)
         super().__init__(scripts_root, app_config, "scripts", apply_excludes=False)
 

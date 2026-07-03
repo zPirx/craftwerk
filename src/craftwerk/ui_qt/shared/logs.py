@@ -12,7 +12,7 @@ class LogManager(QObject):
     def __init__(self):
         super().__init__()
         self.buffers = {
-            "System Log": "[SYSTEM] Dev-Center initialized.\n",
+            "System Log": "[SYSTEM] Craftwerk initialized.\n",
             "Execution Output": "",
             "Agent Shell": "",
             "LLM Server Log": "",

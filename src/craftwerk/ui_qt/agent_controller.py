@@ -290,7 +290,7 @@ class AgentSessionController(QObject):
         import os
         roots = []
         try:
-            base = Path(str(self._project_root())) / ".dev_center"
+            base = Path(str(self._project_root())) / ".craftwerk"
             for d in (base / "skills", base / "pending_skills"):
                 if d.is_dir():
                     roots.append(d)
@@ -1453,7 +1453,7 @@ class AgentSessionController(QObject):
             from agentkern.config import resolve_agent_name
             from pathlib import Path as _P
             proot = self._project_root()
-            return resolve_agent_name(_P(proot) / ".dev_center") if proot else None
+            return resolve_agent_name(_P(proot) / ".craftwerk") if proot else None
         except Exception:
             return None
 
@@ -1802,7 +1802,7 @@ class AgentSessionController(QObject):
         # patch51: build the export from the STORE (summary + folded raw turns),
         # never from the bar's rendered innerText (just the header when
         # collapsed). dest='disk' writes a timestamped markdown file under the
-        # project .dev_center/logs; dest='editor' opens it in the workspace
+        # project .craftwerk/logs; dest='editor' opens it in the workspace
         # editor (real API resolved by patch 52), else falls back to disk.
         from craftwerk.ui_qt.shared import global_logs
         from pathlib import Path
@@ -1826,7 +1826,7 @@ class AgentSessionController(QObject):
             # fall through to disk
         root = getattr(self.window, "project_context", None)
         base = getattr(root, "project_root", None) if root else None
-        log_dir = (Path(base) / '.dev_center' / 'logs') if base \
+        log_dir = (Path(base) / '.craftwerk' / 'logs') if base \
             else (Path.home() / '.config' / 'craftwerk' / 'logs')
         try:
             log_dir.mkdir(parents=True, exist_ok=True)

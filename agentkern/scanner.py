@@ -10,12 +10,12 @@ DEFAULT_EXCLUDES = [
 ]
 
 def get_excludes():
-    """Load the project's exclude patterns. Lives in .dev_center/excludes.txt"""
+    """Load the project's exclude patterns. Lives in .craftwerk/excludes.txt"""
     import os
     from pathlib import Path
     project_root = os.environ.get("DEV_CENTER_PROJECT_ROOT",
         os.environ.get("DEV_CENTER_PROJECT_ROOT", "."))
-    ex_file = Path(project_root) / ".dev_center" / "excludes.txt"
+    ex_file = Path(project_root) / ".craftwerk" / "excludes.txt"
     if not ex_file.exists():
         ex_file.parent.mkdir(parents=True, exist_ok=True)
         ex_file.write_text("\n".join(DEFAULT_EXCLUDES), encoding="utf-8")

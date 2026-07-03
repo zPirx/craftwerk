@@ -1,6 +1,6 @@
 """Session Store — the persistence spine for Dev-Center (patch27).
 
-Owns ONE SQLite DB (`<project>/.dev_center/session_store.db`) built on an
+Owns ONE SQLite DB (`<project>/.craftwerk/session_store.db`) built on an
 event spine: events(id, ts, seq, stream, type, session_id). Every recorded
 thing is an events row; detail tables reference it via event_id. A single
 monotonic seq gives one clock across all three streams (fs/chat/session).

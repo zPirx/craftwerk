@@ -365,7 +365,7 @@ class WorkspaceEditor(QWidget):
         - Save button (run_after=False) on an unsaved buffer → prompts
           for a permanent location, then writes.
         - Run button (run_after=True) on an unsaved buffer → dumps to
-          a hidden scratch file under .dev_center/scripts/ and runs it
+          a hidden scratch file under .craftwerk/scripts/ and runs it
           without prompting. The user's copy-paste-evaluate loop is
           uninterrupted.
         - Either button on a saved buffer → writes in place and (if
@@ -376,7 +376,7 @@ class WorkspaceEditor(QWidget):
         if is_unsaved and not run_after:
             # Plain Save on an unsaved buffer → ask where
             from PySide6.QtWidgets import QFileDialog
-            default_dir = self.project_path / ".dev_center" / "scripts"
+            default_dir = self.project_path / ".craftwerk" / "scripts"
             default_dir.mkdir(parents=True, exist_ok=True)
             path_str, _ = QFileDialog.getSaveFileName(
                 self, "Save Script As",
@@ -392,7 +392,7 @@ class WorkspaceEditor(QWidget):
         # Decide the target path. For unsaved+run, use a hidden scratch file
         # the user never has to think about.
         if is_unsaved and run_after:
-            scratch_dir = self.project_path / ".dev_center" / "scripts"
+            scratch_dir = self.project_path / ".craftwerk" / "scripts"
             scratch_dir.mkdir(parents=True, exist_ok=True)
             target = scratch_dir / ".scratch_autorun.py"
         else:

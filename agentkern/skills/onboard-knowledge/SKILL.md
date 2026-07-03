@@ -1,6 +1,6 @@
 ---
 name: onboard-knowledge
-description: Produce or refresh README_*.md files in .dev_center/knowledge/ for each major subsystem identified in agent_instructions.md. Use this as phase 2 of project onboarding, or any time a subsystem has been refactored and its documentation is stale.
+description: Produce or refresh README_*.md files in .craftwerk/knowledge/ for each major subsystem identified in agent_instructions.md. Use this as phase 2 of project onboarding, or any time a subsystem has been refactored and its documentation is stale.
 requires_confirmation: false
 write_authority: write
 ---
@@ -18,7 +18,7 @@ first time; re-run on individual subsystems as they evolve.
 
 You are done when:
 - Every subsystem in the Layout table has a `README_<topic>.md` in
-  `.dev_center/knowledge/`.
+  `.craftwerk/knowledge/`.
 - `FILE_REGISTER.md` indexes them all.
 - The Knowledge base index table in `agent_instructions.md` lists
   each README.
@@ -32,7 +32,7 @@ When every subsystem README is written and indexed, call
 ## Procedure
 
 1. **Read the project map** once at the start:
-   `read_file(".dev_center/agent_instructions.md")`. You will work
+   `read_file(".craftwerk/agent_instructions.md")`. You will work
    from its Layout table.
 
 For **each subsystem** in that table:
@@ -69,7 +69,7 @@ For **each subsystem** in that table:
    ```
 
 6. **Write the file.**
-   `write_file(".dev_center/knowledge/README_<topic>.md", ...)`. Use
+   `write_file(".craftwerk/knowledge/README_<topic>.md", ...)`. Use
    lowercase with underscores for `<topic>` (matches the convention).
 
 7. **Update the index.** Append a row to `FILE_REGISTER.md`:

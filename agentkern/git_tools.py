@@ -34,7 +34,7 @@ def is_git_repo(root: Path) -> bool:
 
 def ensure_repo(root: Path) -> bool:
     """Init a git repo at `root` if one does not already exist. Also make
-    sure .dev_center/ is git-ignored so the store/db never gets committed.
+    sure .craftwerk/ is git-ignored so the store/db never gets committed.
     Returns True if a repo is present afterwards."""
     if not git_available():
         return False
@@ -54,7 +54,7 @@ def ensure_repo(root: Path) -> bool:
         _git(["config", "user.email", "agent@dev-center.local"], root)
         _git(["config", "user.name", "Dev-Center Agent"], root)
     gi = root / ".gitignore"
-    line = ".dev_center/"
+    line = ".craftwerk/"
     existing = gi.read_text(encoding="utf-8") if gi.exists() else ""
     if line not in existing.splitlines():
         with gi.open("a", encoding="utf-8") as f:

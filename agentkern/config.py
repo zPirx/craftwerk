@@ -7,7 +7,7 @@ GlobalConfig  — lives in ~/.config/dev_center/
                User preferences that survive across projects:
                window geometry, fonts, model selection, LLM settings.
 
-ProjectConfig — lives in <project_root>/.dev_center/
+ProjectConfig — lives in <project_root>/.craftwerk/
                Per-project data: contexts, scripts, hooks, excludes,
                architect instructions, edit history, chat sessions.
 
@@ -21,7 +21,7 @@ Migration
 ---------
 Settings live in ~/.config/dev_center/settings.json.
 
-If <project>/.dev_center/ does not exist but craftwerk/user/ exists,
+If <project>/.craftwerk/ does not exist but craftwerk/user/ exists,
 ProjectConfig leaves the old paths in place and logs a warning so the
 M-003 migration helper can be run explicitly.
 """
@@ -160,7 +160,7 @@ AGENT_NAME_FILENAME = "agent.json"
 DEFAULT_AGENT_NAME = "Agent"
 
 def resolve_agent_name(dc_dir):
-    """Read the agent's display/persona name from .dev_center/agent.json.
+    """Read the agent's display/persona name from .craftwerk/agent.json.
     One source of truth (cf. resolve_instructions_path). Falls back to
     DEFAULT_AGENT_NAME on any miss so prompt assembly never breaks."""
     import json
@@ -223,20 +223,20 @@ class GlobalConfig:
 # ── ProjectConfig ──────────────────────────────────────────────────────────────
 
 class ProjectConfig:
-    """Per-project data stored in <project_root>/.dev_center/."""
+    """Per-project data stored in <project_root>/.craftwerk/."""
 
-    DC_DIR = ".dev_center"  # folder name inside every project root
+    DC_DIR = ".craftwerk"  # folder name inside every project root
 
     def __init__(self, project_root: Path):
         self.project_root = project_root.resolve()
         self.dc_dir       = self.project_root / self.DC_DIR
 
-        # If .dev_center/ doesn't exist yet, fall back to the old layout
+        # If .craftwerk/ doesn't exist yet, fall back to the old layout
         # so the app keeps working before M-003 migration is run.
         self._legacy = not self.dc_dir.exists()
         if self._legacy:
             logging.info(
-                "[M-001] Project '%s' has no .dev_center/ — using legacy "
+                "[M-001] Project '%s' has no .craftwerk/ — using legacy "
                 "craftwerk/user/ layout. Run the M-003 migration helper to upgrade.",
                 self.project_root.name,
             )

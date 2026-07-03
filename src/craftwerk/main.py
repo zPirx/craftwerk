@@ -241,7 +241,7 @@ def main():
     # patch132: bypass the picker and open a project directly.
     parser.add_argument("--craftwerk", "--dev-center", dest="craftwerk",
                         action="store_true",
-                        help="Open the dev-center repo itself "
+                        help="Open the craftwerk repo itself "
                              "(skip the project picker).")
     parser.add_argument("--project", dest="project_path",
                         default=None,

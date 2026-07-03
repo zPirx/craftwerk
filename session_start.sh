@@ -157,7 +157,7 @@ import agentkern.tool_registry as _tr458
 has("agentkern.skills", "install_pending_skill")
 from agentkern.sandbox_policy import is_policy_bearing as _ipb458
 from pathlib import Path as _P458
-(ok if not _ipb458(_P458(".dev_center/pending_skills/x/SKILL.md"), _P458(".")) else bad)("pending_skills carve-out in is_policy_bearing (451)")
+(ok if not _ipb458(_P458(".craftwerk/pending_skills/x/SKILL.md"), _P458(".")) else bad)("pending_skills carve-out in is_policy_bearing (451)")
 has("craftwerk.ui_qt.components.skill_store", "SkillStorePanel")
 has("agentkern.store_db", "list_pending_tasks")
 PY

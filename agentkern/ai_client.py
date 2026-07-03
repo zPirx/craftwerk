@@ -31,11 +31,11 @@ def get_available_models():
     return models
 
 def _load_context_list(project_root: Path = None):
-    """List context presets from <project>/.dev_center/context/.
+    """List context presets from <project>/.craftwerk/context/.
     Legacy craftwerk/user/context/ is no longer consulted."""
     if project_root is None:
         return []
-    presets_dir = Path(project_root) / ".dev_center" / "context"
+    presets_dir = Path(project_root) / ".craftwerk" / "context"
     if not presets_dir.exists():
         return []
     result = []
@@ -62,7 +62,7 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
     # core.md has {agent_name}, else append — no coupling to core.md's contents.
     if project_root is not None:
         from agentkern.config import resolve_agent_name
-        _agent_name = resolve_agent_name(Path(project_root) / ".dev_center")
+        _agent_name = resolve_agent_name(Path(project_root) / ".craftwerk")
         if "{agent_name}" in base:
             base = base.replace("{agent_name}", _agent_name)
         elif _agent_name and _agent_name != "Agent":
@@ -71,7 +71,7 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
     # 2. Append Project-Specific Instructions
     if project_root is not None:
         from agentkern.config import resolve_instructions_path
-        proj_inst = resolve_instructions_path(Path(project_root) / ".dev_center")
+        proj_inst = resolve_instructions_path(Path(project_root) / ".craftwerk")
         if proj_inst.exists():
             base += "\n\n## Project Specific Instructions\n" + proj_inst.read_text(encoding="utf-8")
 
@@ -80,7 +80,7 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
     mode_rule = ""
 
     if project_root is not None:
-        proj_mode = Path(project_root) / ".dev_center" / "prompts" / f"{mode}.md"
+        proj_mode = Path(project_root) / ".craftwerk" / "prompts" / f"{mode}.md"
         if proj_mode.exists():
             mode_rule = "\n\n" + proj_mode.read_text(encoding="utf-8")
 
@@ -140,10 +140,10 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
     try:
         if project_root is not None:
             from agentkern.config import resolve_instructions_path
-            _pi = resolve_instructions_path(Path(project_root) / ".dev_center")
+            _pi = resolve_instructions_path(Path(project_root) / ".craftwerk")
             if _pi.exists():
                 _proj_inst_path = str(_pi)
-            _pm = Path(project_root) / ".dev_center" / "prompts" / f"{mode}.md"
+            _pm = Path(project_root) / ".craftwerk" / "prompts" / f"{mode}.md"
             if _pm.exists():
                 _mode_path = str(_pm)
         if _mode_path is None:

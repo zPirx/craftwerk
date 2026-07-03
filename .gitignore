@@ -58,7 +58,7 @@ ENV/
 # This is the Dev Center editing itself — keep the per-project state
 # out of version control. Strip these lines if you actually want to
 # track them.
-.dev_center/
+.craftwerk/
 
 # ── Editor / IDE ────────────────────────────────────────────────────
 .idea/

@@ -166,7 +166,7 @@ class StatusLedRow(QWidget):
         err = ""
         code = None
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "dev-center-led"})
+            req = urllib.request.Request(url, headers={"User-Agent": "craftwerk-led"})
             with urllib.request.urlopen(req, timeout=1.5) as r:
                 code = r.status
                 ok = 200 <= code < 500
@@ -271,7 +271,7 @@ class StatusLedRow(QWidget):
             return "http://127.0.0.1:8080/v1/models"
 
     def _load_services_json(self):
-        """Read .dev_center/services.json. Returns a list of service dicts,
+        """Read .craftwerk/services.json. Returns a list of service dicts,
         OR the legacy hardcoded backend/frontend pair when no services.json
         exists. Keeps existing projects working without forcing them to
         add a config file."""
@@ -279,7 +279,7 @@ class StatusLedRow(QWidget):
 
         if not self.project_root:
             return []
-        svc_file = _P(self.project_root) / ".dev_center" / "services.json"
+        svc_file = _P(self.project_root) / ".craftwerk" / "services.json"
         if not svc_file.exists():
             return []
         try:
@@ -293,7 +293,7 @@ class StatusLedRow(QWidget):
 
 
 class ServicesButton(QToolButton):
-    """A compact dropdown menu listing services from .dev_center/services.json.
+    """A compact dropdown menu listing services from .craftwerk/services.json.
     Each service gets start / stop / restart actions. Owns a QProcess per
     started service so the user can stop it from the same menu.
 
@@ -328,7 +328,7 @@ class ServicesButton(QToolButton):
         the two in sync so what shows up as LEDs is what's startable here."""
         if not self.project_root:
             return []
-        svc_file = self.project_root / ".dev_center" / "services.json"
+        svc_file = self.project_root / ".craftwerk" / "services.json"
         if not svc_file.exists():
             return []
         try:

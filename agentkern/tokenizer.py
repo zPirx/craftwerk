@@ -23,7 +23,7 @@ Design (a strict, cached fallback ladder; never raises into callers):
 Scope of the vocab cache is PER MODEL FAMILY, not per project: the 12.8 MB
 tokenizer.json lives at ~/.config/dev_center/tokenizers/<adapter_id>.json
 and is shared across every project. It is never copied into a project's
-.dev_center/.
+.craftwerk/.
 
 Public surface:
     counter = get_counter(adapter_id="qwen3", server=None)

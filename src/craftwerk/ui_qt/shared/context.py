@@ -106,7 +106,7 @@ class SimpleProjectContext:
         read its files and patterns, and apply them to the explorer's
         selection. Returns a human-readable status string for the agent."""
         import json as _json
-        ctx_dir = self.project_root / ".dev_center" / "context"
+        ctx_dir = self.project_root / ".craftwerk" / "context"
         if not ctx_dir.exists():
             return f"Error: context directory does not exist at {ctx_dir}"
 
@@ -127,7 +127,7 @@ class SimpleProjectContext:
                     target = c
                     break
         if target is None:
-            return f"Error: no preset named '{name}' found in .dev_center/context/"
+            return f"Error: no preset named '{name}' found in .craftwerk/context/"
 
         try:
             data = _json.loads(target.read_text(encoding="utf-8"))

@@ -25,7 +25,7 @@ import pytest
 def temp_store(monkeypatch):
     """Point the store at a throwaway project root and give a fresh module."""
     d = tempfile.mkdtemp(prefix="dc_test_41b_")
-    os.makedirs(os.path.join(d, ".dev_center"), exist_ok=True)
+    os.makedirs(os.path.join(d, ".craftwerk"), exist_ok=True)
     monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", d)
     from agentkern import session_store as store
     importlib.reload(store)  # re-resolve db_path() against the new env

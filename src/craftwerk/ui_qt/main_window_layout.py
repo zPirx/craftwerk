@@ -32,7 +32,7 @@ def restore_layout(window):
     from PySide6.QtCore import QSettings
     import shutil
     global_ini = Path.home() / ".config" / "craftwerk" / "layout.ini"
-    proj_ini = window.project_path / ".dev_center" / "layout.ini"
+    proj_ini = window.project_path / ".craftwerk" / "layout.ini"
     if not global_ini.exists() and proj_ini.exists():
         global_ini.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(proj_ini, global_ini)

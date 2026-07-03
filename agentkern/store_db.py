@@ -32,7 +32,7 @@ def _project_root() -> Path:
 
 
 def db_path() -> Path:
-    return _project_root() / ".dev_center" / DB_FILENAME
+    return _project_root() / ".craftwerk" / DB_FILENAME
 
 
 def _now() -> str:

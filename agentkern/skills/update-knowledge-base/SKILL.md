@@ -1,13 +1,13 @@
 ---
 name: update-knowledge-base
-description: When the user asks to document a subsystem, capture findings from an investigation, or add or update a README_*.md or RESEARCH_*.md file in .dev_center/knowledge/. Also use this when you have just completed substantial research and want to propose recording it.
+description: When the user asks to document a subsystem, capture findings from an investigation, or add or update a README_*.md or RESEARCH_*.md file in .craftwerk/knowledge/. Also use this when you have just completed substantial research and want to propose recording it.
 requires_confirmation: false
 write_authority: write
 ---
 
 # Update Knowledge Base
 
-The project's `.dev_center/knowledge/` folder holds two kinds of file:
+The project's `.craftwerk/knowledge/` folder holds two kinds of file:
 
 - **`README_<topic>.md`** — stable architectural reference. Subsystems,
   data models, design decisions, config formats. Should age well.
@@ -39,11 +39,11 @@ Ask yourself: *will this still be true in six months?*
 
 ## Procedure
 
-1. **Check what exists.** `read_file(".dev_center/knowledge/FILE_REGISTER.md")`
-   to see the current index. `list_directory(".dev_center/knowledge")` to
+1. **Check what exists.** `read_file(".craftwerk/knowledge/FILE_REGISTER.md")`
+   to see the current index. `list_directory(".craftwerk/knowledge")` to
    see actual files (the index can lag).
 
-2. **Read the project map.** `read_file(".dev_center/agent_instructions.md")`
+2. **Read the project map.** `read_file(".craftwerk/agent_instructions.md")`
    — the Knowledge base index table tells you which topics are already
    covered. Avoid duplicating coverage.
 

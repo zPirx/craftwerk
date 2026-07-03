@@ -6,7 +6,7 @@ config key `debug_channels` (a dict). When off, log() is a cheap no-op.
 
 When on, a line goes to TWO sinks:
   - the System Log (tagged "[<channel>] ..."), live in the UI
-  - a per-session file .dev_center/logs/debug/session_<ts>.log
+  - a per-session file .craftwerk/logs/debug/session_<ts>.log
 
 Layering: this lives in `core` but the System-Log sink lives in `ui_qt`.
 global_logs is imported LAZILY inside the log call so importing this module
@@ -103,7 +103,7 @@ def _debug_dir() -> Optional[Path]:
     if root is None:
         return None
     try:
-        d = Path(root) / ".dev_center" / "logs" / "debug"
+        d = Path(root) / ".craftwerk" / "logs" / "debug"
         d.mkdir(parents=True, exist_ok=True)
         return d
     except Exception:

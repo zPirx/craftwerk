@@ -22,7 +22,7 @@ deliverable is a finding.
 - **Confirm WHICH LAYER and WHICH ARTIFACT before patching.** Most wasted effort
   comes from patching the in-memory prompt, then the panel-staging path, then the
   wrong table — each an unverified guess. Naming the real data source ends it.
-- **The store is the source of truth** (`.dev_center/session_store.db`), not the
+- **The store is the source of truth** (`.craftwerk/session_store.db`), not the
   in-memory message list and not the rendered DOM. The counter, the context-files
   table, and the chat render all read the store.
 
@@ -36,9 +36,9 @@ deliverable is a finding.
 ```
 use_skill("forensic-context-investigation")
 # rung 1: which session holds the symptom?
-search_file_content(query="qt_session", directory=".dev_center")
+search_file_content(query="qt_session", directory=".craftwerk")
 # rung 4 (decisive): did the 'empty' turn actually carry thinking + calls?
-read_file(".dev_center/session_store.db")  # via the store helpers, not raw
+read_file(".craftwerk/session_store.db")  # via the store helpers, not raw
 # ...report finding...
 end_skill("forensic-context-investigation")
 ```
@@ -59,11 +59,11 @@ hardcoded `qt_session`, but confirm — do not assume).
 ### Rung 2 — Grep the logs (free evidence)
 Before reconstructing anything, read what the app already recorded. These are
 cheap and may pinpoint the rung-3/4 target.
-- `.dev_center/logs/dev_center.log` — search for `[COMPACT] post-fold`, `[BATCH]`,
+- `.craftwerk/logs/dev_center.log` — search for `[COMPACT] post-fold`, `[BATCH]`,
   `[EVICT]`, `superseded`, `evicted`. A `[BATCH] aggregate ... trimming` line near
   the symptom implicates batch truncation; `[COMPACT] post-fold OVERLAP/GAP/
   ACCRETION` implicates the summary map.
-- `.dev_center/logs/chat_*.md` — find the file(s) mentioning the symptom's subject
+- `.craftwerk/logs/chat_*.md` — find the file(s) mentioning the symptom's subject
   (e.g. a filename being re-read). The dated log nearest the incident is the one.
 - Note what the logs implicate, but do NOT conclude yet — logs are a hint, the
   assembled context is the proof.
@@ -111,7 +111,7 @@ conflate "vanished because hidden" with "vanished because folded".
 The decisive probe — dump the exact seq-range status off disk (NOT the render,
 NOT the in-memory list):
 ```
-sqlite3 .dev_center/session_store.db "SELECT substr(t.event_id,1,6) id, t.role, \
+sqlite3 .craftwerk/session_store.db "SELECT substr(t.event_id,1,6) id, t.role, \
   t.status, e.seq FROM chat_turns t JOIN events e ON e.id=t.event_id \
   WHERE e.session_id='qt_session' ORDER BY e.seq DESC LIMIT 20;"
 ```
@@ -124,7 +124,7 @@ makes it vanish" two-state tell: a later reload finally refilters it).
 Skill-span integrity (skill_start/skill_end are SESSION-stream events, not
 chat_turns — they will not show in the dump above):
 ```
-sqlite3 .dev_center/session_store.db "SELECT e.seq, e.type FROM events e \
+sqlite3 .craftwerk/session_store.db "SELECT e.seq, e.type FROM events e \
   WHERE e.session_id='qt_session' AND e.type IN ('skill_start','skill_end') \
   ORDER BY e.seq DESC LIMIT 8;"
 ```
@@ -134,7 +134,7 @@ hidden/active boundary orphans the `end_skill` result on reload.
 
 Status census (quick "did anything land?" check):
 ```
-sqlite3 .dev_center/session_store.db "SELECT t.status, COUNT(*) FROM chat_turns t \
+sqlite3 .craftwerk/session_store.db "SELECT t.status, COUNT(*) FROM chat_turns t \
   JOIN events e ON e.id=t.event_id WHERE e.session_id='qt_session' \
   GROUP BY t.status;"
 ```

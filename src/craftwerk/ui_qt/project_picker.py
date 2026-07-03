@@ -44,7 +44,7 @@ def _is_unonboarded(project_path):
     template's italic placeholder (i.e. the user has not run the map
     phase or edited the file yet)."""
     from agentkern.config import resolve_instructions_path
-    inst = resolve_instructions_path(Path(project_path) / ".dev_center")
+    inst = resolve_instructions_path(Path(project_path) / ".craftwerk")
     if not inst.exists():
         return False
     try:
@@ -67,7 +67,7 @@ def _link_qss(color_idle, color_hover, size=12, weight="bold"):
 
 def _is_unonboarded(project_path):
     from agentkern.config import resolve_instructions_path
-    inst = resolve_instructions_path(Path(project_path) / ".dev_center")
+    inst = resolve_instructions_path(Path(project_path) / ".craftwerk")
     if not inst.exists():
         return False
     try:
@@ -149,7 +149,7 @@ def _scan_project_metrics(project_path):
 
 def _load_cached_metrics(project_path):
     import json
-    f = Path(project_path) / ".dev_center" / "metrics.json"
+    f = Path(project_path) / ".craftwerk" / "metrics.json"
     if not f.exists():
         return None
     try:
@@ -160,7 +160,7 @@ def _load_cached_metrics(project_path):
 
 def _save_metrics(project_path, metrics):
     import json
-    dc = Path(project_path) / ".dev_center"
+    dc = Path(project_path) / ".craftwerk"
     dc.mkdir(parents=True, exist_ok=True)
     (dc / "metrics.json").write_text(
         json.dumps(metrics, indent=2), encoding="utf-8")
@@ -342,7 +342,7 @@ def _llm_is_up(app_config, timeout=0.6):
 
     url = f"http://{host}:{port}/v1/models"
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "dev-center-probe"})
+        req = urllib.request.Request(url, headers={"User-Agent": "craftwerk-probe"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return 200 <= r.status < 500
     except Exception:
@@ -1313,7 +1313,7 @@ class WelcomeWindow(QDialog):
     # ── Add / create actions ───────────────────────────────────────
     def _prompt_agent_name(self):
         """patch156: ask what to call this project's agent. Blank/cancel -> 'Agent'.
-        Stored in .dev_center/agent.json; shown on the chat panel."""
+        Stored in .craftwerk/agent.json; shown on the chat panel."""
         name, ok = QInputDialog.getText(
             self, "Name your agent",
             "What would you like to call your agent?\n"

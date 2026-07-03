@@ -18,7 +18,7 @@ on/off lives in `app_config['debug_channels']` and the `_ENABLED` set.
 - **Granularity is the CHANNEL, not the line.** To silence one line without a code
   edit, give it a finer channel. One channel per independently-toggleable concern.
 - **Two sinks per line:** the System Log (tagged `[channel]`, live) and a per-session
-  file `.dev_center/logs/debug/session_<ts>.log`.
+  file `.craftwerk/logs/debug/session_<ts>.log`.
 - **Crash-safe is non-negotiable.** A logging failure NEVER raises into instrumented
   code (read_first §4a: a diagnostic must not perturb what it measures).
 - **`core` stays headless-safe** — `global_logs` is imported lazily inside `log()`;

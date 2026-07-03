@@ -74,7 +74,7 @@ class ContextPanel(BaseTreePanel):
     def __init__(self, project_path, app_config):
         super().__init__(app_config, "context")
         self.project_path = Path(project_path)
-        self.context_dir = self.project_path / ".dev_center" / "context"
+        self.context_dir = self.project_path / ".craftwerk" / "context"
         self.context_dir.mkdir(parents=True, exist_ok=True)
         self._suspend_signals = False
 

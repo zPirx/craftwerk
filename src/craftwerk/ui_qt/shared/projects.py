@@ -1,4 +1,4 @@
-"""Project list persistence and .dev_center scaffolding.
+"""Project list persistence and .craftwerk scaffolding.
 
 Extracted from shared.py in patch 13a.
 """
@@ -18,7 +18,7 @@ SCAFFOLD_INSTRUCTIONS_TEMPLATE = """# {project_name} — Project Map
 This file is the project-local complement to `core.md`. It covers what's
 specific to this project: layout, terminology, conventions, and active
 focus. For agent capabilities and operating rules, see `core.md`. For
-deep reference, see `.dev_center/knowledge/`.
+deep reference, see `.craftwerk/knowledge/`.
 
 ---
 
@@ -36,13 +36,13 @@ _Fill in the top-level structure of this project. Example:_
 
 ## Knowledge base index
 
-Deep documentation lives in `.dev_center/knowledge/`. Add a `README_*.md`
+Deep documentation lives in `.craftwerk/knowledge/`. Add a `README_*.md`
 per major subsystem and list it here so the agent finds it before
 scanning the filesystem.
 
 | Topic | File |
 |-------|------|
-| _(none yet)_ | _add `README_<topic>.md` files in `.dev_center/knowledge/`_ |
+| _(none yet)_ | _add `README_<topic>.md` files in `.craftwerk/knowledge/`_ |
 
 ---
 
@@ -112,12 +112,12 @@ def remove_project_from_list(path_str):
 
 
 def scaffold_dev_center(project_path: Path, agent_name: str = "Agent"):
-    """Create the .dev_center/ tree for a new project. Includes an empty
+    """Create the .craftwerk/ tree for a new project. Includes an empty
     services.json template — users edit it to register backend/frontend/
     other long-running services for this project. The status LEDs row at
     the top of the window auto-populates from this file."""
     import json
-    dc_dir = project_path / ".dev_center"
+    dc_dir = project_path / ".craftwerk"
     for folder in ["context", "knowledge", "scripts", "skills",
                    "chat_sessions", "hooks", "logs"]:
         (dc_dir / folder).mkdir(parents=True, exist_ok=True)

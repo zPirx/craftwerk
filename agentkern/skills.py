@@ -14,7 +14,7 @@ A skill is a markdown file with YAML-ish frontmatter:
 
 Skills live in two folders:
   - craftwerk/core/skills/      — defaults shipped with the Dev Center
-  - <project>/.dev_center/skills/ — project-local skills
+  - <project>/.craftwerk/skills/ — project-local skills
 
 Project-local skills override defaults of the same name. Each skill's
 description is injected into the system prompt; the body is loaded on
@@ -177,14 +177,14 @@ def _load_skill_file(skill_file: Path, source: str, base_for_relpath: Path) -> S
 
 # --- patch451 (G2-6): HUMAN-ONLY install of an agent-drafted skill ---
 def install_pending_skill(project_root, name: str) -> Path:
-    """Move .dev_center/pending_skills/<name>/ -> .dev_center/skills/<name>/.
+    """Move .craftwerk/pending_skills/<name>/ -> .craftwerk/skills/<name>/.
     Human-invoked only (bridge/CLI); marks the pending_tasks row done (best-effort)."""
     import shutil as _sh
     root = Path(project_root)
-    src = root / ".dev_center" / "pending_skills" / name
+    src = root / ".craftwerk" / "pending_skills" / name
     if not (src / "SKILL.md").exists():
         raise FileNotFoundError(f"no pending skill '{name}'")
-    dst = root / ".dev_center" / "skills" / name
+    dst = root / ".craftwerk" / "skills" / name
     if dst.exists():
         raise FileExistsError(f"skill '{name}' already installed")
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -221,7 +221,7 @@ def install_pending_skill(project_root, name: str) -> Path:
 
 # --- patch459: discovery-level enable/disable overlay + human-only delete ---
 def _agent_json(project_root) -> Path:
-    return Path(project_root) / ".dev_center" / "agent.json"
+    return Path(project_root) / ".craftwerk" / "agent.json"
 
 def load_disabled_skills(project_root) -> set:
     import json
@@ -247,7 +247,7 @@ def set_skill_enabled(project_root, name: str, enabled: bool) -> None:
 def delete_skill(project_root, name: str) -> None:
     """HUMAN-ONLY. Project skills only; system (shipped) skills are locked."""
     import shutil as _sh
-    d = Path(project_root) / ".dev_center" / "skills" / name
+    d = Path(project_root) / ".craftwerk" / "skills" / name
     if not (d / "SKILL.md").exists():
         raise FileNotFoundError(f"no project skill '{name}' (system skills are locked)")
     _sh.rmtree(d)
@@ -258,7 +258,7 @@ def discover_skills(project_root: Path | None, app_root: Path | None = None,
                     include_disabled: bool = False) -> list[Skill]:
     """Return the merged skill catalog for the current session.
 
-    Project-local skills (`<project>/.dev_center/skills/*.md`) override
+    Project-local skills (`<project>/.craftwerk/skills/*.md`) override
     defaults (`<app>/craftwerk/core/skills/*.md`) of the same name.
 
     `app_root` defaults to the craftwerk package directory; passing it
@@ -279,7 +279,7 @@ def discover_skills(project_root: Path | None, app_root: Path | None = None,
 
     # 2. Project-local (overrides defaults by name)
     if project_root is not None:
-        project_dir = Path(project_root) / ".dev_center" / "skills"
+        project_dir = Path(project_root) / ".craftwerk" / "skills"
         if project_dir.is_dir():
             for f in sorted(project_dir.glob("*/SKILL.md")):
                 skill = _load_skill_file(f, source="project",

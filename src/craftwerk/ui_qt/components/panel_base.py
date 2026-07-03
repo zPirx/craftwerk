@@ -243,16 +243,16 @@ class FileTreePanelBase(BaseTreePanel):
 
     def _on_fs_change(self, path):
         # patch305: ignore ONLY the session-store DB files (they churn on every
-        # store write -> a reload loop). All other .dev_center content (skills,
+        # store write -> a reload loop). All other .craftwerk content (skills,
         # KB, presets) and all project files still trigger a refresh.
         try:
             _n = Path(str(path)).name
             if _n.startswith("session_store.db"):
                 return
             # patch557: directoryChanged hands the DIR, so the 305 name check
-            # never matched. For .dev_center, refresh only if something other
+            # never matched. For .craftwerk, refresh only if something other
             # than the DB files changed (names+mtimes signature).
-            if _n == ".dev_center":
+            if _n == ".craftwerk":
                 import os
                 sig = tuple(sorted(
                     (e.name, e.stat().st_mtime_ns)

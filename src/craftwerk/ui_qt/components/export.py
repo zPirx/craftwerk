@@ -64,7 +64,7 @@ class ExportPanel(QWidget):
         self.btn_open_excludes.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
         self.btn_open_excludes.setStyleSheet("background: transparent; border: none; color: #8b949e; font-weight: normal; text-align: left; ")
         self.btn_open_excludes.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_open_excludes.clicked.connect(lambda: [Path(self.window.project_path / ".dev_center" / "excludes.txt").touch(exist_ok=True), self.window.workspace.load_script(self.window.project_path / ".dev_center" / "excludes.txt"), self.window.central_tabs.setCurrentWidget(self.window.workspace)])
+        self.btn_open_excludes.clicked.connect(lambda: [Path(self.window.project_path / ".craftwerk" / "excludes.txt").touch(exist_ok=True), self.window.workspace.load_script(self.window.project_path / ".craftwerk" / "excludes.txt"), self.window.central_tabs.setCurrentWidget(self.window.workspace)])
 
         # patch109: each control GROUP is a reparentable QWidget. It can live in
         # the always-visible 'outside' row OR inside the collapsible container.

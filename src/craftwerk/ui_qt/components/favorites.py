@@ -18,8 +18,8 @@ class FavoritesPanel(QWidget):
     Storage on disk stays a flat list of strings under settings['favorites'].
     Each entry is either:
       - "absolute/path/to/file.py"            → regular file
-      - "absolute/path/to/script.py"          → script (under .dev_center/scripts/)
-      - "absolute/path/to/preset.json"        → preset (under .dev_center/context/)
+      - "absolute/path/to/script.py"          → script (under .craftwerk/scripts/)
+      - "absolute/path/to/preset.json"        → preset (under .craftwerk/context/)
       - "dir:absolute/path/to/preset_folder"  → folder-favorite (combined preset)
 
     Rendering groups by type into sections with header rows. Section
@@ -64,17 +64,17 @@ class FavoritesPanel(QWidget):
             return "preset_dir", entry[4:]
         from pathlib import Path as _P
         p = _P(entry)
-        # Preset = .json under .dev_center/context/
+        # Preset = .json under .craftwerk/context/
         try:
             p.relative_to(
-                _P(self.project_path) / ".dev_center" / "context")
+                _P(self.project_path) / ".craftwerk" / "context")
             if p.suffix == ".json":
                 return "preset", entry
         except ValueError:
             pass
-        # Script = anything under .dev_center/scripts/
+        # Script = anything under .craftwerk/scripts/
         try:
-            p.relative_to(_P(self.project_path) / ".dev_center" / "scripts")
+            p.relative_to(_P(self.project_path) / ".craftwerk" / "scripts")
             return "script", entry
         except ValueError:
             pass

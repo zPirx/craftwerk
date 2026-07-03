@@ -4,7 +4,7 @@ Guards the keystone patch: the `events` spine must issue a single
 monotonic `seq` across streams, the rewritten backup.py shim must keep
 its public signatures behaving exactly as before (record/get/revert),
 the full table set + FTS index must exist, and the git foundation
-(detect / init / ignore .dev_center / shadow branch) must behave.
+(detect / init / ignore .craftwerk / shadow branch) must behave.
 
 session_store + backup are pure logic (no Qt), so these need no
 qapp/qtbot. Each test runs against an isolated temp project via
@@ -36,7 +36,7 @@ def proj(tmp_path, monkeypatch):
 # --------------------------------------------------------------------------
 def test_db_created_under_dev_center(proj):
     conn = S.connect()
-    assert S.db_path() == proj / ".dev_center" / "session_store.db"
+    assert S.db_path() == proj / ".craftwerk" / "session_store.db"
     assert S.db_path().exists()
     assert S.get_user_version(conn) == 27
     conn.close()
@@ -151,7 +151,7 @@ def test_new_session_inits_repo_and_ignores_dev_center(proj):
     backup.new_session()
     assert S.is_git_repo(proj) is True
     gi = (proj / ".gitignore").read_text()
-    assert ".dev_center/" in gi.splitlines()
+    assert ".craftwerk/" in gi.splitlines()
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")

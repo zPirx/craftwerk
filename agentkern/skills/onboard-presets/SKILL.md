@@ -1,6 +1,6 @@
 ---
 name: onboard-presets
-description: Propose context presets (saved file selections in .dev_center/context/) grouping related files by subsystem. Use this as phase 3 of project onboarding, or any time the codebase has grown and the existing presets miss new files.
+description: Propose context presets (saved file selections in .craftwerk/context/) grouping related files by subsystem. Use this as phase 3 of project onboarding, or any time the codebase has grown and the existing presets miss new files.
 requires_confirmation: true
 write_authority: write
 thinking: off
@@ -29,7 +29,7 @@ to release the write authority — do not hold the span open across unrelated wo
 ## Procedure
 
 1. **Read the project map and existing presets.**
-   `read_file(".dev_center/agent_instructions.md")` and
+   `read_file(".craftwerk/agent_instructions.md")` and
    `list_context()`. If presets already exist, treat this as a refresh —
    propose additions or revisions, do not duplicate.
 
@@ -62,7 +62,7 @@ to release the write authority — do not hold the span open across unrelated wo
 5. **Wait for the user's reply.** Adjust the list if asked.
 
 6. **Write the JSON files.** For each accepted preset:
-   `write_file(".dev_center/context/<folder>/<name>.json", ...)` with:
+   `write_file(".craftwerk/context/<folder>/<name>.json", ...)` with:
    ```json
    {
      "name": "Trainer",
@@ -72,7 +72,7 @@ to release the write authority — do not hold the span open across unrelated wo
    ```
    Use subfolders only when 6+ presets exist and a natural grouping
    applies (`backend/`, `frontend/`). Otherwise flat in
-   `.dev_center/context/`.
+   `.craftwerk/context/`.
 
 7. **Verify with `list_context()`.** Each preset should show the
    expected file count. A pattern that resolves to zero files is wrong;

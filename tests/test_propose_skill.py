@@ -12,10 +12,10 @@ FM = "---\nname: {n}\ndescription: test skill {n}.\n---\nbody\n"
 
 
 def _proj(tmp_path):
-    (tmp_path / ".dev_center" / "skills" / "alpha").mkdir(parents=True)
-    (tmp_path / ".dev_center" / "skills" / "alpha" / "SKILL.md").write_text(FM.format(n="alpha"))
-    (tmp_path / ".dev_center" / "pending_skills" / "beta").mkdir(parents=True)
-    (tmp_path / ".dev_center" / "pending_skills" / "beta" / "SKILL.md").write_text(FM.format(n="beta"))
+    (tmp_path / ".craftwerk" / "skills" / "alpha").mkdir(parents=True)
+    (tmp_path / ".craftwerk" / "skills" / "alpha" / "SKILL.md").write_text(FM.format(n="alpha"))
+    (tmp_path / ".craftwerk" / "pending_skills" / "beta").mkdir(parents=True)
+    (tmp_path / ".craftwerk" / "pending_skills" / "beta" / "SKILL.md").write_text(FM.format(n="beta"))
     return tmp_path
 
 
@@ -29,16 +29,16 @@ def _conn():
 def test_staging_not_policy_bearing(tmp_path):
     p = _proj(tmp_path)
     assert not sp.is_policy_bearing(
-        p / ".dev_center" / "pending_skills" / "beta" / "SKILL.md", p)
+        p / ".craftwerk" / "pending_skills" / "beta" / "SKILL.md", p)
     assert sp.is_policy_bearing(
-        p / ".dev_center" / "skills" / "alpha" / "SKILL.md", p)
+        p / ".craftwerk" / "skills" / "alpha" / "SKILL.md", p)
 
 
 def test_check_write_allows_staging_denies_live(tmp_path):
     p = _proj(tmp_path)
-    ok = sp.check_write(p / ".dev_center" / "pending_skills" / "beta" / "SKILL.md", p)
+    ok = sp.check_write(p / ".craftwerk" / "pending_skills" / "beta" / "SKILL.md", p)
     assert ok, ok.reason
-    deny = sp.check_write(p / ".dev_center" / "skills" / "alpha" / "SKILL.md", p)
+    deny = sp.check_write(p / ".craftwerk" / "skills" / "alpha" / "SKILL.md", p)
     assert not deny and deny.rule == "policy-bearing"
 
 
@@ -48,7 +48,7 @@ def test_loader_inert_then_install(tmp_path):
     assert "beta" not in names and "alpha" in names
     dst = install_pending_skill(p, "beta")
     assert (dst / "SKILL.md").exists()
-    assert not (p / ".dev_center" / "pending_skills" / "beta").exists()
+    assert not (p / ".craftwerk" / "pending_skills" / "beta").exists()
     assert "beta" in {s.name for s in discover_skills(p, app_root=p)}
     with pytest.raises(FileNotFoundError):
         install_pending_skill(p, "beta")
