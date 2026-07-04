@@ -106,17 +106,18 @@ class WorkspaceEditor(QWidget):
         toolbar.addWidget(self.btn_mini_fit)
 
 
-        btn_save = QPushButton("💾 save")
+        # WHY: glyphs dropped (emoji baselines, 747-750). Plain buttons: a
+        # ResponsiveBar in a stretch-bearing HBox self-measures 0 avail (759/759b);
+        # no responsiveness wanted here anyway - the editor panel is wide.
+        btn_save = QPushButton("save")
         btn_save.clicked.connect(lambda: self.save(run_after=False))
-        btn_run = QPushButton("▶ run")
+        btn_run = QPushButton("run")
         btn_run.clicked.connect(lambda: self.save(run_after=True))
-        btn_stop = QPushButton("⏹ stop")
+        btn_stop = QPushButton("stop")
         btn_stop.clicked.connect(self.runner.stop_script)
-
-        btn_save.setStyleSheet("QPushButton { color: #58a6ff; font-weight: bold; font-size: 11px; padding: 2px 4px; border-radius: 4px; border: none; background: transparent; } QPushButton:hover { background: #2d333b; color: #79c0ff; }")
-        btn_run.setStyleSheet("QPushButton { color: #3fb950; font-weight: bold; font-size: 11px; padding: 2px 4px; border-radius: 4px; border: none; background: transparent; } QPushButton:hover { background: #238636; color: white; }")
-        btn_stop.setStyleSheet("QPushButton { color: #f85149; font-weight: bold; font-size: 11px; padding: 2px 4px; border-radius: 4px; border: none; background: transparent; } QPushButton:hover { background: #da3633; color: white; }")
-
+        btn_save.setStyleSheet("QPushButton { color: #58a6ff; font-weight: bold; font-size: 10px; padding: 2px; border-radius: 4px; border: none; background: transparent; } QPushButton:hover { background: #2d333b; color: #79c0ff; }")
+        btn_run.setStyleSheet("QPushButton { color: #3fb950; font-weight: bold; font-size: 10px; padding: 2px; border-radius: 4px; border: none; background: transparent; } QPushButton:hover { background: #238636; color: white; }")
+        btn_stop.setStyleSheet("QPushButton { color: #f85149; font-weight: bold; font-size: 10px; padding: 2px; border-radius: 4px; border: none; background: transparent; } QPushButton:hover { background: #da3633; color: white; }")
         toolbar.addWidget(btn_save)
         toolbar.addWidget(btn_run)
         toolbar.addWidget(btn_stop)
