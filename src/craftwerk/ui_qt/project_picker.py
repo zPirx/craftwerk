@@ -773,7 +773,10 @@ class WelcomeWindow(QDialog):
         llm_manager.status_changed.connect(_update_llm_ui)
         # Connect log stream to mini terminal
         def _append_and_scroll(msg):
-            self.mini_term.appendPlainText(msg.strip())
+            try:
+                self.mini_term.appendPlainText(msg.strip())
+            except RuntimeError:
+                return  # C++ widget deleted (picker closed); source outlives pane
             sb = self.mini_term.verticalScrollBar()
             sb.setValue(sb.maximum())
         llm_manager.log_emitted.connect(_append_and_scroll)

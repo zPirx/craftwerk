@@ -57,7 +57,7 @@ class BaseTreePanel(QWidget):
 
         from qtflex.responsive_bar import ResponsiveBar  # patch635
         link_style = "QPushButton { background: transparent; color: #6e7681; font-size: 11px; text-align: left; font-weight: normal; border: none; } QPushButton:hover { color: #79c0ff; text-decoration: none; }"
-        self._top_bar = ResponsiveBar(min_spacing=1, max_spacing=6, margins=(5, 0, 5, 5))
+        self._top_bar = ResponsiveBar(min_spacing=1, max_spacing=6, margins=(5, 0, 5, 5), spill=False)
         self.btn_sel_all = self._top_bar.add_button(["all"], tooltip="Select all", style=link_style)
         self.btn_clear = self._top_bar.add_button(["none"], tooltip="Clear selection", style=link_style)
         self.btn_exp_sel = self._top_bar.add_button(["expand selected", "exp selected", "exp sel"], tooltip="Expand selected", style=link_style)
@@ -102,9 +102,9 @@ class BaseTreePanel(QWidget):
 
     def resizeEvent(self, e):  # patch653: concert off REAL panel width
         super().resizeEvent(e)
-        w = e.size().width()
         for bar in getattr(self, '_concert_bars', []):
-            bar._apply_layout(w)
+            bar._driven = True  # patch715: ONE width source - silence bar resizeEvent
+            bar._apply_layout(bar.width())  # patch715: bar's OWN width, not panel width
 
     def _toggle_header(self):
         if not hasattr(self, 'tree_view'): return
