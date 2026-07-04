@@ -203,7 +203,14 @@ class CraftwerkWindow(QMainWindow):
         corner_lay.addWidget(self.services_btn)
         corner_lay.addWidget(self.status_leds)
         self.central_tabs.setCornerWidget(corner, Qt.Corner.TopRightCorner)
+        # WHY: children's minimumSizeHint (638px) hard-floored window shrink (PROBE737);
+        # Ignored h-policy lets edge-resize compress central; content clips instead of blocking.
+        _sp = self.central_tabs.sizePolicy()
+        _sp.setHorizontalPolicy(QSizePolicy.Policy.Ignored)
+        self.central_tabs.setSizePolicy(_sp)
+        self.central_tabs.setMinimumWidth(120)
         self.setCentralWidget(self.central_tabs)
+
         # patch131: persist the active central tab. Save on change;
         # restore_active_tab() is called after setup_ui (see __init__).
         self.central_tabs.currentChanged.connect(self._on_central_tab_changed)
@@ -228,6 +235,12 @@ class CraftwerkWindow(QMainWindow):
         self.dock_chat.setTitleBarWidget(self._make_agent_titlebar())
         self.dock_chat.setWidget(self.dock_chat.widget() or self.chat_panel)
         self.dock_chat.setWidget(self.chat_panel)
+        # WHY: chat_panel children (button rows) floored the dock at 298 (PROBE737);
+        # Ignored h-policy lets the right window edge compress the agent dock.
+        _csp = self.chat_panel.sizePolicy()
+        _csp.setHorizontalPolicy(QSizePolicy.Policy.Ignored)
+        self.chat_panel.setSizePolicy(_csp)
+        self.chat_panel.setMinimumWidth(120)
 
         self.dock_export = QDockWidget("📦 export", self)
         self.dock_export.setObjectName("DockExport")

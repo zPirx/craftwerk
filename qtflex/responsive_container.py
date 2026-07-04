@@ -14,7 +14,7 @@ from qtflex.qtcompat import (
 
 class ResponsiveContainer(QWidget):
     width_class_changed = Signal(str)  # 'full' | 'compact' | 'min'
-    width_changed = Signal(int)  # patch706: EVERY resize, not just class transitions
+    width_changed = Signal(int)  # WHY: EVERY resize, not just class transitions
 
     def __init__(self, parent=None, margins=(0, 0, 0, 0), spacing=4):
         super().__init__(parent)
@@ -22,7 +22,7 @@ class ResponsiveContainer(QWidget):
         self._lay.setContentsMargins(*margins)
         self._lay.setSpacing(spacing)
         self.setMinimumWidth(0)
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)  # patch638
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self._members = []      # widgets whose natural width defines the classes
         self._cls = None
 
@@ -57,10 +57,10 @@ class ResponsiveContainer(QWidget):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        avail = e.size().width()  # patch638: event width, not clamped self.width()
+        avail = e.size().width()  # WHY: event width, not clamped self.width()
         if avail <= 0:
             return
-        self.width_changed.emit(avail)  # patch706: drive relayout on every resize
+        self.width_changed.emit(avail)  # WHY: drive relayout on every resize
         cls = self._classify(avail)
         if cls != self._cls:
             self._cls = cls

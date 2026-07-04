@@ -414,6 +414,12 @@ class DynamicLogPane(QWidget):
 
 
 class LogsPanel(QWidget):
+    # WHY: side-by-side log panes summed minimumSizeHint to ~window width and
+    # hard-floored window shrink at 1255 (PROBE743); cap the hint (742 recipe).
+    def minimumSizeHint(self):
+        from PySide6.QtCore import QSize
+        return QSize(200, super().minimumSizeHint().height())
+
     def __init__(self, window):
         super().__init__()
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)

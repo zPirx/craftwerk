@@ -160,10 +160,8 @@ class ChatPanel(QWidget):
         self.btn_coll_all.setStyleSheet('QPushButton { background: transparent; color: #8b949e; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #d4d4d4; }')
         self.btn_coll_all.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_coll_all.clicked.connect(lambda: self._fire_toggle(None, False))
-        row1.addWidget(self.btn_exp_all)
-        row1.addWidget(self.btn_coll_all)
-        row1.addStretch()
-        ab_layout.addLayout(row1)
+        # WHY: btn_compact_now built below - appended there; stretch added then too.
+        self._row1 = row1
 
         cb_style = "QCheckBox { color: #8b949e; font-size: 11px; spacing: 4px; border: none; outline: none; } QCheckBox:hover { color: #d4d4d4; }"
         row1b = QHBoxLayout()
@@ -172,7 +170,7 @@ class ChatPanel(QWidget):
         self.btn_compact_now = QPushButton("compact now")
         self.btn_compact_now.setToolTip("Fold the conversation now.")
         self.btn_compact_now.setStyleSheet(
-            link_btn + " QPushButton:disabled { color: #484f58; }")
+            "QPushButton { background: transparent; color: #d29922; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #e3b341; } QPushButton:disabled { color: #484f58; }")
         self.btn_compact_now.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_compact_now.clicked.connect(self._on_compact_now)
         self.cb_suspend = QCheckBox("suspend")
@@ -184,11 +182,13 @@ class ChatPanel(QWidget):
         self.btn_jump_compaction.setStyleSheet(link_btn)
         self.btn_jump_compaction.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_jump_compaction.clicked.connect(self._on_jump_compaction)
-        row1b.addWidget(self.btn_compact_now)
-        row1b.addWidget(self.cb_suspend)
-        row1b.addStretch()
-        row1b.addWidget(self.btn_jump_compaction)
-        ab_layout.addLayout(row1b)
+        # finish row2 (spec): copy/copy all/save/clear/compact now
+        self._row1.addWidget(self.btn_compact_now)
+        self._row1.addStretch()
+        ab_layout.addLayout(self._row1)
+        # WHY: row3 spec = thinking/suspend/exp/coll; cb_thinking built below,
+        # row populated in the row2 block (user req 2026-07-04).
+        self._row1b = row1b
 
         row2 = QHBoxLayout()
         row2.setContentsMargins(0, 0, 0, 0)
@@ -207,7 +207,7 @@ class ChatPanel(QWidget):
         self.btn_settings_row.setToolTip("More chat settings")
         _row_open = bool(self.app_config.settings.get("chat_settings_row_open", False))
         self.btn_settings_row.setChecked(_row_open)
-        self.btn_settings_row.setText("\u25be" if _row_open else "\u25b8")  # ▾ / ▸
+        self.btn_settings_row.setText(("settings \u25b4") if _row_open else ("settings \u25be"))  # unfolds upward
         self.btn_settings_row.toggled.connect(self._on_settings_row_toggled)
 
         self.cb_thinking = QCheckBox("thinking")
@@ -231,11 +231,20 @@ class ChatPanel(QWidget):
         self.cb_allow_delete.setToolTip("Permit the agent to PERMANENTLY delete turns this session (unrecoverable; each call still asks).")
         self.cb_allow_delete.toggled.connect(self._on_allow_delete)
 
+        # row3: thinking, suspend, exp., coll. (+ jump glyph right)
+        self._row1b.addWidget(self.cb_thinking)
+        self._row1b.addWidget(self.cb_suspend)
+        self._row1b.addWidget(self.btn_exp_all)
+        self._row1b.addWidget(self.btn_coll_all)
+        self._row1b.addStretch()
+        self._row1b.addWidget(self.btn_jump_compaction)
+        ab_layout.addLayout(self._row1b)
+
+        # row4: settings toggle + agent mode (bold purple title)
         row2.addWidget(self.btn_settings_row)
-        row2.addWidget(self.cb_thinking)
         row2.addStretch()
         lbl_mode = QLabel("agent mode:")
-        lbl_mode.setStyleSheet("color: #6e7681; font-size: 11px;")
+        lbl_mode.setStyleSheet("color: #bc8cff; font-size: 11px; font-weight: bold;")
         row2.addWidget(lbl_mode)
         row2.addWidget(self.cmb_mode)
         ab_layout.addLayout(row2)
@@ -312,7 +321,9 @@ class ChatPanel(QWidget):
         _sv.addLayout(row3b)
         _sv.addLayout(row3c)
         self.settings_row.setVisible(_row_open)
-        ab_layout.addWidget(self.settings_row)
+        # WHY: unfold UPWARD - settings block inserted at top of the action bar,
+        # so toggling never moves the settings button under the cursor.
+        ab_layout.insertWidget(0, self.settings_row)
 
         action_bar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         action_bar.customContextMenuRequested.connect(self._show_scope_menu)
@@ -658,7 +669,7 @@ class ChatPanel(QWidget):
 
     def _on_settings_row_toggled(self, v):
         """Arrow opens/closes the hidden settings block."""
-        self.btn_settings_row.setText("\u25be" if v else "\u25b8")  # ▾ / ▸
+        self.btn_settings_row.setText(("settings \u25b4") if v else ("settings \u25be"))
         if hasattr(self, "settings_row"):
             self.settings_row.setVisible(bool(v))
         self.app_config.settings["chat_settings_row_open"] = bool(v)
