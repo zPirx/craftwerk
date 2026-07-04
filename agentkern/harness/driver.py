@@ -76,6 +76,9 @@ class HarnessRun:
         # else: FRESH path (DEFAULT since 681) - schema on first connect; copy_store=True opts in
         self._saved["db_path"] = store_db.db_path
         store_db.db_path = lambda: tmp        # repoint ALL connects
+        from agentkern import git_tools as _gt  # patch693: no shadow-commit under harness
+        self._saved["shadow_disabled"] = _gt.SHADOW_DISABLED
+        _gt.SHADOW_DISABLED = True
 
         # 2. LOG/KB REDIRECT rides the DB repoint (same db_path chokepoint);
         #    debug channel files: point the debug log dir into the tmpdir.
@@ -151,6 +154,9 @@ class HarnessRun:
         except Exception:
             self.trace.evicted_count = -1  # store query failed - visible, not silent
         store_db.db_path = self._saved["db_path"]
+        if "shadow_disabled" in self._saved:  # patch693
+            from agentkern import git_tools as _gt
+            _gt.SHADOW_DISABLED = self._saved["shadow_disabled"]
         if "stream_llama" in self._saved:
             ai_client.stream_llama = self._saved["stream_llama"]
             from agentkern import compaction as _cmp

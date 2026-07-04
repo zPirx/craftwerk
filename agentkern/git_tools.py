@@ -14,6 +14,8 @@ import shutil as _shutil
 import subprocess
 
 
+SHADOW_DISABLED = False  # patch693: HarnessRun sets True - no shadow-commit under harness
+
 def git_available() -> bool:
     return _shutil.which("git") is not None
 
@@ -69,6 +71,8 @@ def shadow_branch_name(session_id: str) -> str:
 
 
 def ensure_shadow_branch(root: Path, session_id: str) -> str | None:
+    if SHADOW_DISABLED:  # patch693
+        return None
     """Create (without checking out) the agent's shadow branch for this
     session if the repo has at least one commit. On a brand-new repo with
     no commits yet, branch creation is deferred until the first commit
@@ -187,6 +191,8 @@ def _git_commit_file(root: "Path", rel_path: str, branch: str, message: str):
 
 
 def commit_edit(event_id: str, file_path, session_id: str):
+    if SHADOW_DISABLED:  # patch693
+        return None
     """Commit a just-written file onto the session shadow branch and record
     the SHA on its fs_commits row. Best-effort; returns the SHA or None.
 
