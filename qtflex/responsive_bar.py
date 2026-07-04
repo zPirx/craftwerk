@@ -86,7 +86,7 @@ class ResponsiveBar(QWidget):
         """Drive layout off a ResponsiveContainer's width, not our own.
         Bars sharing one container demote in concert. Each maps class->own depth."""
         self._driven = True
-        container.width_class_changed.connect(lambda _cls: self._apply_layout(container.width()))
+        container.width_changed.connect(self._apply_layout)  # patch706: every resize, avail width direct
         self._apply_layout(container.width())
 
     def _spill_floor(self, avail):  # patch642 item3 substrate
