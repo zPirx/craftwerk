@@ -48,7 +48,29 @@ API:
   sharing one container demote in concert. Without it the bar self-measures
   via its own resizeEvent.
 
-Constructor: `min_spacing=1, max_spacing=6, margins=(5, 0, 5, 5)`.
+Constructor: `min_spacing=1, max_spacing=6, margins=(5, 0, 5, 5),
+spill=True, demote="staged", compact_counts=False`.
+
+- `spill=False`: buttons stop at their shortest tier, no overflow menu;
+  below the floor they shrink proportionally (elide) rather than paint
+  past the bar's edges.
+- `demote="staged"` (default): buttons demote one step at a time,
+  ordered by the tier FRACTION the step would reach - unequal tier-list
+  lengths degrade proportionally, no button hits its floor while others
+  sit untouched. Promotion mirrors this: the deepest-demoted (by
+  fraction) recovers first, with a hysteresis band so boundary widths
+  never flap. (`"uniform"` reserved, not yet implemented.)
+- `compact_counts=True`: `{n}` counts render as `1.1k` / `2.3M` above
+  999, keeping label width bounded as counts grow. `set_count` re-runs
+  the layout, so a growing number can trigger demotion without a resize.
+
+Tier state is tracked internally (never re-derived from button text) -
+count changes cannot desync the tier machine.
+
+Driving the bar from a parent widget instead of a ResponsiveContainer:
+set `bar._driven = True` and call `bar._apply_layout(bar.width())` from
+the parent's resizeEvent. Exactly ONE width source per bar - a bar fed
+by two sources (own resizeEvent + a parent driver) will oscillate.
 
 ## ResponsiveHeader
 

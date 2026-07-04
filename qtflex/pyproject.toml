@@ -1,6 +1,6 @@
 [project]
 name = "qtflex"
-version = "0.1.0"
+version = "0.1.1"
 description = "Responsive width adaptation for Qt: tier/priority label-collapse bars, width-class container, column-collapse header. PySide6/2, PyQt6/5."
 readme = "README.md"
 license = {text = "MIT"}
