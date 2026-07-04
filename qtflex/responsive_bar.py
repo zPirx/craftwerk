@@ -193,8 +193,8 @@ class ResponsiveBar(QWidget):
             cand_key = None
             for btn, tiers in self._tiers.items():
                 if self._tier_index(btn) < len(tiers) - 1:
-                    frac = self._tier_index(btn) / (len(tiers) - 1)  # patch729: proportional stage
-                    key = (frac, -btn.sizeHint().width())  # least-demoted fraction first
+                    frac = (self._tier_index(btn) + 1) / (len(tiers) - 1)  # patch731: TARGET fraction after step
+                    key = (frac, -btn.sizeHint().width())  # lowest target first
                     if cand_key is None or key < cand_key:
                         cand_key, cand = key, btn
             if cand is None:
