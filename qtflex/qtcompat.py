@@ -24,3 +24,4 @@ QHeaderView = _qtw.QHeaderView
 QTreeView = _qtw.QTreeView
 Qt = _qtc.Qt
 Signal = getattr(_qtc, "Signal", None) or _qtc.pyqtSignal
+QSize = _qtc.QSize

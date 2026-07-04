@@ -69,3 +69,33 @@ class ResponsiveContainer(QWidget):
     @property
     def width_class(self):
         return self._cls
+
+
+class FloorCap:
+    """Mixin: cap minimumSizeHint so a widget's children cannot hard-floor
+    its parent layout or the whole QMainWindow.
+
+    WHY: Qt sums every child's minimumSizeHint into the window's hard minimum;
+    a multi-pane panel can silently block window-edge resize at ~window width.
+    setSizePolicy(Ignored) does NOT shrink the hint - only this override does.
+
+        class MyPanel(FloorCap, QWidget):
+            FLOOR_W = 200   # optional; defaults below
+            FLOOR_H = 0     # 0 = keep natural height
+
+    Or wrap an existing widget class: `Capped = floor_cap(SomePanel, w=200)`.
+    """
+    FLOOR_W = 120
+    FLOOR_H = 0
+
+    def minimumSizeHint(self):
+        from .qtcompat import QSize
+        base = super().minimumSizeHint()
+        return QSize(min(base.width(), self.FLOOR_W),
+                     base.height() if not self.FLOOR_H else min(base.height(), self.FLOOR_H))
+
+
+def floor_cap(cls, w=120, h=0):
+    """Return a subclass of cls whose minimumSizeHint width is capped at w
+    (and height at h if h > 0). Non-invasive alternative to the mixin."""
+    return type(cls.__name__ + "Capped", (FloorCap, cls), {"FLOOR_W": w, "FLOOR_H": h})

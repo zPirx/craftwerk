@@ -100,3 +100,18 @@ active binding.
 ## License
 
 MIT
+
+## FloorCap - stop child widgets from hard-flooring your window
+
+Qt sums every child's `minimumSizeHint` into the window's hard minimum; a
+multi-pane panel can silently block window-edge resize at ~window width.
+`setSizePolicy(Ignored)` does NOT shrink the hint - only an override does.
+
+```python
+from qtflex import FloorCap, floor_cap
+
+class MyPanel(FloorCap, QWidget):   # mixin form
+    FLOOR_W = 200
+
+Capped = floor_cap(SomePanel, w=200)  # wrapper form
+```
