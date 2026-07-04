@@ -20,12 +20,12 @@ class ExplorerPanel(FileTreePanelBase):
         from qtflex.responsive_bar import ResponsiveBar  # patch634
         self._ftr_bar = ResponsiveBar(min_spacing=1, max_spacing=6, margins=(0, 0, 0, 0), spill=False, compact_counts=True)
         _cp = "#79c0ff"; _cph = "#a5d6ff"
-        self.btn_copy = self._ftr_bar.add_button(["copy ({n})", "⧉{n}"],
+        self.btn_copy = self._ftr_bar.add_button(["copy ({n})", "c{n}"],
             style="QPushButton { background: transparent; color: #79c0ff; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #a5d6ff; }")
-        self.btn_dup = self._ftr_bar.add_button(["duplicate ({n})", "dupl ({n})", "⎘{n}"],
+        self.btn_dup = self._ftr_bar.add_button(["duplicate ({n})", "dupl ({n})", "d{n}"],
             tooltip="Duplicate selected",
             style="QPushButton { background: transparent; color: #79c0ff; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #a5d6ff; }")
-        self.lbl_del_count = self._ftr_bar.add_button(["delete ({n})", "del ({n})", "✕{n}"],
+        self.lbl_del_count = self._ftr_bar.add_button(["delete ({n})", "del ({n})", "x{n}"],
             tooltip="Delete selected",
             style="QPushButton { background: transparent; color: #f85149; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #ff7b72; }")
         self.btn_new_ctx = self._ftr_bar.add_button(["add context ({n})", "add cont ({n})", "+ cont ({n})", "+{n}"],

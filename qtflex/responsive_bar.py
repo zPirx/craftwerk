@@ -6,7 +6,7 @@ from qtflex.qtcompat import (
 
 class ResponsiveBar(QWidget):
     def __init__(self, parent=None, min_spacing=1, max_spacing=6,
-                 margins=(5, 0, 5, 5)):
+                 margins=(5, 0, 5, 5), spill=True, demote="staged", compact_counts=False):
         super().__init__(parent)
         self._min_sp = min_spacing
         self._max_sp = max_spacing
@@ -20,6 +20,10 @@ class ResponsiveBar(QWidget):
         self._tiers = {}
         self._passthrough = []  # fixed widgets (dropdowns/LEDs), never demoted
         self._driven = False        # patch642: container-driven vs self-measure
+        self._spill = spill  # patch717: False = no overflow menu
+        self._demote_mode = demote  # patch721: staged | uniform (uniform TODO)
+        self._compact_counts = compact_counts  # patch721: 1082 -> 1.1k
+        self._tier_i = {}  # patch724: btn -> tier index, STATE not text-derived
         self._prio = {}             # patch642: btn -> priority (lower spills first)
         self._overflow = None       # patch642: lazy '»' spill button
         self._labels = {}           # patch647: btn -> menu label
@@ -46,6 +50,7 @@ class ResponsiveBar(QWidget):
         self._labels[btn] = tiers[-1]  # patch647: shortest tier = menu label
         self._onclick[btn] = on_click  # patch647
         self._counts[btn] = 0
+        self._tier_i[btn] = 0  # patch724
         self._lay.addWidget(btn)
         return btn
 
@@ -66,21 +71,24 @@ class ResponsiveBar(QWidget):
         vis = sum(1 for x in widgets if x.isVisibleTo(self))  # patch643
         return w + m.left() + m.right() + spacing * max(0, vis - 1)
 
+    def _fmt_n(self, n):  # patch721
+        if not self._compact_counts or n < 1000:
+            return str(n)
+        if n < 1000000:
+            return f"{n/1000:.1f}k".replace(".0k", "k")
+        return f"{n/1000000:.1f}M".replace(".0M", "M")
     def _render(self, tmpl, n):
-        return tmpl.format(n=n) if "{n}" in tmpl else tmpl
+        return tmpl.format(n=self._fmt_n(n)) if "{n}" in tmpl else tmpl
 
     def _tier_index(self, btn):
-        n = self._counts.get(btn, 0)
-        rendered = [self._render(t, n) for t in self._tiers[btn]]
-        try:
-            return rendered.index(btn.text())
-        except ValueError:
-            return 0
+        return self._tier_i.get(btn, 0)  # patch724: state, not text-match
 
     def set_count(self, btn, n):
         self._counts[btn] = n
         i = self._tier_index(btn)
         btn.setText(self._render(self._tiers[btn][i], n))
+        if getattr(self, '_last_avail', 0) > 0:  # patch718: count growth = width change
+            self._apply_layout(self._last_avail + self._lay.contentsMargins().left() + self._lay.contentsMargins().right())
 
     def subscribe_to(self, container):  # patch642 item1 UNIFY
         """Drive layout off a ResponsiveContainer's width, not our own.
@@ -90,6 +98,16 @@ class ResponsiveBar(QWidget):
         self._apply_layout(container.width())
 
     def _spill_floor(self, avail):  # patch642 item3 substrate
+        if not self._spill:
+            need = self._natural_width(self._min_sp)
+            if need > avail:  # patch718: floor clamp - never paint past edges
+                vis = [b for b in self._tiers if b.isVisibleTo(self)]
+                total = sum(b.sizeHint().width() for b in vis) or 1
+                fixed = need - total
+                budget = max(avail - fixed, len(vis) * 12)
+                for b in vis:
+                    b.setMaximumWidth(max(12, int(budget * b.sizeHint().width() / total)))
+            return
         """At shortest-tier floor and still overflowing: hide lowest-priority
         buttons into a '»' menu. Reversible - shown again when width returns."""
         order = sorted(self._tiers, key=lambda b: self._prio.get(b, 100))
@@ -129,8 +147,13 @@ class ResponsiveBar(QWidget):
         self._overflow.setVisible(True)
 
     def _apply_layout(self, avail):  # patch642: was resizeEvent body
+        _m = self._lay.contentsMargins()
+        avail = avail - _m.left() - _m.right()  # patch713: callers pass OUTER width
         if avail <= 0:
             return
+        self._last_avail = avail  # patch718
+        for b in self._tiers:
+            b.setMaximumWidth(16777215)  # patch718: undo floor clamp
         if self._overflow is not None:  # patch650: reset BEFORE any early return
             self._overflow.setVisible(False)
         for b in self._tiers:
@@ -140,16 +163,19 @@ class ResponsiveBar(QWidget):
         while guard_up < 64:
             guard_up += 1
             cand = None
-            for btn, tiers in self._tiers.items():
+            _order = sorted(self._tiers.items(), key=lambda kv: -(self._tier_index(kv[0]) / max(len(kv[1]) - 1, 1)))  # patch729: deepest FRACTION promotes first
+            for btn, tiers in _order:
                 if self._tier_index(btn) > 0:
                     i = self._tier_index(btn)
                     up = self._render(tiers[i - 1], self._counts.get(btn, 0)) if hasattr(self, '_render') else tiers[i - 1]
                     cur = btn.text()
                     btn.setText(up)
-                    if self._natural_width(self._min_sp) <= avail:
+                    if self._natural_width(self._min_sp) + 24 <= avail:  # patch716/729: band > one demote step
                         cand = btn  # promotion fits - keep it
+                        self._tier_i[btn] = i - 1  # patch724
                         break
                     btn.setText(cur)  # revert; doesn't fit
+                    break  # patch730: deepest-fraction gets first refusal - no fall-through
             if cand is None:
                 break
         # 1. try max spacing; compress toward min if needed
@@ -164,16 +190,18 @@ class ResponsiveBar(QWidget):
             guard += 1
             # widest button that still has a shorter tier
             cand = None
-            cand_w = -1
+            cand_key = None
             for btn, tiers in self._tiers.items():
                 if self._tier_index(btn) < len(tiers) - 1:
-                    bw = btn.sizeHint().width()
-                    if bw > cand_w:
-                        cand_w, cand = bw, btn
+                    frac = self._tier_index(btn) / (len(tiers) - 1)  # patch729: proportional stage
+                    key = (frac, -btn.sizeHint().width())  # least-demoted fraction first
+                    if cand_key is None or key < cand_key:
+                        cand_key, cand = key, btn
             if cand is None:
                 break  # all at shortest tier - floor reached
             nxt = self._tier_index(cand) + 1
             cand.setText(self._render(self._tiers[cand][nxt], self._counts.get(cand, 0)))
+            self._tier_i[cand] = nxt  # patch724
         self._spill_floor(avail)  # patch642
 
     def resizeEvent(self, e):  # patch642: self-measure unless container-driven
