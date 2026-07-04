@@ -27,7 +27,9 @@ def get_available_models():
                     "host": data.get("server_parameters", {}).get("host", {}).get("default", "127.0.0.1"),
                     "port": data.get("server_parameters", {}).get("port", {}).get("default", "8080")
                 })
-        except: pass
+        except Exception as e:
+            from agentkern import debug
+            debug.log('models', 'get_available_models failed: ' + repr(e))
     return models
 
 def _load_context_list(project_root: Path = None):
@@ -47,7 +49,9 @@ def _load_context_list(project_root: Path = None):
                            "path": str(f.relative_to(presets_dir)),
                            "files": len(d.get("files", [])),
                            "patterns": len(d.get("patterns", []))})
-        except: pass
+        except Exception as e:
+            from agentkern import debug
+            debug.log('models', 'preset skipped ' + str(f) + ': ' + repr(e))
     return result
 
 def _build_system(options=None, project_root: Path = None, itemize=False):

@@ -3,6 +3,7 @@ the CURRENT core; stored assistant turns = the script; the trace summary is
 the diffable shape. Reads the real store READ-ONLY (before HarnessRun repoints
 db_path); the replay itself runs in the fresh tmp universe."""
 import json
+from pathlib import Path
 
 
 def session_to_script_and_prompts(session_id: str):
@@ -62,7 +63,19 @@ def replay_session(session_id: str = "qt_session", max_prompts: int | None = Non
 # --- patch691: baseline persistence + diff (REAL store, post-HarnessRun) ---
 _DIFF_KEYS = ("tools", "fold_fired", "keep_from", "evicted", "thinking_tokens", "turns")
 
+def _baseline_path(session_id):
+    p = Path(__file__).resolve().parent / "baselines"
+    p.mkdir(exist_ok=True)
+    return p / (str(session_id) + ".json")
+
 def _load_baseline(session_id):
+    # patch762: file-first (hermetic); old DB row = read-only migration fallback
+    fp = _baseline_path(session_id)
+    if fp.exists():
+        return json.loads(fp.read_text())
+    return _load_baseline_db(session_id)
+
+def _load_baseline_db(session_id):
     import json as _j
     from agentkern.store_db import connect
     c = connect()
@@ -75,6 +88,12 @@ def _load_baseline(session_id):
     return _j.loads(row[0]) if row else None
 
 def _persist_baseline(session_id, summary):
+    # patch762: write file, never the store
+    fp = _baseline_path(session_id)
+    fp.write_text(json.dumps(summary, indent=1))
+    return str(fp)
+
+def _persist_baseline_db_DEAD(session_id, summary):
     import json as _j
     from agentkern.store_db import connect, append_event
     c = connect()

@@ -658,6 +658,8 @@ class SubAgentTool(Tool):
 
     def execute(self, args, context):
         import subprocess, os, json as _j, sys as _sys
+        import time as _t763
+        _start763 = _t763.monotonic()
         _root = context.get("project_root") or (context.get("options", {}) or {}).get("project_root") or "."
         _popts = (context.get("options", {}) or {})
         _child_opts = {
@@ -682,7 +684,9 @@ class SubAgentTool(Tool):
             return ToolResult(content=f"sub-agent FAILED (rc={proc.returncode}):\n{out[-2000:]}\n[stderr]\n{tail}", is_error=True)
         if len(out) > 6000:
             out = out[:6000] + "\n...[truncated]"
-        return ToolResult(content=f"SUB-AGENT FINDING:\n{out}")
+        _dt = _t763.monotonic() - _start763
+        # patch763: contention meter — parent llama server was blocked this long (587 KV-thrash)
+        return ToolResult(content=f"SUB-AGENT FINDING (wall {_dt:.1f}s, budget {_child_opts['tool_call_limit']} turns — parent server blocked + KV prefix likely thrashed):\n{out}")
 
 
 @registry.register
