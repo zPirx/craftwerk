@@ -107,10 +107,9 @@ def make_agent_titlebar(window):
         )
 
     from PySide6.QtCore import QTimer
-    btn_start = QPushButton("▶ start")
-    btn_start.setCursor(Qt.CursorShape.PointingHandCursor)
-    btn_start.setToolTip("Start the LLM server using the active model")
-    btn_start.setStyleSheet(link_qss("#3fb950", "#7ee787"))
+    from qtflex.responsive_bar import ResponsiveBar
+    # WHY: qtflex consumer #6 - server controls tier down instead of clipping (753).
+    rbar = ResponsiveBar(min_spacing=2, max_spacing=4, margins=(0, 0, 0, 0), spill=False)
     def _do_start():
         model = window.app_config.settings.get("llm_model", "")
         if not model:
@@ -118,22 +117,12 @@ def make_agent_titlebar(window):
                 "[CHAT] No active model selected — pick one in Settings → LLM Server.")
             return
         llm_manager.start_server(model)
-    btn_start.clicked.connect(_do_start)
-
-    btn_stop = QPushButton("⏹ stop")
-    btn_stop.setCursor(Qt.CursorShape.PointingHandCursor)
-    btn_stop.setToolTip("Stop the LLM server")
-    btn_stop.setStyleSheet(link_qss("#f85149", "#ffa198"))
-    btn_stop.clicked.connect(llm_manager.stop_server)
-
-    btn_restart = QPushButton("↻ restart")
-    btn_restart.setCursor(Qt.CursorShape.PointingHandCursor)
-    btn_restart.setToolTip("Stop then start the LLM server")
-    btn_restart.setStyleSheet(link_qss("#79c0ff", "#a5d6ff"))
+    btn_start = rbar.add_button(["start", "st"], tooltip="Start the LLM server using the active model", on_click=_do_start, style=link_qss("#3fb950", "#7ee787"), cursor=Qt.CursorShape.PointingHandCursor)
+    btn_stop = rbar.add_button(["stop", "sp"], tooltip="Stop the LLM server", on_click=llm_manager.stop_server, style=link_qss("#f85149", "#ffa198"), cursor=Qt.CursorShape.PointingHandCursor)
     def _do_restart():
         llm_manager.stop_server()
         QTimer.singleShot(500, _do_start)
-    btn_restart.clicked.connect(_do_restart)
+    btn_restart = rbar.add_button(["restart", "re"], tooltip="Stop then start the LLM server", on_click=_do_restart, style=link_qss("#79c0ff", "#a5d6ff"), cursor=Qt.CursorShape.PointingHandCursor)
 
     btn_float = QPushButton("⤢")
     btn_float.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -148,8 +137,7 @@ def make_agent_titlebar(window):
     btn_close.setStyleSheet(link_qss("#8b949e", "#f85149"))
     btn_close.clicked.connect(window.dock_chat.close)
 
-    for b in (btn_start, btn_stop, btn_restart):
-        lay.addWidget(b)
+    lay.addWidget(rbar, 1)
     lay.addSpacing(8)
     for b in (btn_float, btn_close):
         lay.addWidget(b)

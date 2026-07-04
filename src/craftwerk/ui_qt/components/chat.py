@@ -115,64 +115,26 @@ class ChatPanel(QWidget):
 
         link_btn = "QPushButton { background: transparent; color: #79c0ff; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #a5d6ff; }"
 
-        row1 = QHBoxLayout()
-        row1.setContentsMargins(0, 0, 0, 0)
-        row1.setSpacing(6)
-
-        self.btn_copy = QPushButton("copy")
-        self.btn_copy.setToolTip("Copy what's rendered in the chat (collapsed tools stay collapsed)")
-        self.btn_copy.setStyleSheet(link_btn)
-        self.btn_copy.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_copy.clicked.connect(self.copy_requested.emit)
-        self.btn_copy.clicked.connect(self._do_copy)
-
-        self.btn_copy_all = QPushButton("copy all")
-        self.btn_copy_all.setToolTip("Copy everything including expanded tool args/output and thinking")
-        self.btn_copy_all.setStyleSheet(link_btn)
-        self.btn_copy_all.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_copy_all.clicked.connect(self._do_copy_all)
-
-        self.btn_save = QPushButton("save")
-        self.btn_save.setStyleSheet(link_btn)
-        self.btn_save.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_save.clicked.connect(self.save_requested.emit)
-        self.btn_save.clicked.connect(self._do_save)
-
-        self.btn_clear = QPushButton("clear")
-        self.btn_clear.setStyleSheet(link_btn)
-        self.btn_clear.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_clear.clicked.connect(self.clear_requested.emit)
+        # WHY: qtflex consumer #4 - row degrades via tiers instead of clipping (751).
+        from qtflex.responsive_bar import ResponsiveBar
+        row1 = ResponsiveBar(min_spacing=2, max_spacing=6, margins=(0, 0, 0, 0), spill=False)
+        def _copy_click():
+            self.copy_requested.emit(); self._do_copy()
+        self.btn_copy = row1.add_button(["copy", "cp"], tooltip="Copy what's rendered in the chat (collapsed tools stay collapsed)", on_click=_copy_click, style=link_btn, cursor=Qt.CursorShape.PointingHandCursor)
+        self.btn_copy_all = row1.add_button(["copy all", "all"], tooltip="Copy everything including expanded tool args/output and thinking", on_click=self._do_copy_all, style=link_btn, cursor=Qt.CursorShape.PointingHandCursor)
+        def _save_click():
+            self.save_requested.emit(); self._do_save()
+        self.btn_save = row1.add_button(["save", "sv"], tooltip="Save transcript", on_click=_save_click, style=link_btn, cursor=Qt.CursorShape.PointingHandCursor)
+        self.btn_clear = row1.add_button(["clear", "clr"], tooltip="Clear the chat", on_click=self.clear_requested.emit, style=link_btn, cursor=Qt.CursorShape.PointingHandCursor)
 
         # patch42: 'expand all' button retired; the master 'expand' checkbox
         # in row2 now drives toggleAllBlocks (see _on_expand_master_toggled).
 
-        row1.addWidget(self.btn_copy)
-        row1.addWidget(self.btn_copy_all)
-        row1.addWidget(self.btn_save)
-        row1.addWidget(self.btn_clear)
-        self.btn_exp_all = QPushButton("exp.")
-        self.btn_exp_all.setToolTip("Expand all containers now.")
-        self.btn_exp_all.setStyleSheet('QPushButton { background: transparent; color: #8b949e; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #d4d4d4; }')
-        self.btn_exp_all.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_exp_all.clicked.connect(lambda: self._fire_toggle(None, True))
-        self.btn_coll_all = QPushButton("coll.")
-        self.btn_coll_all.setToolTip("Collapse all containers now.")
-        self.btn_coll_all.setStyleSheet('QPushButton { background: transparent; color: #8b949e; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #d4d4d4; }')
-        self.btn_coll_all.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_coll_all.clicked.connect(lambda: self._fire_toggle(None, False))
         # WHY: btn_compact_now built below - appended there; stretch added then too.
         self._row1 = row1
 
         cb_style = "QCheckBox { color: #8b949e; font-size: 11px; spacing: 4px; border: none; outline: none; } QCheckBox:hover { color: #d4d4d4; }"
-        row1b = QHBoxLayout()
-        row1b.setContentsMargins(0, 0, 0, 0)
-        row1b.setSpacing(6)
-        self.btn_compact_now = QPushButton("compact now")
-        self.btn_compact_now.setToolTip("Fold the conversation now.")
-        self.btn_compact_now.setStyleSheet(
-            "QPushButton { background: transparent; color: #d29922; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #e3b341; } QPushButton:disabled { color: #484f58; }")
-        self.btn_compact_now.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_compact_now.clicked.connect(self._on_compact_now)
+        row1b = ResponsiveBar(min_spacing=2, max_spacing=6, margins=(0, 0, 0, 0), spill=False)
         self.cb_suspend = QCheckBox("suspend")
         self.cb_suspend.setToolTip("Suspend automatic compaction until turned off (a computed floor still protects the context).")
         self.cb_suspend.setStyleSheet(cb_style)
@@ -182,10 +144,11 @@ class ChatPanel(QWidget):
         self.btn_jump_compaction.setStyleSheet(link_btn)
         self.btn_jump_compaction.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_jump_compaction.clicked.connect(self._on_jump_compaction)
-        # finish row2 (spec): copy/copy all/save/clear/compact now
-        self._row1.addWidget(self.btn_compact_now)
-        self._row1.addStretch()
-        ab_layout.addLayout(self._row1)
+        # finish row2 (spec): compact now TIERED (a pass-through ate the row at min width, 752)
+        _orange = "QPushButton { background: transparent; color: #d29922; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #e3b341; } QPushButton:disabled { color: #484f58; }"
+        self.btn_compact_now = self._row1.add_button(["compact now", "compact", "cmp"], tooltip="Fold the conversation now.", on_click=self._on_compact_now, style=_orange, cursor=Qt.CursorShape.PointingHandCursor)
+        self._row1.add_stretch()
+        ab_layout.addWidget(self._row1)
         # WHY: row3 spec = thinking/suspend/exp/coll; cb_thinking built below,
         # row populated in the row2 block (user req 2026-07-04).
         self._row1b = row1b
@@ -231,14 +194,15 @@ class ChatPanel(QWidget):
         self.cb_allow_delete.setToolTip("Permit the agent to PERMANENTLY delete turns this session (unrecoverable; each call still asks).")
         self.cb_allow_delete.toggled.connect(self._on_allow_delete)
 
-        # row3: thinking, suspend, exp., coll. (+ jump glyph right)
-        self._row1b.addWidget(self.cb_thinking)
-        self._row1b.addWidget(self.cb_suspend)
-        self._row1b.addWidget(self.btn_exp_all)
-        self._row1b.addWidget(self.btn_coll_all)
-        self._row1b.addStretch()
-        self._row1b.addWidget(self.btn_jump_compaction)
-        ab_layout.addLayout(self._row1b)
+        # row3: thinking, suspend (fixed), expand/collapse (tiered), jump right
+        self._row1b.add_widget(self.cb_thinking)
+        self._row1b.add_widget(self.cb_suspend)
+        _grey_btn = 'QPushButton { background: transparent; color: #8b949e; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #d4d4d4; }'
+        self.btn_exp_all = self._row1b.add_button(["expand", "exp", "e"], tooltip="Expand all containers now.", on_click=lambda: self._fire_toggle(None, True), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)
+        self.btn_coll_all = self._row1b.add_button(["collapse", "coll", "c"], tooltip="Collapse all containers now.", on_click=lambda: self._fire_toggle(None, False), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)
+        self._row1b.add_stretch()
+        self._row1b.add_widget(self.btn_jump_compaction)
+        ab_layout.addWidget(self._row1b)
 
         # row4: settings toggle + agent mode (bold purple title)
         row2.addWidget(self.btn_settings_row)

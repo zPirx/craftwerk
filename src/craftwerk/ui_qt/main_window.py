@@ -450,7 +450,7 @@ class CraftwerkWindow(QMainWindow):
         self.restart_combo.currentIndexChanged.connect(
             lambda _i: setattr(self, "_restart_target", self.restart_combo.currentData()))
         self.toolbar.addWidget(self.restart_combo)
-        btn_restart = QPushButton("↻ restart")
+        btn_restart = QPushButton("restart")  # WHY: glyphs dropped (747-750 baseline class)
         btn_restart.setStyleSheet("background: #2d2d2d; padding: 5px;")
         btn_restart.clicked.connect(self._do_restart)
         self.toolbar.addWidget(btn_restart)
