@@ -161,7 +161,6 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
         ("Core + project", base, _core_path if _proj_inst_path is None else _proj_inst_path),
         ("Live preset list", "\n\n## Live preset list\n" + preset_lines, None),
         ("Sandbox status", sandbox_status, None),
-        ("Thinking rule", thinking_rule, None),
         ("Mode rule", mode_rule, _mode_path),
         ("Skills catalog", skills_block, None),
     ]
@@ -238,6 +237,14 @@ def stream_llama(model_config, system_prompt, llm_messages, tools, options):
 
     think_on = options.get("enable_thinking", True) if options else True
     payload["chat_template_kwargs"] = {"enable_thinking": think_on}
+    # 794: thinking directive rides the TAIL (last message), never the
+    # head - a per-turn head change invalidates the whole KV prefix.
+    if not think_on and payload["messages"]:
+        _tail = payload["messages"][-1]
+        _rule = ("\n\n> Thinking mode OFF: Do NOT output <think> tags or "
+                 "reasoning traces. Direct answers only.")
+        if isinstance(_tail.get("content"), str):
+            _tail["content"] = _tail["content"] + _rule
     if think_on:
         pass  # 384: thinking_budget_tokens removed - llama-server has no per-request budget
 
@@ -787,8 +794,12 @@ class AgentLoop:
                     _pq = f" (~{int(_st['pct'] // 5) * 5}%)" if _st.get("pct") is not None else ""
                     _w = _st.get("window") or "?"
                     _wk = f"{int(_w) // 1000}k" if _w != "?" else "?"
+                    # 792: quantize whale/stale counts too - raw values
+                    # changed the head every turn and blew the KV prefix.
+                    _whq = (int(_st['whales_gt4k']) // 3) * 3
+                    _stq = (int(_st['stale_candidates']) // 3) * 3
                     system_prompt += (f"\n\n## CONTEXT\n~{_uq}k/{_wk} tok{_pq} | "
-                                      f"{_st['whales_gt4k']} results >4k, {_st['stale_candidates']} stale. "
+                                      f"~{_whq}+ results >4k, ~{_stq}+ stale. "
                                       "Awareness only - evict/distill when YOU judge it useful, "
                                       "at any fill level; prefer extract-then-evict (save_finding).")
             except Exception:
@@ -963,7 +974,9 @@ class AgentLoop:
                 # Execute
                 tool_results = self._execute_tools_parallel(ast_msg.tool_calls)
                 self.messages.extend(tool_results)
-                self._sweep_ephemeral_results(keep_latest=True)  # 582
+                # 795: mid-turn sweep REMOVED - it evicted mid-body results
+                # (~pos 8192), breaking the KV prefix on the next prefill.
+                # Turn-end sweep (keep_latest=False) collapses all reversibly.
 
                 # patch102: if a tool (evict_context) reclaimed context, rebuild
                 # the in-memory message list from the store's assembler so the
