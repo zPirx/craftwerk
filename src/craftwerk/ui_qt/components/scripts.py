@@ -13,6 +13,11 @@ from PySide6.QtWidgets import QMenu
 from .panel_base import FileTreePanelBase
 
 class ScriptsPanel(FileTreePanelBase):
+    # WHY: 317px min-hint floored the left dock column (737-744 class)
+    def minimumSizeHint(self):
+        from PySide6.QtCore import QSize
+        return QSize(120, super().minimumSizeHint().height())
+
     script_selected = Signal(Path)
     file_selected = Signal(Path)
 

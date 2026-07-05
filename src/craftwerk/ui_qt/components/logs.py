@@ -24,6 +24,11 @@ LOG_BUCKETS = [
 
 
 class DynamicLogPane(QWidget):
+    # WHY: pane header minHint blocks the internal splitter drag (744 twin, patch770)
+    def minimumSizeHint(self):
+        from PySide6.QtCore import QSize
+        return QSize(60, super().minimumSizeHint().height())
+
     close_requested = Signal(QWidget)
     def __init__(self, initial_log="System Log", app_config=None):
         super().__init__()

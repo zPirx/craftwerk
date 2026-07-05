@@ -68,6 +68,11 @@ class ContextTreeItem(QTreeWidgetItem):
 
 
 class ContextPanel(BaseTreePanel):
+    # WHY: 229px min-hint floored the whole bottom dock column (737-744 class)
+    def minimumSizeHint(self):
+        from PySide6.QtCore import QSize
+        return QSize(120, super().minimumSizeHint().height())
+
     presets_changed = Signal(set)
     summary_updated = Signal(str)
 

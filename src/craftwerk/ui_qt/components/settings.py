@@ -1393,6 +1393,9 @@ class SettingsPanel(QWidget):
         self.cb_explorer_icons.toggled.connect(self._on_explorer_icons_toggled)
 
         self.cb_dim_term = QCheckBox("Dim terminal font")
+        self.cb_term_echo = QCheckBox("Show input in terminal output")
+        self.cb_term_echo.setChecked(self.app_config.settings.get("echo_terminal_commands", True))
+        self.cb_term_echo.toggled.connect(lambda v: (self.app_config.settings.__setitem__("echo_terminal_commands", v), self.app_config.save()))
         self.cb_dim_term.setChecked(self.app_config.settings.get("dim_terminal_font", False))
         self.cb_dim_term.toggled.connect(self._on_dim_terminal_toggled)
 
@@ -1413,6 +1416,7 @@ class SettingsPanel(QWidget):
         grid.addWidget(self.cb_context_icons, 2, 0)
         grid.addWidget(self.cb_minimap, 2, 1)
         grid.addWidget(self.cb_export_ext, 2, 2)
+        grid.addWidget(self.cb_term_echo, 3, 0)
         grid.addWidget(self._lbl_live_speed, 8, 0)
         grid.addWidget(self.sld_live_speed, 8, 1, 1, 2)
         # patch350: restore all suppressed confirmation dialogs.

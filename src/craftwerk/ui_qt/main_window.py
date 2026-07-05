@@ -172,8 +172,9 @@ class CraftwerkWindow(QMainWindow):
         self._build_toolbar()
 
     def _build_central_widgets(self):
-        self.setDockOptions(QMainWindow.DockOption.AnimatedDocks | QMainWindow.DockOption.AllowNestedDocks |
-                            QMainWindow.DockOption.AllowTabbedDocks | QMainWindow.DockOption.GroupedDragging)
+        # patch771: AnimatedDocks/GroupedDragging off (770 snap-hunt; no observed benefit)
+        self.setDockOptions(QMainWindow.DockOption.AllowNestedDocks |
+                            QMainWindow.DockOption.AllowTabbedDocks)
         self.setTabPosition(Qt.DockWidgetArea.AllDockWidgetAreas, QTabWidget.TabPosition.North)
         self.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
         self.setCorner(Qt.Corner.BottomRightCorner, Qt.DockWidgetArea.RightDockWidgetArea)
@@ -382,7 +383,6 @@ class CraftwerkWindow(QMainWindow):
         
         # Completely remove the native titlebar for the Terminal
         self.dock_terminal.setTitleBarWidget(QWidget())
-
     def _build_dock_titlebars(self):
         # Smart dynamic dock titlebars (SlimDockTitleBar lives in
         # main_window_layout.py since patch 19).
