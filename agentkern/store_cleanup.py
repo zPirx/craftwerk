@@ -201,6 +201,37 @@ def collect_dropped(session_id):
         c.close()
 
 
+def list_summaries(session_id):
+    """Compactions panel read (rldeck upstream): segmented summaries + folded
+    token sums for a session. Pure read, never raises."""
+    from agentkern.store_db import connect
+    from agentkern.tokenizer import count_text
+    c = connect()
+    try:
+        rows = c.execute(
+            "SELECT s.event_id, s.level, s.covers_from_seq, s.covers_to_seq, s.body, "
+            "(SELECT COALESCE(SUM(t.token_count),0) FROM chat_turns t JOIN events e2 ON e2.id=t.event_id "
+            " WHERE e2.session_id=e.session_id AND e2.seq BETWEEN s.covers_from_seq AND s.covers_to_seq) AS folded_tok "
+            "FROM summaries s JOIN events e ON e.id = s.event_id "
+            "WHERE e.session_id = ? AND e.stream = 'chat' "
+            "ORDER BY s.covers_from_seq ASC", (session_id,)).fetchall()
+    except Exception:
+        return []
+    finally:
+        c.close()
+    items = []
+    for eid, level, cf, ct, body, folded_tok in rows:
+        b = body or ""
+        prev = b.strip().replace(chr(10), " ")[:160]
+        items.append({
+            "event_id": eid, "level": level,
+            "covers_from_seq": cf, "covers_to_seq": ct,
+            "preview": prev, "length": len(b),
+            "summary_tokens": count_text(b), "folded_tokens": int(folded_tok or 0),
+        })
+    return items
+
+
 def context_manifest(session_id):
     """patch237 (A1): THE shared manifest — one cheap read returning, per context
     item, the metadata the Token Inspector (UI) and the cleanup skill (agent) both

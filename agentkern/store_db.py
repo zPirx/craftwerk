@@ -32,6 +32,10 @@ def _project_root() -> Path:
 
 
 def db_path() -> Path:
+    # H4: host override - rldeck points this at data/db/autopilot_store.db.
+    _ovr = os.environ.get("AGENTKERN_DB_PATH")
+    if _ovr:
+        return Path(_ovr).resolve()
     from agentkern.config import dc_dir as _dc665
     return _dc665(_project_root()) / DB_FILENAME
 

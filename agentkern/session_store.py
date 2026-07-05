@@ -206,6 +206,39 @@ def save_turns(messages, session_id):
         c.close()
 
 
+def rename_session(old_id, new_id):
+    """Re-key a session to a new name (rldeck Option-1 named sessions,
+    upstream). Session keying lives on events.session_id; chat_turns joins
+    through events. Append-only spirit: re-key, never copy."""
+    from agentkern.store_db import connect
+    conn = connect()
+    try:
+        n = conn.execute("UPDATE events SET session_id=? WHERE session_id=?",
+                         (new_id, old_id)).rowcount
+        conn.execute("UPDATE OR IGNORE sessions SET id=? WHERE id=?",
+                     (new_id, old_id))
+        conn.commit()
+        return n
+    finally:
+        conn.close()
+
+
+def list_sessions():
+    """Distinct session ids with turn counts + last activity (rldeck
+    upstream). Joins chat_turns -> events for the session key."""
+    from agentkern.store_db import connect
+    conn = connect()
+    try:
+        rows = conn.execute(
+            "SELECT e.session_id, COUNT(*) AS turns, MAX(e.ts) AS last "
+            "FROM chat_turns c JOIN events e ON e.id = c.event_id "
+            "WHERE e.session_id IS NOT NULL "
+            "GROUP BY e.session_id ORDER BY last DESC").fetchall()
+        return [{"session_id": r[0], "turns": r[1], "last": r[2]} for r in rows]
+    finally:
+        conn.close()
+
+
 def set_turn_status_range(event_id, status, session_id):
     """Hide/drop a WHOLE turn as a unit: from the clicked row's owning user
     prompt through to (not including) the next user row. Append-only overlay;

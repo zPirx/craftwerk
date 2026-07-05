@@ -288,6 +288,94 @@ def folded_turn_dom_ids(session_id):
     return {"event_ids": out_eids, "tool_call_ids": out_tcids}
 
 
+def history_ui(session_id):
+    """UI projection (rldeck upstream): raw in-context turns + standing
+    summaries (full body, TITLE split) tagged kind+seq for the chat render.
+    Folded raw omitted (lives behind 'show original'). Pure read, never raises."""
+    from agentkern.store_db import connect
+    c = connect()
+    try:
+        rows = c.execute(
+            "SELECT t.event_id, t.role, t.content, COALESCE(t.in_context,1), "
+            "       COALESCE(t.pinned,0), e.seq, t.evict_stub, "
+            "       t.thinking, t.tool_calls_json, COALESCE(t.token_count,0) "
+            "FROM chat_turns t JOIN events e ON e.id = t.event_id "
+            "WHERE e.session_id = ? AND t.status = 'active' "
+            "ORDER BY e.seq ASC", (session_id,)).fetchall()
+        out = []
+        for (tid, role, content, in_ctx, pinned, seq, stub, thinking, tcj, tok) in rows:
+            if role == "compaction":
+                continue
+            if in_ctx == 0 and not pinned:
+                continue
+            _kind = "tool" if role == "tool_result" else role
+            if in_ctx == 2 and not pinned:
+                content = stub or "[evicted from context]"
+            _state = "folded" if in_ctx == 0 else ("evicted" if in_ctx == 2 else "live")
+            _prev = (content or "")[:80]
+            _entry = {"seq": float(seq), "kind": "turn",
+                      "role": role, "content": content or "",
+                      "event_id": tid, "pinned": bool(pinned),
+                      "in_context": in_ctx, "state": _state,
+                      "preview": _prev, "thinking": thinking or "",
+                      "token_count": int(tok or 0)}
+            if role == "assistant":
+                _calls = []
+                try:
+                    import json as _j
+                    for _d in (_j.loads(tcj or "[]") or []):
+                        _calls.append({"id": _d.get("id", ""), "name": _d.get("name", ""),
+                                       "args": _d.get("args", {}) or {}})
+                except Exception:
+                    _calls = []
+                _entry["tool_calls"] = _calls
+            elif role == "tool_result":
+                try:
+                    import json as _j
+                    _p = _j.loads(tcj or "{}") or {}
+                except Exception:
+                    _p = {}
+                _entry["tool_call_id"] = _p.get("tool_call_id", "")
+                _entry["is_error"] = bool(_p.get("is_error", False))
+            out.append(_entry)
+        srows = c.execute(
+            "SELECT s.event_id, s.body, s.level, s.covers_from_seq, "
+            "       s.covers_to_seq, COALESCE(s.in_context,1), e.seq "
+            "FROM summaries s JOIN events e ON e.id = s.event_id "
+            "WHERE e.session_id = ? AND e.stream = 'chat' "
+            "ORDER BY e.seq ASC", (session_id,)).fetchall()
+        for (sid_, body, level, cf, ct, in_ctx, seq) in srows:
+            if in_ctx == 0:
+                continue
+            sort_key = (cf - 0.5) if cf is not None else float(seq)
+            _ft = c.execute(
+                "SELECT COALESCE(SUM(LENGTH(t.content)),0) "
+                "FROM chat_turns t JOIN events e ON e.id = t.event_id "
+                "WHERE e.session_id = ? AND e.seq BETWEEN ? AND ? "
+                "AND COALESCE(t.in_context,1) = 0",
+                (session_id, cf if cf is not None else -1,
+                 ct if ct is not None else (1 << 62))).fetchone()[0]
+            _title = None
+            _b = body or ""
+            _parts = _b.split("\n", 1)
+            if _parts and _parts[0].strip().upper().startswith("TITLE:"):
+                _title = _parts[0].split(":", 1)[1].strip()
+                _b = _parts[1].lstrip("\n") if len(_parts) > 1 else ""
+            out.append({"seq": sort_key, "kind": "compaction",
+                        "role": "compaction", "content": _b,
+                        "title": _title,
+                        "covers_from_seq": cf, "covers_to_seq": ct,
+                        "level": level,
+                        "folded_tokens": int(_ft or 0) // 4,
+                        "summary_tokens": len(_b) // 4})
+        out.sort(key=lambda x: x["seq"])
+        return out
+    except Exception:
+        return []
+    finally:
+        c.close()
+
+
 def load_folded_range(session_id, from_seq, to_seq):
     """VISUAL-EXPAND read (§3.2): return the raw turns a compaction folded,
     for the inclusive seq range [from_seq, to_seq], as agent_types dataclasses.

@@ -233,6 +233,21 @@ def evict_turns(turn_ids, session_id, stub=None, kb_event_id=None,
         c.close()
 
 
+def set_pinned(turn_ids, session_id, pinned=True):
+    """Pin/unpin turns (rldeck 088 upstream). Pinned turns are exempt from
+    eviction sweeps via live_tool_result_ids and protected in compaction."""
+    from agentkern.store_db import connect
+    if not turn_ids:
+        return 0
+    with connect() as conn:
+        q = ",".join("?" * len(turn_ids))
+        cur = conn.execute(
+            f"UPDATE chat_turns SET pinned=? WHERE event_id IN ({q}) AND session_id=?",
+            [1 if pinned else 0, *turn_ids, session_id])
+        conn.commit()
+        return cur.rowcount
+
+
 def restore_evicted(turn_ids, session_id):
     """patch100: bring evicted turns back into context (2 -> 1) and clear the
     stub. The original content was never touched, so the raw bytes return
@@ -250,6 +265,25 @@ def restore_evicted(turn_ids, session_id):
         c.commit()
         invalidate_loaded_files_memo(session_id)  # patch540
         return n
+    finally:
+        c.close()
+
+
+def read_turns(turn_ids, session_id):
+    """Pure read (rldeck upstream): [{turn_id, role, content}] regardless of
+    in_context. Used by recall_turn for a transient no-state peek."""
+    if not turn_ids:
+        return []
+    c = connect()
+    try:
+        out = []
+        for tid in turn_ids:
+            r = c.execute(
+                "SELECT role, content FROM chat_turns WHERE event_id=?",
+                (tid,)).fetchone()
+            if r is not None:
+                out.append({"turn_id": tid, "role": r[0], "content": r[1] or ""})
+        return out
     finally:
         c.close()
 
