@@ -242,7 +242,8 @@ def set_pinned(turn_ids, session_id, pinned=True):
     with connect() as conn:
         q = ",".join("?" * len(turn_ids))
         cur = conn.execute(
-            f"UPDATE chat_turns SET pinned=? WHERE event_id IN ({q}) AND session_id=?",
+            f"UPDATE chat_turns SET pinned=? WHERE event_id IN ({q}) "
+            f"AND event_id IN (SELECT id FROM events WHERE session_id=?)",
             [1 if pinned else 0, *turn_ids, session_id])
         conn.commit()
         return cur.rowcount
