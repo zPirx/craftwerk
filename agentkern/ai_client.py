@@ -843,7 +843,8 @@ class AgentLoop:
                 _forced = self.options.get("force_compact_now", False) or getattr(self, "_force_compact_now", False)
                 _suspended = self.options.get("compaction_suspended", False)
                 _skip = self.options.get("skip_next_compaction", False) or getattr(self, "_skip_next_compaction", False)
-                _floor = compute_suspend_floor(_hard, 20000)
+                _krt = int((self.options or {}).get("keep_recent_tokens", 20000) or 20000)  # patch778
+                _floor = compute_suspend_floor(_hard, _krt)
                 _over = current_tokens > threshold
                 _suppressed = False
                 if _forced:

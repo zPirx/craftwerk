@@ -1881,6 +1881,8 @@ class SettingsPanel(QWidget):
         if saved_model in model_names: self.model_combo.setCurrentText(saved_model)
         self.model_combo.currentTextChanged.connect(self.on_model_changed)
         row.addWidget(self.model_combo)
+        from PySide6.QtCore import QTimer as _QT777
+        _QT777.singleShot(0, self._ensure_models_watcher)  # patch777 (s16: never at import time)
 
         btn_open = QPushButton("open in editor")
         btn_open.setStyleSheet("background: transparent; color: #79c0ff; font-weight: bold; border: none; font-size: 11px;")
@@ -2006,6 +2008,47 @@ class SettingsPanel(QWidget):
             self.app_config.settings["llm_model"] = new_name
             self.app_config.save()
 
+
+    def _ensure_models_watcher(self):  # patch777
+        try:
+            from PySide6.QtCore import QFileSystemWatcher
+        except Exception:
+            return
+        if getattr(self, "_models_watcher", None) is not None:
+            return
+        d = Path.home() / ".config" / "craftwerk" / "models"
+        d.mkdir(parents=True, exist_ok=True)
+        self._models_watcher = QFileSystemWatcher(self)
+        self._models_watcher.addPath(str(d))
+        self._models_watcher.directoryChanged.connect(self._on_models_dir_changed)
+
+    def _on_models_dir_changed(self, _path=None):  # patch777
+        try:
+            import yaml
+            combo = getattr(self, "model_combo", None)
+            if combo is None:
+                return  # s16: guard deleted-widget slot
+            d = Path.home() / ".config" / "craftwerk" / "models"
+            names = []
+            for f in d.glob("*.yaml"):
+                try:
+                    data = yaml.safe_load(f.read_text())
+                    if data and "model_name" in data:
+                        names.append(data["model_name"])
+                except Exception:
+                    pass
+            cur = combo.currentText()
+            combo.blockSignals(True)
+            combo.clear()
+            combo.addItems(names)
+            if cur in names:
+                combo.setCurrentText(cur)
+            combo.blockSignals(False)
+        except RuntimeError:
+            self._models_watcher = None
+        except Exception:
+            pass
+
     def on_model_changed(self, model_name):
         self.app_config.settings["llm_model"] = model_name
         self.app_config.save()
@@ -2053,6 +2096,36 @@ class SettingsPanel(QWidget):
         b_row.addWidget(self.bgt_lbl)
         sec.addLayout(b_row)
         sec.addWidget(self.bgt_slider)
+        c_row = QHBoxLayout()  # patch779
+        c_row.addWidget(QLabel("Compaction keep-tail (Tokens):"))
+        self.cmp_lbl = QLabel()
+        self.cmp_lbl.setStyleSheet("color: #79c0ff; font-weight: bold;")
+        self.cmp_slider = QSlider(Qt.Orientation.Horizontal)
+        _mctx = 96000  # patch780: scale max with active model n_ctx
+        try:
+            import yaml as _y780
+            _md = Path.home() / ".config" / "craftwerk" / "models"
+            _sel = self.app_config.settings.get("llm_model", "")
+            for _f in _md.glob("*.yaml"):
+                _d = _y780.safe_load(_f.read_text())
+                if _d and _d.get("model_name") == _sel:
+                    _np = _d.get("server_parameters", {}).get("n_ctx", {})
+                    _mctx = int(_np.get("default", 96000)) if isinstance(_np, dict) else int(_np)
+                    break
+        except Exception:
+            pass
+        self.cmp_slider.setRange(4096, max(8192, _mctx))
+        self.cmp_slider.setSingleStep(2048)
+        self.cmp_slider.setValue(self.app_config.settings.get("keep_recent_tokens", 20000))
+        def update_cmp(v):
+            self.cmp_lbl.setText(f"{v:,}")
+            self.app_config.settings["keep_recent_tokens"] = v
+            self.app_config.save()
+        self.cmp_slider.valueChanged.connect(update_cmp)
+        update_cmp(self.cmp_slider.value())
+        c_row.addWidget(self.cmp_lbl)
+        sec.addLayout(c_row)
+        sec.addWidget(self.cmp_slider)
 
         grid = QGridLayout()
         lbl_read = QLabel("Max Read Chars:")

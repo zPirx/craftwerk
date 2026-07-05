@@ -65,18 +65,6 @@ def _link_qss(color_idle, color_hover, size=12, weight="bold"):
     )
 
 
-def _is_unonboarded(project_path):
-    from agentkern.config import resolve_instructions_path
-    inst = resolve_instructions_path(Path(project_path) / ".craftwerk")
-    if not inst.exists():
-        return False
-    try:
-        text = inst.read_text(encoding="utf-8")
-    except Exception:
-        return False
-    return "_Fill in the top-level structure of this project" in text
-
-
 def _format_size(n_bytes):
     n = float(n_bytes)
     for unit in ("B", "KB", "MB", "GB", "TB"):
@@ -739,37 +727,41 @@ class WelcomeWindow(QDialog):
         self._poll_llm_readiness = _poll_llm_readiness
 
         def _update_llm_ui(running):
-            if not running:
-                self.lbl_llm_status.setText("● off")
-                self.lbl_llm_status.setStyleSheet("color: #6e7681; font-size: 11px; padding: 0;")
-                self.btn_llm_start.setVisible(True)
-                self.btn_llm_stop.setVisible(False)
-                if hasattr(self, "lbl_ob_llm_status"):
-                    self.lbl_ob_llm_status.setText("● LLM: Offline")
-                    self.lbl_ob_llm_status.setStyleSheet("color: #f85149; font-size: 11px; margin-left: 10px; font-weight: bold;")
-                if hasattr(self, "_ob_btn_list"):
-                    for b in self._ob_btn_list: b.setEnabled(False)
-                if hasattr(self, "_startup_timer"):
-                    self._startup_timer.stop()
-            else:
-                self.btn_llm_start.setVisible(False)
-                self.btn_llm_stop.setVisible(True)
-                self.lbl_llm_status.setText("⠋ starting...")
-                self.lbl_llm_status.setStyleSheet("color: #d29922; font-size: 11px; padding: 0;")
-                if hasattr(self, "lbl_ob_llm_status"):
-                    self.lbl_ob_llm_status.setText("● LLM: Starting")
-                    self.lbl_ob_llm_status.setStyleSheet("color: #d29922; font-size: 11px; margin-left: 10px; font-weight: bold;")
-                if hasattr(self, "_ob_btn_list"):
-                    for b in self._ob_btn_list: b.setEnabled(False)
+          try:  # patch781 (s16 deleted-widget guard)
+              if not running:
+                  self.lbl_llm_status.setText("● off")
+                  self.lbl_llm_status.setStyleSheet("color: #6e7681; font-size: 11px; padding: 0;")
+                  self.btn_llm_start.setVisible(True)
+                  self.btn_llm_stop.setVisible(False)
+                  if hasattr(self, "lbl_ob_llm_status"):
+                      self.lbl_ob_llm_status.setText("● LLM: Offline")
+                      self.lbl_ob_llm_status.setStyleSheet("color: #f85149; font-size: 11px; margin-left: 10px; font-weight: bold;")
+                  if hasattr(self, "_ob_btn_list"):
+                      for b in self._ob_btn_list: b.setEnabled(False)
+                  if hasattr(self, "_startup_timer"):
+                      self._startup_timer.stop()
+              else:
+                  self.btn_llm_start.setVisible(False)
+                  self.btn_llm_stop.setVisible(True)
+                  self.lbl_llm_status.setText("⠋ starting...")
+                  self.lbl_llm_status.setStyleSheet("color: #d29922; font-size: 11px; padding: 0;")
+                  if hasattr(self, "lbl_ob_llm_status"):
+                      self.lbl_ob_llm_status.setText("● LLM: Starting")
+                      self.lbl_ob_llm_status.setStyleSheet("color: #d29922; font-size: 11px; margin-left: 10px; font-weight: bold;")
+                  if hasattr(self, "_ob_btn_list"):
+                      for b in self._ob_btn_list: b.setEnabled(False)
 
-                from PySide6.QtCore import QTimer
-                if not hasattr(self, "_startup_timer"):
-                    self._startup_timer = QTimer(self)
-                    self._startup_timer.timeout.connect(self._poll_llm_readiness)
-                self._startup_frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
-                self._startup_tick = 0
-                self._startup_timer.start(100)
+                  from PySide6.QtCore import QTimer
+                  if not hasattr(self, "_startup_timer"):
+                      self._startup_timer = QTimer(self)
+                      self._startup_timer.timeout.connect(self._poll_llm_readiness)
+                  self._startup_frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+                  self._startup_tick = 0
+                  self._startup_timer.start(100)
 
+          except RuntimeError:
+            try: llm_manager.status_changed.disconnect(_update_llm_ui)
+            except Exception: pass
         llm_manager.status_changed.connect(_update_llm_ui)
         # Connect log stream to mini terminal
         def _append_and_scroll(msg):
@@ -784,16 +776,20 @@ class WelcomeWindow(QDialog):
         # patch427: live-vs-file source indicator (green = attached QProcess
         # stdout; blue = tailing llama-server.log from a detached server).
         def _update_term_src(*_a):
-            _st = llm_manager.tail_source_state()
-            if _st == "live":
-                self.lbl_term_src.setText("live stream")
-                self.lbl_term_src.setStyleSheet("color: #3fb950; font-size: 9px; padding: 0 4px;")
-            elif _st == "file":
-                self.lbl_term_src.setText("streaming from log file")
-                self.lbl_term_src.setStyleSheet("color: #79c0ff; font-size: 9px; padding: 0 4px;")
-            else:
-                self.lbl_term_src.setText("no log source yet")
-                self.lbl_term_src.setStyleSheet("color: #6e7681; font-size: 9px; padding: 0 4px;")
+          try:  # patch781 (s16 deleted-widget guard)
+              _st = llm_manager.tail_source_state()
+              if _st == "live":
+                  self.lbl_term_src.setText("live stream")
+                  self.lbl_term_src.setStyleSheet("color: #3fb950; font-size: 9px; padding: 0 4px;")
+              elif _st == "file":
+                  self.lbl_term_src.setText("streaming from log file")
+                  self.lbl_term_src.setStyleSheet("color: #79c0ff; font-size: 9px; padding: 0 4px;")
+              else:
+                  self.lbl_term_src.setText("no log source yet")
+                  self.lbl_term_src.setStyleSheet("color: #6e7681; font-size: 9px; padding: 0 4px;")
+          except RuntimeError:
+            try: llm_manager.status_changed.disconnect(_update_term_src)
+            except Exception: pass
         llm_manager.status_changed.connect(_update_term_src)
         _update_term_src()
         llm_manager.ensure_tail()   # patch428: GUI side = app exists, timer can start

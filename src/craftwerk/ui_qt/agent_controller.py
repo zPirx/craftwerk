@@ -211,6 +211,7 @@ class AgentSessionController(QObject):
             "allow_agent_delete":      s.get("allow_agent_delete", False),
             "enable_thinking":         s.get("enable_thinking", True),
             "thinking_budget_tokens":  s.get("think_budget_slider", 4096),
+            "keep_recent_tokens":      s.get("keep_recent_tokens", 20000),  # patch779
             "tool_call_limit":         s.get("agent_tool_call_limit", 25),
             # patch59: ONE honest cap. New key `max_read_chars` (default
             # 20000 chars ~= 5k tokens) wins; legacy keys fall back to it
