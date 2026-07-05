@@ -1417,6 +1417,14 @@ class SettingsPanel(QWidget):
         grid.addWidget(self.cb_minimap, 2, 1)
         grid.addWidget(self.cb_export_ext, 2, 2)
         grid.addWidget(self.cb_term_echo, 3, 0)
+        self.cb_pp_gauge = QCheckBox("Show PP gauge")
+        self.cb_pp_gauge.setChecked(self.app_config.settings.get("pp_show_gauge", True))
+        self.cb_pp_gauge.toggled.connect(lambda v: [
+            self.app_config.settings.update({"pp_show_gauge": bool(v)}),
+            self.app_config.save(),
+            (self.window.chat_panel.set_pp_show_gauge(bool(v))
+             if getattr(getattr(self, "window", None), "chat_panel", None) else None)])
+        grid.addWidget(self.cb_pp_gauge, 3, 1)
         grid.addWidget(self._lbl_live_speed, 8, 0)
         grid.addWidget(self.sld_live_speed, 8, 1, 1, 2)
         # patch350: restore all suppressed confirmation dialogs.

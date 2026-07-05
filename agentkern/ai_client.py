@@ -229,6 +229,9 @@ def stream_llama(model_config, system_prompt, llm_messages, tools, options):
         # final 'usage' chunk during streaming. Without this the token counter
         # in the chat panel stays at 0.
         "stream_options": {"include_usage": True},
+        # 782: llama.cpp streams prompt-processing progress only on opt-in;
+        # yields prompt_progress{total,cache,processed,time_ms} pre-generation.
+        "return_progress": True,
     }
     if tools:
         payload["tools"] = tools
@@ -251,6 +254,9 @@ def stream_llama(model_config, system_prompt, llm_messages, tools, options):
                 chunk = json.loads(data_str)
                 delta = chunk["choices"][0].get("delta", {})
                 usage = chunk.get("usage")
+                pp = chunk.get("prompt_progress")
+                if pp:
+                    yield ("pp_progress", pp)
 
                 if usage:
                     yield ("usage", {
@@ -910,6 +916,8 @@ class AgentLoop:
                                 if tc:
                                     tc._raw_args += edata["chunk"]
                                     self.emit(AgentEvent(type="tool_arg", data={"id": tc.id, "raw_args": tc._raw_args, "chunk": edata["chunk"]}))
+                            elif etype == "pp_progress":
+                                self.emit(AgentEvent(type="pp_progress", data=edata))
                             elif etype == "usage":
                                 self.total_tokens = edata.get("total_tokens", 0)
                                 self.emit(AgentEvent(type="message_update", data={"type": "usage", "tokens": edata.get("total_tokens", edata.get("output_tokens", 0))}))

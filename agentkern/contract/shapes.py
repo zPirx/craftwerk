@@ -4,6 +4,8 @@ Bump = deliberate API change, both hosts re-run tests/test_contract.py first."""
 
 CONTRACT_VERSION = 1
 
+STREAM_PROGRESS = {"total", "cache", "processed", "time_ms"}  # 782 pp-eta seam
+
 MANIFEST_COMMON = {
     "event_id", "seq", "kind", "in_context", "in_assembler",
     "tokens", "preview",

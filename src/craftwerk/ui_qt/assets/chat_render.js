@@ -248,12 +248,13 @@
   function _msgTools() {
     return '<span class="msg-tools"><span class="dots">\u22ef</span>' +
       '<span class="msg-menu">' +
-        '<div class="item act-hide">Hide from context</div>' +
-        '<div class="item act-show">Restore to context</div>' +
+        '<div class="item act-hide">Drop turn</div>' +
+        '<div class="item act-show">Restore turn</div>' +
         '<div class="item act-copy">Copy</div>' +
         '<div class="item act-copyturn">Copy turn</div>' +
         '<div class="item act-copymode">Mode: visible</div>' +
         '<div class="item danger act-drop">Delete</div>' +
+        '<div class="item seqinfo" style="opacity:.5;font-size:11px;pointer-events:none"></div>' +
       '</span></span>';
   }
   function _stampId(el, id) {
@@ -1305,6 +1306,11 @@
         const _bubble = e.target.closest('.msg');
         const _dropped = !!(_bubble && _bubble.classList.contains('turn-dropped'));
         const _h = menu.querySelector('.act-hide');
+        try {
+          const _host = menu.closest('[data-turn-id]');
+          const _si = menu.querySelector('.seqinfo');
+          if (_host && _si) _si.textContent = 'id ' + _host.getAttribute('data-turn-id');
+        } catch (e) {}
         const _s = menu.querySelector('.act-show');
         if (_h) _h.classList.toggle('disabled', _dropped);
         if (_s) _s.classList.toggle('disabled', !_dropped);

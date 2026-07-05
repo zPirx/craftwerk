@@ -356,6 +356,26 @@ class ChatPanel(QWidget):
         btn_row.addWidget(self.send_btn)
         in_layout.addWidget(self.input_box)
         in_layout.addLayout(btn_row)
+        # 788: pp-ETA strip below the counter - reserved height, no jump.
+        pp_row = QHBoxLayout(); pp_row.setContentsMargins(5, 0, 5, 0); pp_row.setSpacing(6)
+        self.lbl_pp = QLabel("")
+        self.lbl_pp.setStyleSheet("color: #58a6ff; font-size: 10px;")
+        self.lbl_pp.setFixedHeight(14)
+        self.pp_bar = QProgressBar()
+        self.pp_bar.setMinimum(0); self.pp_bar.setMaximum(1000); self.pp_bar.setValue(0)
+        self.pp_bar.setTextVisible(False); self.pp_bar.setFixedHeight(4)
+        self.pp_bar.setMinimumWidth(80); self.pp_bar.setMaximumWidth(160)
+        self.pp_bar.setStyleSheet(self.compaction_bar.styleSheet().replace("#3fb950", "#58a6ff"))
+        self.pp_bar.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.lbl_eta = QLabel("")
+        self.lbl_eta.setStyleSheet("color: #6e7681; font-size: 10px;")
+        self.lbl_eta.setFixedHeight(14)
+        pp_row.addWidget(self.lbl_pp); pp_row.addWidget(self.pp_bar)
+        pp_row.addWidget(self.lbl_eta); pp_row.addStretch()
+        self._pp_show_gauge = bool(self.app_config.settings.get("pp_show_gauge", True))
+        in_layout.addLayout(pp_row)
+        self.lbl_pp.setText("prompt processing idle"); self.lbl_pp.show()
+        self.pp_bar.setVisible(self._pp_show_gauge)
         layout.addWidget(in_wrap)
 
     # ── Public API ───────────────────────────────────────────────────
@@ -400,6 +420,32 @@ class ChatPanel(QWidget):
             return  # too few samples to be meaningful
         tps = (window_chars / 4.0) / window_secs
         self.lbl_tps.setText(f"{tps:.1f} t/s")
+
+
+
+    def update_pp(self, pp):
+        total = pp.get("total", 0); processed = pp.get("processed", 0)
+        cache = pp.get("cache", 0); tms = pp.get("time_ms", 0)
+        if not total or processed >= total:
+            self.lbl_pp.setText("prompt processing idle"); self.lbl_eta.setText("")
+            self.pp_bar.setVisible(self._pp_show_gauge); self.pp_bar.setValue(0); return
+        pct = int(processed / total * 100)
+        done = processed - cache; remain = total - processed
+        self.lbl_pp.setText(f"prompt processing {pct}%")
+        if done > 0 and tms > 0:
+            eta = (tms / done) * remain / 1000.0
+            tps = done / (tms / 1000.0)
+            self.lbl_eta.setText(f"ETA {eta:.0f}s, {tps:.0f} tok/s")
+        else:
+            self.lbl_eta.setText("")
+        if self._pp_show_gauge:
+            self.pp_bar.setValue(int(processed / total * 1000)); self.pp_bar.show()
+        else:
+            self.pp_bar.hide()
+
+    def set_pp_show_gauge(self, on):
+        self._pp_show_gauge = bool(on)
+        self.pp_bar.setVisible(self._pp_show_gauge)
 
     def _style_compaction_bar(self, color):
         self.compaction_bar.setStyleSheet(

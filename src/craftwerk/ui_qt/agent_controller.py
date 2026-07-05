@@ -1711,6 +1711,10 @@ class AgentSessionController(QObject):
             n, _aff = _store.set_turn_status_range(
                 turn_id, status, self.chat_session_id)
             self.chat_history = _store.load_active_context(self.chat_session_id) or []
+            # patch784: re-sync the service list the counter reads FIRST
+            # (2260) — else it tokenizes the stale list incl. the dropped turn.
+            if getattr(self, "service", None) is not None:
+                self.service.messages = list(self.chat_history)
             # patch224: hide/restore changes active context — re-sum
             # (server-exact predates the edit, so estimate).
             self._refresh_token_counter(use_server_exact=False)
@@ -2268,7 +2272,24 @@ class AgentSessionController(QObject):
                     return int(se)
             except Exception:
                 pass
-            # estimate path: tokenize off the GUI thread.
+            # patch785: estimate path now sums manifest in_assembler
+            # tokens + baseline — the SAME algorithm the inspector uses
+            # (2082), so counter == inspector == assembler by construction.
+            try:
+                from agentkern.session_store import context_manifest
+                from agentkern.compaction import system_skills_tokens
+                _man = context_manifest(self.chat_session_id) or []
+                _base = int(system_skills_tokens(
+                    self._context_opts(), self._project_root()) or 0)
+                _chat = sum(int(i.get("tokens") or 0) for i in _man
+                            if i.get("in_assembler"))
+                _tot = _base + _chat
+                self._apply_token_total(_tot)
+                return _tot
+            except Exception as _e:
+                from craftwerk.ui_qt.shared import global_logs
+                global_logs.append("System Log", f"[TOKENS] manifest sum failed: {_e}")
+            # fallback: legacy tokenize over service.messages
             self._tok_seq = getattr(self, "_tok_seq", 0) + 1
             _my = self._tok_seq
             th = _TokenCountThread(
@@ -2372,6 +2393,10 @@ class AgentSessionController(QObject):
                     self._server_exact_tokens = int(_tok)
                 self._refresh_token_counter(use_server_exact=True)
 
+        elif t == "pp_progress":
+            self.window.chat_panel.update_pp(d)
+        elif t == "pp_progress":
+            self.window.chat_panel.update_pp(d)
         elif t == "turn_end":
             # patch60: push the TRUE context size (estimate over the full
             # message list, tool results included) to the bottom counter,
