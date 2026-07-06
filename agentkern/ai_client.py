@@ -349,6 +349,18 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
         return messages
     first_kept_id = to_keep[0].id if to_keep else ""
 
+    try:  # patch824: pre-flight TCP connect; no bar if server down
+        import socket as _sk824
+        _s824 = _sk824.create_connection(
+            (model_config['host'], int(model_config['port'])), timeout=3)
+        _s824.close()
+    except Exception as _pe824:
+        import logging as _lg824
+        _lg824.warning("[COMPACT] fold skipped: server unreachable (%s)", _pe824)
+        _emit(AgentEvent(type="compaction_noop", data={
+            "error": f"server unreachable: {_pe824}",
+            "keep_recent_tokens": keep_recent_tokens}))
+        return messages
     _emit(AgentEvent(type="compaction_start", data={
         "cut_index": cut_idx, "folded_count": len(to_summarize)}))
 
@@ -364,6 +376,12 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
                          data={"chars": _acc["n"], "delta": piece}))
 
     summary = summarize_with_llm(model_config, text, on_delta=_on_delta)
+    if summary.startswith("Error during summarization:"):  # patch822: no fold on failed summary
+        import logging as _lg822
+        _lg822.warning("[COMPACT] fold aborted: %s", summary)
+        _emit(AgentEvent(type="compaction_noop", data={
+            "error": summary, "keep_recent_tokens": keep_recent_tokens}))
+        return messages
 
     # patch99: per-segment file ops — this fold's turns only, no carry-forward
     # from a prior segment (carry re-introduced accretion in a different column).
@@ -483,7 +501,7 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
         except Exception:
             pass
     _emit(AgentEvent(type="compaction_end", data={
-        "summary": summary, "folded_count": cut_idx,
+        "summary": summary, "folded_count": len(to_summarize),  # patch821: rows folded, not the cut index
         "covers_from_seq": cf, "covers_to_seq": ct,
         "summary_tokens": _summary_tokens, **_diag}))
 
