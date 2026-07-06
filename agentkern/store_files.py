@@ -2,7 +2,7 @@
 eviction overlay (in_context=2 + stub), the knowledge-finding store with
 its fs-SHA staleness gate, and the indexed loaded-files lookup (patch282).
 Extracted from session_store.py (patch326). One-way dep on the spine."""
-from agentkern.store_db import connect, next_seq, _now, append_event
+from agentkern.store_db import connect, next_seq, _now, append_event, _has_fts5
 
 
 def _prior_tcid_for_path(path, session_id):
