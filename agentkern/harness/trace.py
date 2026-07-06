@@ -30,6 +30,10 @@ class Trace:
         """Tool names in call order (tool_start events)."""
         return [e.data["name"] for e in self.of_type("tool_start")]
 
+    def prefix_breaks(self) -> int:
+        # patch801: 800 guard events; a stable-head scenario asserts 0
+        return sum(1 for e in self.events if getattr(e, "type", None) == "prefix_break")
+
     def fold_fired(self) -> bool:
         """A compaction actually FOLDED (615: a noop or over_soft is NOT a fold)."""
         return bool(self.of_type("compaction_start") or self.of_type("compaction_cut")
@@ -78,6 +82,7 @@ class Trace:
             "events": len(self.events),
             "turns": self.count("turn_start"),
             "tools": self.tool_sequence(),
+            "prefix_breaks": self.prefix_breaks(),
             "fold_fired": self.fold_fired(),
             "keep_from": self.keep_from(),
             "thinking_tokens": self.thinking_tokens(),

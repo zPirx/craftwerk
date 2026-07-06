@@ -61,7 +61,7 @@ def replay_session(session_id: str = "qt_session", max_prompts: int | None = Non
 
 
 # --- patch691: baseline persistence + diff (REAL store, post-HarnessRun) ---
-_DIFF_KEYS = ("tools", "fold_fired", "keep_from", "evicted", "thinking_tokens", "turns")
+_DIFF_KEYS = ("tools", "fold_fired", "keep_from", "evicted", "thinking_tokens", "turns", "prefix_breaks")
 
 def _baseline_path(session_id):
     p = Path(__file__).resolve().parent / "baselines"

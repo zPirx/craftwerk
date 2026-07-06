@@ -920,6 +920,16 @@ class AgentLoop:
                     self.emit(AgentEvent(type="message_start", data=ast_msg))
 
                     try:
+                        # patch800: prefix-stability guard (587/792/799 class -> trace assertion)
+                        try:
+                            import hashlib as _h800, json as _j800
+                            _head800 = _h800.sha1((system_prompt + _j800.dumps(tool_schemas or [], sort_keys=True)).encode()).hexdigest()[:12]
+                            _prev800 = getattr(self, '_prefix_hash800', None)
+                            if _prev800 is not None and _prev800 != _head800:
+                                self.emit(AgentEvent(type='prefix_break', data={'prev': _prev800, 'now': _head800}))
+                            self._prefix_hash800 = _head800
+                        except Exception as _e800:
+                            import logging; logging.warning('[prefix-guard] %s', _e800)
                         for etype, edata in stream_llama(self.model_config, system_prompt, llm_messages, tool_schemas, self.options):
                             if self._stop_requested: break
 
