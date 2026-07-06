@@ -50,6 +50,11 @@ def ensure_session(session_id: str):
     finally:
         c.close()
     try:
+        from agentkern.store_files import reindex_findings
+        reindex_findings()  # 905: backfill pre-900 findings into FTS
+    except Exception:
+        pass
+    try:
         root = _project_root()
         ensure_repo(root)
         ensure_shadow_branch(root, session_id)
