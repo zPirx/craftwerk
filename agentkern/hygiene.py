@@ -14,13 +14,14 @@ class ContextHygiene:
         self.options = options or {}
         self.emit = emit  # callable(AgentEvent) or None
 
-    def _report(self, action, count, detail=""):
+    def _report(self, action, count, detail="", tcids=None):
         if not (self.emit and count):
             return
         try:
             from agentkern.agent_types import AgentEvent
             self.emit(AgentEvent(type="hygiene_report", data={
-                "action": action, "count": count, "detail": detail}))
+                "action": action, "count": count, "detail": detail,
+                "evicted_tcids": list(tcids or [])}))
         except Exception:
             pass
 
@@ -97,9 +98,12 @@ class ContextHygiene:
                     eids.append(eid)
             if not eids:
                 return 0
+            _rows = context_manifest(self.session_id)
+            _tc = [x.get("tool_call_id") for x in _rows
+                   if x.get("event_id") in set(eids) and x.get("tool_call_id")]
             n = evict_turns(eids, self.session_id,
                             stub="[auto-evicted: oversized result - restore_evicted to reload, or grep a span]")
-            self._report("size_cap_store", n, f"{len(eids)} candidates")
+            self._report("size_cap_store", n, f"{len(eids)} candidates", tcids=_tc)
             return n
         except Exception as _e:
             import logging as _lg
