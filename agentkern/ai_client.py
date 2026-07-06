@@ -1025,6 +1025,14 @@ class AgentLoop:
                 # evicted bytes stop counting toward the prompt on the NEXT
                 # iteration. The tool flagged context['_evict_refresh']; it never
                 # touched self.messages directly. Reuses on_messages_replaced.
+                # 887 A4.5: surface a keep_result pin on the bus (the
+                # tool set _pending_keep; tools cannot emit directly).
+                if self.context and self.context.get("_pending_keep"):
+                    _pk = self.context.pop("_pending_keep", None) or {}
+                    self.emit(AgentEvent(type="hygiene_report", data={
+                        "action": "keep_result", "count": _pk.get("count", 1),
+                        "detail": _pk.get("reason", ""),
+                        "evicted_tcids": [_pk.get("tcid")] if _pk.get("tcid") else []}))
                 if self.context and self.context.get("_evict_refresh"):
                     self.context["_evict_refresh"] = False
                     try:

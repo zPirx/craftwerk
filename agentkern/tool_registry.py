@@ -1975,6 +1975,7 @@ class KeepResultTool(Tool):
         except Exception as e:
             return ToolResult(content=f"keep_result: pin failed: {e}",
                               is_error=True)
+        context["_pending_keep"] = {"tcid": tcid, "reason": reason, "count": n}
         return ToolResult(
             content=f"Pinned {n} result ({tcid}) - exempt from auto-evict: "
                     f"{reason}. (Reversible; unpin to re-arm the cap.)",
