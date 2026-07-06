@@ -371,6 +371,11 @@ def save_finding(path, title, body, session_id, source_from_seq=None,
         if old_id is not None:
             c.execute("UPDATE kb_notes SET status='superseded' WHERE event_id=?",
                       (old_id,))
+        try:
+            if _has_fts5(c):
+                c.execute("INSERT INTO search_index(event_id, kind, title, body) VALUES (?, 'kb', ?, ?)", (eid, title, body))
+        except Exception:
+            pass  # FTS index is a search convenience; never block the note write
         c.commit()
         return eid
     finally:
