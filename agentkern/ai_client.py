@@ -798,7 +798,7 @@ class AgentLoop:
                     # changed the head every turn and blew the KV prefix.
                     _whq = (int(_st['whales_gt4k']) // 3) * 3
                     _stq = (int(_st['stale_candidates']) // 3) * 3
-                    system_prompt += (f"\n\n## CONTEXT\n~{_uq}k/{_wk} tok{_pq} | "
+                    self._ctx_line585 = (f"\n\n## CONTEXT\n~{_uq}k/{_wk} tok{_pq} | "
                                       f"~{_whq}+ results >4k, ~{_stq}+ stale. "
                                       "Awareness only - evict/distill when YOU judge it useful, "
                                       "at any fill level; prefer extract-then-evict (save_finding).")
@@ -895,7 +895,19 @@ class AgentLoop:
                     "over_soft": bool(_over), "suppressed": bool(_suppressed)}))
 
                 self.emit(AgentEvent(type="turn_start"))
-                llm_messages = convert_to_llm(self.messages)
+                _sid796 = getattr(self, "chat_session_id", None) or (
+                    self.context.get("chat_session_id") if self.context else None) or "qt_session"
+                from agentkern import session_store as _ss796
+                from agentkern import store_compaction as _sc796
+                _ss796.save_turns(self.messages, _sid796)
+                llm_messages = convert_to_llm(_sc796.load_active_context(_sid796))
+                # patch799: ## CONTEXT rides the TAIL (587 stable-head rule), never the system frame
+                _cl799 = getattr(self, "_ctx_line585", None)
+                if _cl799:
+                    for _m799 in reversed(llm_messages):
+                        if _m799.get("role") == "user":
+                            _m799["content"] = (_m799.get("content") or "") + _cl799
+                            break
                 tool_schemas = registry.get_schemas(exclude=set((self.context.get("options", {}) or {}).get("exclude_tools") or []))
 
                 # ── 3. LLM STREAM WITH OVERFLOW RETRY ─────────────────────────
@@ -941,7 +953,19 @@ class AgentLoop:
                             self.emit(AgentEvent(type="agent_error", data={"error": "Context Overflow caught! Emergency Compaction..."}))
                             self._error_emitted = False
                             self.compact_history()
-                            llm_messages = convert_to_llm(self.messages)
+                            _sid796 = getattr(self, "chat_session_id", None) or (
+                                self.context.get("chat_session_id") if self.context else None) or "qt_session"
+                            from agentkern import session_store as _ss796
+                            from agentkern import store_compaction as _sc796
+                            _ss796.save_turns(self.messages, _sid796)
+                            llm_messages = convert_to_llm(_sc796.load_active_context(_sid796))
+                            # patch799: ## CONTEXT rides the TAIL (587 stable-head rule), never the system frame
+                            _cl799 = getattr(self, "_ctx_line585", None)
+                            if _cl799:
+                                for _m799 in reversed(llm_messages):
+                                    if _m799.get("role") == "user":
+                                        _m799["content"] = (_m799.get("content") or "") + _cl799
+                                        break
                             stream_retries += 1
                         else:
                             raise
