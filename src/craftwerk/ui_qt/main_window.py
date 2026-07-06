@@ -114,6 +114,25 @@ class CraftwerkWindow(QMainWindow):
                 if _s.connect_ex(("127.0.0.1", 8080)) == 0:
                     global_logs.append("System Log",
                         "[LLM] Reconnected to already-running server on :8080.")
+                    try:
+                        _mc837 = self.agent_controller._resolve_model_config()
+                        _srv837 = None
+                        from agentkern.compaction import resolve_server_window
+                        _srv837 = resolve_server_window(_mc837)
+                        if _srv837:
+                            _cfg837 = _mc837.get("context_hard_limit") or 0
+                            if _cfg837 and int(_cfg837) != _srv837:
+                                global_logs.append("System Log",
+                                    "[LLM] Context window MISMATCH: server n_ctx=%d, config=%d. Using server."
+                                    % (_srv837, int(_cfg837)))
+                            elif _cfg837:
+                                global_logs.append("System Log",
+                                    "[LLM] Context window OK: server n_ctx == config (%d)." % _srv837)
+                            else:
+                                global_logs.append("System Log",
+                                    "[LLM] Context window: server n_ctx=%d (no config value)." % _srv837)
+                    except Exception:
+                        pass
         except Exception:
             pass
         # [onboard-mainwin-v1] Apply onboarding session settings if requested
