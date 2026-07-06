@@ -1,0 +1,92 @@
+"""ContextHygiene - loop-independent context sweeps (extracted patch803 from
+AgentLoop 582/583). Consumers: AgentLoop (craftwerk), rldeck SSE loop (H4),
+harness. Pure: takes messages + session_id + options; emits via callback."""
+
+
+EPHEMERAL_TOOLS = {"context_manifest", "list_summaries", "get_context_status"}
+RESULT_CAP_TOKENS = 8000
+CAP_PRESSURE = 0.60
+
+
+class ContextHygiene:
+    def __init__(self, session_id, options=None, emit=None):
+        self.session_id = session_id
+        self.options = options or {}
+        self.emit = emit  # callable(AgentEvent) or None
+
+    def _report(self, action, count, detail=""):
+        if not (self.emit and count):
+            return
+        try:
+            from agentkern.agent_types import AgentEvent
+            self.emit(AgentEvent(type="hygiene_report", data={
+                "action": action, "count": count, "detail": detail}))
+        except Exception:
+            pass
+
+    def _tool_names(self, messages):
+        names = {}
+        for m in messages:
+            for tc in getattr(m, "tool_calls", None) or []:
+                names[getattr(tc, "id", None)] = getattr(tc, "name", None)
+        return names
+
+    def _evict(self, cids, stub):
+        from agentkern.store_files import live_tool_result_ids, evict_turns
+        eids = live_tool_result_ids(self.session_id, cids)
+        if not eids:
+            return 0
+        return evict_turns(eids, self.session_id, stub=stub)
+
+    def cap_oversized_results(self, messages):
+        """583: evict non-ephemeral unpinned results > RESULT_CAP_TOKENS,
+        gated on CAP_PRESSURE of window. Reversible (in_context=2)."""
+        try:
+            from agentkern.compaction import compute_context_tokens
+            from agentkern.tokenizer import count_text
+            opts = self.options
+            window = None
+            for k in ("context_hard_limit", "context_window", "n_ctx"):
+                v = opts.get(k) if isinstance(opts, dict) else getattr(opts, k, None)
+                if v and int(v) > 0:
+                    window = int(v); break
+            if window:
+                used = compute_context_tokens(messages, options=opts)
+                if used < window * CAP_PRESSURE:
+                    return 0
+            names = self._tool_names(messages)
+            cids = []
+            for m in messages:
+                cid = getattr(m, "tool_call_id", None)
+                if not cid or names.get(cid) in EPHEMERAL_TOOLS:
+                    continue
+                if count_text(str(getattr(m, "content", "") or "")) > RESULT_CAP_TOKENS:
+                    cids.append(cid)
+            if not cids:
+                return 0
+            n = self._evict(cids, "[auto-evicted: oversized result - restore_evicted to reload, or grep a span]")
+            self._report("size_cap", n, f"{len(cids)} candidates")
+            return n
+        except Exception as _e:
+            import logging as _lg
+            _lg.warning("[size-cap] failed: %s", _e)
+            return 0
+
+    def sweep_ephemeral_results(self, messages, keep_latest=False):
+        """582: evict transient introspection results; keep_latest spares newest."""
+        try:
+            names = self._tool_names(messages)
+            cids = [m.tool_call_id for m in messages
+                    if getattr(m, "tool_call_id", None)
+                    and names.get(m.tool_call_id) in EPHEMERAL_TOOLS]
+            if keep_latest and cids:
+                cids = cids[:-1]
+            if not cids:
+                return 0
+            n = self._evict(cids, "[auto-collapsed: transient introspection result]")
+            self._report("ephemeral_sweep", n)
+            return n
+        except Exception as _e:
+            import logging as _lg
+            _lg.warning("[ephemeral] sweep failed: %s", _e)
+            return 0

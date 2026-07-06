@@ -34,6 +34,27 @@ class Trace:
         # patch801: 800 guard events; a stable-head scenario asserts 0
         return sum(1 for e in self.events if getattr(e, "type", None) == "prefix_break")
 
+    def hygiene_actions(self) -> list:
+        # patch804: (action, count) per hygiene_report event (803)
+        return [(e.data.get("action"), e.data.get("count"))
+                for e in self.events if getattr(e, "type", None) == "hygiene_report"]
+
+    def fingerprint(self) -> str:
+        # patch805: canonical behavior hash - event types + data-key shapes,
+        # in order, never values. Same core+host => same fingerprint.
+        import hashlib
+        try:
+            from agentkern.contract.shapes import CONTRACT_VERSION
+        except Exception:
+            CONTRACT_VERSION = 0
+        parts = [f"v{CONTRACT_VERSION}"]
+        for e in self.events:
+            t = getattr(e, "type", "?")
+            d = getattr(e, "data", None)
+            keys = ",".join(sorted(d.keys())) if isinstance(d, dict) else ""
+            parts.append(f"{t}({keys})")
+        return hashlib.sha1("|".join(parts).encode()).hexdigest()[:16]
+
     def fold_fired(self) -> bool:
         """A compaction actually FOLDED (615: a noop or over_soft is NOT a fold)."""
         return bool(self.of_type("compaction_start") or self.of_type("compaction_cut")
@@ -83,6 +104,9 @@ class Trace:
             "turns": self.count("turn_start"),
             "tools": self.tool_sequence(),
             "prefix_breaks": self.prefix_breaks(),
+            "hygiene": self.hygiene_actions(),
+            "fingerprint": self.fingerprint(),
+            "seq_range": getattr(self, "seq_range", (None, None)),
             "fold_fired": self.fold_fired(),
             "keep_from": self.keep_from(),
             "thinking_tokens": self.thinking_tokens(),

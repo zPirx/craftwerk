@@ -145,6 +145,15 @@ class HarnessRun:
         self.loop.subscribe(_persist)
         self.loop.run(prompt)
         _ss.save_turns(self.loop.messages, self.session_id)  # final flush
+        try:  # patch806: seq range for the fingerprint, read while tmp store lives
+            from agentkern import store_db as _sdb806
+            _c806 = _sdb806.connect()
+            _row806 = _c806.execute("SELECT MIN(seq), MAX(seq) FROM events WHERE session_id=?",
+                                    (self.session_id,)).fetchone()
+            self.trace.seq_range = (_row806[0], _row806[1]) if _row806 else (None, None)
+            _c806.close()
+        except Exception:
+            self.trace.seq_range = (None, None)
         return self.trace
 
     def __exit__(self, *exc):
