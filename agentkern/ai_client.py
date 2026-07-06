@@ -129,6 +129,25 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
                 "active. If asked to start or use a skill you MUST call use_skill — "
                 "do NOT assume any skill is active from prior conversation; only a "
                 "use_skill call activates one.")
+        # 888 A4.1: curation eagerness - SOFT direction on the consult tools.
+        _CUR = {
+          "conservative": "CONSERVATIVE - act only when a fold/evict would "
+            "CLEARLY lose context you still need. Prefer to let the reflexes run.",
+          "balanced": "BALANCED - defer_compaction when mid-investigation; "
+            "keep_result a whale you are actively comparing; evict consumed files.",
+          "eager": "EAGER - curate proactively: save_finding then evict consumed "
+            "whales, keep the desk clear ahead of a big read, pin what you will reuse.",
+          "auto": "AUTO - read the ## CONTEXT pressure and self-select how eagerly "
+            "to curate: relaxed with headroom, aggressive near the soft trigger.",
+        }
+        _lvl = str((options or {}).get("curation_eagerness", "balanced")).lower()
+        skills_section += ("\n\n## CURATION (soft - you decide; the pre-send "
+            "guard is the backstop)\nYou see your budget in ## CONTEXT. You MAY "
+            "defer_compaction(reason) to protect a fold, keep_result(tcid, reason) "
+            "to pin a result the auto-evict would take, or evict_context when done "
+            "with a file. Each takes a one-line reason (surfaced to the human) - "
+            "state it as you call; no separate reasoning step. Eagerness: "
+            + _CUR.get(_lvl, _CUR["balanced"]))
     except Exception as _e:
         import logging as _logging
         _logging.warning("Skill loader failed: %s", _e)
