@@ -208,6 +208,7 @@ class AgentSessionController(QObject):
         s = self.window.app_config.settings
         opts = {
             "agent_mode":              s.get("agent_mode", "agent"),
+            "curation_eagerness":      s.get("curation_eagerness", "balanced"),
             "allow_agent_delete":      s.get("allow_agent_delete", False),
             "enable_thinking":         s.get("enable_thinking", True),
             "thinking_budget_tokens":  s.get("think_budget_slider", 4096),
@@ -2385,6 +2386,21 @@ class AgentSessionController(QObject):
                 global_logs.append("System Log", f"[CHAT JS] {e}")
 
         if t == "hygiene_report":
+            # 889 A4.5: surface the metabolism decision in the System Log (was
+            # silent - only container-greying happened). Feeds the activity feed.
+            try:
+                _act = d.get("action") or "hygiene"
+                _cnt = d.get("count") or 0
+                _det = (d.get("detail") or "").strip()
+                if _act == "keep_result":
+                    global_logs.append("System Log",
+                        f"[KEEP] pinned {_cnt} result(s) - exempt from auto-evict"
+                        + (f" — {_det}" if _det else ""))
+                elif _cnt:
+                    global_logs.append("System Log",
+                        f"[HYGIENE] {_act}: {_cnt}" + (f" — {_det}" if _det else ""))
+            except Exception:
+                pass
             # patch830: grey the containers 828 auto-evicted (id==tool_call_id).
             _stub = "[auto-evicted: oversized result - restore_evicted to reload, or grep a span]"
             for _tcid in (d.get("evicted_tcids") or []):
