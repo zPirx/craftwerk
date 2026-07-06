@@ -887,7 +887,8 @@ class ReadFileTool(Tool):
         from agentkern.file_tools import read_file
         app_config = context.get("config", {})
 
-        base_limit = app_config.get("max_read_chars", 80000)
+        _rt = app_config.get("max_read_tokens", app_config.get("max_read_chars", 80000) / 4)  # 843b migrate
+        base_limit = int(_rt * 4)  # tokens -> chars at the byte-slice boundary
         is_research = context.get("options", {}).get("research_mode", False)
         max_chars = base_limit * 3 if is_research else base_limit
 

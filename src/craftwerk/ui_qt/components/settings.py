@@ -2136,24 +2136,13 @@ class SettingsPanel(QWidget):
         sec.addWidget(self.cmp_slider)
 
         grid = QGridLayout()
-        lbl_read = QLabel("Max Read Chars:")
+        lbl_read = QLabel("Max tokens per file:")
         lbl_read.setToolTip("Maximum characters the agent reads from a single file into context.<br>Larger files are truncated to this cap.<br>Shown in tokens beside the field — your per-file context budget.")
         spin_read = QSpinBox()
-        spin_read.setRange(5000, 500000); spin_read.setSingleStep(5000); spin_read.setFixedWidth(80)
-        spin_read.setValue(self.app_config.settings.get("max_read_chars", 80000))
-        try:
-            from agentkern.tokenizer import _DEFAULT_CHARS_PER_TOKEN as _CPT
-        except Exception:
-            _CPT = 4.0
-        lbl_read_tok = QLabel("")
-        def _fmt_read_tok(v, _cpt=_CPT):
-            return "(~%d tokens)" % int(round(v / _cpt))
-        lbl_read_tok.setText(_fmt_read_tok(spin_read.value()))
-        spin_read.valueChanged.connect(lambda v: [self.app_config.settings.update({"max_read_chars": v}), self.app_config.save(), lbl_read_tok.setText(_fmt_read_tok(v))])
-        _read_row = QHBoxLayout(); _read_row.setContentsMargins(0, 0, 0, 0)
-        _read_row.addWidget(spin_read); _read_row.addWidget(lbl_read_tok)
-        _read_w = QWidget(); _read_w.setLayout(_read_row)
-        grid.addWidget(lbl_read, 0, 0); grid.addWidget(_read_w, 0, 1)
+        spin_read.setRange(1000, 125000); spin_read.setSingleStep(1000); spin_read.setFixedWidth(90)
+        spin_read.setValue(int(self.app_config.settings.get("max_read_tokens", self.app_config.settings.get("max_read_chars", 80000) / 4)))  # 843c token-native
+        spin_read.valueChanged.connect(lambda v: [self.app_config.settings.update({"max_read_tokens": v}), self.app_config.save()])
+        grid.addWidget(lbl_read, 0, 0); grid.addWidget(spin_read, 0, 1)
 
         lbl_tools = QLabel("Max Tools/Loop:")
         spin_tools = QSpinBox()

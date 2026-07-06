@@ -101,7 +101,7 @@ GLOBAL_DEFAULTS: dict[str, Any] = {
     "agent_auto_open": True,
     "agent_auto_expand": False,
     "agent_tool_call_limit": 25,
-    "max_read_chars": 80000,  # patch136: canonical (was architect_max_read_chars)
+    "max_read_tokens": 20000,  # 843b: token-native (was max_read_chars/80000)
     "agent_backup": True,
     "auto_expand_think": False, "auto_expand_tools": False,
     "confirmation_timeout": 300,

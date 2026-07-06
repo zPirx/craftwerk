@@ -198,7 +198,7 @@ class ExportPanel(QWidget):
         from agentkern.tokenizer import get_counter
         _counter = get_counter()
         try:
-            _cap = int(self.window.app_config.settings.get("max_read_chars", 80000))
+            _cap = int((self.window.app_config.settings.get("max_read_tokens", self.window.app_config.settings.get("max_read_chars", 80000) / 4)) * 4)  # 843c
         except Exception:
             _cap = 80000
         # patch296: cache per-file tokens by (path, mtime); re-read only changed files.

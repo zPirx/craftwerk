@@ -375,7 +375,7 @@ def window_derived_defaults(hard):
         "whale_frac": max(int(hard * 0.20), 8000),  # 841: cap floor 8k
         "reserve": max(512, int(hard * 0.15)),
         "keep_recent_tokens": max(1000, int(hard * 0.25)),
-        "max_read_chars": max(4000, int(hard * 0.5 * 4)),   # ~half window in chars
+        "max_read_tokens": max(1000, int(hard * 0.5)),   # 843b: ~half window in tokens
         "max_batch_result_tokens": max(2000, int(hard * 0.30)),
     }
 

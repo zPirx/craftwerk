@@ -218,7 +218,7 @@ class AgentSessionController(QObject):
             # so nothing breaks. All three carry the resolved value because
             # the read tool currently reads `autopilot_max_read_chars`.
             # patch136: ONE canonical read-cap opt; legacy keys fall back.
-            "max_read_chars":           s.get("max_read_chars", 80000),
+            "max_read_tokens":          s.get("max_read_tokens", s.get("max_read_chars", 80000) / 4),  # 843c
             "confirmation_timeout":    s.get("confirmation_timeout", 300),
             "sandbox_use_docker":      s.get("sandbox_use_docker", False),
             "sandbox_docker_image":    s.get("sandbox_docker_image", "craftwerk-sandbox"),
@@ -776,7 +776,7 @@ class AgentSessionController(QObject):
         read_file/max_read_chars path (truncated-vs-truncated)."""
         from agentkern import store_files as _sf
         s = self.window.app_config.settings
-        max_chars = int(s.get("max_read_chars", 80000) or 80000)
+        max_chars = int((s.get("max_read_tokens", (s.get("max_read_chars", 80000) or 80000) / 4)) * 4)  # 843c
         # patch520: algorithm lifted to store_files.disk_delta (one algorithm,
         # three consumers: skip + indicator + read_file unchanged-stub).
         return _sf.disk_delta(str(path), self.chat_session_id, max_chars,
@@ -816,7 +816,7 @@ class AgentSessionController(QObject):
                 _s546 = self.window.app_config.settings
                 _delta546 = _sf546.disk_deltas(
                     _act546, self.chat_session_id,
-                    int(_s546.get("max_read_chars", 80000) or 80000),
+                    int((_s546.get("max_read_tokens", (_s546.get("max_read_chars", 80000) or 80000) / 4)) * 4),  # 843c
                     self._project_root())
             except Exception as _de:
                 from craftwerk.ui_qt.shared import global_logs as _gl546
@@ -988,7 +988,7 @@ class AgentSessionController(QObject):
         try:
             proot = self._project_root()
             s = self.window.app_config.settings
-            max_chars = int(s.get("max_read_chars", 80000)
+            max_chars = int((s.get("max_read_tokens", s.get("max_read_chars", 80000) / 4)) * 4  # 843c
                             or 80000)  # patch136
             content, err = read_file(str(path), max_chars=max_chars,
                                      project_root=proot)
