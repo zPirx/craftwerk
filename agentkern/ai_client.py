@@ -54,6 +54,37 @@ def _load_context_list(project_root: Path = None):
             debug.log('models', 'preset skipped ' + str(f) + ': ' + repr(e))
     return result
 
+def _kb_index_block(limit: int = 30) -> str:
+    """B5 digest snapshot: compact index of active findings, built ONCE per
+    session. Frozen into options so the system HEAD stays byte-stable (587).
+    Agent pulls full bodies via search_findings mid-session. Empty on error."""
+    try:
+        from agentkern.store_db import connect as _c
+        c = _c()
+        try:
+            rows = c.execute(
+                "SELECT title, relates_to_paths FROM kb_notes "
+                "WHERE status='active' ORDER BY rowid DESC LIMIT ?",
+                (int(limit),)).fetchall()
+        finally:
+            c.close()
+        if not rows:
+            return ""
+        import json as _j
+        lines = []
+        for title, rel in rows:
+            try:
+                _p = _j.loads(rel or "[]")
+                _tag = f" ({_p[0]})" if _p else ""
+            except Exception:
+                _tag = ""
+            lines.append(f"- {title}{_tag}")
+        return ("\n\n## KB index\nDurable findings you have saved. Call "
+                "search_findings(query) to pull the full body of any.\n"
+                + "\n".join(lines))
+    except Exception:
+        return ""
+
 def _build_system(options=None, project_root: Path = None, itemize=False):
     from pathlib import Path
 
@@ -182,6 +213,7 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
         ("Sandbox status", sandbox_status, None),
         ("Mode rule", mode_rule, _mode_path),
         ("Skills catalog", skills_block, None),
+        ("Knowledge findings", (options or {}).get("_kb_index_frozen", ""), None),
     ]
     if itemize:
         return segs
@@ -533,6 +565,11 @@ class AgentLoop:
         self.model_config = model_config
         self.options = options
         self.context = context
+        try:
+            if '_kb_index_frozen' not in self.options:
+                self.options['_kb_index_frozen'] = _kb_index_block()
+        except Exception:
+            pass
         self.messages: list[AgentMessage] = []
 
         from agentkern.hooks import HookRegistry, HookEvent
