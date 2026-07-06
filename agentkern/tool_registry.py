@@ -922,7 +922,8 @@ class ReadFileTool(Tool):
                 _used832 = int(_opts832.get("_assembled_tokens", 0) or 0)
                 _remain832 = (_hard832 - _used832) if (_hard832 and _used832) else _hard832
                 _ftok832 = _ct832(content)
-                if _ftok832 > 20000 or (_remain832 > 0 and _ftok832 > _remain832 * 0.6):
+                _frac832 = float(_opts832.get("read_budget_frac", 0.6) or 0.6)
+                if _remain832 > 0 and _ftok832 > _remain832 * _frac832:
                     return ToolResult(content=(
                         "[FILE TOO LARGE: '%s' is ~%d tokens; remaining budget ~%d. "
                         "NOT loaded. Recover with the task goal in mind: "
