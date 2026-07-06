@@ -1668,7 +1668,24 @@ class AgentSessionController(QObject):
             return
         from agentkern import debug as _dbg210b
         _dbg210b.log("render", f"replay emitting {len(calls)} JS call(s)")
-        page.runJavaScript(";".join(calls))
+        # patch851: gate on render-fns being live. loadFinished can fire before
+        # chat_render.js assigns window.appendUser (end of init) -> blind emit
+        # no-ops -> blank chat until restart. Poll, retry bounded, then emit.
+        _payload851 = ";".join(calls)
+        def _emit851(_tries=0):
+            def _cb(ready):
+                if ready:
+                    page.runJavaScript(_payload851)
+                elif _tries < 24:
+                    from PySide6.QtCore import QTimer as _QT851
+                    _QT851.singleShot(100, lambda: _emit851(_tries + 1))
+                else:
+                    from craftwerk.ui_qt.shared import global_logs as _gl851
+                    _gl851.append("System Log",
+                        "[CHAT] replay render-fns never ready; emitting blind")
+                    page.runJavaScript(_payload851)
+            page.runJavaScript("typeof window.appendUser === 'function'", _cb)
+        _emit851()
         from craftwerk.ui_qt.shared import global_logs
         global_logs.append("System Log",
                            f"[CHAT] Restored {len([c for c in calls if c.startswith('appendUser')])} "
