@@ -321,3 +321,54 @@ def choose_keep_from_llm(model_config, messages, candidate_cut):
     logging.info("[COMPACT] keep-from: agent protects from index %s", _mt.group(1))
     return int(_mt.group(1))
 # --- end patch601 ---
+
+
+# --- patch834: window source-of-truth + dynamic defaults ---
+def resolve_server_window(model_config, timeout=3):
+    """Query the running server's /props for real n_ctx. Returns int or None.
+    Live truth beats YAML/log (which can be stale)."""
+    try:
+        import requests as _rq834
+        _h = model_config.get("host"); _p = model_config.get("port")
+        if not _h or not _p:
+            return None
+        _u = "http://%s:%s/props" % (_h, _p)
+        _r = _rq834.get(_u, timeout=timeout)
+        _r.raise_for_status()
+        _j = _r.json()
+        _n = (_j.get("default_generation_settings", {}) or {}).get("n_ctx")
+        return int(_n) if _n else None
+    except Exception:
+        return None
+
+
+def resolve_window(options, model_config=None, emit=None):
+    """Server /props first (live truth), YAML second, safe default last.
+    Logs via emit when server and YAML disagree."""
+    opts = options or {}
+    _yaml = opts.get("context_hard_limit") or opts.get("context_window") or 0
+    _yaml = int(_yaml) if _yaml else 0
+    _srv = resolve_server_window(model_config) if model_config else None
+    if _srv:
+        if _yaml and _yaml != _srv and emit:
+            try:
+                from agentkern.agent_types import AgentEvent
+                emit(AgentEvent(type="agent_error", data={"error":
+                    "Context window mismatch: server n_ctx=%d, config=%d. Using server."
+                    % (_srv, _yaml)}))
+            except Exception:
+                pass
+        return _srv
+    return _yaml or 8192
+
+
+def window_derived_defaults(hard):
+    """All context-scaled limits as FRACTIONS of the real window - correct on
+    8k and 1M alike. No absolute floor exceeds a small window."""
+    hard = int(hard) if hard and int(hard) > 0 else 8192
+    return {
+        "reserve": max(512, int(hard * 0.15)),
+        "keep_recent_tokens": max(1000, int(hard * 0.25)),
+        "max_read_chars": max(4000, int(hard * 0.5 * 4)),   # ~half window in chars
+        "max_batch_result_tokens": max(2000, int(hard * 0.30)),
+    }
