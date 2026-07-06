@@ -147,6 +147,9 @@ that's eight wrong calls instead of one right one.
 
 ### Topic and architecture queries
 
+0. Call `search_findings(query)` FIRST — your own durable findings from
+   past work, indexed for keyword search. If a finding answers the query,
+   you may not need to read files at all.
 1. Check the knowledge base for a relevant `README_*.md` (see below).
 2. Check available context presets (`list_context()`) — preset names
    often map to subsystems.
