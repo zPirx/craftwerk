@@ -1,0 +1,50 @@
+{
+  "name": "overrule_855",
+  "prompt": "read the big file and stop",
+  "options": {
+    "context_window": 3000,
+    "context_hard_limit": 3000,
+    "compaction_trigger_tokens": 10,
+    "defer_compaction": true,
+    "defer_reason": "agent wants to defer but is over the band"
+  },
+  "files": {
+    "whale.txt": {
+      "content": "lorem ipsum dolor sit amet consectetur ",
+      "repeat": 400
+    }
+  },
+  "script": [
+    [
+      [
+        "tool_start",
+        {
+          "id": "tc1",
+          "name": "read_file",
+          "index": 0
+        }
+      ],
+      [
+        "tool_arg",
+        {
+          "index": 0,
+          "chunk": "{\"path\": \"whale.txt\"}"
+        }
+      ]
+    ],
+    [
+      [
+        "text",
+        "done - over the band, defer denied"
+      ]
+    ]
+  ],
+  "expect": {
+    "turns": 2,
+    "tools": [
+      "read_file"
+    ],
+    "deferred": false,
+    "fold_fired": true
+  }
+}
