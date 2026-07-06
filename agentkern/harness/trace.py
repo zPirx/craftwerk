@@ -55,6 +55,12 @@ class Trace:
             parts.append(f"{t}({keys})")
         return hashlib.sha1("|".join(parts).encode()).hexdigest()[:16]
 
+    def deferred(self) -> bool:
+        """patch853: agent DEFERRED a soft-triggered fold (852 A4.2).
+        A compaction_status carrying deferred:true, emitted in the band."""
+        return any(isinstance(e.data, dict) and e.data.get("deferred")
+                   for e in self.of_type("compaction_status"))
+
     def fold_fired(self) -> bool:
         """A compaction actually FOLDED (615: a noop or over_soft is NOT a fold)."""
         return bool(self.of_type("compaction_start") or self.of_type("compaction_cut")
@@ -108,6 +114,7 @@ class Trace:
             "fingerprint": self.fingerprint(),
             "seq_range": getattr(self, "seq_range", (None, None)),
             "fold_fired": self.fold_fired(),
+            "deferred": self.deferred(),
             "keep_from": self.keep_from(),
             "thinking_tokens": self.thinking_tokens(),
         }

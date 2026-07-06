@@ -549,7 +549,7 @@ class AgentLoop:
         """patch852 A4.2: honor an agent DEFER only inside the agency band -
         below (hard - SERVER_MARGIN). At/above, defer is denied and the fold
         proceeds; the 831 pre-send guard is the hard backstop above that."""
-        from agentkern.compaction import SERVER_MARGIN as _SM852
+        _SM852 = SERVER_MARGIN  # patch854: module-level here (293), not compaction
         _flag = getattr(self, "_defer_compaction", False) or (
             self.options or {}).get("defer_compaction", False)
         if not _flag:
