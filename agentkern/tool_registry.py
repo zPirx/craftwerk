@@ -1928,6 +1928,58 @@ class DeferCompactionTool(Tool):
             details=reason)
 
 
+class KeepResultArgs(BaseModel):
+    tool_call_id: str = Field(..., description="The tool_call_id of the result to keep (the DOM container id / tcid from the context manifest).")
+    reason: str = Field(..., description="One line: why this result must survive the auto-evict (e.g. 'still comparing against this file').")
+
+
+@registry.register
+class KeepResultTool(Tool):
+    """880 A4.2: the agent's veto over an auto-evict. The reflex caps
+    (582/583/828) evict oversized/read-only results at turn-end with no consult;
+    pinning exempts a result from every sweep (they skip pinned). One consult
+    surface, TWO decision points (defer_compaction = the fold; keep_result = the
+    evict). Reversible - a later unpin re-arms the cap. Decision VISIBLE here."""
+    name = "keep_result"
+    description = ("PIN a tool result so the automatic eviction sweeps do NOT "
+                   "evict it at turn-end, with a REASON. Use when a big read-only "
+                   "result would be auto-evicted but you still need its bytes "
+                   "live (e.g. mid-comparison). Reversible. Your reason is "
+                   "surfaced to the human.")
+    requires_confirmation = False
+    args_schema = KeepResultArgs
+
+    def execute(self, args, context):
+        from agentkern.store_files import live_tool_result_ids, set_pinned
+        tcid = (getattr(args, "tool_call_id", "") or "").strip()
+        reason = (getattr(args, "reason", "") or "").strip()
+        if not tcid:
+            return ToolResult(content="keep_result: a tool_call_id is required.",
+                              is_error=True)
+        if not reason:
+            return ToolResult(content="keep_result: a reason is required.",
+                              is_error=True)
+        sid = context.get("session_id", "nosession")
+        try:
+            eids = live_tool_result_ids(sid, [tcid])
+        except Exception as e:
+            return ToolResult(content=f"keep_result: lookup failed: {e}",
+                              is_error=True)
+        if not eids:
+            return ToolResult(
+                content=f"keep_result: no live tool_result found for '{tcid}'.",
+                is_error=True)
+        try:
+            n = set_pinned(eids, sid, pinned=True)
+        except Exception as e:
+            return ToolResult(content=f"keep_result: pin failed: {e}",
+                              is_error=True)
+        return ToolResult(
+            content=f"Pinned {n} result ({tcid}) - exempt from auto-evict: "
+                    f"{reason}. (Reversible; unpin to re-arm the cap.)",
+            details=reason)
+
+
 @registry.register
 class CleanupDuplicatesTool(Tool):
     """Evict every turn flagged is_duplicate_of an earlier identical turn. The
