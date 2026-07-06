@@ -160,4 +160,9 @@ def chat_history_to_js(chat_history):
             }
             calls.append(
                 f"if(window.endCompaction) endCompaction({_json.dumps(_payload)});")
+    # patch807: id->seq map first; _stampId reads it at stamp time
+    import json as _j807
+    _map807 = {getattr(m, "id", None): getattr(m, "seq", None)
+               for m in chat_history if getattr(m, "id", None)}
+    calls.insert(0, "window._seqMap807 = " + _j807.dumps(_map807) + ";")
     return calls

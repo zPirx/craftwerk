@@ -26,6 +26,7 @@ _LEVEL_COLOR = {1: "#3fb950", 2: "#a371f7", 3: "#d29922"}
 _MUTE = "#8b949e"
 _DIM = "#6e7681"
 _PATH_ROLE = Qt.ItemDataRole.UserRole + 1
+_SEQ_ROLE = _PATH_ROLE + 1  # patch808
 _HTML_ROLE = Qt.ItemDataRole.UserRole + 2
 
 
@@ -191,6 +192,15 @@ class TokenInspectorPanel(QWidget):
                 self._c.open_file_in_editor(path)
             except Exception:
                 pass
+            return
+        _sq = item.data(0, _SEQ_ROLE)  # patch808: jump chat to seq
+        if _sq is None:
+            return
+        try:
+            self._c.window.chat_panel.web_view.page().runJavaScript(
+                f"if(window.jumpToSeq) jumpToSeq({int(_sq)});")
+        except Exception:
+            pass
 
     def _section(self, title, tokens, total, note="", head_color=None,
                  restore=None):
@@ -202,7 +212,7 @@ class TokenInspectorPanel(QWidget):
         return sec
 
     def _row(self, parent, label, tokens, total, path=None, color=None,
-             dim=False, restore=None):
+             dim=False, restore=None, seq=None):
         pct = (f"{100.0 * tokens / total:.1f}%" if total else "")
         it = QTreeWidgetItem([str(label), _fmt(tokens), pct])
         it.setForeground(1, QColor(_DIM if dim else _MUTE))
@@ -213,6 +223,8 @@ class TokenInspectorPanel(QWidget):
             it.setForeground(0, QColor(_DIM))
         if path:
             it.setData(0, _PATH_ROLE, path)
+        if seq is not None:
+            it.setData(0, _SEQ_ROLE, seq)  # patch808
         parent.addChild(it)
         return it
 
@@ -457,7 +469,7 @@ class TokenInspectorPanel(QWidget):
             if _state:
                 label += f" ({_state})"
             self._row(sec_chat, label, it.get("tokens") or 0, total,
-                      dim=_inact,
+                      dim=_inact, seq=it.get("seq"),
                       restore=(it.get("full_tokens") or it.get("tokens") or 0))
 
         # Compactions — summaries, level-colored.
@@ -470,7 +482,7 @@ class TokenInspectorPanel(QWidget):
             cf, ct = it.get("covers_from_seq"), it.get("covers_to_seq")
             label = f"L{lvl} \u00b7 seq {cf}\u2192{ct} ({it.get('turns_folded',0)} turns)"
             self._row(sec_comp, label, it.get("tokens") or 0, total,
-                      color=_LEVEL_COLOR.get(lvl))
+                      color=_LEVEL_COLOR.get(lvl), seq=it.get("covers_from_seq"))
 
         try:
             for _i in range(self._tree.topLevelItemCount()):

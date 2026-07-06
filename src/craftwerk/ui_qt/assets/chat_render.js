@@ -259,6 +259,8 @@
   }
   function _stampId(el, id) {
     if (el && id) el.setAttribute('data-turn-id', id);
+    if (el && id && window._seqMap807 && window._seqMap807[id] != null)
+      el.setAttribute('data-seq', window._seqMap807[id]);
     return el;
   }
 
@@ -1078,6 +1080,28 @@
     });
     document.querySelectorAll('.menu-host').forEach(h => h.classList.remove('menu-host'));
   }
+  window.jumpToSeq = function (seq) {
+    // patch808: turn by data-seq; folded seq -> nearest covering bar (data-from)
+    var el = document.querySelector('[data-seq="' + seq + '"]');
+    if (!el) {
+      var bars = document.querySelectorAll('[data-from]'), best = null;
+      for (var i = 0; i < bars.length; i++) {
+        var f = parseInt(bars[i].getAttribute('data-from') || '');
+        if (!isNaN(f) && f <= seq) best = bars[i];
+      }
+      el = best;
+    }
+    if (!el) return false;
+    try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { el.scrollIntoView(); }
+    el.classList.add('seq-flash');
+    setTimeout(function () { el.classList.remove('seq-flash'); }, 1600);
+    return true;
+  };
+  (function () {  // patch808: flash style, injected (no standalone css file)
+    var st = document.createElement('style');
+    st.textContent = '.seq-flash{outline:2px solid #d29922;outline-offset:2px;transition:outline-color 1.2s}';
+    document.head.appendChild(st);
+  })();
   function _turnIdOf(el) {
     const m = el.closest('.msg');
     return m ? m.getAttribute('data-turn-id') : null;
@@ -1309,7 +1333,11 @@
         try {
           const _host = menu.closest('[data-turn-id]');
           const _si = menu.querySelector('.seqinfo');
-          if (_host && _si) _si.textContent = 'id ' + _host.getAttribute('data-turn-id');
+          if (_host && _si) {
+            const _sq = _host.getAttribute('data-seq');
+            _si.textContent = (_sq != null && _sq !== '') ? ('seq ' + _sq)
+              : ('id ' + _host.getAttribute('data-turn-id'));
+          }
         } catch (e) {}
         const _s = menu.querySelector('.act-show');
         if (_h) _h.classList.toggle('disabled', _dropped);

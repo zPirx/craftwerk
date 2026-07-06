@@ -22,6 +22,11 @@ def run_scenario(path: Path, live: bool = False) -> int:
     fails = 0
     print(f"== scenario: {spec.get('name', path.stem)} ==")
     for key, want in spec.get("expect", {}).items():
+        if key == "hygiene_min":  # patch809: graded as >=, not ==
+            got = len(trace.hygiene_actions())
+            ok = got >= want
+            print(f"  {'OK ' if ok else '!! '} hygiene_min: want>={want} got={got}")
+            continue
         got = s.get(key)
         if isinstance(want, dict) and isinstance(got, dict):
             ok = all(got.get(k) == v for k, v in want.items())

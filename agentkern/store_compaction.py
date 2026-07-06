@@ -119,6 +119,15 @@ def _summary_message_from_row(event_id, body, level,
                              covers_to_seq=covers_to_seq, level=level or 1)
 
 
+
+def _seq807(msg, seq):
+    """patch807b: additive seq attr (contract-safe); menu/inspector consumer."""
+    try:
+        msg.seq = seq
+    except Exception:
+        pass
+    return msg
+
 def load_active_context(session_id, include_hidden=False, max_seq=None):
     """THE assembler. Rebuild the live conversation honoring BOTH axes:
       - skip turns with status != 'active' (user hide/drop)
@@ -167,11 +176,11 @@ def load_active_context(session_id, include_hidden=False, max_seq=None):
                 # bytes, preserving the message + tool_call_id so the
                 # assistant<->tool_result pairing stays valid for the LLM API.
                 _stub = evict_stub or "[evicted from context]"
-                ordered.append((float(seq), _message_from_row(
-                    tid, role, _stub, None, tcj, details)))
+                ordered.append((float(seq), _seq807(_message_from_row(
+                    tid, role, _stub, None, tcj, details), seq)))
                 continue
-            ordered.append((float(seq), _message_from_row(
-                tid, role, content, thinking, tcj, details)))
+            ordered.append((float(seq), _seq807(_message_from_row(
+                tid, role, content, thinking, tcj, details), seq)))
 
         # Source 2: summaries from the `summaries` table. Each in_context=1
         # summary sorts to covers_from_seq-0.5 so it occupies the position of
