@@ -1108,6 +1108,46 @@ class SelectFilesArgs(BaseModel):
     pattern: str = Field(..., description="The regex pattern to match relative file paths.")
     action: Literal["replace", "add", "remove"] = Field("replace", description="Whether to replace, add to, or remove from selection.")
 
+class SearchFindingsArgs(BaseModel):
+    query: str = Field(..., description="FTS5 keyword query over saved findings (title + body). Non-stemming: use the word form as stored.")
+    limit: int = Field(10, description="Max findings to return.")
+
+@registry.register
+class SearchFindingsTool(Tool):
+    name = "search_findings"
+    description = "Search the knowledge base of saved findings by keyword (FTS5). Returns matching findings the agent has collected over time."
+    args_schema = SearchFindingsArgs
+    def execute(self, args: SearchFindingsArgs, context: dict[str, Any]) -> ToolResult:
+        from agentkern.store_db import connect as _connect, _has_fts5 as _hf
+        if not args.query or not args.query.strip():
+            return ToolResult(content="Error: query is empty.", is_error=True)
+        c = _connect()
+        try:
+            if not _hf(c):
+                return ToolResult(content="Findings search unavailable (no FTS5).", is_error=True)
+            rows = c.execute(
+                "SELECT s.event_id, s.title, s.body, n.relates_to_paths "
+                "FROM search_index s LEFT JOIN kb_notes n ON n.event_id=s.event_id "
+                "WHERE s.kind='kb' AND search_index MATCH ? "
+                "LIMIT ?", (args.query, int(args.limit))).fetchall()
+        except Exception as e:
+            return ToolResult(content=f"Findings search error: {e}", is_error=True)
+        finally:
+            c.close()
+        if not rows:
+            return ToolResult(content=f"No findings matched: {args.query}")
+        parts = []
+        for _eid, title, body, rel in rows:
+            _p = ""
+            try:
+                import json as _j
+                _paths = _j.loads(rel or "[]")
+                _p = f" ({_paths[0]})" if _paths else ""
+            except Exception:
+                pass
+            parts.append(f"### {title}{_p}\n{body}")
+        return ToolResult(content=f"{len(rows)} finding(s):\n\n" + "\n\n".join(parts))
+
 @registry.register
 class SelectFilesTool(Tool):
     name = "select_files"
