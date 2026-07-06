@@ -383,6 +383,33 @@ def save_finding(path, title, body, session_id, source_from_seq=None,
 
 
 
+def reindex_findings():
+    """Backfill active kb_notes into search_index (idempotent: skips rows
+    already indexed). Returns count inserted. Never raises."""
+    c = connect()
+    try:
+        if not _has_fts5(c):
+            return 0
+        rows = c.execute(
+            "SELECT event_id, title, body FROM kb_notes WHERE status='active'"
+        ).fetchall()
+        indexed = {r[0] for r in c.execute(
+            "SELECT event_id FROM search_index WHERE kind='kb'").fetchall()}
+        n = 0
+        for eid, title, body in rows:
+            if eid in indexed:
+                continue
+            c.execute(
+                "INSERT INTO search_index(event_id, kind, title, body) "
+                "VALUES (?, 'kb', ?, ?)", (eid, title, body))
+            n += 1
+        c.commit()
+        return n
+    except Exception:
+        return 0
+    finally:
+        c.close()
+
 def _active_findings_for_paths(c, paths, session_id):
     """patch283: batch the per-path active_finding_for_path fan-out (was N
     connect()+full-kb_notes-scan, 622ms/30 paths) into ONE kb_notes read on the
