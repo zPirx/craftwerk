@@ -2367,6 +2367,13 @@ class AgentSessionController(QObject):
             except Exception as e:
                 global_logs.append("System Log", f"[CHAT JS] {e}")
 
+        if t == "hygiene_report":
+            # patch830: grey the containers 828 auto-evicted (id==tool_call_id).
+            _stub = "[auto-evicted: oversized result - restore_evicted to reload, or grep a span]"
+            for _tcid in (d.get("evicted_tcids") or []):
+                js("if(window.markToolEvicted) markToolEvicted(%s, %s);"
+                   % (json.dumps(str(_tcid)), json.dumps(_stub)))
+            return
         if t == "message_start":
             # patch30a: pass the assistant message id so its bubble is
             # deletable. d is the AssistantMessage for message_start.
