@@ -944,6 +944,7 @@ class AgentLoop:
                 if not ast_msg.tool_calls:
                     self._sweep_ephemeral_results(keep_latest=False)  # 582
                     self._cap_oversized_results()  # 583
+                    self._hygiene803().cap_oversized_results_from_store()  # 828
                     self.emit(AgentEvent(type="turn_end", data={"has_tools": False}))
                     break  # Natural exit
 

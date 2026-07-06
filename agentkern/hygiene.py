@@ -72,6 +72,40 @@ class ContextHygiene:
             _lg.warning("[size-cap] failed: %s", _e)
             return 0
 
+
+    def cap_oversized_results_from_store(self):
+        """828: STORE-TRUTH cap. The in-memory cap (cap_oversized_results) only
+        sees self.messages; whales inherited via offline-fold/restart/restore are
+        on the spine but not in that list. This reads the manifest and evicts
+        in_assembler unpinned non-ephemeral tool_results > RESULT_CAP_TOKENS by
+        event_id. Reversible (in_context=2). Never raises. Returns evicted count."""
+        try:
+            from agentkern.session_store import context_manifest
+            from agentkern.store_files import evict_turns
+            eids = []
+            for r in context_manifest(self.session_id):
+                if not r.get("in_assembler"):
+                    continue
+                if r.get("role") != "tool_result":
+                    continue
+                if r.get("pinned"):
+                    continue
+                if (r.get("full_tokens") or r.get("tokens") or 0) <= RESULT_CAP_TOKENS:
+                    continue
+                eid = r.get("event_id")
+                if eid:
+                    eids.append(eid)
+            if not eids:
+                return 0
+            n = evict_turns(eids, self.session_id,
+                            stub="[auto-evicted: oversized result - restore_evicted to reload, or grep a span]")
+            self._report("size_cap_store", n, f"{len(eids)} candidates")
+            return n
+        except Exception as _e:
+            import logging as _lg
+            _lg.warning("[size-cap-store] failed: %s", _e)
+            return 0
+
     def sweep_ephemeral_results(self, messages, keep_latest=False):
         """582: evict transient introspection results; keep_latest spares newest."""
         try:
