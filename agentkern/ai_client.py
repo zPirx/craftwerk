@@ -783,17 +783,13 @@ class AgentLoop:
                 current_tokens = compute_context_tokens(
                     self.messages, self.options, _proot97, server_exact=_se97)
 
-                reserve = 16000
-                # patch58: HARD limit = server n_ctx (read from the model
-                # YAML). SOFT limit = min(hard-reserve, hard*0.85) — always
-                # honors output headroom AND a percentage margin. Normal
-                # compaction fires at SOFT; the gap soft..hard is overflow
-                # tolerance; the emergency-retry path defends HARD.
-                _hard = self.options.get("context_hard_limit")
-                if not _hard or int(_hard) <= 0:
-                    # fall back to the configured window if n_ctx unknown
-                    _hard = self.options.get("context_window", 80000)
+                # patch836: server /props is the window source of truth
+                # (YAML can be stale); reserve derives from it, never fixed.
+                from agentkern.compaction import (resolve_window as _rw836,
+                    window_derived_defaults as _wdd836)
+                _hard = _rw836(self.options, self.model_config, emit=self.emit)
                 _hard = int(_hard)
+                reserve = _wdd836(_hard)["reserve"]
                 soft = min(_hard - reserve, int(_hard * 0.85))
                 soft = max(soft, 1000)  # never negative/absurd
                 # TEST OVERRIDE: compaction_trigger_tokens wins when set.
