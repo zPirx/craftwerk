@@ -346,6 +346,10 @@ def resolve_window(options, model_config=None, emit=None):
     """Server /props first (live truth), YAML second, safe default last.
     Logs via emit when server and YAML disagree."""
     opts = options or {}
+    # 869: test/host override - simulate a window without probing the server.
+    _forced = opts.get("force_window") or 0
+    if _forced:
+        return int(_forced)
     _yaml = opts.get("context_hard_limit") or opts.get("context_window") or 0
     _yaml = int(_yaml) if _yaml else 0
     _srv = resolve_server_window(model_config) if model_config else None

@@ -60,6 +60,10 @@ class HarnessRun:
             _ms = get_available_models()
             self.model_config = _ms[0] if _ms else {"host": "127.0.0.1", "port": "8080"}
         self.model_config = self.model_config or {}
+        if not self.live and not self.model_config.get("host"):
+            # 868: scripted fold probes a socket before the stubbed summarizer;
+            # give it the local host so the probe passes (summary stays stubbed).
+            self.model_config = {"host": "127.0.0.1", "port": "8080"}
         self.trace = None
         self._tmpd = None
         self._saved = {}
@@ -135,6 +139,11 @@ class HarnessRun:
                      "project_root": str(proj_root),
                      "options": self.options})
         self.loop.subscribe(self.trace)
+        # patch866: AgentLoop assembles from self.messages (empty at start);
+        # load seeded turns into memory so compaction/eviction see history.
+        if self.seed_turns:
+            from agentkern import session_store as _ss866
+            self.loop.messages = list(_ss866.load_turns(self.session_id))
         return self
 
     def run(self, prompt: str):
