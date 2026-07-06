@@ -1959,7 +1959,8 @@ class KeepResultTool(Tool):
         if not reason:
             return ToolResult(content="keep_result: a reason is required.",
                               is_error=True)
-        sid = context.get("session_id", "nosession")
+        sid = (context.get("chat_session_id")
+               or context.get("session_id") or "nosession")
         try:
             eids = live_tool_result_ids(sid, [tcid])
         except Exception as e:
