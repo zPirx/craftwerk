@@ -64,6 +64,10 @@ class ContextHygiene:
             from agentkern.compaction import compute_context_tokens
             from agentkern.tokenizer import count_text
             opts = self.options
+            # patch858: host may disable the reflex (A4.1 soft-limit direction).
+            _off858 = opts.get("disable_size_cap") if isinstance(opts, dict) else getattr(opts, "disable_size_cap", None)
+            if _off858:
+                return 0
             window = None
             for k in ("context_hard_limit", "context_window", "n_ctx"):
                 v = opts.get(k) if isinstance(opts, dict) else getattr(opts, k, None)
@@ -100,6 +104,10 @@ class ContextHygiene:
         in_assembler unpinned non-ephemeral tool_results > RESULT_CAP_TOKENS by
         event_id. Reversible (in_context=2). Never raises. Returns evicted count."""
         try:
+            # patch860: same host knob as 858, second reach layer.
+            _off860 = self.options.get("disable_size_cap") if isinstance(self.options, dict) else getattr(self.options, "disable_size_cap", None)
+            if _off860:
+                return 0
             from agentkern.session_store import context_manifest
             from agentkern.store_files import evict_turns
             _capS = self._cap_tokens()
