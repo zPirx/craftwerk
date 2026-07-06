@@ -1891,6 +1891,43 @@ class GetContextStatusTool(Tool):
         return ToolResult(content=_json.dumps(context_status(sid, msgs, opts), indent=1))
 
 
+class DeferCompactionArgs(BaseModel):
+    reason: str = Field(..., description="One line: why defer the fold now (e.g. 'mid-investigation, 40% headroom').")
+
+
+@registry.register
+class DeferCompactionTool(Tool):
+    """879 A4.2: the agent's ACTIVE consult - seeing ## CONTEXT pressure at the
+    soft trigger, it may DEFER the next fold with a reason. One-shot; consumed
+    at the honor path (ai_client 845). BOUNDED: the 831 pre-send guard overrules
+    near the cliff (agency in the band, guard wins). The decision is VISIBLE -
+    returned here AND (at the honor path) emitted as compaction_status."""
+    name = "defer_compaction"
+    description = ("DEFER the next automatic compaction/fold by one trigger, "
+                   "with a REASON (e.g. 'mid-investigation, 40% headroom'). Use "
+                   "when the soft trigger would fold context you still need. "
+                   "BOUNDED: near the hard ceiling the pre-send guard folds "
+                   "anyway. One-shot - re-call each time to keep deferring. "
+                   "Your reason is surfaced to the human.")
+    requires_confirmation = False
+    args_schema = DeferCompactionArgs
+
+    def execute(self, args, context):
+        reason = (getattr(args, "reason", "") or "").strip()
+        if not reason:
+            return ToolResult(content="defer_compaction: a reason is required.",
+                              is_error=True)
+        opts = context.get("options")
+        if opts is None:
+            opts = context["options"] = {}
+        opts["defer_compaction"] = True
+        opts["defer_reason"] = reason
+        return ToolResult(
+            content=f"Deferred the next compaction: {reason}. (One-shot; the "
+                    f"pre-send guard still folds near the hard ceiling.)",
+            details=reason)
+
+
 @registry.register
 class CleanupDuplicatesTool(Tool):
     """Evict every turn flagged is_duplicate_of an earlier identical turn. The
