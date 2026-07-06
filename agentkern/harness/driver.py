@@ -42,6 +42,7 @@ class HarnessRun:
 
     def __init__(self, script=None, live=False, options=None, session_id="qt_session",
                  files: dict | None = None, keep_from_answer=None, copy_store=False,
+                 seed_turns: list | None = None,
                  model_config=None):
         if script is None and not live:
             raise ValueError("stubbed default: pass script=ScriptedLLM(...) or live=True")
@@ -51,6 +52,7 @@ class HarnessRun:
         self.files = files or {}
         self.keep_from_answer = keep_from_answer
         self.copy_store = copy_store
+        self.seed_turns = seed_turns or []
         # 685: live needs a REAL host/port (stubbed path never reads it)
         self.model_config = model_config
         if live and not self.model_config:
@@ -122,6 +124,10 @@ class HarnessRun:
 
         # 4. Headless AgentLoop = third bus host
         self.trace = Trace()
+        # patch863: seed pre-existing turns so run ENTERS a target band
+        if self.seed_turns:
+            from agentkern import session_store as _ss863
+            _ss863.save_turns(self.seed_turns, self.session_id)
         self.loop = ai_client.AgentLoop(
             model_config=self.model_config, options=self.options,
             context={"chat_session_id": self.session_id,
