@@ -377,3 +377,23 @@ def window_derived_defaults(hard):
         "max_read_chars": max(4000, int(hard * 0.5 * 4)),   # ~half window in chars
         "max_batch_result_tokens": max(2000, int(hard * 0.30)),
     }
+
+
+def log_window_check(model_config, append_fn):
+    """patch837b: compare server /props n_ctx vs config; call append_fn(msg).
+    Shared by main_window reconnect + status reachable-transition."""
+    try:
+        _srv = resolve_server_window(model_config)
+        if not _srv:
+            return
+        _cfg = model_config.get("context_hard_limit") or 0
+        try: _cfg = int(_cfg)
+        except Exception: _cfg = 0
+        if _cfg and _cfg != _srv:
+            append_fn("[LLM] Context window MISMATCH: server n_ctx=%d, config=%d. Using server." % (_srv, _cfg))
+        elif _cfg:
+            append_fn("[LLM] Context window OK: server n_ctx == config (%d)." % _srv)
+        else:
+            append_fn("[LLM] Context window: server n_ctx=%d (no config value)." % _srv)
+    except Exception:
+        pass

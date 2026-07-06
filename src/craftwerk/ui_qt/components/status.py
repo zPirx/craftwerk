@@ -187,6 +187,28 @@ class StatusLedRow(QWidget):
             self._logged_first_failure.discard(key)
             global_logs.append("System Log",
                 f"[STATUS] {key} is now reachable at {url}")
+            try:
+                cfg = self.app_config
+                _mn = cfg.settings.get("llm_model", "") if cfg else ""
+                from pathlib import Path as _P
+                import yaml as _yl
+                _md = _P.home() / ".config" / "craftwerk" / "models"
+                _mc = {}
+                if _mn and _md.exists():
+                    for _f in _md.glob("*.yaml"):
+                        try: _d = _yl.safe_load(_f.read_text()) or {}
+                        except Exception: continue
+                        if _d.get("model_name") != _mn: continue
+                        _sp = _d.get("server_parameters", {}) or {}
+                        _mc = {"host": str((_sp.get("host", {}) or {}).get("default", "127.0.0.1")),
+                               "port": str((_sp.get("port", {}) or {}).get("default", "8080")),
+                               "context_hard_limit": (_sp.get("n_ctx", {}) or {}).get("default")}
+                        break
+                if _mc:
+                    from agentkern.compaction import log_window_check
+                    log_window_check(_mc, lambda m: global_logs.append("System Log", m))
+            except Exception:
+                pass
 
         ts = datetime.now().strftime("%H:%M:%S")
         # Emit a signal — thread-safe, marshals to main thread automatically.
