@@ -141,6 +141,13 @@ def _derive_path_for_result(conn, tool_call_id, session_id):
     return None
 
 
+def load_folded_range(session_id, from_seq, to_seq):
+    """patch811: shim -> store_compaction (one algorithm); the controller
+    expand slot imports it from here."""
+    from agentkern.store_compaction import load_folded_range as _lfr
+    return _lfr(session_id, from_seq, to_seq)
+
+
 def save_turns(messages, session_id):
     """Append any turns whose msg.id is not already stored. Append-only and
     idempotent. Returns the count newly inserted.

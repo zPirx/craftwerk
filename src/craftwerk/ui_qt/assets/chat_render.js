@@ -55,6 +55,7 @@
   }
   function _scrollToBottom() {
     if (!window._autoFollowEnabled || !window._followBottom) return;
+    if (S.foldRedirect || Date.now() < (window._scrollLock813 || 0)) return;  // patch813
     requestAnimationFrame(function () { _scrollAnchor.scrollIntoView(false); });
   }
   var _chatForObserver = document.getElementById('chat');
@@ -72,7 +73,8 @@
       requestAnimationFrame(function () {
         _scrollPending = false;
         if (window._autoFollowEnabled && window._followBottom) {
-          _scrollAnchor.scrollIntoView(false);
+          if (!S.foldRedirect && Date.now() >= (window._scrollLock813 || 0))  // patch813
+            _scrollAnchor.scrollIntoView(false);
         }
       });
     });
@@ -793,7 +795,7 @@
     if (cfg().auto_collapse) {
       el.classList.add('collapsed');
       const h = el.querySelector('.tool-header');
-      if (h && h.scrollIntoView) h.scrollIntoView({ block: 'nearest' });
+      if (h && h.scrollIntoView && Date.now() >= (window._scrollLock813 || 0)) h.scrollIntoView({ block: 'nearest' });  // patch814
     }
   }
 
@@ -967,6 +969,12 @@
     const area = div.querySelector('.folded-area');
     S.foldTarget = area;
     S.foldRedirect = true;
+    window._scrollLock813 = Date.now() + 30000;  // patch816: generous; expandEnd releases early
+    try {  // patch817: pin bar position for restore at End
+      var _sc817 = document.getElementById('chat');
+      while (_sc817 && _sc817.scrollHeight <= _sc817.clientHeight + 20) _sc817 = _sc817.parentElement;
+      window._pin817 = { sc: _sc817, bar: div, top: div.getBoundingClientRect().top };
+    } catch (e) { window._pin817 = null; }
     area.innerHTML =
       '<div class="fold-subhead">folded turns'
       + '<span class="ctx-note">not in context \u00b7 free to view</span>'
@@ -976,9 +984,20 @@
   function foldedExpandEnd(barId, count) {
     S.foldRedirect = false;
     S.foldTarget = null;
+    setTimeout(function () { window._scrollLock813 = 0; }, 500);  // patch816: release after deferred scrolls settle
+    requestAnimationFrame(function () {  // patch817: restore bar to its pre-expand viewport offset
+      try {
+        var p = window._pin817;
+        if (p && p.sc && p.bar && document.body.contains(p.bar)) {
+          p.sc.scrollTop += (p.bar.getBoundingClientRect().top - p.top);
+        }
+      } catch (e) {}
+      window._pin817 = null;
+    });
     const div = document.getElementById(barId);
     if (div) {
       div.setAttribute('data-folds-loaded', '1');
+      div.setAttribute('data-real-count', count);  // patch815: ONE count
       const b = div.querySelector('.act-show-folded');
       if (b) {
         b.textContent = 'hide ' + count + ' original turns';
@@ -1135,7 +1154,8 @@
       if (bar.getAttribute('data-folds-loaded') === '1' && area) {
         const shown = area.style.display !== 'none';
         area.style.display = shown ? 'none' : 'block';
-        const cnt = area.querySelectorAll('.msg-user,.msg-assistant').length || '';
+        const cnt = bar.getAttribute('data-real-count')
+          || area.querySelectorAll('.msg-user,.msg-assistant').length || '';  // patch815
         e.target.textContent = (shown ? 'show ' : 'hide ') + cnt + ' original turns';
         if (!/\d/.test(e.target.textContent))
           e.target.textContent = shown ? 'show original turns' : 'hide original turns';
@@ -1425,7 +1445,7 @@
       if (lbl) lbl.innerText = div.classList.contains('collapsed') ? '\u25b6 thinking' : '\u25bc thinking';
       if (div.classList.contains('collapsed')) {
         const h = e.target.closest('.think-header');
-        if (h && h.scrollIntoView) h.scrollIntoView({ block: 'nearest' });
+        if (h && h.scrollIntoView && Date.now() >= (window._scrollLock813 || 0)) h.scrollIntoView({ block: 'nearest' });  // patch814
       }
       return;
     }
