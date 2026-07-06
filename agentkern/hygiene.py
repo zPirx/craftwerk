@@ -39,6 +39,24 @@ class ContextHygiene:
             return 0
         return evict_turns(eids, self.session_id, stub=stub)
 
+    def _cap_tokens(self):
+        # 842: explicit result_cap_tokens overrides the fraction (policy knob)
+        _o = self.options
+        _ov = _o.get("result_cap_tokens") if isinstance(_o, dict) else getattr(_o, "result_cap_tokens", None)
+        if _ov and int(_ov) > 0:
+            return int(_ov)
+        # 841: window-relative cap; const fallback for small/unknown window
+        try:
+            from agentkern.compaction import window_derived_defaults as _wdd
+            opts = self.options
+            for k in ("context_hard_limit", "context_window", "n_ctx"):
+                v = opts.get(k) if isinstance(opts, dict) else getattr(opts, k, None)
+                if v and int(v) > 0:
+                    return _wdd(int(v))["whale_frac"]
+        except Exception:
+            pass
+        return RESULT_CAP_TOKENS
+
     def cap_oversized_results(self, messages):
         """583: evict non-ephemeral unpinned results > RESULT_CAP_TOKENS,
         gated on CAP_PRESSURE of window. Reversible (in_context=2)."""
@@ -55,13 +73,14 @@ class ContextHygiene:
                 used = compute_context_tokens(messages, options=opts)
                 if used < window * CAP_PRESSURE:
                     return 0
+            _cap = self._cap_tokens()
             names = self._tool_names(messages)
             cids = []
             for m in messages:
                 cid = getattr(m, "tool_call_id", None)
                 if not cid or names.get(cid) in EPHEMERAL_TOOLS:
                     continue
-                if count_text(str(getattr(m, "content", "") or "")) > RESULT_CAP_TOKENS:
+                if count_text(str(getattr(m, "content", "") or "")) > _cap:
                     cids.append(cid)
             if not cids:
                 return 0
@@ -83,6 +102,7 @@ class ContextHygiene:
         try:
             from agentkern.session_store import context_manifest
             from agentkern.store_files import evict_turns
+            _capS = self._cap_tokens()
             eids = []
             for r in context_manifest(self.session_id):
                 if not r.get("in_assembler"):
@@ -91,7 +111,7 @@ class ContextHygiene:
                     continue
                 if r.get("pinned"):
                     continue
-                if (r.get("full_tokens") or r.get("tokens") or 0) <= RESULT_CAP_TOKENS:
+                if (r.get("full_tokens") or r.get("tokens") or 0) <= _capS:
                     continue
                 eid = r.get("event_id")
                 if eid:
