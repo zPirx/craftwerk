@@ -2,8 +2,8 @@
   "name": "overrule_855",
   "prompt": "read the big file and stop",
   "options": {
-    "context_window": 3000,
-    "context_hard_limit": 3000,
+    "context_window": 6000,
+    "context_hard_limit": 6000,
     "compaction_trigger_tokens": 10,
     "defer_compaction": true,
     "defer_reason": "agent wants to defer but is over the band"
@@ -11,7 +11,7 @@
   "files": {
     "whale.txt": {
       "content": "lorem ipsum dolor sit amet consectetur ",
-      "repeat": 400
+      "repeat": 200
     }
   },
   "script": [
