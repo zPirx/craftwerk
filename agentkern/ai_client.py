@@ -545,6 +545,23 @@ class AgentLoop:
         """Inject a steering message to be evaluated mid-run (on next turn)."""
         self._steering_queue.put(UserMessage(content=text))
 
+    def _defer_allowed(self, current_tokens, hard):
+        """patch852 A4.2: honor an agent DEFER only inside the agency band -
+        below (hard - SERVER_MARGIN). At/above, defer is denied and the fold
+        proceeds; the 831 pre-send guard is the hard backstop above that."""
+        from agentkern.compaction import SERVER_MARGIN as _SM852
+        _flag = getattr(self, "_defer_compaction", False) or (
+            self.options or {}).get("defer_compaction", False)
+        if not _flag:
+            return False
+        try:
+            _h = int(hard) if hard else 0
+        except (TypeError, ValueError):
+            _h = 0
+        if _h <= 0:
+            return False
+        return int(current_tokens) < (_h - _SM852)
+
     def compact_history(self):
         from agentkern.hooks import HookEvent
         self.hooks.fire(HookEvent.PRE_COMPACTIFY, loop=self)
@@ -825,6 +842,18 @@ class AgentLoop:
                     self._skip_next_compaction = False
                     self.options["skip_next_compaction"] = False
                     _suppressed = _over
+                elif _over and self._defer_allowed(current_tokens, _hard):
+                    # patch852 A4.2: agent deferred this fold; BOUNDED by
+                    # (hard - SERVER_MARGIN). The 831 pre-send guard still
+                    # overrules near the cliff. One-shot: consumed here.
+                    self._defer_compaction = False
+                    self.options["defer_compaction"] = False
+                    _suppressed = _over
+                    self.emit(AgentEvent(type="compaction_status", data={
+                        "current_tokens": current_tokens, "threshold": threshold,
+                        "hard": _hard, "deferred": True,
+                        "defer_reason": getattr(self, "_defer_reason", "") or
+                            (self.options or {}).get("defer_reason", "")}))
                 elif _over:
                     self.compact_history()
                 # patch97: emit the authoritative context size so the UI
