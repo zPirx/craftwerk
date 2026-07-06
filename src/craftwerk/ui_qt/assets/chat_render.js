@@ -522,7 +522,7 @@
     const el = appendHtml('<div class="msg msg-user">' + _msgTools() +
       'User: ' + escapeHtml(text) + '</div>');
     _stampId(el, id);
-    if (window.forceScrollBottom) window.forceScrollBottom();
+    if (!S.foldRedirect && window.forceScrollBottom) window.forceScrollBottom();  // patch820: folded turns must not drive autofollow
   }
 
   function _newThinkDiv() {
@@ -1153,9 +1153,10 @@
       const area = bar.querySelector('.folded-area');
       if (bar.getAttribute('data-folds-loaded') === '1' && area) {
         const shown = area.style.display !== 'none';
+        if (shown) window._followBottom = false;  // patch819: user collapse != follow-to-bottom
         area.style.display = shown ? 'none' : 'block';
         const cnt = bar.getAttribute('data-real-count')
-          || area.querySelectorAll('.msg-user,.msg-assistant').length || '';  // patch815
+          || area.querySelectorAll('.msg-user,.msg-assistant,.tool,.think').length || '';  // patch819: count all folded turns, not just bubbles
         e.target.textContent = (shown ? 'show ' : 'hide ') + cnt + ' original turns';
         if (!/\d/.test(e.target.textContent))
           e.target.textContent = shown ? 'show original turns' : 'hide original turns';
