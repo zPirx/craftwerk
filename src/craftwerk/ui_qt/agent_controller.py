@@ -2586,6 +2586,16 @@ class AgentSessionController(QObject):
                 self.window.chat_panel.set_compaction_status(d)
             except Exception:
                 pass
+            # 881 A4.5: a DEFER is otherwise silent (the fold just does not
+            # happen). Surface the agent's decision + reason in the System Log.
+            try:
+                if d.get("deferred"):
+                    _r = (d.get("defer_reason") or "").strip()
+                    global_logs.append("System Log",
+                        "[DEFER] agent deferred compaction"
+                        + (f" — {_r}" if _r else ""))
+            except Exception:
+                pass
 
         elif t == "agent_error":
             error_msg = d.get("error", "Unknown error")
