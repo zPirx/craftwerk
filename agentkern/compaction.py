@@ -350,12 +350,17 @@ def resolve_window(options, model_config=None, emit=None):
     _yaml = int(_yaml) if _yaml else 0
     _srv = resolve_server_window(model_config) if model_config else None
     if _srv:
-        if _yaml and _yaml != _srv and emit:
+        if _yaml and emit:
             try:
                 from agentkern.agent_types import AgentEvent
-                emit(AgentEvent(type="agent_error", data={"error":
-                    "Context window mismatch: server n_ctx=%d, config=%d. Using server."
-                    % (_srv, _yaml)}))
+                if _yaml != _srv:
+                    emit(AgentEvent(type="agent_error", data={"error":
+                        "Context window mismatch: server n_ctx=%d, config=%d. Using server."
+                        % (_srv, _yaml)}))
+                else:
+                    emit(AgentEvent(type="hygiene_report", data={"action":
+                        "window_ok", "count": _srv,
+                        "detail": "server n_ctx == config (%d)" % _srv}))
             except Exception:
                 pass
         return _srv
