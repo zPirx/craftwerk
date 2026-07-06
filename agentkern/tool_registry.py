@@ -912,6 +912,27 @@ class ReadFileTool(Tool):
             except Exception:
                 pass  # never block a read on the optimization path
         content, err = read_file(args.path, max_chars=max_chars, line_start=args.line_start, line_end=args.line_end, hooks=context.get("hooks"), project_root=project_root)
+        # patch832: token-budget stub. Whole-file read over budget -> stub, not bytes.
+        if content and not err and args.line_start is None and args.line_end is None and not args.force:
+            try:
+                from agentkern.tokenizer import count_text as _ct832
+                _opts832 = context.get("options", {}) or {}
+                _hard832 = _opts832.get("context_hard_limit") or _opts832.get("context_window") or 0
+                _hard832 = int(_hard832) if _hard832 else 0
+                _used832 = int(_opts832.get("_assembled_tokens", 0) or 0)
+                _remain832 = (_hard832 - _used832) if (_hard832 and _used832) else _hard832
+                _ftok832 = _ct832(content)
+                if _ftok832 > 20000 or (_remain832 > 0 and _ftok832 > _remain832 * 0.6):
+                    return ToolResult(content=(
+                        "[FILE TOO LARGE: '%s' is ~%d tokens; remaining budget ~%d. "
+                        "NOT loaded. Recover with the task goal in mind: "
+                        "search_file_content(query, file_pattern='%s') for the "
+                        "specific thing, or read_file with line_start/line_end for a "
+                        "range. force=true loads the whole file only if truly needed.]"
+                        % (args.path, _ftok832, _remain832, args.path)))
+            except Exception as _e832:
+                import logging as _lg832
+                _lg832.warning("[read-budget] %s", _e832)
 
         if err:
             return ToolResult(content=err, is_error=True)

@@ -862,6 +862,36 @@ class AgentLoop:
                             break
                 tool_schemas = registry.get_schemas(exclude=set((self.context.get("options", {}) or {}).get("exclude_tools") or []))
 
+                # patch831: PROACTIVE pre-send hard-ceiling guard.
+                try:
+                    from agentkern.compaction import compute_context_tokens as _cct831
+                    _hard831 = self.options.get("context_hard_limit") or self.options.get("context_window") or 0
+                    _hard831 = int(_hard831) if _hard831 else 0
+                    if _hard831 > 0:
+                        _asm831 = _cct831(self.messages, options=self.options)
+                        if _asm831 > _hard831:
+                            import logging as _lg831
+                            _lg831.warning("[ceiling-guard] %d > hard %d -> force-fold", _asm831, _hard831)
+                            self._hygiene803().cap_oversized_results_from_store()  # 828 net first
+                            self.compact_history()
+                            _sid831 = getattr(self, "chat_session_id", None) or (
+                                self.context.get("chat_session_id") if self.context else None) or "qt_session"
+                            from agentkern import session_store as _ss831
+                            from agentkern import store_compaction as _sc831
+                            _ss831.save_turns(self.messages, _sid831)
+                            llm_messages = convert_to_llm(_sc831.load_active_context(_sid831))
+                            _asm2831 = _cct831(self.messages, options=self.options)
+                            if _asm2831 > _hard831:
+                                self.emit(AgentEvent(type="agent_error", data={"error":
+                                    "Context still over limit (%d > %d) after force-fold. "
+                                    "Send refused - evict or delete a large turn to proceed."
+                                    % (_asm2831, _hard831)}))
+                                self.emit(AgentEvent(type="turn_end", data={"has_tools": False}))
+                                break
+                except Exception as _e831:
+                    import logging as _lg831b
+                    _lg831b.warning("[ceiling-guard] failed: %s", _e831)
+
                 # ── 3. LLM STREAM WITH OVERFLOW RETRY ─────────────────────────
                 stream_retries = 0
                 success = False
