@@ -1951,7 +1951,9 @@ class AgentSessionController(QObject):
         self.window.chat_panel.set_running(False)
         try:
             folded = info.get("folded_count", 0)
-            if not folded:
+            if info.get("error"):  # patch827: server-down; 826 shows the reason
+                pass
+            elif not folded:
                 global_logs.append("System Log",
                     "[COMPACT] manual compaction: nothing to fold.")
             else:
@@ -2509,10 +2511,20 @@ class AgentSessionController(QObject):
             js(f"if(window.endCompaction) window.endCompaction({json.dumps(payload)});")
 
         elif t == "compaction_noop":
-            keep = (d or {}).get("keep_recent_tokens", 0)
-            global_logs.append("System Log",
-                f"[COMPACT] nothing to fold \u2014 context is below the "
-                f"{keep} tok keep-tail.")
+            _err826 = (d or {}).get("error")
+            if _err826:  # patch826: server-down abort -> visible in chat
+                global_logs.append("System Log",
+                    f"[COMPACT] fold skipped: {_err826}")
+                _h826 = ('<div style="color:#d29922;margin-top:6px;'
+                         'border-left:2px solid #d29922;padding-left:8px">'
+                         '<b>Compaction skipped:</b> LLM server unreachable. '
+                         'Start the server, then Compact now again.</div>')
+                js(f"appendSystem({json.dumps(_h826)});")
+            else:
+                keep = (d or {}).get("keep_recent_tokens", 0)
+                global_logs.append("System Log",
+                    f"[COMPACT] nothing to fold \u2014 context is below the "
+                    f"{keep} tok keep-tail.")
 
         elif t == "compaction_progress":
             try:
