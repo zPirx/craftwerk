@@ -188,6 +188,23 @@ class ChatPanel(QWidget):
         if current_mode in ("agent", "ask", "plan", "review"): self.cmb_mode.setCurrentText(current_mode)
         self.cmb_mode.setStyleSheet("QComboBox { background: transparent; color: #8b949e; font-size: 11px; border: none; padding: 1px 4px; } QComboBox:hover { color: #79c0ff; } QComboBox::drop-down { border: none; width: 14px; }")
         self.cmb_mode.currentTextChanged.connect(self._on_mode_changed)
+        # 890: curation eagerness - how eagerly the agent defers/pins/evicts.
+        self.cmb_curation = QComboBox()
+        self.cmb_curation.addItems(["conservative", "balanced", "eager", "auto"])
+        _cur = self.app_config.settings.get("curation_eagerness", "balanced")
+        if _cur in ("conservative", "balanced", "eager", "auto"):
+            self.cmb_curation.setCurrentText(_cur)
+        self.cmb_curation.setToolTip("Curation eagerness: how readily the agent "
+            "defers compaction, pins results, and evicts consumed files.")
+        self.cmb_curation.setStyleSheet(self.cmb_mode.styleSheet())
+        self.cmb_curation.currentTextChanged.connect(self._on_curation_changed)
+        # 892: no width floor -> text clipped. Size to the longest item.
+        from PySide6.QtWidgets import QComboBox as _QCB
+        self.cmb_mode.setMinimumContentsLength(7)
+        self.cmb_mode.setSizeAdjustPolicy(_QCB.SizeAdjustPolicy.AdjustToContents)
+        self.cmb_curation.setMinimumContentsLength(14)
+        self.cmb_curation.setSizeAdjustPolicy(_QCB.SizeAdjustPolicy.AdjustToContents)
+        self.cmb_curation.setMinimumWidth(110)
         self.cb_allow_delete = QCheckBox("allow delete")
         self.cb_allow_delete.setChecked(bool(self.app_config.settings.get("allow_agent_delete", False)))
         self.cb_allow_delete.setStyleSheet(cb_style)  # 686: matches settings container; moved to row3c
@@ -207,10 +224,14 @@ class ChatPanel(QWidget):
         # row4: settings toggle + agent mode (bold purple title)
         row2.addWidget(self.btn_settings_row)
         row2.addStretch()
-        lbl_mode = QLabel("agent mode:")
+        lbl_mode = QLabel("mode:")
         lbl_mode.setStyleSheet("color: #bc8cff; font-size: 11px; font-weight: bold;")
         row2.addWidget(lbl_mode)
         row2.addWidget(self.cmb_mode)
+        lbl_curation = QLabel("curation:")
+        lbl_curation.setStyleSheet("color: #3ddc97; font-size: 11px; font-weight: bold;")
+        row2.addWidget(lbl_curation)
+        row2.addWidget(self.cmb_curation)
         ab_layout.addLayout(row2)
 
         # patch42: hidden settings block — TWO lines, opened by the arrow.
@@ -779,4 +800,9 @@ class ChatPanel(QWidget):
         # Visual cue in the chat header would be nicer, but the dropdown
         # itself shows the active mode at a glance. Logging it makes it
         # discoverable when reading back through the system log.
-        global_logs.append("System Log", f"[CHAT] Agent mode set to: {mode}")
+        global_logs.append("System Log", f"[CHAT] Agent set to: {mode}")
+
+    def _on_curation_changed(self, level):
+        self.app_config.settings["curation_eagerness"] = level
+        self.app_config.save()
+        global_logs.append("System Log", f"[CHAT] Curation eagerness: {level}")

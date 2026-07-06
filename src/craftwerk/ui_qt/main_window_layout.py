@@ -137,6 +137,7 @@ def make_agent_titlebar(window):
     btn_close.setStyleSheet(link_qss("#8b949e", "#f85149"))
     btn_close.clicked.connect(window.dock_chat.close)
 
+    rbar.add_stretch()          # 896: qtflex INNER stretch (the working chat-bar pattern)
     lay.addWidget(rbar, 1)
     lay.addSpacing(8)
     for b in (btn_float, btn_close):
