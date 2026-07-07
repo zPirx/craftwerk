@@ -425,8 +425,7 @@
           tt.style.cssText = 'font-size:11px;color:#8b949e;font-weight:bold;'
             + 'flex-basis:100%;text-align:center;order:-1;';
           tt.textContent = digestTitle;
-          hdr2.style.flexWrap = 'wrap';
-          hdr2.insertBefore(tt, hdr2.firstChild);
+          hdr2.insertBefore(tt, hdr2.firstChild);  // 956: grid handles rows
         }
       }
       if (digestBody) {
@@ -513,9 +512,9 @@
     opts = opts || {};
     const wrap = document.createElement('span');
     wrap.className = 'instr';
-    wrap.style.cssText = 'margin-left:8px;font-size:10px;color:#6e7681;'
-      + 'font-weight:normal;display:inline-flex;justify-content:flex-end;'
-      + 'min-width:190px;font-variant-numeric:tabular-nums;';
+    wrap.style.cssText = 'font-size:10px;color:#6e7681;font-weight:normal;'
+      + 'display:inline-flex;justify-content:flex-end;min-width:150px;'
+      + 'font-variant-numeric:tabular-nums;';
     let html = '';
     if (opts.tokens) html += '<span class="instr-tok" style="display:inline-block;min-width:72px;text-align:right;font-variant-numeric:tabular-nums;">0 tokens</span>';
     if (opts.timer) html += '<span class="instr-time" style="margin-left:12px;display:inline-block;min-width:96px;text-align:right;font-variant-numeric:tabular-nums;">0s</span>'
@@ -1149,8 +1148,7 @@
           t.style.cssText = 'font-size:11px;color:#8b949e;font-weight:bold;'
             + 'flex-basis:100%;text-align:center;order:-1;';
           t.textContent = info.digest_title;
-          hdr.style.flexWrap = 'wrap';
-          hdr.insertBefore(t, hdr.firstChild);  // 953: row 1 = title, inside
+          hdr.insertBefore(t, hdr.firstChild);  // 956: grid col 1/-1 via CSS
         }
       }
       const pick = div.querySelector('.l2-pick');
