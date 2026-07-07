@@ -396,7 +396,7 @@
       if (lbl && !b.querySelector('.distill-badge')) {
         const s = document.createElement('span');
         s.className = 'distill-badge';
-        s.style.cssText = 'margin-left:8px;color:#a371f7;font-size:11px;';
+        s.style.cssText = 'margin-left:8px;color:#b08850;font-size:11px;';
         s.textContent = 'distilling\u2026';
         lbl.appendChild(s);
       }
@@ -407,16 +407,15 @@
       const b = _barByRange(p[0], p[1]);
       if (!b) return;
       const _cbody = b.querySelector('.compaction-body');
-      if (_cbody) _cbody.style.opacity = '0.45';
-      b.style.filter = 'saturate(0.5)';
+      if (_cbody) _cbody.style.opacity = '0.75';  // 951c: readable
       const badge = b.querySelector('.distill-badge');
-      if (badge) badge.textContent = 'distilled';
+      if (badge) { badge.textContent = 'distilled'; badge.style.color = '#b08850'; }
       else {
         const lbl = b.querySelector('.clabel');
         if (lbl) {
           const s = document.createElement('span');
           s.className = 'distill-badge';
-          s.style.cssText = 'margin-left:8px;color:#a371f7;font-size:11px;';
+          s.style.cssText = 'margin-left:8px;color:#b08850;font-size:11px;';
           s.textContent = 'distilled';
           lbl.appendChild(s);
         }
