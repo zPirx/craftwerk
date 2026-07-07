@@ -2521,6 +2521,7 @@ class AgentSessionController(QObject):
 
         elif t == "pp_progress":
             self.window.chat_panel.update_pp(d)
+            js(f"if(window.distillPP) window.distillPP({json.dumps(d)});")  # 951
             # 946: hand the panel the resolved hard limit for input coloring
             try:
                 self.window.chat_panel._hard_limit_946 = int(

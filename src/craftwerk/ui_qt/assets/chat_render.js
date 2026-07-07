@@ -395,7 +395,9 @@
     (ranges || []).forEach(function (p) {
       const b = _barByRange(p[0], p[1]);
       if (!b) return;
-      b.style.opacity = '0.45';
+      const _cbody = b.querySelector('.compaction-body');
+      if (_cbody) _cbody.style.opacity = '0.45';
+      b.style.filter = 'saturate(0.5)';
       const badge = b.querySelector('.distill-badge');
       if (badge) badge.textContent = 'distilled';
       else {
@@ -419,6 +421,16 @@
       if (pick) pick.remove();
     });
   }
+  function distillPP(pp) {
+    const total = pp.total || 0, done = pp.processed || 0;
+    if (!total) return;
+    const pct = Math.min(100, Math.round(done * 100 / total));
+    document.querySelectorAll('.distill-badge').forEach(function (s) {
+      if (s.textContent.indexOf('distilled') !== 0)
+        s.textContent = 'distilling \u00b7 ' + pct + '%\u2026';
+    });
+  }
+  window.distillPP = distillPP;
   window.distillStart = distillStart;
   window.distillDone = distillDone;
   function _foldHost() {
@@ -901,7 +913,7 @@
     const cls = 'compaction collapsed' + (lv >= 2 ? ' compaction-l2' : '');
     const id = 'cmp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
     const lblTxt = (lv >= 2)
-      ? ('\u27d0\u27d0 Lvl 2 \u00b7 rolling up ' + foldedCount + ' summaries\u2026')
+      ? ('\u27d0\u27d0 Lvl 2 \u00b7 compacting ' + foldedCount + ' summaries\u2026')
       : ('\u27d0 Lvl 1 \u00b7 compacting ' + foldedCount + ' turns\u2026');
     const html = '<div class="' + cls + '" data-level="' + lv + '" id="' + id + '">' +
       '<div class="compaction-header"><span class="clabel">' + lblTxt + '</span></div>' +
@@ -929,10 +941,7 @@
     }
     _syncMirror();
     try {
-      const hdr = S.compactionDiv.querySelector('.compaction-header');
-      if (hdr && c.timer_compaction !== false) {
-        instrStart(id, hdr, { timer: true, tokens: c.tokens_compaction !== false });
-      }
+      // 951: no timer/token chrome on compaction bars (0.0s clutter)
     } catch (e) {}
     if (!_inPlace && window.forceScrollBottom) window.forceScrollBottom();
   }
@@ -1020,8 +1029,9 @@
       const tokTxt = (_tf > 0 && _st != null)
         ? (' \u00b7 ' + _fmtK(_tf) + ' \u2192 ' + _fmtK(_st) + ' tok') : '';
       lbl.textContent = _l2
-        ? ('\u27d0\u27d0 Lvl 2 \u00b7 rolled up \u00b7' + rangeTxt.replace(' (seq ', ' seq ').replace(')', '') + tokTxt)
+        ? ('\u27d0\u27d0 Lvl 2 \u00b7 compacted \u00b7' + rangeTxt.replace(' (seq ', ' seq ').replace(')', '') + tokTxt)
         : ('\u27d0 Lvl 1 \u00b7 compacted \u00b7' + rangeTxt.replace(' (seq ', ' seq ').replace(')', '') + tokTxt);
+      if (_l2) lbl.style.color = '#a371f7';  // 951
     }
     if (_l2) {
       div.classList.add('compaction-l2');
