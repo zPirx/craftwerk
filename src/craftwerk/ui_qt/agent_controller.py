@@ -1653,6 +1653,26 @@ class AgentSessionController(QObject):
         try:
             self.chat_history = _bounded
             calls = self._chat_history_to_js()
+            # 952b: paint distilled tombstones (replay-only; never assembler)
+            try:
+                from agentkern.store_compaction import distilled_tombstones
+                import json as _j952
+                for tb in distilled_tombstones(self.chat_session_id):
+                    calls.append("if(window.startCompaction) startCompaction(0, "
+                                 + str(int(tb.get("level") or 1)) + ");")
+                    calls.append("if(window.endCompaction) endCompaction("
+                                 + _j952.dumps({
+                                       "summary": "",
+                                       "folded_count": 0,
+                                       "covers_from_seq": tb.get("from"),
+                                       "covers_to_seq": tb.get("to"),
+                                       "level": int(tb.get("level") or 1),
+                                       "distilled": True,
+                                       "digest_title": tb.get("title") or "",
+                                   }) + ");")
+            except Exception as _e952:
+                from craftwerk.ui_qt.shared import global_logs
+                global_logs.append("System Log", f"[DISTILL] tombstone paint failed: {_e952}")
         finally:
             self.chat_history = _saved_ch
         if _omitted > 0:

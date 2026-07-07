@@ -1078,6 +1078,32 @@
     _ensureFoldScaffold(div, n);
     try { instrStop(id, (info.summary_tokens != null ? info.summary_tokens : null)); }
     catch (e) {}
+    if (info.distilled) {  // 952b: tombstone styling + title row
+      const _cb = div.querySelector('.compaction-body');
+      if (_cb) _cb.style.opacity = '0.75';
+      const _lb = div.querySelector('.clabel');
+      if (_lb && !div.querySelector('.distill-badge')) {
+        const s = document.createElement('span');
+        s.className = 'distill-badge';
+        s.style.cssText = 'margin-left:8px;color:#b08850;font-size:11px;';
+        s.textContent = 'distilled';
+        _lb.appendChild(s);
+      }
+      if (info.digest_title) {
+        const hdr = div.querySelector('.compaction-header');
+        if (hdr && !div.querySelector('.distill-title')) {
+          const t = document.createElement('div');
+          t.className = 'distill-title';
+          t.style.cssText = 'font-size:11px;color:#8b949e;font-weight:normal;'
+            + 'width:100%;text-align:center;';
+          t.textContent = info.digest_title;
+          hdr.parentNode.insertBefore(t, hdr.nextSibling);
+        }
+      }
+      const pick = div.querySelector('.l2-pick');
+      if (pick) { pick.disabled = true; pick.style.opacity = '0.3'; }
+      div.classList.add('collapsed');
+    }
     if (cfg().auto_collapse) div.classList.add('collapsed');
     try { _renderSelfCheck('end-compaction'); } catch (e) {}
   }
