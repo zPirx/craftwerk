@@ -377,7 +377,9 @@
             && b.getAttribute('data-to') == String(t);
       }) || null;
   }
+  let _distillT = { bars: [], acc: 0, t0: 0 };  // 954b
   function distillStart(pairs) {
+    _distillT = { bars: [], acc: 0, t0: Date.now() };
     (pairs || []).forEach(function (p) {
       const b = _barByRange(p[0], p[1]);
       if (!b) return;
@@ -386,6 +388,7 @@
       if (old) old.remove();
       delete _instr[b.id];
       if (hdr) instrStart(b.id, hdr, { timer: true, tokens: true });
+      _distillT.bars.push(b.id);  // 954b
       const lbl = b.querySelector('.clabel');
       if (lbl && !b.querySelector('.distill-badge')) {
         const s = document.createElement('span');
@@ -396,7 +399,7 @@
       }
     });
   }
-  function distillDone(ranges, digestBody) {
+  function distillDone(ranges, digestBody, digestTitle) {
     (ranges || []).forEach(function (p) {
       const b = _barByRange(p[0], p[1]);
       if (!b) return;
@@ -412,6 +415,18 @@
           s.style.cssText = 'margin-left:8px;color:#b08850;font-size:11px;';
           s.textContent = 'distilled';
           lbl.appendChild(s);
+        }
+      }
+      if (digestTitle) {  // 954b: title stamped live
+        const hdr2 = b.querySelector('.compaction-header');
+        if (hdr2 && !b.querySelector('.distill-title')) {
+          const tt = document.createElement('div');
+          tt.className = 'distill-title';
+          tt.style.cssText = 'font-size:11px;color:#8b949e;font-weight:normal;'
+            + 'width:100%;text-align:center;order:-1;';
+          tt.textContent = digestTitle;
+          hdr2.style.flexWrap = 'wrap';
+          hdr2.insertBefore(tt, hdr2.firstChild);
         }
       }
       if (digestBody) {
@@ -431,11 +446,31 @@
     const total = pp.total || 0, done = pp.processed || 0;
     if (!total) return;
     const pct = Math.min(100, Math.round(done * 100 / total));
-    document.querySelectorAll('.distill-badge').forEach(function (s) {
-      if (s.textContent.indexOf('distilled') !== 0)
-        s.textContent = 'distilling \u00b7 pp ' + pct + '%\u2026';
+    const ms = pp.time_ms || 0;
+    const tps = (done > 0 && ms > 0) ? Math.round(done / (ms / 1000)) : 0;
+    _distillT.bars.forEach(function (bid) {
+      const rec = _instr[bid];
+      if (rec && rec.timeSpan) {
+        rec.timeSpan.style.display = '';
+        rec.timeSpan.textContent = 'pp ' + pct + '%'
+          + (tps ? ' \u00b7 ' + (tps >= 1000 ? (tps/1000).toFixed(1) + 'k' : tps) + ' tk/s' : '');
+      }
     });
   }
+  function distillDelta(piece) {  // 954b: generation phase
+    _distillT.acc += (piece || '').length;
+    const el = (Date.now() - _distillT.t0) / 1000;
+    const toks = Math.round(_distillT.acc / 4);
+    const tps = el > 0.3 ? Math.round(toks / el) : 0;
+    _distillT.bars.forEach(function (bid) {
+      const rec = _instr[bid];
+      if (rec && rec.timeSpan && tps) {
+        rec.timeSpan.textContent = tps + ' tk/s';
+      }
+      if (rec && rec.tokSpan) rec.tokSpan.textContent = toks + ' tokens';
+    });
+  }
+  window.distillDelta = distillDelta;
   window.distillPP = distillPP;
   window.distillStart = distillStart;
   window.distillDone = distillDone;

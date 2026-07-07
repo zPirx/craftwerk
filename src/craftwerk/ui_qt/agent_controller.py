@@ -2085,6 +2085,7 @@ class AgentSessionController(QObject):
                 return
             from craftwerk.ui_qt.shared.threads import _DistillThread
             mc = self._resolve_model_config()
+            self._distill_running = True  # 954b: fork progress to distill legs
             self._distill_thread = _DistillThread(ids, mc, self.chat_session_id)
             self._distill_thread.done.connect(self._on_distill_done)
             self._distill_thread.event_emitted.connect(self.handle_agent_event)
@@ -2098,6 +2099,7 @@ class AgentSessionController(QObject):
             global_logs.append("System Log", f"[DISTILL] failed: {_e}")
 
     def _on_distill_done(self, result):
+        self._distill_running = False
         from craftwerk.ui_qt.shared import global_logs
         try:
             if result.get("error"):
@@ -2111,7 +2113,8 @@ class AgentSessionController(QObject):
                 self.window.chat_panel.web_view.page().runJavaScript(
                     "if(window.distillDone) window.distillDone("
                     + _j950b.dumps(result.get("ranges") or []) + ", "
-                    + _j950b.dumps(result.get("digest_body") or "") + ");")
+                    + _j950b.dumps(result.get("digest_body") or "") + ", "
+                    + _j950b.dumps(result.get("digest_title") or "") + ");")
         except Exception:
             pass
 
@@ -2544,7 +2547,8 @@ class AgentSessionController(QObject):
 
         elif t == "pp_progress":
             self.window.chat_panel.update_pp(d)
-            js(f"if(window.distillPP) window.distillPP({json.dumps(d)});")  # 951
+            if getattr(self, "_distill_running", False):
+                js(f"if(window.distillPP) window.distillPP({json.dumps(d)});")  # 951/954b
             # 946: hand the panel the resolved hard limit for input coloring
             try:
                 self.window.chat_panel._hard_limit_946 = int(
@@ -2693,6 +2697,11 @@ class AgentSessionController(QObject):
                     f"{keep} tok keep-tail.")
 
         elif t == "compaction_progress":
+            if getattr(self, "_distill_running", False):  # 954b fork
+                _dd = d.get("delta", "") or ""
+                if _dd:
+                    js(f"if(window.distillDelta) window.distillDelta({json.dumps(_dd)});")
+                return
             try:
                 chars = int(d.get("chars", 0) or 0)
                 delta = d.get("delta", "") or ""
