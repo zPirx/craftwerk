@@ -698,8 +698,13 @@ def distilled_tombstones(session_id):
             "SELECT s.covers_from_seq, s.covers_to_seq, COALESCE(s.level,1) "
             "FROM summaries s WHERE s.event_id IN (%s) "
             "AND COALESCE(s.in_context,1) = 0" % qmarks, srcs).fetchall()
-        return [{"from": r[0], "to": r[1], "level": r[2], "title": title}
-                for r in rows]
+        try:
+            from agentkern.compaction import split_summary_title as _sst2
+            _, _dbody = _sst2(d[1])
+        except Exception:
+            _dbody = d[1] or ""
+        return [{"from": r[0], "to": r[1], "level": r[2], "title": title,
+                 "body": _dbody} for r in rows]
     except Exception:
         return []
     finally:

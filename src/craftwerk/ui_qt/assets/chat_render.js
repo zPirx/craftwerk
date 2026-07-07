@@ -210,14 +210,8 @@
           V.push('streaming bar has an active fold-expand button');
         }
       }
-      // (7) patch148: a level>=2 bar must NOT carry an .l2-pick checkbox -- a
-      //     roll-up cannot be rolled up into itself (only level-1 is rollable).
-      document.querySelectorAll('.compaction[data-level]').forEach(function (bar) {
-        const lv = parseInt(bar.getAttribute('data-level'), 10);
-        if (lv >= 2 && bar.querySelector('.l2-pick')) {
-          V.push('level-' + lv + ' bar carries an l2-pick checkbox');
-        }
-      });
+      // (7) RETIRED 953: since 949 ALL levels carry .l2-pick (distill
+      //     selection); the old L2-forbidden rule spammed false violations.
     } catch (e) {
       V.push('selfcheck threw: ' + e);
     }
@@ -439,7 +433,7 @@
     const pct = Math.min(100, Math.round(done * 100 / total));
     document.querySelectorAll('.distill-badge').forEach(function (s) {
       if (s.textContent.indexOf('distilled') !== 0)
-        s.textContent = 'distilling \u00b7 ' + pct + '%\u2026';
+        s.textContent = 'distilling \u00b7 pp ' + pct + '%\u2026';
     });
   }
   window.distillPP = distillPP;
@@ -1094,10 +1088,11 @@
         if (hdr && !div.querySelector('.distill-title')) {
           const t = document.createElement('div');
           t.className = 'distill-title';
-          t.style.cssText = 'font-size:11px;color:#8b949e;font-weight:normal;'
-            + 'width:100%;text-align:center;';
+          t.style.cssText = 'font-size:12px;color:#c9d1d9;font-weight:bold;'
+            + 'width:100%;text-align:center;order:-1;';
           t.textContent = info.digest_title;
-          hdr.parentNode.insertBefore(t, hdr.nextSibling);
+          hdr.style.flexWrap = 'wrap';
+          hdr.insertBefore(t, hdr.firstChild);  // 953: row 1 = title, inside
         }
       }
       const pick = div.querySelector('.l2-pick');
