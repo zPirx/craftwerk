@@ -393,7 +393,20 @@ class ChatPanel(QWidget):
         self.lbl_eta.setStyleSheet("color: #6e7681; font-size: 10px;")
         self.lbl_eta.setFixedHeight(14)
         pp_row.addWidget(self.lbl_pp); pp_row.addWidget(self.pp_bar)
-        pp_row.addWidget(self.lbl_eta); pp_row.addStretch()
+        pp_row.addWidget(self.lbl_eta)
+        # 946: live input token estimate (chars/4), soft=orange hard=red
+        self.lbl_input_tok = QLabel("")
+        self.lbl_input_tok.setStyleSheet("color: #6e7681; font-size: 10px;")
+        self.lbl_input_tok.setFixedHeight(14)
+        pp_row.addWidget(self.lbl_input_tok)
+        pp_row.addStretch()
+        from PySide6.QtCore import QTimer as _QT946
+        self._input_tok_timer = _QT946(self)
+        self._input_tok_timer.setSingleShot(True)
+        self._input_tok_timer.setInterval(300)
+        self._input_tok_timer.timeout.connect(self._update_input_tokens)
+        self.input_box.textChanged.connect(
+            lambda: self._input_tok_timer.start())
         self._pp_show_gauge = bool(self.app_config.settings.get("pp_show_gauge", True))
         in_layout.addLayout(pp_row)
         self.lbl_pp.setText("prompt processing idle"); self.lbl_pp.show()
@@ -444,6 +457,27 @@ class ChatPanel(QWidget):
         self.lbl_tps.setText(f"{tps:.1f} t/s")
 
 
+
+    def _update_input_tokens(self):
+        """946: ~len/4 estimate of the typed prompt; color vs window-derived
+        soft trigger / hard limit (never baked constants - s16)."""
+        try:
+            n = len(self.input_box.toPlainText()) // 4
+            if n <= 0:
+                self.lbl_input_tok.setText(""); return
+            cur = int(getattr(self, "_total_tokens", 0) or 0)
+            hard = int(getattr(self, "_hard_limit_946", 0) or 0)
+            soft = int(hard * 0.85) if hard else 0
+            proj = cur + n
+            color = "#6e7681"
+            if hard and proj >= hard: color = "#f85149"
+            elif soft and proj >= soft: color = "#d29922"
+            txt = f"~{n/1000:.1f}k tok" if n >= 1000 else f"~{n} tok"
+            self.lbl_input_tok.setStyleSheet(
+                f"color: {color}; font-size: 10px;")
+            self.lbl_input_tok.setText(txt)
+        except Exception:
+            pass
 
     def update_pp(self, pp):
         total = pp.get("total", 0); processed = pp.get("processed", 0)

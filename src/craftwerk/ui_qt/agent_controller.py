@@ -2437,8 +2437,12 @@ class AgentSessionController(QObject):
 
         elif t == "pp_progress":
             self.window.chat_panel.update_pp(d)
-        elif t == "pp_progress":
-            self.window.chat_panel.update_pp(d)
+            # 946: hand the panel the resolved hard limit for input coloring
+            try:
+                self.window.chat_panel._hard_limit_946 = int(
+                    (getattr(self, "model_config", None) or {}).get("context_hard_limit") or 0)
+            except Exception:
+                pass
         elif t == "l2_suggestion":
             _n = d.get("l1_count", 0); _tok = d.get("tokens", 0)
             _idx = d.get("candidate_indices", [])
