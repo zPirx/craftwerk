@@ -2330,6 +2330,15 @@ class AgentSessionController(QObject):
 
     @Slot(int)
     def _apply_token_total(self, tot, seq=None):
+        # 946b: refresh the input-counter hard limit here (fires constantly;
+        # pp_progress-only hand-off left it 0 before the first LLM turn).
+        try:
+            mc = self._resolve_model_config()
+            s = self.window.app_config.settings
+            self.window.chat_panel._hard_limit_946 = int(
+                mc.get("context_hard_limit") or s.get("context_window", 80000))
+        except Exception:
+            pass
         """patch299: main-thread render of a token total. Drops a stale worker
         result (seq < latest requested) so a slow estimate can't clobber a newer
         count. Never raises into the UI."""
