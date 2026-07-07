@@ -1108,9 +1108,24 @@
       });
     }
     if (_l2) { window._l2AnchorId = null; window._l2SupersededIds = null; }
+    let body = (info.summary || '').trim();
+    // 958: split TITLE: first line -> centered title row (all bars, unified)
+    if (!info.distilled && /^title:/i.test(body)) {
+      const nl = body.indexOf('\n');
+      const _ttl = (nl < 0 ? body.slice(6) : body.slice(6, nl)).trim();
+      body = (nl < 0 ? '' : body.slice(nl + 1)).trim();
+      const hdr = div.querySelector('.compaction-header');
+      if (hdr && _ttl && !div.querySelector('.fold-title')) {
+        const ft = document.createElement('div');
+        ft.className = 'distill-title fold-title';
+        ft.style.cssText = 'font-size:11px;color:#8b949e;font-weight:bold;'
+          + 'grid-column:1 / -1;text-align:center;';
+        ft.textContent = _ttl;
+        hdr.insertBefore(ft, hdr.firstChild);
+      }
+    }
     const summ = div.querySelector('.summary');
     if (summ) {
-      const body = (info.summary || '').trim();
       div.setAttribute('data-summary-md', body);
       if (S.outPrev && hasMarked()) {
         try { summ.innerHTML = marked.parse(body); }
