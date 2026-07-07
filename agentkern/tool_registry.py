@@ -1108,9 +1108,40 @@ class SelectFilesArgs(BaseModel):
     pattern: str = Field(..., description="The regex pattern to match relative file paths.")
     action: Literal["replace", "add", "remove"] = Field("replace", description="Whether to replace, add to, or remove from selection.")
 
+class SaveFindingArgs(BaseModel):
+    path: str
+    title: str
+    body: str
+    tags: list[str] = []
+
+
 class SearchFindingsArgs(BaseModel):
     query: str = Field(..., description="FTS5 keyword query over saved findings (title + body). Non-stemming: use the word form as stored.")
     limit: int = Field(10, description="Max findings to return.")
+
+@registry.register
+class SaveFindingTool(Tool):
+    name = "save_finding"
+    description = ("Save a durable finding (a fact about a file's CONTENT) to the "
+                   "knowledge base. title = short searchable handle; body = the "
+                   "detail; tags = subsystem names. Use after analyzing a file, "
+                   "before evicting the read.")
+    args_schema = SaveFindingArgs
+    def execute(self, args: "SaveFindingArgs", context: dict) -> ToolResult:
+        from agentkern.store_files import save_finding as _sf
+        if not args.title or not args.title.strip():
+            return ToolResult(content="Error: title is empty.", is_error=True)
+        if not args.body or not args.body.strip():
+            return ToolResult(content="Error: body is empty.", is_error=True)
+        sid = context.get("session_id")
+        try:
+            eid = _sf(args.path, args.title, args.body, sid,
+                      tags=list(args.tags or []))
+        except Exception as e:
+            return ToolResult(content=f"save_finding failed: {e}", is_error=True)
+        return ToolResult(content=f"Finding saved (event_id={eid}) for {args.path}; "
+                                  f"searchable via search_findings.")
+
 
 @registry.register
 class SearchFindingsTool(Tool):
@@ -1128,7 +1159,7 @@ class SearchFindingsTool(Tool):
             rows = c.execute(
                 "SELECT s.event_id, s.title, s.body, n.relates_to_paths "
                 "FROM search_index s LEFT JOIN kb_notes n ON n.event_id=s.event_id "
-                "WHERE s.kind='kb' AND search_index MATCH ? "
+                "WHERE s.kind='kb' AND n.status='active' AND search_index MATCH ? "
                 "LIMIT ?", (args.query, int(args.limit))).fetchall()
         except Exception as e:
             return ToolResult(content=f"Findings search error: {e}", is_error=True)
