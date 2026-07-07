@@ -600,7 +600,9 @@ DIGEST_PROMPT = (
     "(may be empty) followed by conversation summaries being retired. "
     "Produce ONE updated digest: durable FINDINGS about the project (facts, "
     "decisions, architecture, gotchas). NEVER a transcript recap - drop "
-    "who-said-what, keep what-is-true. Dense, sectioned, <=600 words.\n\n")
+    "who-said-what, keep what-is-true. Dense, sectioned, <=600 words. "
+    "FIRST LINE of your reply MUST be: TITLE: <a 4-8 word title for this "
+    "digest>.\n\n")
 
 
 def distill_to_kb(event_ids, model_config, session_id, on_delta=None, on_pp=None):
@@ -655,10 +657,16 @@ def distill_to_kb(event_ids, model_config, session_id, on_delta=None, on_pp=None
     finally:
         c.close()
     n = supersede_summaries([r[0] for r in rows], session_id)
+    try:  # 952: title convention
+        from agentkern.compaction import split_summary_title as _sst
+        _title, _rest = _sst(body)
+    except Exception:
+        _title, _rest = "", body
     result.update({"distilled_count": n, "digest_event_id": eid,
                    "tokens": len(body) // 4,
                    "ranges": [[r[2], r[3]] for r in rows],  # 950: UI grey targets
-                   "digest_body": body})
+                   "digest_title": _title,
+                   "digest_body": _rest or body})
     return result
 
 

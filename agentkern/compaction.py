@@ -205,6 +205,16 @@ def serialize_conversation(messages: list[AgentMessage]) -> str:
             lines.append(f"[Earlier summary]: {m.summary}")
     return "\n".join(lines)
 
+def split_summary_title(body):
+    """952: ONE parser for the TITLE: first-line convention (fold summaries
+    AND KB digests; both hosts inherit). Returns (title_or_empty, rest)."""
+    b = (body or "").lstrip()
+    if b.upper().startswith("TITLE:"):
+        line, _, rest = b.partition(chr(10))
+        return line[6:].strip(), rest.lstrip()
+    return "", body or ""
+
+
 def summarize_with_llm(model_config, text: str, on_delta=None, on_pp=None) -> str:
     """Background LLM call to summarize the cut messages. When `on_delta` is
     given, streams and fires on_delta(chunk) per token; otherwise synchronous."""
@@ -213,7 +223,9 @@ def summarize_with_llm(model_config, text: str, on_delta=None, on_pp=None) -> st
     prompt = (
         "Summarize the following conversation history. "
         "Focus strictly on: 1) The user's original goal 2) Decisions made "
-        "3) Current progress 4) Important context discovered.\n\n"
+        "3) Current progress 4) Important context discovered.\n"
+        "FIRST LINE of your reply MUST be: TITLE: <a 4-8 word title for "
+        "this segment>. Then the summary.\n\n"
         f"CONVERSATION:\n{text}"
     )
     if on_delta is None:

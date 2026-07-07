@@ -151,9 +151,15 @@ class _DistillThread(_QThread78):
                 self.event_emitted.emit(AgentEvent(type="pp_progress", data=pp))
             except Exception:
                 pass
+        def _on_delta(piece):  # 952: live token count on the bar
+            try:
+                self.event_emitted.emit(AgentEvent(
+                    type="compaction_progress", data={"delta": piece}))
+            except Exception:
+                pass
         try:
             result = _sc.distill_to_kb(self._ids, self._mc, self._sid,
-                                       on_pp=_on_pp)
+                                       on_pp=_on_pp, on_delta=_on_delta)
         except Exception as _e:
             result["error"] = str(_e)
         self.done.emit(result)
