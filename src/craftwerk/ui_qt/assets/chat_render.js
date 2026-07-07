@@ -853,6 +853,21 @@
     if (!_inPlace && window.forceScrollBottom) window.forceScrollBottom();
   }
 
+  function compactionPP(pp) {
+    if (!S.compactionDiv) return;
+    if (S.compactionDiv.getAttribute('data-summary-md')) return; // deltas own it now
+    const summ = S.compactionDiv.querySelector('.summary');
+    if (!summ) return;
+    const total = pp.total || 0, done = pp.processed || 0;
+    if (!total) return;
+    const pct = Math.min(100, Math.round(done * 100 / total));
+    let eta = '';
+    const ms = pp.time_ms || 0;
+    if (done > 0 && ms > 0 && done < total) {
+      eta = ' \u00b7 ETA ' + Math.max(1, Math.round((total - done) * (ms / done) / 1000)) + 's';
+    }
+    summ.innerHTML = '<i>prompt processing ' + pct + '%' + eta + '\u2026</i>';
+  }
   function compactionProgress(chars, delta) {
     if (!S.compactionDiv || !S.compactionDiv.id) return;
     const summ = S.compactionDiv.querySelector('.summary');
@@ -1621,6 +1636,7 @@
   window.endSkill             = endSkill;
   window.startCompaction      = startCompaction;
   window.compactionProgress   = compactionProgress;
+  window.compactionPP         = compactionPP;
   window.endCompaction        = endCompaction;
   window.foldedExpandBegin    = foldedExpandBegin;
   window.foldedExpandEnd      = foldedExpandEnd;

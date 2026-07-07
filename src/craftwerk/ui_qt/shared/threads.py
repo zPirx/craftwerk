@@ -119,8 +119,11 @@ class _L2RollupThread(_QThread78):
             _emit(AgentEvent(type="compaction_progress",
                              data={"chars": len(piece), "delta": piece}))
 
+        def _on_pp943(pp):
+            _emit(AgentEvent(type="pp_progress", data=pp))
+            _emit(AgentEvent(type="compaction_pp", data=pp))
         result = _store.rollup_summaries(self._ids, self._mc, self._sid,
-                                         on_delta=_on_delta)
+                                         on_delta=_on_delta, on_pp=_on_pp943)
         # 394: ALWAYS close the bar — an error left the spinner running forever.
         _emit(AgentEvent(type="compaction_end", data=dict(result)))
         self.done.emit(result)

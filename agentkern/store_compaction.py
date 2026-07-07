@@ -472,7 +472,7 @@ def summary_manifest(session_id):
         c.close()
 
 
-def rollup_summaries(event_ids, model_config, session_id, on_delta=None):
+def rollup_summaries(event_ids, model_config, session_id, on_delta=None, on_pp=None):
     """patch146: THE synchronous Level-2 roll-up core. Summarizes the bodies of
     the given standing level-1 summaries into ONE level-2 covering their unioned
     seq range, supersedes them (in_context=0, recoverable). Append-only.
@@ -512,7 +512,7 @@ def rollup_summaries(event_ids, model_config, session_id, on_delta=None):
             parts.append("[Summary seq " + str(r[2]) + "-" + str(r[3])
                          + "]: " + (r[1] or ""))
         text = (chr(10) + chr(10)).join(parts)
-        body = summarize_with_llm(model_config, text, on_delta=on_delta)
+        body = summarize_with_llm(model_config, text, on_delta=on_delta, on_pp=on_pp)
         eligible_ids = [r[0] for r in rows]
         cmsg = CompactionMessage(summary=body, covers_from_seq=cf,
                                  covers_to_seq=ct, level=2)

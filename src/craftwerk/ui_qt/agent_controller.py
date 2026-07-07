@@ -2439,6 +2439,8 @@ class AgentSessionController(QObject):
             self.window.chat_panel.update_pp(d)
         elif t == "pp_progress":
             self.window.chat_panel.update_pp(d)
+        elif t == "compaction_pp":
+            js(f"if(window.compactionPP) window.compactionPP({json.dumps(d)});")
         elif t == "turn_end":
             # patch60: push the TRUE context size (estimate over the full
             # message list, tool results included) to the bottom counter,
