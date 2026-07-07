@@ -2064,7 +2064,11 @@ class AgentSessionController(QObject):
             mc = self._resolve_model_config()
             self._distill_thread = _DistillThread(ids, mc, self.chat_session_id)
             self._distill_thread.done.connect(self._on_distill_done)
+            self._distill_thread.event_emitted.connect(self.handle_agent_event)
             self._distill_thread.start()
+            import json as _j950
+            _js950 = self.window.chat_panel.web_view.page().runJavaScript
+            _js950(f"if(window.distillStart) window.distillStart({_j950.dumps([list(p[:2]) for p in pairs])});")
             global_logs.append("System Log",
                 f"[DISTILL] distilling {len(ids)} summaries to KB digest.")
         except Exception as _e:
@@ -2079,8 +2083,12 @@ class AgentSessionController(QObject):
             else:
                 global_logs.append("System Log",
                     f"[DISTILL] done: {result.get('distilled_count', 0)} "
-                    f"summaries -> digest ({result.get('tokens', 0)} tok). "
-                    "Bars update on restart/expand.")
+                    f"summaries -> digest ({result.get('tokens', 0)} tok).")
+                import json as _j950b
+                self.window.chat_panel.web_view.page().runJavaScript(
+                    "if(window.distillDone) window.distillDone("
+                    + _j950b.dumps(result.get("ranges") or []) + ", "
+                    + _j950b.dumps(result.get("digest_body") or "") + ");")
         except Exception:
             pass
 

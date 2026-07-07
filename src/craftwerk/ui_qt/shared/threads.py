@@ -143,9 +143,17 @@ class _DistillThread(_QThread78):
 
     def run(self):
         from agentkern import store_compaction as _sc
+        from agentkern.agent_types import AgentEvent
         result = {"distilled_count": 0}
+
+        def _on_pp(pp):  # 950: gauge during digest prefill
+            try:
+                self.event_emitted.emit(AgentEvent(type="pp_progress", data=pp))
+            except Exception:
+                pass
         try:
-            result = _sc.distill_to_kb(self._ids, self._mc, self._sid)
+            result = _sc.distill_to_kb(self._ids, self._mc, self._sid,
+                                       on_pp=_on_pp)
         except Exception as _e:
             result["error"] = str(_e)
         self.done.emit(result)

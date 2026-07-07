@@ -370,6 +370,57 @@
   // During a fold expand it is the bar's fold area; otherwise #chat. All three
   // append paths (appendHtml, startTool, startBatch) obey this — the unified
   // version of patch 98's down payment.
+  function _barByRange(f, t) {
+    return Array.prototype.slice.call(document.querySelectorAll('.compaction'))
+      .find(function (b) {
+        return b.getAttribute('data-from') == String(f)
+            && b.getAttribute('data-to') == String(t);
+      }) || null;
+  }
+  function distillStart(pairs) {
+    (pairs || []).forEach(function (p) {
+      const b = _barByRange(p[0], p[1]);
+      if (!b) return;
+      const lbl = b.querySelector('.clabel');
+      if (lbl && !b.querySelector('.distill-badge')) {
+        const s = document.createElement('span');
+        s.className = 'distill-badge';
+        s.style.cssText = 'margin-left:8px;color:#a371f7;font-size:11px;';
+        s.textContent = 'distilling\u2026';
+        lbl.appendChild(s);
+      }
+    });
+  }
+  function distillDone(ranges, digestBody) {
+    (ranges || []).forEach(function (p) {
+      const b = _barByRange(p[0], p[1]);
+      if (!b) return;
+      b.style.opacity = '0.45';
+      const badge = b.querySelector('.distill-badge');
+      if (badge) badge.textContent = 'distilled';
+      else {
+        const lbl = b.querySelector('.clabel');
+        if (lbl) {
+          const s = document.createElement('span');
+          s.className = 'distill-badge';
+          s.style.cssText = 'margin-left:8px;color:#a371f7;font-size:11px;';
+          s.textContent = 'distilled';
+          lbl.appendChild(s);
+        }
+      }
+      if (digestBody) {
+        const summ = b.querySelector('.summary');
+        if (summ) {
+          summ.textContent = digestBody;
+          b.setAttribute('data-summary-md', digestBody);
+        }
+      }
+      const pick = b.querySelector('.l2-pick');
+      if (pick) pick.remove();
+    });
+  }
+  window.distillStart = distillStart;
+  window.distillDone = distillDone;
   function _foldHost() {
     if (S.foldRedirect && S.foldTarget) return S.foldTarget;
     return document.getElementById('chat');
