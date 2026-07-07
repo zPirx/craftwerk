@@ -593,6 +593,72 @@ def supersede_summaries(event_ids, session_id):
         c.close()
 
 
+# --- patch947: B5 distill-to-KB (L2 absorber; supersede into digest) ---
+DIGEST_PROMPT = (
+    "You maintain the PROJECT KNOWLEDGE DIGEST. Below is the current digest "
+    "(may be empty) followed by conversation summaries being retired. "
+    "Produce ONE updated digest: durable FINDINGS about the project (facts, "
+    "decisions, architecture, gotchas). NEVER a transcript recap - drop "
+    "who-said-what, keep what-is-true. Dense, sectioned, <=600 words.\n\n")
+
+
+def distill_to_kb(event_ids, model_config, session_id, on_delta=None, on_pp=None):
+    """Fold selected summaries (ANY level) into the KB digest. One LLM call
+    over [current digest + selected bodies] -> new documents kind='digest'
+    row; prior digest and the input summaries superseded (overlay, s0.2-free).
+    Returns {distilled_count, digest_event_id, tokens} or {error}."""
+    result = {"distilled_count": 0}
+    if not event_ids:
+        result["error"] = "no summaries selected"
+        return result
+    from agentkern import store_db as _db
+    c = _db.connect()
+    try:
+        qmarks = ",".join("?" * len(event_ids))
+        rows = c.execute(
+            "SELECT s.event_id, s.body, s.covers_from_seq, s.covers_to_seq "
+            "FROM summaries s JOIN events e ON e.id = s.event_id "
+            "WHERE s.event_id IN (%s) AND e.session_id = ? "
+            "AND COALESCE(s.in_context,1) = 1" % qmarks,
+            (*event_ids, session_id)).fetchall()
+        if not rows:
+            result["error"] = "no matching standing summaries"
+            return result
+        prev = c.execute(
+            "SELECT d.event_id, d.body FROM documents d "
+            "JOIN events e ON e.id = d.event_id "
+            "WHERE d.kind = 'digest' AND e.session_id = ? "
+            "ORDER BY e.seq DESC LIMIT 1", (session_id,)).fetchone()
+    finally:
+        c.close()
+    prev_id, prev_body = (prev[0], prev[1]) if prev else (None, "")
+    parts = ["## CURRENT DIGEST\n" + (prev_body or "(empty)")]
+    parts += ["## RETIRING SUMMARY (seq %s-%s)\n%s" % (r[2], r[3], r[1] or "")
+              for r in rows]
+    from agentkern.compaction import summarize_with_llm
+    body = summarize_with_llm(model_config, DIGEST_PROMPT + "\n\n".join(parts),
+                              on_delta=on_delta, on_pp=on_pp)
+    if not body or body.startswith("Error during summarization:"):
+        result["error"] = body or "empty digest"
+        return result
+    c = _db.connect()
+    try:
+        eid, _seq = _db.append_event(c, stream="session", type_="kb_digest",
+                                     session_id=session_id)
+        c.execute("INSERT INTO documents(event_id, kind, path, body) "
+                  "VALUES (?,?,?,?)", (eid, "digest", "kb/digest", body))
+        if prev_id:
+            c.execute("UPDATE documents SET kind='digest_superseded' "
+                      "WHERE event_id=?", (prev_id,))
+        c.commit()
+    finally:
+        c.close()
+    n = supersede_summaries([r[0] for r in rows], session_id)
+    result.update({"distilled_count": n, "digest_event_id": eid,
+                   "tokens": len(body) // 4})
+    return result
+
+
 # --- patch339: B1 snapshots (pointers + manifest; append-only, no copies) ---
 def create_snapshot(session_id, name, chat_until_seq, fs_sha, manifest_json=""):
     """Record a labeled instant: a chat seq ceiling + a git SHA + manifest.
