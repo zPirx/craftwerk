@@ -59,6 +59,15 @@ class _CompactionBridge(_QObject41b):
                 f"[CHAT] export_compaction bridge failed: {_e}")
 
     @_Slot41b(str)
+    def distill_selected(self, ranges_json):
+        try:
+            self._c.distill_selected(ranges_json)
+        except Exception as _e:
+            from craftwerk.ui_qt.shared import global_logs
+            global_logs.append("System Log",
+                f"[CHAT] distill_selected bridge failed: {_e}")
+
+    @_Slot41b(str)
     def rollup_selected(self, ranges_json):
         try:
             self._c.rollup_selected(ranges_json)

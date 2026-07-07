@@ -129,6 +129,28 @@ class _L2RollupThread(_QThread78):
         self.done.emit(result)
 
 
+class _DistillThread(_QThread78):
+    """949: distill selected summaries -> KB digest off the GUI thread.
+    Clone of _L2RollupThread; calls store_compaction.distill_to_kb (947)."""
+    event_emitted = _Signal78(object)
+    done = _Signal78(object)
+
+    def __init__(self, event_ids, model_config, session_id, parent=None):
+        super().__init__(parent)
+        self._ids = list(event_ids or [])
+        self._mc = model_config
+        self._sid = session_id
+
+    def run(self):
+        from agentkern import store_compaction as _sc
+        result = {"distilled_count": 0}
+        try:
+            result = _sc.distill_to_kb(self._ids, self._mc, self._sid)
+        except Exception as _e:
+            result["error"] = str(_e)
+        self.done.emit(result)
+
+
 class _TokenCountThread(_QThread78):
     """patch299: compute_context_tokens off the GUI thread. Emits the final
     int back to the main thread; the controller renders it on the queued slot

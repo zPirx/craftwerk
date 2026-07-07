@@ -275,8 +275,8 @@
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.className = 'l2-pick';
-    box.title = 'select for level-2 roll-up';
-    box.style.cssText = 'margin-right:6px;cursor:pointer;';
+    box.title = 'select summary';
+    box.style.cssText = 'margin-right:6px;cursor:pointer;accent-color:#1f6feb;';
     box.addEventListener('click', function (e) { e.stopPropagation(); });
     box.addEventListener('change', _updateL2Control);
     hdr.insertBefore(box, hdr.firstChild);
@@ -287,20 +287,56 @@
       .map(function (b) { return b.closest('.compaction'); })
       .filter(Boolean);
   }
+  function _checkedBars() {  // 949: any level
+    return Array.prototype.slice.call(
+      document.querySelectorAll('.compaction .l2-pick:checked'))
+      .map(function (b) { return b.closest('.compaction'); })
+      .filter(Boolean);
+  }
+  function _doDistill() {  // 949: distill selected (any level) to KB
+    const bars = _checkedBars();
+    if (bars.length < 1) return;
+    const pairs = bars.map(function (bar) {
+      const f = bar.getAttribute('data-from');
+      const t = bar.getAttribute('data-to');
+      const lv = bar.getAttribute('data-level') || '1';
+      return [f === '' ? null : parseInt(f, 10),
+              t === '' ? null : parseInt(t, 10), parseInt(lv, 10)];
+    }).filter(function (p) { return p[0] != null && p[1] != null; });
+    if (!pairs.length) return;
+    if (window._bridgeCall)
+      window._bridgeCall('distill_selected', [JSON.stringify(pairs)]);
+    document.querySelectorAll('.l2-pick:checked').forEach(function (b) {
+      b.checked = false;
+    });
+    const ctrl = document.getElementById('l2-rollup-ctrl');
+    if (ctrl) ctrl.remove();
+  }
   function _updateL2Control() {
+    const all = _checkedBars();
     const bars = _checkedL1Bars();
     let ctrl = document.getElementById('l2-rollup-ctrl');
-    if (bars.length < 2) { if (ctrl) ctrl.remove(); return; }
+    if (all.length < 1) { if (ctrl) ctrl.remove(); return; }
     if (!ctrl) {
       ctrl = document.createElement('div');
       ctrl.id = 'l2-rollup-ctrl';
       ctrl.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:9999;'
-        + 'background:#1f6feb;color:#fff;padding:8px 14px;border-radius:6px;'
-        + 'cursor:pointer;font-size:12px;font-weight:bold;'
-        + 'box-shadow:0 2px 8px rgba(0,0,0,.4);';
-      ctrl.addEventListener('click', _doL2Rollup);
+        + 'display:flex;gap:8px;font-size:12px;font-weight:bold;';
       document.body.appendChild(ctrl);
     }
+    ctrl.innerHTML = '';
+    const mkBtn = function (txt, fn, bg) {
+      const b = document.createElement('div');
+      b.style.cssText = 'background:' + bg + ';color:#fff;padding:8px 14px;'
+        + 'border-radius:6px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4);';
+      b.textContent = txt;
+      b.addEventListener('click', fn);
+      ctrl.appendChild(b);
+    };
+    if (bars.length >= 2)
+      mkBtn('roll up ' + bars.length + ' Lvl 1', _doL2Rollup, '#1f6feb');
+    mkBtn('distill ' + all.length + ' to KB', _doDistill, '#a371f7');
+    if (false) {
     let _tk = 0;
     bars.forEach(function (b) {
       const v = parseInt(b.getAttribute('data-tokens') || '', 10);
@@ -966,7 +1002,7 @@
       info.summary_tokens == null ? '' : info.summary_tokens);
     const _lvl = (info.level == null) ? 1 : info.level;
     div.setAttribute('data-level', _lvl);
-    if (_lvl === 1) _ensureL2Pick(div);
+    _ensureL2Pick(div);  // 949: all levels selectable
     _ensureFoldScaffold(div, n);
     try { instrStop(id, (info.summary_tokens != null ? info.summary_tokens : null)); }
     catch (e) {}

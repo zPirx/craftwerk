@@ -2017,6 +2017,62 @@ class AgentSessionController(QObject):
         except Exception:
             pass
 
+    def distill_selected(self, ranges_json):
+        """949: resolve checked bars' seq ranges (any level) to summary
+        event_ids, distill via _DistillThread -> documents kind='digest'."""
+        from craftwerk.ui_qt.shared import global_logs
+        import json as _json
+        try:
+            if getattr(self, "_distill_thread", None) is not None \
+                    and self._distill_thread.isRunning():
+                global_logs.append("System Log",
+                    "[DISTILL] already running; ignored.")
+                return
+            pairs = _json.loads(ranges_json or "[]")
+            from agentkern import store_db as _db
+            ids = []
+            c = _db.connect()
+            try:
+                for p in pairs:
+                    row = c.execute(
+                        "SELECT s.event_id FROM summaries s "
+                        "JOIN events e ON e.id = s.event_id "
+                        "WHERE e.session_id=? AND s.covers_from_seq=? "
+                        "AND s.covers_to_seq=? AND COALESCE(s.in_context,1)=1 "
+                        "LIMIT 1",
+                        (self.chat_session_id, p[0], p[1])).fetchone()
+                    if row:
+                        ids.append(row[0])
+            finally:
+                c.close()
+            if not ids:
+                global_logs.append("System Log",
+                    "[DISTILL] no matching summaries resolved.")
+                return
+            from craftwerk.ui_qt.shared.threads import _DistillThread
+            mc = self._resolve_model_config()
+            self._distill_thread = _DistillThread(ids, mc, self.chat_session_id)
+            self._distill_thread.done.connect(self._on_distill_done)
+            self._distill_thread.start()
+            global_logs.append("System Log",
+                f"[DISTILL] distilling {len(ids)} summaries to KB digest.")
+        except Exception as _e:
+            global_logs.append("System Log", f"[DISTILL] failed: {_e}")
+
+    def _on_distill_done(self, result):
+        from craftwerk.ui_qt.shared import global_logs
+        try:
+            if result.get("error"):
+                global_logs.append("System Log",
+                    f"[DISTILL] error: {result['error']}")
+            else:
+                global_logs.append("System Log",
+                    f"[DISTILL] done: {result.get('distilled_count', 0)} "
+                    f"summaries -> digest ({result.get('tokens', 0)} tok). "
+                    "Bars update on restart/expand.")
+        except Exception:
+            pass
+
     def rollup_selected(self, ranges_json):
         """patch145: roll up selected level-1 summaries into one level-2.
         ranges_json = JSON list of [from_seq,to_seq] pairs from checked bars."""
