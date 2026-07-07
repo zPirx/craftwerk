@@ -554,12 +554,18 @@ class CraftwerkWindow(QMainWindow):
     def _reexec(self, project_path):
         """Replace this process via os.execv so edited code actually reloads.
         closeEvent (save_layout, shutdown) runs via close() BEFORE exec."""
-        import os, sys as _sys
+        import subprocess, sys as _sys
         self._is_switching = True   # closeEvent: keep llm alive across restart
         self.close()
         run_py = Path(__file__).resolve().parents[3] / "run.py"
         argv = [_sys.executable, str(run_py), "--project", str(project_path)]
-        os.execv(_sys.executable, argv)
+        if "--debug" in _sys.argv:
+            argv.append("--debug")
+        # 932: detached child; old proc exits -> WebEngine frees :9222 (931 scar:
+        # never poll a socket we still hold). Child waits for the port (main.py).
+        subprocess.Popen(argv, start_new_session=True)
+        from PySide6.QtWidgets import QApplication
+        QApplication.quit()
 
     def _do_restart(self):
         target = getattr(self, "_restart_target", None)
