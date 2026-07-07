@@ -595,6 +595,86 @@ def supersede_summaries(event_ids, session_id):
 
 
 # --- patch947: B5 distill-to-KB (L2 absorber; supersede into digest) ---
+DISTILL_PROMPT = (
+    "You are distilling a retired conversation segment into ONE durable "
+    "knowledge-base entry. Below are the RAW turns of that segment. Produce "
+    "dense FINDINGS about the project (facts, decisions, architecture, "
+    "gotchas, code anchors). NEVER a transcript recap - drop who-said-what, "
+    "keep what-is-true. Sectioned, <=500 words. FIRST LINE of your reply "
+    "MUST be: TITLE: <a 4-8 word title for this segment>.\n\n")
+
+
+def distill_to_kb(event_ids, model_config, session_id, on_delta=None, on_pp=None):
+    """955: distill-from-raw. For each selected summary, load its RAW folded
+    turns (load_folded_range) and distill THOSE into one KB entry
+    (documents kind='distillate'; entries coexist, nothing superseded except
+    the input summaries' in_context flag). Ranges chunked to a window-derived
+    budget (s16: no baked constants)."""
+    result = {"distilled_count": 0}
+    if not event_ids:
+        result["error"] = "no summaries selected"
+        return result
+    from agentkern import store_db as _db
+    from agentkern.compaction import serialize_conversation
+    c = _db.connect()
+    try:
+        qmarks = ",".join("?" * len(event_ids))
+        rows = c.execute(
+            "SELECT s.event_id, s.covers_from_seq, s.covers_to_seq "
+            "FROM summaries s JOIN events e ON e.id = s.event_id "
+            "WHERE s.event_id IN (%s) AND e.session_id = ? "
+            "AND COALESCE(s.in_context,1) = 1" % qmarks,
+            (*event_ids, session_id)).fetchall()
+    finally:
+        c.close()
+    if not rows:
+        result["error"] = "no matching standing summaries"
+        return result
+    cf = min(r[1] for r in rows if r[1] is not None)
+    ct = max(r[2] for r in rows if r[2] is not None)
+    raw = load_folded_range(session_id, cf, ct)
+    if not raw:
+        result["error"] = "no raw turns in range %s-%s" % (cf, ct)
+        return result
+    text = serialize_conversation(raw)
+    try:  # window-derived char budget (~half the window in chars)
+        _win = int((model_config or {}).get("context_window")
+                   or (model_config or {}).get("n_ctx") or 96000)
+    except Exception:
+        _win = 96000
+    _budget = _win * 2  # tokens*4 chars / 2
+    if len(text) > _budget:
+        text = text[:_budget] + "\n[...segment truncated to distill budget...]"
+    from agentkern.compaction import summarize_with_llm
+    body = summarize_with_llm(model_config, DISTILL_PROMPT + text,
+                              on_delta=on_delta, on_pp=on_pp)
+    if not body or body.startswith("Error during summarization:"):
+        result["error"] = body or "empty distillate"
+        return result
+    try:
+        from agentkern.compaction import split_summary_title as _sst
+        _title, _rest = _sst(body)
+    except Exception:
+        _title, _rest = "", body
+    c = _db.connect()
+    try:
+        eid, _seq = _db.append_event(c, stream="session", type_="kb_distillate",
+                                     session_id=session_id)
+        _src = "kb/distillate?sources=" + ",".join(r[0] for r in rows)
+        c.execute("INSERT INTO documents(event_id, kind, path, body) "
+                  "VALUES (?,?,?,?)", (eid, "distillate", _src, body))
+        c.commit()
+    finally:
+        c.close()
+    n = supersede_summaries([r[0] for r in rows], session_id)
+    result.update({"distilled_count": n, "digest_event_id": eid,
+                   "tokens": len(body) // 4,
+                   "ranges": [[r[1], r[2]] for r in rows],
+                   "digest_title": _title,
+                   "digest_body": _rest or body})
+    return result
+
+
 DIGEST_PROMPT = (
     "You maintain the PROJECT KNOWLEDGE DIGEST. Below is the current digest "
     "(may be empty) followed by conversation summaries being retired. "
@@ -603,72 +683,6 @@ DIGEST_PROMPT = (
     "who-said-what, keep what-is-true. Dense, sectioned, <=600 words. "
     "FIRST LINE of your reply MUST be: TITLE: <a 4-8 word title for this "
     "digest>.\n\n")
-
-
-def distill_to_kb(event_ids, model_config, session_id, on_delta=None, on_pp=None):
-    """Fold selected summaries (ANY level) into the KB digest. One LLM call
-    over [current digest + selected bodies] -> new documents kind='digest'
-    row; prior digest and the input summaries superseded (overlay, s0.2-free).
-    Returns {distilled_count, digest_event_id, tokens} or {error}."""
-    result = {"distilled_count": 0}
-    if not event_ids:
-        result["error"] = "no summaries selected"
-        return result
-    from agentkern import store_db as _db
-    c = _db.connect()
-    try:
-        qmarks = ",".join("?" * len(event_ids))
-        rows = c.execute(
-            "SELECT s.event_id, s.body, s.covers_from_seq, s.covers_to_seq "
-            "FROM summaries s JOIN events e ON e.id = s.event_id "
-            "WHERE s.event_id IN (%s) AND e.session_id = ? "
-            "AND COALESCE(s.in_context,1) = 1" % qmarks,
-            (*event_ids, session_id)).fetchall()
-        if not rows:
-            result["error"] = "no matching standing summaries"
-            return result
-        prev = c.execute(
-            "SELECT d.event_id, d.body FROM documents d "
-            "JOIN events e ON e.id = d.event_id "
-            "WHERE d.kind = 'digest' AND e.session_id = ? "
-            "ORDER BY e.seq DESC LIMIT 1", (session_id,)).fetchone()
-    finally:
-        c.close()
-    prev_id, prev_body = (prev[0], prev[1]) if prev else (None, "")
-    parts = ["## CURRENT DIGEST\n" + (prev_body or "(empty)")]
-    parts += ["## RETIRING SUMMARY (seq %s-%s)\n%s" % (r[2], r[3], r[1] or "")
-              for r in rows]
-    from agentkern.compaction import summarize_with_llm
-    body = summarize_with_llm(model_config, DIGEST_PROMPT + "\n\n".join(parts),
-                              on_delta=on_delta, on_pp=on_pp)
-    if not body or body.startswith("Error during summarization:"):
-        result["error"] = body or "empty digest"
-        return result
-    c = _db.connect()
-    try:
-        eid, _seq = _db.append_event(c, stream="session", type_="kb_digest",
-                                     session_id=session_id)
-        _src952 = "kb/digest?sources=" + ",".join(r[0] for r in rows)
-        c.execute("INSERT INTO documents(event_id, kind, path, body) "
-                  "VALUES (?,?,?,?)", (eid, "digest", _src952, body))
-        if prev_id:
-            c.execute("UPDATE documents SET kind='digest_superseded' "
-                      "WHERE event_id=?", (prev_id,))
-        c.commit()
-    finally:
-        c.close()
-    n = supersede_summaries([r[0] for r in rows], session_id)
-    try:  # 952: title convention
-        from agentkern.compaction import split_summary_title as _sst
-        _title, _rest = _sst(body)
-    except Exception:
-        _title, _rest = "", body
-    result.update({"distilled_count": n, "digest_event_id": eid,
-                   "tokens": len(body) // 4,
-                   "ranges": [[r[2], r[3]] for r in rows],  # 950: UI grey targets
-                   "digest_title": _title,
-                   "digest_body": _rest or body})
-    return result
 
 
 def distilled_tombstones(session_id):
@@ -685,7 +699,7 @@ def distilled_tombstones(session_id):
         digs = c.execute(
             "SELECT d.path, d.body FROM documents d "
             "JOIN events e ON e.id = d.event_id "
-            "WHERE d.kind IN ('digest','digest_superseded') "
+            "WHERE d.kind IN ('distillate','digest','digest_superseded') "
             "AND e.session_id = ? AND d.path LIKE '%sources=%' "
             "ORDER BY e.seq ASC", (session_id,)).fetchall()
         out = []

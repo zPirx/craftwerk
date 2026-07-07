@@ -512,8 +512,8 @@
     wrap.className = 'instr';
     wrap.style.cssText = 'margin-left:8px;font-size:10px;color:#6e7681;font-weight:normal;';
     let html = '';
-    if (opts.tokens) html += '<span class="instr-tok">0 tokens</span>';
-    if (opts.timer) html += '<span class="instr-time" style="margin-left:12px;">0s</span>'
+    if (opts.tokens) html += '<span class="instr-tok" style="display:inline-block;min-width:72px;text-align:right;font-variant-numeric:tabular-nums;">0 tokens</span>';
+    if (opts.timer) html += '<span class="instr-time" style="margin-left:12px;display:inline-block;min-width:96px;text-align:right;font-variant-numeric:tabular-nums;">0s</span>'
                           + '<span class="instr-spin" style="margin-left:8px;">\u280b</span>';
     wrap.innerHTML = html;
     headerEl.appendChild(wrap);
