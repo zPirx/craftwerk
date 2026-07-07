@@ -2625,6 +2625,7 @@ class AgentSessionController(QObject):
                 "covers_from_seq": d.get("covers_from_seq"),
                 "covers_to_seq": d.get("covers_to_seq"),
                 "summary_tokens": d.get("summary_tokens"),
+                "tokens_folded": d.get("tokens_folded"),  # 948b
                 "active_total": d.get("active_total"),
                 "in_context": d.get("in_context"),
                 "folded": d.get("folded"),
