@@ -87,8 +87,8 @@
             background: #1c1709; }
         /* patch41b: compaction bar — mirrors .tool/.think containers */
         .compaction { background: rgba(88,166,255,0.05); border-left: 3px solid #1f6feb; border-radius: 4px; margin: 10px 0; font-size: 11px; color: #c9d1d9; }
-        .compaction-header { cursor: pointer; user-select: none; display: grid; grid-template-columns: 150px 1fr 150px; align-items: center; column-gap: 8px; position: sticky; top: 0; z-index: 2; background: #0d1117; padding: 5px 14px 5px 10px; color: #58a6ff; font-weight: bold; }
-        .compaction-header .clabel { grid-column: 2; text-align: center; }
+        .compaction-header { cursor: pointer; user-select: none; display: grid; grid-template-columns: minmax(24px, 1fr) auto minmax(24px, 1fr); align-items: center; column-gap: 8px; position: sticky; top: 0; z-index: 2; background: #0d1117; padding: 5px 14px 5px 10px; color: #58a6ff; font-weight: bold; }
+        .compaction-header .clabel { grid-column: 2; text-align: center; white-space: nowrap; }
         .compaction-header .instr { grid-column: 3; justify-self: end; }
         .compaction-header .l2-pick { grid-column: 1; justify-self: start; }
         .compaction-header .distill-title { grid-column: 1 / -1; }

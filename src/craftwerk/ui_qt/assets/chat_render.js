@@ -448,6 +448,7 @@
     const total = pp.total || 0, done = pp.processed || 0;
     if (!total) return;
     const pct = Math.min(100, Math.round(done * 100 / total));
+    if (_distillT.gen) return;  // 957: delta owns it now
     const ms = pp.time_ms || 0;
     const tps = (done > 0 && ms > 0) ? Math.round(done / (ms / 1000)) : 0;
     _distillT.bars.forEach(function (bid) {
@@ -460,6 +461,7 @@
     });
   }
   function distillDelta(piece) {  // 954b: generation phase
+    _distillT.gen = true;  // 957: generation phase owns timeSpan
     _distillT.acc += (piece || '').length;
     const el = (Date.now() - _distillT.t0) / 1000;
     const toks = Math.round(_distillT.acc / 4);
@@ -518,7 +520,7 @@
     let html = '';
     if (opts.tokens) html += '<span class="instr-tok" style="display:inline-block;min-width:72px;text-align:right;font-variant-numeric:tabular-nums;">0 tokens</span>';
     if (opts.timer) html += '<span class="instr-time" style="margin-left:12px;display:inline-block;min-width:96px;text-align:right;font-variant-numeric:tabular-nums;">0s</span>'
-                          + '<span class="instr-spin" style="margin-left:8px;">\u280b</span>';
+                          ;  // 957: spinner disabled
     wrap.innerHTML = html;
     headerEl.appendChild(wrap);
     const rec = {
@@ -533,7 +535,7 @@
       rec.iv = setInterval(() => {
         const s = ((Date.now() - rec.t0) / 1000).toFixed(1);
         rec.timeSpan.textContent = s + 's';
-        if (rec.spin) rec.spin.textContent = frames[(f++) % 4];
+        if (rec.spin) rec.spin.textContent = frames[(f++) % 4];  // 957: no-op (spin null)
       }, 250);
     }
     _instr[id] = rec;
