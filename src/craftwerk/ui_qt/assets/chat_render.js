@@ -276,7 +276,13 @@
     box.type = 'checkbox';
     box.className = 'l2-pick';
     box.title = 'select summary';
-    box.style.cssText = 'margin-right:6px;cursor:pointer;accent-color:#1f6feb;';
+    box.style.cssText = 'appearance:none;-webkit-appearance:none;'
+      + 'width:13px;height:13px;margin-right:6px;cursor:pointer;'
+      + 'border:1px solid #30363d;border-radius:3px;background:#161b22;';
+    box.addEventListener('change', function () {
+      box.style.background = box.checked ? '#1f6feb' : '#161b22';
+      box.style.borderColor = box.checked ? '#1f6feb' : '#30363d';
+    });
     box.addEventListener('click', function (e) { e.stopPropagation(); });
     box.addEventListener('change', _updateL2Control);
     hdr.insertBefore(box, hdr.firstChild);
@@ -381,6 +387,11 @@
     (pairs || []).forEach(function (p) {
       const b = _barByRange(p[0], p[1]);
       if (!b) return;
+      const hdr = b.querySelector('.compaction-header');
+      const old = b.querySelector('.instr');
+      if (old) old.remove();
+      delete _instr[b.id];
+      if (hdr) instrStart(b.id, hdr, { timer: true, tokens: true });
       const lbl = b.querySelector('.clabel');
       if (lbl && !b.querySelector('.distill-badge')) {
         const s = document.createElement('span');
@@ -417,8 +428,10 @@
           b.setAttribute('data-summary-md', digestBody);
         }
       }
+      try { instrStop(b.id, digestBody ? Math.round(digestBody.length / 4) : null); }
+      catch (e) {}
       const pick = b.querySelector('.l2-pick');
-      if (pick) pick.remove();
+      if (pick) { pick.disabled = true; pick.style.opacity = '0.3'; pick.style.cursor = 'default'; }
     });
   }
   function distillPP(pp) {
@@ -502,8 +515,7 @@
     if (!rec) return;
     if (rec.iv) clearInterval(rec.iv);
     if (rec.spin) rec.spin.remove();
-    if (rec.timeSpan) rec.timeSpan.textContent =
-      ((Date.now() - rec.t0) / 1000).toFixed(1) + 's';
+    if (rec.timeSpan) rec.timeSpan.style.display = 'none';  // 951b: no idle 0.0s
     if (rec.tokSpan && finalTokens !== null && finalTokens !== undefined) {
       rec.tokSpan.textContent = finalTokens + ' tokens';
     }
@@ -941,7 +953,10 @@
     }
     _syncMirror();
     try {
-      // 951: no timer/token chrome on compaction bars (0.0s clutter)
+      const hdr = S.compactionDiv.querySelector('.compaction-header');
+      if (hdr && c.timer_compaction !== false) {
+        instrStart(id, hdr, { timer: true, tokens: c.tokens_compaction !== false });
+      }
     } catch (e) {}
     if (!_inPlace && window.forceScrollBottom) window.forceScrollBottom();
   }
