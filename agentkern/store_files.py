@@ -384,6 +384,10 @@ def save_finding(path, title, body, session_id, source_from_seq=None,
         if old_id is not None:
             c.execute("UPDATE kb_notes SET status='superseded' WHERE event_id=?",
                       (old_id,))
+            # 914: drop the superseded note's FTS row (906 filters at query;
+            # prevents unbounded stale-row accretion in search_index).
+            c.execute("DELETE FROM search_index WHERE kind='kb' AND event_id=?",
+                      (old_id,))
         try:
             if _has_fts5(c):
                 c.execute("INSERT INTO search_index(event_id, kind, title, body) VALUES (?, 'kb', ?, ?)", (eid, title, body))
