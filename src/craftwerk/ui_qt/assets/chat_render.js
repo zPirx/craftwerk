@@ -968,6 +968,12 @@
       eta = ' \u00b7 ETA ' + Math.max(1, Math.round((total - done) * (ms / done) / 1000)) + 's';
     }
     summ.innerHTML = '<i>prompt processing ' + pct + '%' + eta + '\u2026</i>';
+    const rec = _instr[S.compactionDiv.id];  // 954: unified metrics slot
+    if (rec && rec.timeSpan) {
+      const tps = (done > 0 && ms > 0) ? Math.round(done / (ms / 1000)) : 0;
+      rec.timeSpan.style.display = '';
+      rec.timeSpan.textContent = 'pp ' + pct + '%' + (tps ? ' \u00b7 ' + (tps >= 1000 ? (tps/1000).toFixed(1) + 'k' : tps) + ' tk/s' : '');
+    }
   }
   function compactionProgress(chars, delta) {
     if (!S.compactionDiv || !S.compactionDiv.id) return;
@@ -981,6 +987,14 @@
       summ.textContent = '\u2026';
     }
     const rec = _instr[S.compactionDiv.id];
+    if (rec && rec.timeSpan && delta) {  // 954: generation tk/s
+      const el = (Date.now() - rec.t0) / 1000;
+      if (el > 0.3) {
+        const tps = Math.round((acc.length / 4) / el);
+        rec.timeSpan.style.display = '';
+        rec.timeSpan.textContent = tps + ' tk/s';
+      }
+    }
     if (rec && rec.tokSpan) {
       const n = acc ? Math.round(acc.length / 4)
                     : Math.max(0, Math.round(chars / 4));
@@ -1070,8 +1084,12 @@
     div.setAttribute('data-level', _lvl);
     _ensureL2Pick(div);  // 949b: all levels selectable
     _ensureFoldScaffold(div, n);
-    try { instrStop(id, (info.summary_tokens != null ? info.summary_tokens : null)); }
-    catch (e) {}
+    try {
+      const _ft954 = info.distilled
+        ? Math.round(((info.summary || '').length) / 4)
+        : (info.summary_tokens != null ? info.summary_tokens : null);
+      instrStop(id, _ft954);
+    } catch (e) {}
     if (info.distilled) {  // 952b: tombstone styling + title row
       const _cb = div.querySelector('.compaction-body');
       if (_cb) _cb.style.opacity = '0.75';
@@ -1088,7 +1106,7 @@
         if (hdr && !div.querySelector('.distill-title')) {
           const t = document.createElement('div');
           t.className = 'distill-title';
-          t.style.cssText = 'font-size:12px;color:#c9d1d9;font-weight:bold;'
+          t.style.cssText = 'font-size:11px;color:#8b949e;font-weight:normal;'
             + 'width:100%;text-align:center;order:-1;';
           t.textContent = info.digest_title;
           hdr.style.flexWrap = 'wrap';

@@ -672,39 +672,37 @@ def distill_to_kb(event_ids, model_config, session_id, on_delta=None, on_pp=None
 
 
 def distilled_tombstones(session_id):
-    """952b: distilled summaries for the REPLAY tombstone paint (never the
-    assembler - the LLM must not see these). Latest digest's sources joined
-    to their superseded summaries. Returns [{from,to,level,title}]."""
+    """952b/954: distilled summaries for the REPLAY tombstone paint (never
+    the assembler). ALL source-stamped digests (current + superseded) - each
+    tombstone carries ITS OWN digest's title/body. History renders."""
     from agentkern import store_db as _db
+    try:
+        from agentkern.compaction import split_summary_title as _sst
+    except Exception:
+        _sst = lambda b: ("", b or "")
     c = _db.connect()
     try:
-        d = c.execute(
+        digs = c.execute(
             "SELECT d.path, d.body FROM documents d "
             "JOIN events e ON e.id = d.event_id "
-            "WHERE d.kind = 'digest' AND e.session_id = ? "
-            "ORDER BY e.seq DESC LIMIT 1", (session_id,)).fetchone()
-        if not d or "sources=" not in (d[0] or ""):
-            return []
-        srcs = [s for s in d[0].split("sources=", 1)[1].split(",") if s]
-        if not srcs:
-            return []
-        try:
-            from agentkern.compaction import split_summary_title as _sst
-            title, _ = _sst(d[1])
-        except Exception:
-            title = ""
-        qmarks = ",".join("?" * len(srcs))
-        rows = c.execute(
-            "SELECT s.covers_from_seq, s.covers_to_seq, COALESCE(s.level,1) "
-            "FROM summaries s WHERE s.event_id IN (%s) "
-            "AND COALESCE(s.in_context,1) = 0" % qmarks, srcs).fetchall()
-        try:
-            from agentkern.compaction import split_summary_title as _sst2
-            _, _dbody = _sst2(d[1])
-        except Exception:
-            _dbody = d[1] or ""
-        return [{"from": r[0], "to": r[1], "level": r[2], "title": title,
-                 "body": _dbody} for r in rows]
+            "WHERE d.kind IN ('digest','digest_superseded') "
+            "AND e.session_id = ? AND d.path LIKE '%sources=%' "
+            "ORDER BY e.seq ASC", (session_id,)).fetchall()
+        out = []
+        for path, body in digs:
+            srcs = [s for s in path.split("sources=", 1)[1].split(",") if s]
+            if not srcs:
+                continue
+            title, rest = _sst(body)
+            qmarks = ",".join("?" * len(srcs))
+            rows = c.execute(
+                "SELECT s.covers_from_seq, s.covers_to_seq, COALESCE(s.level,1) "
+                "FROM summaries s WHERE s.event_id IN (%s) "
+                "AND COALESCE(s.in_context,1) = 0" % qmarks, srcs).fetchall()
+            for r in rows:
+                out.append({"from": r[0], "to": r[1], "level": r[2],
+                            "title": title, "body": rest or body})
+        return out
     except Exception:
         return []
     finally:
