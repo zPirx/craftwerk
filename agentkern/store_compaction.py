@@ -484,7 +484,7 @@ def rollup_summaries(event_ids, model_config, session_id, on_delta=None, on_pp=N
      level, [error]}. Never raises."""
     from agentkern.compaction import summarize_with_llm, estimate_tokens
     from agentkern.agent_types import CompactionMessage
-    result = {"folded_count": 0, "level": 2}
+    result = {"folded_count": 0, "level": 2, "tokens_folded": 0}
     ids = list(event_ids or [])
     if len(ids) < 2:
         result["error"] = "need >=2 level-1 summaries"
@@ -512,6 +512,7 @@ def rollup_summaries(event_ids, model_config, session_id, on_delta=None, on_pp=N
             parts.append("[Summary seq " + str(r[2]) + "-" + str(r[3])
                          + "]: " + (r[1] or ""))
         text = (chr(10) + chr(10)).join(parts)
+        result["tokens_folded"] = sum(len(r[1] or "") // 4 for r in rows)  # 948
         body = summarize_with_llm(model_config, text, on_delta=on_delta, on_pp=on_pp)
         eligible_ids = [r[0] for r in rows]
         cmsg = CompactionMessage(summary=body, covers_from_seq=cf,

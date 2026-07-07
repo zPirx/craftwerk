@@ -817,8 +817,8 @@
     const cls = 'compaction collapsed' + (lv >= 2 ? ' compaction-l2' : '');
     const id = 'cmp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
     const lblTxt = (lv >= 2)
-      ? ('\u27d0\u27d0 Level-2 \u00b7 rolling up ' + foldedCount + ' summaries\u2026')
-      : ('\u27d0 Compacting ' + foldedCount + ' turns\u2026');
+      ? ('\u27d0\u27d0 Lvl 2 \u00b7 rolling up ' + foldedCount + ' summaries\u2026')
+      : ('\u27d0 Lvl 1 \u00b7 compacting ' + foldedCount + ' turns\u2026');
     const html = '<div class="' + cls + '" data-level="' + lv + '" id="' + id + '">' +
       '<div class="compaction-header"><span class="clabel">' + lblTxt + '</span></div>' +
       '<div class="compaction-body">' +
@@ -930,9 +930,14 @@
     const _l2 = ((info.level == null) ? 1 : info.level) >= 2;  // patch147
     const lbl = div.querySelector('.clabel');
     if (lbl) {
+      const _fmtK = (x) => x >= 1000 ? (x/1000).toFixed(1) + 'k' : String(x);
+      const _tf = info.tokens_folded || 0;
+      const _st = info.summary_tokens;
+      const tokTxt = (_tf > 0 && _st != null)
+        ? (' \u00b7 ' + _fmtK(_tf) + ' \u2192 ' + _fmtK(_st) + ' tok') : '';
       lbl.textContent = _l2
-        ? ('\u27d0\u27d0 Level-2 \u00b7 rolled up ' + n + ' summaries' + rangeTxt)
-        : ('\u27d0 Compacted ' + n + ' turns' + rangeTxt);
+        ? ('\u27d0\u27d0 Lvl 2 \u00b7 rolled up \u00b7' + rangeTxt.replace(' (seq ', ' seq ').replace(')', '') + tokTxt)
+        : ('\u27d0 Lvl 1 \u00b7 compacted \u00b7' + rangeTxt.replace(' (seq ', ' seq ').replace(')', '') + tokTxt);
     }
     if (_l2) {
       div.classList.add('compaction-l2');

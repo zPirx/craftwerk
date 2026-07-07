@@ -430,8 +430,13 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
             "error": f"server unreachable: {_pe824}",
             "keep_recent_tokens": keep_recent_tokens}))
         return messages
+    try:  # 948: pre-fold token weight for the bar header
+        _tf948 = sum(estimate_tokens(m) for m in to_summarize)
+    except Exception:
+        _tf948 = 0
     _emit(AgentEvent(type="compaction_start", data={
-        "cut_index": cut_idx, "folded_count": len(to_summarize)}))
+        "cut_index": cut_idx, "folded_count": len(to_summarize),
+        "tokens_folded": _tf948}))
 
     # patch99: summarize ONLY this fold's new raw turns. Prior summaries are
     # standing segments and are never re-fed to the summarizer (no telephone
@@ -593,7 +598,8 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
     _emit(AgentEvent(type="compaction_end", data={
         "summary": summary, "folded_count": len(to_summarize),  # patch821: rows folded, not the cut index
         "covers_from_seq": cf, "covers_to_seq": ct,
-        "summary_tokens": _summary_tokens, **_diag}))
+        "summary_tokens": _summary_tokens,
+        "tokens_folded": _tf948, **_diag}))
 
     return new_messages
 
