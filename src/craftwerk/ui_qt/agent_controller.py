@@ -2544,6 +2544,10 @@ class AgentSessionController(QObject):
             js(f"if(window.startCompaction) window.startCompaction({fc}, {lv});")
 
         elif t == "compaction_end":
+            # patch945: server-exact predates the fold - stale until next
+            # LLM turn; invalidate so the counter falls back to the 785
+            # manifest path (store-truth) immediately.
+            self._server_exact_tokens = None
             # patch41b: close the bar with the summary, seq range,
             # diagnostics, and accurate summary token count.
             payload = {
