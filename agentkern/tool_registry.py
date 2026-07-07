@@ -887,7 +887,11 @@ class ReadFileTool(Tool):
         from agentkern.file_tools import read_file
         app_config = context.get("config", {})
 
-        _rt = app_config.get("max_read_tokens", app_config.get("max_read_chars", 80000) / 4)  # 843b migrate
+        from agentkern.compaction import (resolve_window as _rw911,
+            window_derived_defaults as _wdd911)
+        _def911 = _wdd911(_rw911(context.get("options", {}) or {},
+            context.get("model_config", {}) or {}))["max_read_tokens"]
+        _rt = app_config.get("max_read_tokens", _def911)  # 911: resolver default, no baked constant
         base_limit = int(_rt * 4)  # tokens -> chars at the byte-slice boundary
         is_research = context.get("options", {}).get("research_mode", False)
         max_chars = base_limit * 3 if is_research else base_limit
