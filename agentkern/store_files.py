@@ -233,6 +233,19 @@ def evict_turns(turn_ids, session_id, stub=None, kb_event_id=None,
         c.close()
 
 
+def pinned_ids(session_id):
+    """event_ids of pinned, in-context turns for a session (A3-pin: fold skips these)."""
+    c = connect()
+    try:
+        rows = c.execute(
+            "SELECT t.event_id FROM chat_turns t JOIN events e ON e.id=t.event_id "
+            "WHERE e.session_id=? AND COALESCE(t.pinned,0)=1 "
+            "AND COALESCE(t.in_context,1)=1", (session_id,)).fetchall()
+        return {r[0] for r in rows}
+    finally:
+        c.close()
+
+
 def set_pinned(turn_ids, session_id, pinned=True):
     """Pin/unpin turns (rldeck 088 upstream). Pinned turns are exempt from
     eviction sweeps via live_tool_result_ids and protected in compaction."""

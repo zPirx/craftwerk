@@ -393,7 +393,17 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
     # patch99: SEGMENTED model. Prior summaries are NOT re-summarized and NOT
     # superseded by a level-1 fold; they stand (in_context=1), non-overlapping.
     # We deliberately drop the prior bodies from the summarizer input below.
-    to_summarize = [m for m in cut_region if not isinstance(m, CompactionMessage)]
+    # 912 A3-pin: pinned turns stay RAW in place (never folded). In-place skip
+    # leaves a KNOWN-BENIGN coverage gap (s5.6); the pinned msg rides to_keep.
+    try:
+        from agentkern.store_files import pinned_ids as _pin912
+        _pinned912 = _pin912(session_id)
+    except Exception:
+        _pinned912 = set()
+    to_summarize = [m for m in cut_region
+                    if not isinstance(m, CompactionMessage)
+                    and getattr(m, "id", None) not in _pinned912]
+    _pinned_raw912 = [m for m in cut_region if getattr(m, "id", None) in _pinned912]
     if not to_summarize:
         return messages
     _kept_raw = [m for m in to_keep if not isinstance(m, CompactionMessage)]
@@ -485,7 +495,9 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
         import logging
         logging.warning("[COMPACT] non-destructive persist failed: %s", _e)
 
-    new_messages = [c_msg] + to_keep
+    # 913 A3-pin: pinned raw turns (excluded from the fold by 912) ride
+    # RAW between the summary and the kept tail — order preserved, never lost.
+    new_messages = [c_msg] + _pinned_raw912 + to_keep
 
     _new_total = None
     try:
