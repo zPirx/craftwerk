@@ -227,6 +227,11 @@ def convert_to_llm(messages: list[AgentMessage]) -> list[dict]:
             result.append({"role": "user", "content": m.content})
         elif isinstance(m, AssistantMessage):
             msg_dict = {"role": "assistant", "content": m.content or ""}
+            # 938: send reasoning back - the preserve_thinking template renders
+            # prior think blocks; omitting them shrank the prompt mid-prefix
+            # (KV collapse, sim_best 0.99 -> 0.55 after every thinking turn).
+            if getattr(m, "thinking", None):
+                msg_dict["reasoning_content"] = m.thinking
             if m.tool_calls:
                 msg_dict["tool_calls"] = [
                     {
@@ -581,8 +586,14 @@ class AgentLoop:
         self.options = options
         self.context = context
         try:
-            if '_kb_index_frozen' not in self.options:
-                self.options['_kb_index_frozen'] = _kb_index_block()
+            # 940: freeze PER SESSION at module level - the options dict is
+            # rebuilt per turn, so a dict-keyed freeze re-froze fresh KB bytes
+            # into the HEAD every turn (903b scar; byte-diff proof 2026-07-07).
+            _sid940 = (context or {}).get("chat_session_id") or "qt_session"
+            _g940 = globals().setdefault("_KB_FROZEN_BY_SESSION", {})
+            if _sid940 not in _g940:
+                _g940[_sid940] = _kb_index_block()
+            self.options['_kb_index_frozen'] = _g940[_sid940]
         except Exception:
             pass
         self.messages: list[AgentMessage] = []

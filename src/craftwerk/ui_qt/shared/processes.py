@@ -221,9 +221,31 @@ class LLMProcessManager(QObject):
         _upp927 = _QP927.UnixProcessParameters()
         _upp927.flags = _QP927.UnixProcessFlag.CloseFileDescriptors
         self.process.setUnixProcessParameters(_upp927)
-        self.process.start("/bin/bash", ["-c", cmd])
+        # 934: DETACHED - a plain QProcess child dies with the QProcess destructor
+        # at app exit, ignoring shutdown_kill_llm. Track the PID; stdout is lost
+        # (log tail 425-430 is the log source). handle_stdout/state stay wired
+        # but silent for the detached path.
+        from PySide6.QtCore import QProcess as _QPD939
+        _ok934, _pid934 = _QPD939.startDetached("/bin/bash", ["-c", cmd], str(work_dir))
+        self._detached_pid = _pid934 if _ok934 else None
+        self.process = None
+        if not _ok934:
+            self.log_emitted.emit("[SYSTEM] Failed to start LLM server (detached).\n")
+            return
+        self.status_changed.emit(True)
 
     def stop_server(self):
+        # 934: detached child - kill by PID (SIGTERM then SIGKILL)
+        _pid934 = getattr(self, "_detached_pid", None)
+        if _pid934:
+            import os as _os934, signal as _sig934, time as _t934
+            try:
+                _os934.kill(_pid934, _sig934.SIGTERM)
+                _t934.sleep(1.5)
+                _os934.kill(_pid934, _sig934.SIGKILL)
+            except ProcessLookupError:
+                pass
+            self._detached_pid = None
         if self.process:
             self.process.terminate()
             self.process.waitForFinished(3000)
