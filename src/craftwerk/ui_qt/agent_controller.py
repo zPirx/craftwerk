@@ -2439,6 +2439,13 @@ class AgentSessionController(QObject):
             self.window.chat_panel.update_pp(d)
         elif t == "pp_progress":
             self.window.chat_panel.update_pp(d)
+        elif t == "l2_suggestion":
+            _n = d.get("l1_count", 0); _tok = d.get("tokens", 0)
+            _idx = d.get("candidate_indices", [])
+            global_logs.append("System Log",
+                f"[AUTO-L2] {_n} standing L1 summaries (~{_tok} tok) - "
+                f"roll-up suggested (indices {_idx}). Use the L2 button or "
+                f"ask the agent to rollup_summaries.")
         elif t == "compaction_pp":
             js(f"if(window.compactionPP) window.compactionPP({json.dumps(d)});")
         elif t == "turn_end":

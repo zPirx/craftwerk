@@ -574,6 +574,22 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
             _lg86b.warning("[COMPACT] post-fold diag exception: %s", _e86)
         except Exception:
             pass
+    # --- patch944: AUTO-L2 suggest (never enacts; curation ladder rung 1) ---
+    try:
+        _thr944 = int((options or {}).get("auto_l2_suggest_threshold", 8))
+        if _thr944 > 0:
+            from agentkern.store_compaction import summary_manifest as _sm944
+            _l1s = _sm944(session_id)
+            if len(_l1s) >= _thr944:
+                _cand = [s["index"] for s in _l1s[:max(2, len(_l1s) - 2)]]
+                _emit(AgentEvent(type="l2_suggestion", data={
+                    "l1_count": len(_l1s),
+                    "threshold": _thr944,
+                    "candidate_indices": _cand,
+                    "tokens": sum(s["tokens"] for s in _l1s)}))
+    except Exception as _e944:
+        import logging as _lg944
+        _lg944.warning("[AUTO-L2] suggestion check failed: %s", _e944)
     _emit(AgentEvent(type="compaction_end", data={
         "summary": summary, "folded_count": len(to_summarize),  # patch821: rows folded, not the cut index
         "covers_from_seq": cf, "covers_to_seq": ct,
