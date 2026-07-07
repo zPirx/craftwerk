@@ -365,7 +365,10 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
 
     if keep_recent_tokens is None:
         # 615: option-threaded (harness/testability); default unchanged
-        keep_recent_tokens = int((options or {}).get("keep_recent_tokens", 20000) or 20000)
+        from agentkern.compaction import (resolve_window as _rw910,
+            window_derived_defaults as _wdd910)
+        _def910 = _wdd910(_rw910(options or {}, model_config))["keep_recent_tokens"]
+        keep_recent_tokens = int((options or {}).get("keep_recent_tokens", _def910) or _def910)
     keep_head = int((options or {}).get("keep_head_turns", 2) or 0)
     cut_idx = find_cut_point(messages, keep_recent_tokens, keep_head)
     if cut_idx <= 0:
@@ -881,7 +884,9 @@ class AgentLoop:
                 _forced = self.options.get("force_compact_now", False) or getattr(self, "_force_compact_now", False)
                 _suspended = self.options.get("compaction_suspended", False)
                 _skip = self.options.get("skip_next_compaction", False) or getattr(self, "_skip_next_compaction", False)
-                _krt = int((self.options or {}).get("keep_recent_tokens", 20000) or 20000)  # patch778
+                from agentkern.compaction import window_derived_defaults as _wdd910
+                _def910 = _wdd910(_hard)["keep_recent_tokens"]
+                _krt = int((self.options or {}).get("keep_recent_tokens", _def910) or _def910)  # patch778/910
                 _floor = compute_suspend_floor(_hard, _krt)
                 _over = current_tokens > threshold
                 _suppressed = False
