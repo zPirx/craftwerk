@@ -287,21 +287,20 @@
       .map(function (b) { return b.closest('.compaction'); })
       .filter(Boolean);
   }
-  function _checkedBars() {  // 949: any level
+  function _checkedBars() {
     return Array.prototype.slice.call(
       document.querySelectorAll('.compaction .l2-pick:checked'))
       .map(function (b) { return b.closest('.compaction'); })
       .filter(Boolean);
   }
-  function _doDistill() {  // 949: distill selected (any level) to KB
+  function _doDistill() {
     const bars = _checkedBars();
     if (bars.length < 1) return;
     const pairs = bars.map(function (bar) {
       const f = bar.getAttribute('data-from');
       const t = bar.getAttribute('data-to');
-      const lv = bar.getAttribute('data-level') || '1';
       return [f === '' ? null : parseInt(f, 10),
-              t === '' ? null : parseInt(t, 10), parseInt(lv, 10)];
+              t === '' ? null : parseInt(t, 10)];
     }).filter(function (p) { return p[0] != null && p[1] != null; });
     if (!pairs.length) return;
     if (window._bridgeCall)
@@ -324,6 +323,14 @@
         + 'display:flex;gap:8px;font-size:12px;font-weight:bold;';
       document.body.appendChild(ctrl);
     }
+    let _tk = 0;
+    all.forEach(function (b) {
+      const v = parseInt(b.getAttribute('data-tokens') || '', 10);
+      if (!isNaN(v)) _tk += v;
+    });
+    const _tkTxt = _tk > 0
+      ? ' (' + (_tk >= 1000 ? (_tk / 1000).toFixed(1) + 'k' : _tk) + ')'
+      : '';
     ctrl.innerHTML = '';
     const mkBtn = function (txt, fn, bg) {
       const b = document.createElement('div');
@@ -335,17 +342,7 @@
     };
     if (bars.length >= 2)
       mkBtn('roll up ' + bars.length + ' Lvl 1', _doL2Rollup, '#1f6feb');
-    mkBtn('distill ' + all.length + ' to KB', _doDistill, '#a371f7');
-    if (false) {
-    let _tk = 0;
-    bars.forEach(function (b) {
-      const v = parseInt(b.getAttribute('data-tokens') || '', 10);
-      if (!isNaN(v)) _tk += v;
-    });
-    const _tkTxt = _tk > 0
-      ? ' (' + (_tk >= 1000 ? (_tk / 1000).toFixed(1) + 'k' : _tk) + ' tokens)'
-      : '';
-    ctrl.textContent = 'compact ' + bars.length + ' selected summaries' + _tkTxt;
+    mkBtn('distill ' + all.length + ' to KB' + _tkTxt, _doDistill, '#a371f7');
   }
   function _doL2Rollup() {
     const bars = _checkedL1Bars();
@@ -1002,7 +999,7 @@
       info.summary_tokens == null ? '' : info.summary_tokens);
     const _lvl = (info.level == null) ? 1 : info.level;
     div.setAttribute('data-level', _lvl);
-    _ensureL2Pick(div);  // 949: all levels selectable
+    _ensureL2Pick(div);  // 949b: all levels selectable
     _ensureFoldScaffold(div, n);
     try { instrStop(id, (info.summary_tokens != null ? info.summary_tokens : null)); }
     catch (e) {}
