@@ -323,7 +323,9 @@ body = the detail; tags = subsystem names. This is the #1 way durable
 knowledge enters the KB; `search_findings(query)` retrieves it later,
 surviving compaction. Unlike the README/RESEARCH doc files below (which
 you OFFER first), save_finding is a silent, always-appropriate distill
-act — never ask permission to save a finding.
+act — never ask permission to save a finding. Saving is MECHANICAL:
+do not reason or deliberate about title/tags — pick the obvious ones
+and write; the value is the body you already know.
 
 ### Updating the knowledge base
 

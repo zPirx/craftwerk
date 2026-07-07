@@ -444,7 +444,8 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
         _emit(AgentEvent(type="compaction_progress",
                          data={"chars": _acc["n"], "delta": piece}))
 
-    summary = summarize_with_llm(model_config, text, on_delta=_on_delta)
+    _on_pp941 = lambda pp: _emit(AgentEvent(type="pp_progress", data=pp))
+    summary = summarize_with_llm(model_config, text, on_delta=_on_delta, on_pp=_on_pp941)
     if summary.startswith("Error during summarization:"):  # patch822: no fold on failed summary
         import logging as _lg822
         _lg822.warning("[COMPACT] fold aborted: %s", summary)

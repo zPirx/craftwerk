@@ -205,7 +205,7 @@ def serialize_conversation(messages: list[AgentMessage]) -> str:
             lines.append(f"[Earlier summary]: {m.summary}")
     return "\n".join(lines)
 
-def summarize_with_llm(model_config, text: str, on_delta=None) -> str:
+def summarize_with_llm(model_config, text: str, on_delta=None, on_pp=None) -> str:
     """Background LLM call to summarize the cut messages. When `on_delta` is
     given, streams and fires on_delta(chunk) per token; otherwise synchronous."""
     import requests, json as _json
@@ -234,6 +234,7 @@ def summarize_with_llm(model_config, text: str, on_delta=None) -> str:
         "messages": [{"role": "user", "content": prompt}],
         "temperature": 0.0, "stream": True,
         "chat_template_kwargs": {"enable_thinking": False},
+        "return_progress": True,  # 941: gauge during compaction prefill
     }
     acc = []
     try:
@@ -250,6 +251,10 @@ def summarize_with_llm(model_config, text: str, on_delta=None) -> str:
                     break
                 try:
                     chunk = _json.loads(data_str)
+                    _pp941 = chunk.get("prompt_progress")
+                    if _pp941 and on_pp:
+                        try: on_pp(_pp941)
+                        except Exception: pass
                     delta = chunk["choices"][0].get("delta", {})
                     piece = delta.get("content")
                     if piece:
