@@ -315,6 +315,16 @@ out into the filesystem.
 To find existing docs directly: `search_files("README_")` or
 `search_files("RESEARCH_")`.
 
+### Distilling findings (save_finding)
+After analyzing a file's CONTENT and learning a durable, reusable fact
+about it, call `save_finding(path, title, body, tags)` to record it —
+do this REFLEXIVELY, without asking. title = short searchable handle;
+body = the detail; tags = subsystem names. This is the #1 way durable
+knowledge enters the KB; `search_findings(query)` retrieves it later,
+surviving compaction. Unlike the README/RESEARCH doc files below (which
+you OFFER first), save_finding is a silent, always-appropriate distill
+act — never ask permission to save a finding.
+
 ### Updating the knowledge base
 
 When a task produces durable, reusable knowledge about the codebase,

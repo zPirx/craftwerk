@@ -219,7 +219,8 @@ def summarize_with_llm(model_config, text: str, on_delta=None) -> str:
     if on_delta is None:
         payload = {
             "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.3, "stream": False,
+            "temperature": 0.0, "stream": False,
+            "chat_template_kwargs": {"enable_thinking": False},
         }
         try:
             r = requests.post(url, json=payload, timeout=120)
@@ -231,7 +232,8 @@ def summarize_with_llm(model_config, text: str, on_delta=None) -> str:
 
     payload = {
         "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.3, "stream": True,
+        "temperature": 0.0, "stream": True,
+        "chat_template_kwargs": {"enable_thinking": False},
     }
     acc = []
     try:
