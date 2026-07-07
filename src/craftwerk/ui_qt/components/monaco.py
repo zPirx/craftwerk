@@ -127,7 +127,8 @@ class MonacoPage(QWebEnginePage):
 class MonacoWebView(QWebEngineView):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setPage(MonacoPage(self))
+        from PySide6.QtWebEngineCore import QWebEngineProfile as _WP929  # 929: shared context
+        self.setPage(MonacoPage(_WP929.defaultProfile(), self))
 
     def contextMenuEvent(self, event):
         # Accept event to prevent PySide6's default right-click menu,

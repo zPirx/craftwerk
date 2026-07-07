@@ -247,6 +247,10 @@ class TerminalPanel(QWidget):
         self.process.readyReadStandardOutput.connect(self.on_output)
         
         # Use standard non-interactive bash. It doesn't echo and has no prompt!
+        from PySide6.QtCore import QProcess as _QP928  # 928: no CDP fd leak
+        _upp928 = _QP928.UnixProcessParameters()
+        _upp928.flags = _QP928.UnixProcessFlag.CloseFileDescriptors
+        self.process.setUnixProcessParameters(_upp928)
         self.process.start("/bin/bash", [])
         # patch595: a respawn MUST reset the state machine - busy stuck True
         # made the escape hatch itself look dead (the lockup-behind-the-lockup).

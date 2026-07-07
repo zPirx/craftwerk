@@ -4,6 +4,9 @@ from pathlib import Path
 from PySide6.QtWidgets import QApplication, QDialog
 
 sys.argv.extend(["--enable-features=SmoothScrolling", "--enable-smooth-scrolling", "--disable-web-security", "--allow-file-access-from-files", "--log-level=3"])
+if "--debug" in sys.argv or "--d" in sys.argv:  # 926: single-browser-process CDP, no renderer race
+    sys.argv.append("--remote-debugging-port=9222")
+    sys.argv.append("--single-process")  # 930: one proc = one devtools
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from craftwerk.ui_qt.project_picker import WelcomeWindow

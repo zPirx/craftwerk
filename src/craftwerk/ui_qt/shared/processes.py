@@ -47,6 +47,10 @@ class ScriptProcessManager(QObject):
         self.process.finished.connect(self.handle_finished)
         global_logs.append("Execution Output", "\fSTART_EXECUTION\f")
         global_logs.append("Execution Output", "\n--- 🚀 Running: " + script_path.name + " ---\n")
+        from PySide6.QtCore import QProcess as _QP928  # 928: no CDP fd leak
+        _upp928 = _QP928.UnixProcessParameters()
+        _upp928.flags = _QP928.UnixProcessFlag.CloseFileDescriptors
+        self.process.setUnixProcessParameters(_upp928)
         self.process.start("python", ["-u", str(script_path)])
 
     def stop_script(self):
@@ -213,6 +217,10 @@ class LLMProcessManager(QObject):
         self.process.stateChanged.connect(self.handle_state)
 
         self.log_emitted.emit(f"[SYSTEM] Starting LLM Server in {work_dir}...\n❯ {cmd}\n")
+        from PySide6.QtCore import QProcess as _QP927  # 927: no CDP fd leak
+        _upp927 = _QP927.UnixProcessParameters()
+        _upp927.flags = _QP927.UnixProcessFlag.CloseFileDescriptors
+        self.process.setUnixProcessParameters(_upp927)
         self.process.start("/bin/bash", ["-c", cmd])
 
     def stop_server(self):

@@ -83,7 +83,8 @@ class ChatPanel(QWidget):
         layout.setSpacing(0)
 
         self.web_view = QWebEngineView()
-        self.web_view.setPage(ChatPage(self.web_view))
+        from PySide6.QtWebEngineCore import QWebEngineProfile as _WP929  # 929: shared context
+        self.web_view.setPage(ChatPage(_WP929.defaultProfile(), self.web_view))
         # patch41b: import QtWebChannel eagerly so a missing module fails
         # loudly at panel construction, not silently at first compaction.
         try:
