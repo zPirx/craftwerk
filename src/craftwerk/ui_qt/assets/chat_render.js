@@ -553,6 +553,7 @@
     if (rec.iv) clearInterval(rec.iv);
     if (rec.spin) rec.spin.remove();
     if (rec.timeSpan) rec.timeSpan.style.display = 'none';  // 951b: no idle 0.0s
+    if (rec.rateSpan) rec.rateSpan.textContent = '';  // 963: tk/s vanishes on stop
     if (rec.tokSpan && finalTokens !== null && finalTokens !== undefined) {
       rec.tokSpan.textContent = finalTokens + ' tokens';
     }
