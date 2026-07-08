@@ -10,10 +10,10 @@ if [[ -z "$VIRTUAL_ENV" ]]; then
     fi
 fi
 # session_start.sh (V10) — checkout hygiene, three gated phases:
-#   1) GIT  2) CLEAN .bak  3) VERIFY (paths + ROADMAP_V11 §11 reconcile)
+#   1) GIT  2) CLEAN .bak  3) VERIFY (paths + ROADMAP_V12 §11 reconcile)
 # §11 imports the moved store_* families (322-329) so shims are tested, not
 # file-local greps; then INVOKE-asserts the keystones (337: import-resolves !=
-# call-resolves, the 335 class). Frontier = Phase E / B1 Snapshots.
+# call-resolves, the 335 class). Frontier = Phase K (memory lifecycle).
 set -u
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$ROOT" || { echo "not a git repo"; exit 1; }
@@ -83,7 +83,7 @@ echo
 
 echo "=== KEY FILES (exists? lines) ==="
 for f in \
-  docs/ROADMAP_V11.md docs/READ_FIRST.md docs/USER_TODO.md \
+  docs/ROADMAP_V12.md docs/READ_FIRST.md docs/USER_TODO.md \
   docs/concepts/append-only-spine.md docs/concepts/context-management.md \
   docs/concepts/skill-system.md docs/concepts/engineering-lessons.md \
   docs/concepts/README.md patches/README_patches.md \
@@ -169,8 +169,8 @@ grep -rnE "_set_user_version\(conn, 31\)|user_version = 31" "$ROOTDIR/agentkern/
 echo
 
 echo "=== NEGATIVE checks (still-unbuilt — expect NOT present) ==="
-grep -q "tokens_folded" "$ROOTDIR/agentkern/session_store.py" 2>/dev/null \
-  && echo "  !!  UNEXPECTED tokens_folded (§8-C was unbuilt)" || echo "  OK  tokens_folded still absent (§8-C)"
+grep -q "tokens_folded" "$ROOTDIR/agentkern/store_compaction.py" 2>/dev/null \
+  && echo "  OK  tokens_folded PRESENT (948 - compaction header)" || echo "  !!  tokens_folded MISSING from store_compaction.py (948 REGRESSION)"
 # B1 frontier: snapshots TABLE present, snapshot CODE absent (clean build)
 grep -q "CREATE TABLE IF NOT EXISTS snapshots" "$ROOTDIR/agentkern/store_db.py" 2>/dev/null \
   && echo "  OK  snapshots table present (B1 substrate)" || echo "  !!  snapshots table MISSING from store_db"
