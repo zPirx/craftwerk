@@ -16,7 +16,7 @@ async def _eval(url, expr):
     return r
 
 async def main():
-    pages = [p for p in json.load(urllib.request.urlopen("http://127.0.0.1:9222/json"))
+    pages = [p for p in json.load(urllib.request.urlopen("http://127.0.0.1:9223/json"))
              if p.get("type") == "page"]
     if "--list" in sys.argv:
         for i, p in enumerate(pages):
