@@ -98,3 +98,74 @@ def reconcile_dossier(session_id="qt_session"):
         "judgments": judgments,       # ambiguous - agent decides (consult)
         "reference_check": "stub: no finding_refs/tasks table on disk (memory.md s4.3)",
     }
+
+
+# --- K1 rung 2: reversible supersede overlay (append-only, newest-wins by seq) ---
+# Distillates are NOT in search_index (that is K2). "Reap a redistill" = append a
+# `distillate_dropped` overlay the read-side dedup (969) + future K2 search honor;
+# reversible by a later `distillate_restored`. NEVER a DELETE, never a row mutation.
+
+_DROP = "distillate_dropped"
+_RESTORE = "distillate_restored"
+
+
+def standing_dropped(session_id="qt_session"):
+    """The set of distillate eids currently dropped: for each target, the newest
+    drop/restore overlay by seq wins (append-only reconcile)."""
+    from agentkern.store_db import connect
+    c = connect()
+    rows = c.execute(
+        "SELECT d.path, e.seq FROM documents d JOIN events e ON e.id = d.event_id "
+        "WHERE d.kind IN (?, ?) AND e.session_id = ? ORDER BY e.seq",
+        (_DROP, _RESTORE, session_id),
+    ).fetchall()
+    # path shape: '<kind>?target=<eid>'; last write per target decides
+    state = {}
+    for path, seq in rows:
+        if not path or "target=" not in path:
+            continue
+        tgt = path.split("target=", 1)[1].split("&", 1)[0]
+        kind_dropped = path.startswith(_DROP)
+        state[tgt] = kind_dropped
+    return {t for t, dropped in state.items() if dropped}
+
+
+def _overlay(kind, target_eids, session_id):
+    from agentkern.store_db import connect, append_event
+    if not target_eids:
+        return []
+    c = connect()
+    written = []
+    try:
+        for tgt in target_eids:
+            eid, _seq = append_event(c, stream="session", type_=kind,
+                                     session_id=session_id)
+            c.execute(
+                "INSERT INTO documents(event_id, kind, path, body) VALUES (?,?,?,?)",
+                (eid, kind, kind + "?target=" + tgt, ""),
+            )
+            written.append(tgt)
+        c.commit()
+    except Exception:
+        c.rollback()
+        raise
+    return written
+
+
+def apply_supersede(target_eids, session_id="qt_session"):
+    """CONFIRM tier: drop the given distillate eids from active recall/dedup.
+    Reversible via restore_supersede. Appends only; mutates no distillate row."""
+    return _overlay(_DROP, list(target_eids), session_id)
+
+
+def restore_supersede(target_eids, session_id="qt_session"):
+    """Undo apply_supersede for the given eids (append a restore overlay)."""
+    return _overlay(_RESTORE, list(target_eids), session_id)
+
+
+def suggest_supersede(session_id="qt_session"):
+    """SUGGEST tier: the FACT-verdict eids from the dossier that are not already
+    dropped - the proposal a human/agent confirms before apply_supersede."""
+    dossier = reconcile_dossier(session_id)
+    already = standing_dropped(session_id)
+    return [f["target"] for f in dossier["facts"] if f["target"] not in already]

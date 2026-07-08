@@ -390,7 +390,7 @@ def save_finding(path, title, body, session_id, source_from_seq=None,
                       (old_id,))
         try:
             if _has_fts5(c):
-                c.execute("INSERT INTO search_index(event_id, kind, title, body) VALUES (?, 'kb', ?, ?)", (eid, title, body))
+                c.execute("INSERT INTO search_index(event_id, kind, title, body) VALUES (?, 'finding', ?, ?)", (eid, title, body))
         except Exception:
             pass  # FTS index is a search convenience; never block the note write
         c.commit()
