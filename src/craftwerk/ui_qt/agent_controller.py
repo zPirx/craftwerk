@@ -1790,7 +1790,7 @@ class AgentSessionController(QObject):
             self._web_bridge = _CompactionBridge(self)
         if getattr(self, "_web_channel", None) is None:
             self._web_channel = QWebChannel()
-            self._web_channel.registerObject("devcenter", self._web_bridge)
+            self._web_channel.registerObject("craftwerk", self._web_bridge)
         page.setWebChannel(self._web_channel)
         from agentkern import debug as _dbg
         _dbg.log("bridge", f"web channel attached (fresh_bridge={_fresh_bridge}, page={id(page)}).")

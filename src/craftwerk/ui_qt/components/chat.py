@@ -20,12 +20,12 @@ from craftwerk.ui_qt.shared import global_logs
 
 class ChatPage(QWebEnginePage):
     # patch30a: a callback (set by the controller) invoked with
-    # (verb, turn_id) when the chat UI navigates to devcenter://verb/id.
+    # (verb, turn_id) when the chat UI navigates to craftwerk://verb/id.
     turn_action_cb = None
 
     def acceptNavigationRequest(self, url, nav_type, is_main_frame):
         try:
-            if url.scheme() == "devcenter":
+            if url.scheme() == "craftwerk":
                 verb = url.host() or ""
                 # path is /<id>; strip the leading slash
                 turn_id = (url.path() or "").lstrip("/")

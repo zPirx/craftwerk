@@ -110,11 +110,11 @@
   };
   (function initChannel() {
     function bind(channel) {
-      window._bridge = channel.objects.devcenter;
+      window._bridge = channel.objects.craftwerk;
       window._channelReady = true;
       var q = window._channelQueue; window._channelQueue = [];
       console.log('[bridge] BOUND; draining ' + q.length + ' queued call(s); '
-        + 'devcenter=' + (window._bridge ? 'present' : 'MISSING'));
+        + 'craftwerk=' + (window._bridge ? 'present' : 'MISSING'));
       q.forEach(function (c) { window._bridgeCall(c[0], c[1]); });
     }
     try {
@@ -497,13 +497,13 @@
   }
 
   // ── config (mirrored on window so chat.py's setInstrConfig still works) ───
-  window.devcenterConfig = window.devcenterConfig || {
+  window.craftwerkConfig = window.craftwerkConfig || {
     timer_thinking: true, timer_tools: true, timer_compaction: true,
     tokens_thinking: true, tokens_compaction: true,
     exp_tools: true, exp_summaries: true, exp_thinking: true,
     auto_collapse: false,
   };
-  function cfg() { return window.devcenterConfig || {}; }
+  function cfg() { return window.craftwerkConfig || {}; }
 
   // ── header instrumentation (timer + token counter) ───────────────────────
   function _estTokens(text) {
@@ -1627,7 +1627,7 @@
       _closeMenus();
       if (id) {
         _ungreyTurn(id);
-        window.location.href = 'devcenter://show/' + encodeURIComponent(id);
+        window.location.href = 'craftwerk://show/' + encodeURIComponent(id);
       }
       e.stopPropagation();
       return;
@@ -1649,7 +1649,7 @@
         } else {
           _greyTurn(id);  // B1: overlay-not-destroy (§0) — grey, don't remove
         }
-        window.location.href = 'devcenter://' + verb + '/' + encodeURIComponent(id);
+        window.location.href = 'craftwerk://' + verb + '/' + encodeURIComponent(id);
       }
       e.stopPropagation();
       return;
@@ -1853,7 +1853,7 @@
   window.rerenderSummaries    = rerenderSummaries;
   window.rerenderMarkdown     = rerenderMarkdown;
   window.setOutputPreview     = setOutputPreview;
-  window.setInstrConfig       = (c) => { try { Object.assign(window.devcenterConfig, c || {}); } catch (e) {} };
+  window.setInstrConfig       = (c) => { try { Object.assign(window.craftwerkConfig, c || {}); } catch (e) {} };
   window.instrStart           = instrStart;
   window.instrTokens          = instrTokens;
   window.instrStop            = instrStop;
