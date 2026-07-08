@@ -1,6 +1,6 @@
 #!/bin/bash
 # --here: run in the current terminal (no konsole spawn); also the internal
-# flag the konsole child uses. --debug: CDP on :9222 (tools/jseval.py).
+# flag the konsole child uses. --debug: CDP on :9223 (tools/jseval.py).
 # All output tees to .craftwerk/logs/last_run.log; konsole HOLDS on non-zero exit.
 if [[ "$1" != "--here" ]]; then
     konsole --workdir "$(pwd)" -e "$(realpath "$0")" --here "$@" &
@@ -17,8 +17,8 @@ if [[ -z "$VIRTUAL_ENV" ]]; then
 fi
 if [[ "$1" == "--debug" ]]; then
     shift
-    export QTWEBENGINE_REMOTE_DEBUGGING=9222
-    echo ">> remote debugging on http://127.0.0.1:9222 (tools/jseval.py)"
+    export QTWEBENGINE_REMOTE_DEBUGGING=9223
+    echo ">> remote debugging on http://127.0.0.1:9223 (tools/jseval.py)"
 fi
 export QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu --disable-gpu-compositing"
 mkdir -p .craftwerk/logs
