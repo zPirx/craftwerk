@@ -101,7 +101,8 @@ def reconcile_dossier(session_id="qt_session"):
 
 
 # --- K1 rung 2: reversible supersede overlay (append-only, newest-wins by seq) ---
-# Distillates are NOT in search_index (that is K2). "Reap a redistill" = append a
+# Distillates ARE in search_index as of K2(995, store_compaction.reindex_distillates
+# + distill_to_kb FTS insert). "Reap a redistill" = append a
 # `distillate_dropped` overlay the read-side dedup (969) + future K2 search honor;
 # reversible by a later `distillate_restored`. NEVER a DELETE, never a row mutation.
 

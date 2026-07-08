@@ -1169,7 +1169,25 @@ class SearchFindingsTool(Tool):
             return ToolResult(content=f"Findings search error: {e}", is_error=True)
         finally:
             c.close()
-        if not rows:
+        # K2(995): distillate recall branch - no findings join; honor rung-2 overlay
+        try:
+            from agentkern.reconcile import standing_dropped as _sd
+            _dropped = _sd(context.get("session_id") or "qt_session")
+        except Exception:
+            _dropped = set()
+        c2 = _connect()
+        drows = []
+        try:
+            drows = c2.execute(
+                "SELECT s.event_id, s.title, s.body FROM search_index s "
+                "WHERE s.kind='distillate' AND search_index MATCH ? LIMIT ?",
+                (args.query, int(args.limit))).fetchall()
+        except Exception:
+            drows = []
+        finally:
+            c2.close()
+        drows = [r for r in drows if str(r[0]) not in _dropped]
+        if not rows and not drows:
             return ToolResult(content=f"No findings matched: {args.query}")
         parts = []
         for _eid, title, body, rel in rows:
@@ -1181,7 +1199,10 @@ class SearchFindingsTool(Tool):
             except Exception:
                 pass
             parts.append(f"### {title}{_p}\n{body}")
-        return ToolResult(content=f"{len(rows)} finding(s):\n\n" + "\n\n".join(parts))
+        for _de, _dt, _db2 in drows:
+            parts.append(f"### [distilled] {_dt}\n{_db2}")
+        _n = len(rows) + len(drows)
+        return ToolResult(content=f"{_n} finding(s):\n\n" + "\n\n".join(parts))
 
 @registry.register
 class SelectFilesTool(Tool):

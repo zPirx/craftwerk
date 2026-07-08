@@ -604,6 +604,36 @@ DISTILL_PROMPT = (
     "MUST be: TITLE: <a 4-8 word title for this segment>.\n\n")
 
 
+def reindex_distillates(session_id="qt_session"):
+    """K2(995): backfill active distillate documents into search_index
+    (idempotent: skips event_ids already indexed). Returns count added."""
+    from agentkern import store_db as _db
+    try:
+        from agentkern.compaction import split_summary_title as _sst
+    except Exception:
+        _sst = None
+    c = _db.connect()
+    added = 0
+    try:
+        have = {r[0] for r in c.execute(
+            "SELECT event_id FROM search_index WHERE kind='distillate'").fetchall()}
+        rows = c.execute(
+            "SELECT d.event_id, d.path, d.body FROM documents d "
+            "JOIN events e ON e.id=d.event_id "
+            "WHERE d.kind='distillate' AND e.session_id=?", (session_id,)).fetchall()
+        for eid, path, body in rows:
+            if eid in have or not body:
+                continue
+            _t = (_sst(body)[0] if _sst else "") or (path or "")
+            c.execute("INSERT INTO search_index(event_id, kind, title, body) "
+                      "VALUES (?, 'distillate', ?, ?)", (eid, _t, body))
+            added += 1
+        c.commit()
+    finally:
+        c.close()
+    return added
+
+
 def distill_to_kb(event_ids, model_config, session_id, on_delta=None, on_pp=None):
     """955: distill-from-raw. For each selected summary, load its RAW folded
     turns (load_folded_range) and distill THOSE into one KB entry
@@ -663,6 +693,13 @@ def distill_to_kb(event_ids, model_config, session_id, on_delta=None, on_pp=None
         _src = "distillate?sources=" + ",".join(r[0] for r in rows)
         c.execute("INSERT INTO documents(event_id, kind, path, body) "
                   "VALUES (?,?,?,?)", (eid, "distillate", _src, body))
+        # K2(995): index distillate into FTS so recall/reconcile can reach it
+        try:
+            from agentkern.compaction import split_summary_title as _sst2
+            _dt, _ = _sst2(body)
+        except Exception:
+            _dt = ""
+        c.execute("INSERT INTO search_index(event_id, kind, title, body) VALUES (?, 'distillate', ?, ?)", (eid, _dt or _src, body))
         c.commit()
     finally:
         c.close()
