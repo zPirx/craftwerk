@@ -18,11 +18,6 @@ def get_excludes():
     from agentkern.config import dc_dir as _dc665
     ex_file = _dc665(project_root) / "excludes.txt"
     if not ex_file.exists():
-        # patch664: legacy fallback - non-migrated projects still use .dev_center/
-        legacy = Path(project_root) / ".dev_center" / "excludes.txt"
-        if legacy.exists():
-            return [l.strip() for l in legacy.read_text(encoding="utf-8").splitlines() if l.strip()]
-    if not ex_file.exists():
         ex_file.parent.mkdir(parents=True, exist_ok=True)
         ex_file.write_text("\n".join(DEFAULT_EXCLUDES), encoding="utf-8")
         return DEFAULT_EXCLUDES

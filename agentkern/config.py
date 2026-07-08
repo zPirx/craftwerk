@@ -158,8 +158,6 @@ def dc_dir(project_root=".") -> "Path":
     r = _P(project_root)
     new = r / ".craftwerk"
     if new.exists(): return new
-    old = r / ".dev_center"
-    if old.exists(): return old
     return new
 
 
@@ -244,14 +242,6 @@ class ProjectConfig:
         self.project_root = project_root.resolve()
         self.dc_dir       = self.project_root / self.DC_DIR
 
-        # If .craftwerk/ doesn't exist yet, fall back to the old layout
-        # so the app keeps working before M-003 migration is run.
-        # patch670: middle rung - a non-migrated project's .dev_center/ IS the
-        # data dir; without this, mkdir below creates a fresh empty .craftwerk
-        # and the app silently reads a shadow config (crowd-eye/rldeck bug).
-        _old670 = self.project_root / ".dev_center"
-        if not self.dc_dir.exists() and _old670.exists():
-            self.dc_dir = _old670
         self._legacy = not self.dc_dir.exists()
         if self._legacy:
             logging.info(
@@ -267,10 +257,6 @@ class ProjectConfig:
 
         # Public paths — all code should use these, not hardcoded strings
         self.config_file              = self._base / "craftwerk_settings.json"
-        # patch669b: legacy fallback - adopt the old file if the new one is absent
-        _legacy669 = self._base / "dev_center_settings.json"
-        if not self.config_file.exists() and _legacy669.exists():
-            self.config_file = _legacy669
         self.context_dir              = self._base / "context"
         self.presets_dir              = self.context_dir   # deprecated alias
         self.scripts_dir              = self._base / "scripts"
