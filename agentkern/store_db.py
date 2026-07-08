@@ -26,8 +26,8 @@ DB_FILENAME = "session_store.db"
 
 def _project_root() -> Path:
     # Legacy RLDECK_PROJECT_ROOT fallback retained for old launchers; drop once
-    # all setters use DEV_CENTER_PROJECT_ROOT.
-    root = os.environ.get("DEV_CENTER_PROJECT_ROOT") or "."
+    # all setters use CRAFTWERK_PROJECT_ROOT.
+    root = os.environ.get("CRAFTWERK_PROJECT_ROOT") or "."
     return Path(root).resolve()
 
 

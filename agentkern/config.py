@@ -336,7 +336,7 @@ class AppConfig:
     def __init__(self, project_root: Path | None = None):
         if project_root is None:
             project_root = Path(
-                os.environ.get("DEV_CENTER_PROJECT_ROOT", ".")
+                os.environ.get("CRAFTWERK_PROJECT_ROOT", ".")
             ).resolve()
 
         self.global_cfg  = GlobalConfig()

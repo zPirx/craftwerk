@@ -9,8 +9,7 @@ import os as _os
 # DOES pass project_root, so this fallback should fire only for direct
 # Python callers (tests, scripts). A warning is logged on every fallback
 # use so stale call sites surface.
-_FALLBACK_PROJECT_ROOT = Path(_os.environ.get("DEV_CENTER_PROJECT_ROOT",
-    _os.environ.get("DEV_CENTER_PROJECT_ROOT", "."))).resolve()
+_FALLBACK_PROJECT_ROOT = Path(_os.environ.get("CRAFTWERK_PROJECT_ROOT", ".")).resolve()
 
 # Back-compat alias. Old code that imports PROJECT_ROOT keeps working,
 # but it's frozen at import time and should not be relied on for new code.

@@ -17,13 +17,12 @@ class QueueHandler(logging.Handler):
 def setup_logging():
     """Set up logging into the active project's .craftwerk/logs/ directory.
 
-    Uses DEV_CENTER_PROJECT_ROOT (set by main_window at startup) to find the
+    Uses CRAFTWERK_PROJECT_ROOT (set by main_window at startup) to find the
     project. Falls back to ~/.config/craftwerk/logs/ if no project is
     set — never writes to craftwerk/user/, which was a legacy path.
     """
     import os
-    project_root = os.environ.get("DEV_CENTER_PROJECT_ROOT",
-        os.environ.get("DEV_CENTER_PROJECT_ROOT", ""))
+    project_root = os.environ.get("CRAFTWERK_PROJECT_ROOT", "")
     if project_root:
         from agentkern.config import dc_dir as _dc665
         log_dir = _dc665(project_root) / "logs"

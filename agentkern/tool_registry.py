@@ -1102,7 +1102,7 @@ class OpenInWorkspaceTool(Tool):
             root = Path(project.project_root).resolve()
         else:
             import os as _os
-            root = Path(_os.environ.get("DEV_CENTER_PROJECT_ROOT", ".")).resolve()  # patch135
+            root = Path(_os.environ.get("CRAFTWERK_PROJECT_ROOT", ".")).resolve()  # patch135
         full = (root / args.path).resolve()
         if full.exists():
             return ToolResult(content=f"Successfully queued '{args.path}' to open in workspace.")
@@ -1547,7 +1547,7 @@ class ExecuteBashTool(Tool):
             host_root = str(Path(project.project_root).resolve())
         else:
             import os as _os
-            host_root = str(Path(_os.environ.get("DEV_CENTER_PROJECT_ROOT", ".")).resolve())  # patch135
+            host_root = str(Path(_os.environ.get("CRAFTWERK_PROJECT_ROOT", ".")).resolve())  # patch135
 
         try:
             if use_docker:
@@ -1810,7 +1810,7 @@ class ListDirectoryTool(Tool):
         if root is None:
             # Last-resort fallback. Should never trigger in normal flow.
             import os as _os
-            root = _P(_os.environ.get("DEV_CENTER_PROJECT_ROOT", ".")).resolve()  # patch135
+            root = _P(_os.environ.get("CRAFTWERK_PROJECT_ROOT", ".")).resolve()  # patch135
 
         # Defensive arg cleanup: some models pass the literal string '""'
         # (two quote chars) when they mean "no path". Strip surrounding
@@ -1852,15 +1852,15 @@ class ListDirectoryTool(Tool):
         # get_excludes() reads RLDECK_PROJECT_ROOT env var. Make sure it's
         # set correctly for this call so the right excludes.txt is read.
         import os as _os
-        _saved_env = _os.environ.get("DEV_CENTER_PROJECT_ROOT")
-        _os.environ["DEV_CENTER_PROJECT_ROOT"] = str(root)  # patch135
+        _saved_env = _os.environ.get("CRAFTWERK_PROJECT_ROOT")
+        _os.environ["CRAFTWERK_PROJECT_ROOT"] = str(root)  # patch135
         try:
             excludes = get_excludes()
         finally:
             if _saved_env is None:
-                _os.environ.pop("DEV_CENTER_PROJECT_ROOT", None)
+                _os.environ.pop("CRAFTWERK_PROJECT_ROOT", None)
             else:
-                _os.environ["DEV_CENTER_PROJECT_ROOT"] = _saved_env  # patch135
+                _os.environ["CRAFTWERK_PROJECT_ROOT"] = _saved_env  # patch135
 
         entries = []
         if args.recursive:
