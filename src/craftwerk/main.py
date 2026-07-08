@@ -250,7 +250,7 @@ def main():
     parser.add_argument("-gpulimit", action="store_true",
                         help="Apply nvidia-smi power limit + fan curve at startup")
     # patch132: bypass the picker and open a project directly.
-    parser.add_argument("--craftwerk", "--dev-center", dest="craftwerk",
+    parser.add_argument("--craftwerk", dest="craftwerk",
                         action="store_true",
                         help="Open the craftwerk repo itself "
                              "(skip the project picker).")
@@ -285,7 +285,7 @@ def main():
 
     selected_path = None
 
-    # patch132: --dev-center -> repo root (this file is
+    # patch132: --craftwerk -> repo root (this file is
     # src/craftwerk/main.py; repo root is three parents up). --project
     # opens an explicit path. Either skips the picker, like -rldeck.
     if not selected_path and getattr(args, 'craftwerk', False):
