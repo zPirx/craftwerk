@@ -210,7 +210,7 @@ def evict_turns(turn_ids, session_id, stub=None, finding_event_id=None,
 
     `stub` is the text shown in context (default a generic marker). The
     finding_event_id / skill / tags params are accepted for step-3 finding-capture
-    (they let a stub point at the durable kb_note that holds the analysis); the
+    (they let a stub point at the durable finding that holds the analysis); the
     backend stores only the rendered stub here, so callers that don't have a kb
     note yet pass stub= and leave the rest None. No-op for ids not present.
     Returns rows changed."""
@@ -334,7 +334,7 @@ def evicted_turn_ids(session_id):
 
 
 # ===========================================================================
-# patch101: FINDING CAPTURE (A-evict.2 / early B5). kb_notes is the home.
+# patch101: FINDING CAPTURE (A-evict.2 / early B5). findings is the home.
 # A FINDING is a durable fact about a file's CONTENT. NEVER a verdict about
 # task-fitness (that is a transient CAR rating, never persisted). This boundary
 # is what makes inject-on-read safe.
@@ -345,7 +345,7 @@ import json as _json101
 def save_finding(path, title, body, session_id, source_from_seq=None,
                  source_to_seq=None, skill=None, tags=None,
                  extra_paths=None):
-    """Write a finding to kb_notes, superseding any prior ACTIVE finding for the
+    """Write a finding to findings, superseding any prior ACTIVE finding for the
     same path (append-only: old note -> status='superseded', new.supersedes =
     old.event_id; the old row is never mutated/destroyed).
 
@@ -360,7 +360,7 @@ def save_finding(path, title, body, session_id, source_from_seq=None,
         # supersede the prior active finding whose PRIMARY path matches. We key
         # supersession on the first relates_to_paths entry == path.
         prior = c.execute(
-            "SELECT n.event_id, n.relates_to_paths FROM kb_notes n "
+            "SELECT n.event_id, n.relates_to_paths FROM findings n "
             "JOIN events e ON e.id = n.event_id "
             "WHERE n.status='active' AND e.session_id IS NOT NULL").fetchall()
         old_id = None
@@ -372,9 +372,9 @@ def save_finding(path, title, body, session_id, source_from_seq=None,
             if _paths and _paths[0] == path:
                 old_id = _eid
                 break
-        eid, seq = append_event(c, "session", "kb_note", session_id)
+        eid, seq = append_event(c, "session", "finding", session_id)
         c.execute(
-            "INSERT INTO kb_notes(event_id, title, body, source_from_seq, "
+            "INSERT INTO findings(event_id, title, body, source_from_seq, "
             "source_to_seq, relates_to_paths, tags, status, supersedes, skill) "
             "VALUES (?,?,?,?,?,?,?, 'active', ?, ?)",
             (eid, title, body, source_from_seq, source_to_seq,
@@ -382,7 +382,7 @@ def save_finding(path, title, body, session_id, source_from_seq=None,
              _json101.dumps(list(tags or [])),
              old_id, skill))
         if old_id is not None:
-            c.execute("UPDATE kb_notes SET status='superseded' WHERE event_id=?",
+            c.execute("UPDATE findings SET status='superseded' WHERE event_id=?",
                       (old_id,))
             # 914: drop the superseded note's FTS row (906 filters at query;
             # prevents unbounded stale-row accretion in search_index).
@@ -401,14 +401,14 @@ def save_finding(path, title, body, session_id, source_from_seq=None,
 
 
 def reindex_findings():
-    """Backfill active kb_notes into search_index (idempotent: skips rows
+    """Backfill active findings into search_index (idempotent: skips rows
     already indexed). Returns count inserted. Never raises."""
     c = connect()
     try:
         if not _has_fts5(c):
             return 0
         rows = c.execute(
-            "SELECT event_id, title, body FROM kb_notes WHERE status='active'"
+            "SELECT event_id, title, body FROM findings WHERE status='active'"
         ).fetchall()
         indexed = {r[0] for r in c.execute(
             "SELECT event_id FROM search_index WHERE kind='finding'").fetchall()}
@@ -429,7 +429,7 @@ def reindex_findings():
 
 def _active_findings_for_paths(c, paths, session_id):
     """patch283: batch the per-path active_finding_for_path fan-out (was N
-    connect()+full-kb_notes-scan, 622ms/30 paths) into ONE kb_notes read on the
+    connect()+full-findings-scan, 622ms/30 paths) into ONE findings read on the
     CALLER's open connection + per-path indexed staleness check. Same staleness
     rule as active_finding_for_path (a finding stale once an fs_commit touches
     the path at chat_seq > source_to_seq). Returns {path: bool has_finding}.
@@ -440,7 +440,7 @@ def _active_findings_for_paths(c, paths, session_id):
     try:
         rows = c.execute(
             "SELECT n.event_id, n.source_to_seq, n.relates_to_paths "
-            "FROM kb_notes n WHERE n.status='active' "
+            "FROM findings n WHERE n.status='active' "
             "ORDER BY n.rowid DESC").fetchall()
         # first active note per path (rowid DESC = newest first), matching the
         # single-fn's relates_to_paths[0]==path + first-wins.
@@ -480,7 +480,7 @@ def active_finding_for_path(path, session_id=None):
         row = c.execute(
             "SELECT n.event_id, n.title, n.body, n.skill, n.tags, "
             "       n.source_to_seq, n.relates_to_paths "
-            "FROM kb_notes n "
+            "FROM findings n "
             "WHERE n.status='active' "
             "ORDER BY n.rowid DESC").fetchall()
         note = None

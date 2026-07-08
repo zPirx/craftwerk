@@ -63,7 +63,7 @@ def _findings_index_block(limit: int = 30) -> str:
         c = _c()
         try:
             rows = c.execute(
-                "SELECT title, relates_to_paths FROM kb_notes "
+                "SELECT title, relates_to_paths FROM findings "
                 "WHERE status='active' ORDER BY rowid DESC LIMIT ?",
                 (int(limit),)).fetchall()
         finally:

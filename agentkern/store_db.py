@@ -132,7 +132,7 @@ CREATE INDEX IF NOT EXISTS idx_summaries_cover
 
 -- KB notes. relates_to_paths is the invalidation link; status supports
 -- append-only supersession.
-CREATE TABLE IF NOT EXISTS kb_notes(
+CREATE TABLE IF NOT EXISTS findings(
     event_id        TEXT PRIMARY KEY REFERENCES events(id),
     title           TEXT,
     body            TEXT,
@@ -143,7 +143,7 @@ CREATE TABLE IF NOT EXISTS kb_notes(
     status          TEXT DEFAULT 'active',   -- active|superseded|dropped
     supersedes      TEXT                     -- event_id of replaced note
 );
-CREATE INDEX IF NOT EXISTS idx_kb_status ON kb_notes(status);
+CREATE INDEX IF NOT EXISTS idx_kb_status ON findings(status);
 
 -- Snapshots: a labeled instant = pointers per stream + a manifest.
 CREATE TABLE IF NOT EXISTS snapshots(
@@ -228,8 +228,8 @@ def connect() -> sqlite3.Connection:
         if _has_fts5(conn):
             conn.executescript(_FTS_SCHEMA)
         _migrate(conn)
-        if get_user_version(conn) < 32:
-            _set_user_version(conn, 32)
+        if get_user_version(conn) < 33:
+            _set_user_version(conn, 33)
         conn.commit()
         _ensured_paths.add(sp)
     return conn
@@ -249,9 +249,26 @@ def _migrate(conn: sqlite3.Connection) -> None:
     scols = {r[1] for r in conn.execute("PRAGMA table_info(summaries)").fetchall()}
     if "in_context" not in scols:  # patch54a: same fold axis on summaries
         conn.execute("ALTER TABLE summaries ADD COLUMN in_context INTEGER DEFAULT 1")
-    kcols = {r[1] for r in conn.execute("PRAGMA table_info(kb_notes)").fetchall()}
-    if "skill" not in kcols:       # patch101: which skill produced a finding
-        conn.execute("ALTER TABLE kb_notes ADD COLUMN skill TEXT")
+    # K7c (983): rename kb_notes -> findings. TRAP: the DDL executescript above
+    # runs CREATE TABLE IF NOT EXISTS findings on EVERY connect, so on an
+    # un-migrated store `findings` already exists (empty) and a naive
+    # "findings not in tables" guard would skip the rename, orphaning kb_notes.
+    # Fix: if kb_notes exists, drop the empty findings shadow, then rename.
+    _tnames = {r[0] for r in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    if "kb_notes" in _tnames:
+        _fcount = 0
+        if "findings" in _tnames:
+            _fcount = conn.execute("SELECT COUNT(*) FROM findings").fetchone()[0]
+        if _fcount == 0:
+            if "findings" in _tnames:
+                conn.execute("DROP TABLE findings")   # empty DDL shadow
+            conn.execute("ALTER TABLE kb_notes RENAME TO findings")
+        # else: findings already has real rows -> migration already done a
+        # different way; leave both, surface via the guard below (should not happen).
+    fcols = {r[1] for r in conn.execute("PRAGMA table_info(findings)").fetchall()}
+    if "skill" not in fcols:       # patch101: which skill produced a finding
+        conn.execute("ALTER TABLE findings ADD COLUMN skill TEXT")
     # patch282 (schema 30->31): persist file-read path on the tool_result row so
     # loaded_files_in_context is an indexed SELECT, not an O(history) JSON walk.
     # Backfill via the shared derive helper (same algorithm as the write site).

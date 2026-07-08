@@ -1162,7 +1162,7 @@ class SearchFindingsTool(Tool):
                 return ToolResult(content="Findings search unavailable (no FTS5).", is_error=True)
             rows = c.execute(
                 "SELECT s.event_id, s.title, s.body, n.relates_to_paths "
-                "FROM search_index s LEFT JOIN kb_notes n ON n.event_id=s.event_id "
+                "FROM search_index s LEFT JOIN findings n ON n.event_id=s.event_id "
                 "WHERE s.kind='finding' AND n.status='active' AND search_index MATCH ? "
                 "LIMIT ?", (args.query, int(args.limit))).fetchall()
         except Exception as e:

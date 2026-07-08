@@ -658,9 +658,9 @@ def distill_to_kb(event_ids, model_config, session_id, on_delta=None, on_pp=None
         _title, _rest = "", body
     c = _db.connect()
     try:
-        eid, _seq = _db.append_event(c, stream="session", type_="kb_distillate",
+        eid, _seq = _db.append_event(c, stream="session", type_="distillate",
                                      session_id=session_id)
-        _src = "kb/distillate?sources=" + ",".join(r[0] for r in rows)
+        _src = "distillate?sources=" + ",".join(r[0] for r in rows)
         c.execute("INSERT INTO documents(event_id, kind, path, body) "
                   "VALUES (?,?,?,?)", (eid, "distillate", _src, body))
         c.commit()
