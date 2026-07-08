@@ -454,9 +454,8 @@
     const tps = (done > 0 && ms > 0) ? Math.round(done / (ms / 1000)) : 0;
     _distillT.bars.forEach(function (bid) {
       const rec = _instr[bid];
-      if (rec && rec.timeSpan) {
-        rec.timeSpan.style.display = '';
-        rec.timeSpan.textContent = 'pp ' + pct + '%'
+      if (rec && rec.rateSpan) {
+        rec.rateSpan.textContent = 'pp ' + pct + '%'
           + (tps ? ' \u00b7 ' + (tps >= 1000 ? (tps/1000).toFixed(1) + 'k' : tps) + ' tk/s' : '');
       }
     });
@@ -469,8 +468,8 @@
     const tps = el > 0.3 ? Math.round(toks / el) : 0;
     _distillT.bars.forEach(function (bid) {
       const rec = _instr[bid];
-      if (rec && rec.timeSpan && tps) {
-        rec.timeSpan.textContent = tps + ' tk/s';
+      if (rec && rec.rateSpan && tps) {
+        rec.rateSpan.textContent = tps + ' tk/s';
       }
       if (rec && rec.tokSpan) rec.tokSpan.textContent = toks + ' tokens';
     });
@@ -520,7 +519,8 @@
       + 'font-variant-numeric:tabular-nums;white-space:nowrap;';
     let html = '';
     if (opts.tokens) html += '<span class="instr-tok" style="display:inline-block;min-width:72px;text-align:right;font-variant-numeric:tabular-nums;">0 tokens</span>';
-    if (opts.timer) html += '<span class="instr-time" style="margin-left:12px;display:inline-block;min-width:96px;text-align:right;font-variant-numeric:tabular-nums;">0s</span>'
+    if (opts.timer) html += '<span class="instr-rate" style="margin-left:10px;font-variant-numeric:tabular-nums;"></span>'
+                          + '<span class="instr-time" style="margin-left:12px;display:inline-block;min-width:96px;text-align:right;font-variant-numeric:tabular-nums;">0s</span>'
                           ;  // 957: spinner disabled
     wrap.innerHTML = html;
     headerEl.appendChild(wrap);
@@ -529,6 +529,7 @@
       timeSpan: wrap.querySelector('.instr-time'),
       spin: wrap.querySelector('.instr-spin'),
       tokSpan: wrap.querySelector('.instr-tok'),
+      rateSpan: wrap.querySelector('.instr-rate'),
     };
     if (opts.timer && rec.timeSpan) {
       const frames = ['\u280b','\u2819','\u2839','\u2838','\u283c','\u2834','\u2826','\u2827','\u2807','\u280f'];
@@ -1013,10 +1014,9 @@
     }
     summ.innerHTML = '<i>prompt processing ' + pct + '%' + eta + '\u2026</i>';
     const rec = _instr[S.compactionDiv.id];  // 954: unified metrics slot
-    if (rec && rec.timeSpan) {
+    if (rec && rec.rateSpan) {
       const tps = (done > 0 && ms > 0) ? Math.round(done / (ms / 1000)) : 0;
-      rec.timeSpan.style.display = '';
-      rec.timeSpan.textContent = 'pp ' + pct + '%' + (tps ? ' \u00b7 ' + (tps >= 1000 ? (tps/1000).toFixed(1) + 'k' : tps) + ' tk/s' : '');
+      rec.rateSpan.textContent = 'pp ' + pct + '%' + (tps ? ' \u00b7 ' + (tps >= 1000 ? (tps/1000).toFixed(1) + 'k' : tps) + ' tk/s' : '');
     }
   }
   function compactionProgress(chars, delta) {
@@ -1031,12 +1031,11 @@
       summ.textContent = '\u2026';
     }
     const rec = _instr[S.compactionDiv.id];
-    if (rec && rec.timeSpan && delta) {  // 954: generation tk/s
+    if (rec && rec.rateSpan && delta) {  // 962: generation tk/s own span
       const el = (Date.now() - rec.t0) / 1000;
       if (el > 0.3) {
         const tps = Math.round((acc.length / 4) / el);
-        rec.timeSpan.style.display = '';
-        rec.timeSpan.textContent = tps + ' tk/s';
+        rec.rateSpan.textContent = tps + ' tk/s';
       }
     }
     if (rec && rec.tokSpan) {
