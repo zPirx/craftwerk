@@ -702,20 +702,32 @@ def distilled_tombstones(session_id):
             "WHERE d.kind IN ('distillate','digest','digest_superseded') "
             "AND e.session_id = ? AND d.path LIKE '%sources=%' "
             "ORDER BY e.seq ASC", (session_id,)).fetchall()
-        out = []
+        # 969: digs is seq ASC; a later digest with the same source eid
+        # SUPERSEDES the earlier render (redistill). Keep newest per eid.
+        by_eid = {}
         for path, body in digs:
             srcs = [s for s in path.split("sources=", 1)[1].split(",") if s]
-            if not srcs:
-                continue
             title, rest = _sst(body)
-            qmarks = ",".join("?" * len(srcs))
-            rows = c.execute(
-                "SELECT s.covers_from_seq, s.covers_to_seq, COALESCE(s.level,1) "
-                "FROM summaries s WHERE s.event_id IN (%s) "
-                "AND COALESCE(s.in_context,1) = 0" % qmarks, srcs).fetchall()
-            for r in rows:
-                out.append({"from": r[0], "to": r[1], "level": r[2],
-                            "title": title, "body": rest or body})
+            for eid in srcs:
+                by_eid[eid] = (title, rest or body)  # later overwrites earlier
+        if not by_eid:
+            return []
+        eids = list(by_eid.keys())
+        qmarks = ",".join("?" * len(eids))
+        srows = c.execute(
+            "SELECT s.event_id, s.covers_from_seq, s.covers_to_seq, "
+            "COALESCE(s.level,1) FROM summaries s WHERE s.event_id IN (%s) "
+            "AND COALESCE(s.in_context,1) = 0" % qmarks, eids).fetchall()
+        out = []
+        seen = set()
+        for eid, cf, ct, lvl in srows:
+            key = (cf, ct)
+            if key in seen:  # 969: one bar per range, no phantom dupes
+                continue
+            seen.add(key)
+            title, body = by_eid.get(eid, ("", ""))
+            out.append({"from": cf, "to": ct, "level": lvl,
+                        "title": title, "body": body})
         return out
     except Exception:
         return []
