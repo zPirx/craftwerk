@@ -133,6 +133,30 @@ class ToolRegistry:
                         f"first if this skill's work is complete and you must write.",
                 is_error=True,
             )
+        # K6(997): curation-matrix autonomy gate. DORMANT until a tool declares
+        # decision_kind (none do in 997) - so this is behavior-preserving. When a
+        # kind is set and the verdict needs authorization without a grant, pause
+        # for confirmation (same confirm-pause shape delete uses today).
+        _dkind = getattr(tool, "decision_kind", None)
+        if _dkind:
+            from agentkern.curation import decision_for as _df
+            _verdict = _df(_dkind, context.get("options", {}) or {})
+            if _verdict != "autonomous":
+                try:
+                    from agentkern.store_db import connect as _c997, append_event as _ae997
+                    _cc = _c997()
+                    try:
+                        _ae997(_cc, stream="session", type_="autonomy_decision",
+                               session_id=context.get("session_id", "nosession"))
+                        _cc.commit()
+                    finally:
+                        _cc.close()
+                except Exception:
+                    pass  # event is diagnostic; never block the gate on it
+                return ToolResult(
+                    content=f"Confirmation required ({_verdict}) for '{name}' "
+                            f"[decision_kind={_dkind}]. Enable an autonomy grant "
+                            f"or confirm this action.", is_error=False)
 
         # patch423: G2 deny-list - read/search hygiene, SAME gate, fires first.
         _opts0 = (context.get("options", {}) or {})
