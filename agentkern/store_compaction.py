@@ -623,7 +623,7 @@ def distill_to_kb(event_ids, model_config, session_id, on_delta=None, on_pp=None
             "SELECT s.event_id, s.covers_from_seq, s.covers_to_seq "
             "FROM summaries s JOIN events e ON e.id = s.event_id "
             "WHERE s.event_id IN (%s) AND e.session_id = ? "
-            "AND COALESCE(s.in_context,1) = 1" % qmarks,
+            "AND COALESCE(s.in_context,1) IN (0,1)" % qmarks,  # 961: redistill
             (*event_ids, session_id)).fetchall()
     finally:
         c.close()

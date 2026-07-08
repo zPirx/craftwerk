@@ -2062,7 +2062,7 @@ class AgentSessionController(QObject):
                     row = c.execute(
                         "SELECT s.event_id FROM summaries s "
                         "JOIN events e ON e.id = s.event_id "
-                        "WHERE e.session_id=? AND COALESCE(s.in_context,1)=1 "
+                        "WHERE e.session_id=? AND COALESCE(s.in_context,1) IN (0,1) "
                         "AND s.covers_from_seq=? AND s.covers_to_seq=? "
                         "LIMIT 1",
                         (self.chat_session_id, p[0], p[1])).fetchone()
@@ -2070,7 +2070,7 @@ class AgentSessionController(QObject):
                         row = c.execute(
                             "SELECT s.event_id FROM summaries s "
                             "JOIN events e ON e.id = s.event_id "
-                            "WHERE e.session_id=? AND COALESCE(s.in_context,1)=1 "
+                            "WHERE e.session_id=? AND COALESCE(s.in_context,1) IN (0,1) "
                             "AND s.covers_from_seq<=? AND s.covers_to_seq>=? "
                             "ORDER BY (s.covers_to_seq - s.covers_from_seq) ASC "
                             "LIMIT 1",
