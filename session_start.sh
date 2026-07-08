@@ -221,7 +221,7 @@ try:
     shutil.copy2(real, tmp)
     store_db.db_path = lambda: tmp                     # repoint ALL connects
     compaction.summarize_with_llm = (
-        lambda model_config, text, on_delta=None: "stub L2 body (s11)")
+        lambda model_config, text, on_delta=None, on_pp=None: "stub L2 body (s11)")  # on_pp: patch943
     c = store_db.connect()
     ids = [r[0] for r in c.execute(
         "SELECT s.event_id FROM summaries s JOIN events e ON e.id=s.event_id "
