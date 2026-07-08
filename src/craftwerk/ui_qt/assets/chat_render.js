@@ -515,7 +515,7 @@
     const wrap = document.createElement('span');
     wrap.className = 'instr';
     wrap.style.cssText = 'font-size:10px;color:#6e7681;font-weight:normal;'
-      + 'display:inline-flex;justify-content:flex-end;width:150px;'
+      + 'display:inline-flex;justify-content:flex-end;'
       + 'font-variant-numeric:tabular-nums;white-space:nowrap;';
     let html = '';
     if (opts.tokens) html += '<span class="instr-tok" style="display:inline-block;min-width:72px;text-align:right;font-variant-numeric:tabular-nums;">0 tokens</span>';
@@ -538,6 +538,7 @@
         if (rec.spin) rec.spin.textContent = frames[(f++) % 4];  // 957: no-op (spin null)
       }, 250);
     }
+    if (opts.timer) wrap.classList.add('instr-live');  // 960
     _instr[id] = rec;
   }
   function instrTokens(id, text) {
@@ -553,6 +554,7 @@
     if (rec.tokSpan && finalTokens !== null && finalTokens !== undefined) {
       rec.tokSpan.textContent = finalTokens + ' tokens';
     }
+    { const w = rec.tokSpan && rec.tokSpan.closest('.instr'); if (w) w.classList.remove('instr-live'); }  // 960
     delete _instr[id];
   }
 
