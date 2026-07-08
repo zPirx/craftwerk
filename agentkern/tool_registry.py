@@ -143,21 +143,29 @@ class ToolRegistry:
             from agentkern.curation import decision_for as _df
             _verdict = _df(_dkind, context.get("options", {}) or {})
             if _verdict != "autonomous":
-                try:
-                    from agentkern.store_db import connect as _c997, append_event as _ae997
-                    _cc = _c997()
+                # K6(1000): a 'confirm' verdict on a tool that ALREADY renders its
+                # own per-call prompt (requires_confirmation) must NOT pre-empt it -
+                # fall through so the host shows the SPECIFIC prompt (seqs/reason),
+                # not the gate's generic string. suggest/human-only always pause here;
+                # confirm on a prompt-less tool pauses here too. Keeps armed-delete
+                # byte-parity (grant->autonomous->requires_confirmation).
+                if not (_verdict == "confirm"
+                        and getattr(tool, "requires_confirmation", False)):
                     try:
-                        _ae997(_cc, stream="session", type_="autonomy_decision",
-                               session_id=context.get("session_id", "nosession"))
-                        _cc.commit()
-                    finally:
-                        _cc.close()
-                except Exception:
-                    pass  # event is diagnostic; never block the gate on it
-                return ToolResult(
-                    content=f"Confirmation required ({_verdict}) for '{name}' "
-                            f"[decision_kind={_dkind}]. Enable an autonomy grant "
-                            f"or confirm this action.", is_error=False)
+                        from agentkern.store_db import connect as _c997, append_event as _ae997
+                        _cc = _c997()
+                        try:
+                            _ae997(_cc, stream="session", type_="autonomy_decision",
+                                   session_id=context.get("session_id", "nosession"))
+                            _cc.commit()
+                        finally:
+                            _cc.close()
+                    except Exception:
+                        pass  # event is diagnostic; never block the gate on it
+                    return ToolResult(
+                        content=f"Confirmation required ({_verdict}) for '{name}' "
+                                f"[decision_kind={_dkind}]. Enable an autonomy grant "
+                                f"or confirm this action.", is_error=False)
 
         # patch423: G2 deny-list - read/search hygiene, SAME gate, fires first.
         _opts0 = (context.get("options", {}) or {})
