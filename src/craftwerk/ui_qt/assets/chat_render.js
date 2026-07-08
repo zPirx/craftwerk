@@ -442,7 +442,7 @@
       try { instrStop(b.id, digestBody ? Math.round(digestBody.length / 4) : null); }
       catch (e) {}
       const pick = b.querySelector('.l2-pick');
-      if (pick) { pick.setAttribute('data-distilled','1'); pick.style.opacity = '0.6'; }  // 961: still selectable
+      if (pick) { pick.setAttribute('data-distilled','1'); pick.style.opacity = '1'; pick.style.background = '#21262d'; pick.style.borderColor = '#30363d'; }  // 968: muted marker, still clickable
     });
   }
   function distillPP(pp) {
@@ -518,10 +518,9 @@
       + 'display:inline-flex;justify-content:flex-end;'
       + 'font-variant-numeric:tabular-nums;white-space:nowrap;';
     let html = '';
-    if (opts.tokens) html += '<span class="instr-tok" style="display:inline-block;min-width:72px;text-align:right;font-variant-numeric:tabular-nums;">0 tokens</span>';
     if (opts.timer) html += '<span class="instr-rate" style="margin-left:10px;font-variant-numeric:tabular-nums;"></span>'
-                          + '<span class="instr-time" style="margin-left:12px;display:inline-block;min-width:96px;text-align:right;font-variant-numeric:tabular-nums;">0s</span>'
-                          ;  // 957: spinner disabled
+                          + '<span class="instr-time" style="margin-right:12px;display:inline-block;min-width:60px;text-align:right;font-variant-numeric:tabular-nums;">0s</span>';  // 968: time before tok
+    if (opts.tokens) html += '<span class="instr-tok" style="display:inline-block;min-width:72px;text-align:right;font-variant-numeric:tabular-nums;">0 tokens</span>';  // 968: tok LAST (rightmost, aligns idle+live)
     wrap.innerHTML = html;
     headerEl.appendChild(wrap);
     const rec = {
@@ -1172,7 +1171,7 @@
         }
       }
       const pick = div.querySelector('.l2-pick');
-      if (pick) { pick.setAttribute('data-distilled','1'); pick.style.opacity = '0.6'; }  // 961
+      if (pick) { pick.setAttribute('data-distilled','1'); pick.style.opacity = '1'; pick.style.background = '#21262d'; pick.style.borderColor = '#30363d'; }  // 968
       div.classList.add('collapsed');
     }
     if (cfg().auto_collapse) div.classList.add('collapsed');
