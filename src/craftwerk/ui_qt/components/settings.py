@@ -2169,6 +2169,70 @@ class SettingsPanel(QWidget):
         cb_docker.toggled.connect(lambda v: [self.app_config.settings.update({"sandbox_use_docker": v}), self.app_config.save()])
         sec.addWidget(cb_docker)
 
+        # K6(1001): curation matrix - decision-kind x {thinking, autonomy}.
+        # Rows mirror agentkern.curation.DEFAULTS; only 'supersede' has a live
+        # decision_kind today (998) - other rows are configurable-but-dormant
+        # until their tool declares decision_kind (the matrix-gated migration).
+        _LIVE_KINDS = {"supersede"}   # kinds wired to a tool's decision_kind today
+        _KIND_ROWS = [
+            ("save_finding", "Save finding"),
+            ("distill",      "Distill"),
+            ("evict",        "Evict raw"),
+            ("supersede",    "Supersede finding"),
+            ("delete",       "Delete turns"),
+        ]
+        _AUT = ["autonomous", "confirm", "suggest", "human-only"]
+        _cur_matrix = dict(self.app_config.settings.get("curation_matrix", {}) or {})
+        _cur_think = dict(self.app_config.settings.get("curation_thinking", {}) or {})
+        _DEF_AUT = {"save_finding": "autonomous", "distill": "autonomous",
+                    "evict": "confirm", "supersede": "confirm", "delete": "human-only"}
+
+        cur_lbl = QLabel("Curation matrix (per decision-kind)")
+        cur_lbl.setStyleSheet("font-weight: bold; margin-top: 6px;")
+        sec.addWidget(cur_lbl)
+
+        cb_grant = QCheckBox("Session autonomy grant (relax confirm/human-only -> autonomous)")
+        cb_grant.setToolTip("Scoped, logged gate-relaxation for this session.<br>Changes WHO authorizes, never the mechanism or logging.")
+        cb_grant.setChecked(bool(self.app_config.settings.get("autonomy_grant", False)))
+        cb_grant.toggled.connect(lambda v: [self.app_config.settings.update({"autonomy_grant": bool(v)}), self.app_config.save()])
+        sec.addWidget(cb_grant)
+
+        _cur_grid = QGridLayout()
+        _cur_grid.addWidget(QLabel("Decision"), 0, 0)
+        _cur_grid.addWidget(QLabel("Thinking"), 0, 1)
+        _cur_grid.addWidget(QLabel("Autonomy"), 0, 2)
+        for _ri, (_k, _label) in enumerate(_KIND_ROWS, start=1):
+            _dormant = _k not in _LIVE_KINDS
+            _kl = QLabel(_label + ("  (dormant)" if _dormant else ""))
+            if _dormant:
+                _kl.setStyleSheet("color: #8b949e;")
+                _kl.setToolTip("Configurable, but not yet wired to a tool's decision_kind.<br>Setting is stored; it takes effect when the tool declares this kind.")
+            _cb_t = QCheckBox()
+            _cb_t.setChecked(bool(_cur_think.get(_k, False)))
+            def _mk_think(kind):
+                def _h(v):
+                    d = dict(self.app_config.settings.get("curation_thinking", {}) or {})
+                    d[kind] = bool(v)
+                    self.app_config.settings["curation_thinking"] = d
+                    self.app_config.save()
+                return _h
+            _cb_t.toggled.connect(_mk_think(_k))
+            _dd = QComboBox()
+            _dd.addItems(_AUT)
+            _dd.setCurrentText(_cur_matrix.get(_k, _DEF_AUT.get(_k, "autonomous")))
+            def _mk_aut(kind):
+                def _h(txt):
+                    d = dict(self.app_config.settings.get("curation_matrix", {}) or {})
+                    d[kind] = txt
+                    self.app_config.settings["curation_matrix"] = d
+                    self.app_config.save()
+                return _h
+            _dd.currentTextChanged.connect(_mk_aut(_k))
+            _cur_grid.addWidget(_kl, _ri, 0)
+            _cur_grid.addWidget(_cb_t, _ri, 1)
+            _cur_grid.addWidget(_dd, _ri, 2)
+        sec.addLayout(_cur_grid)
+
         # Live Docker daemon status — polled when the section first opens
         # and after the user clicks 'Start daemon'.
         docker_row = QWidget()
