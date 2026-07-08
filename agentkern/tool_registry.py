@@ -86,6 +86,7 @@ class ToolRegistry:
     READ_TOOLS = {"read_file", "search_file_content", "search_files"}
 
     WRITE_TOOLS = {
+        "apply_supersede",  # K1 rung-3: mutates recall overlay
         "propose_skill",
 
         "write_file", "apply_patch", "replace_text", "replace_regex",
@@ -1169,6 +1170,77 @@ class SaveFindingTool(Tool):
             return ToolResult(content=f"save_finding failed: {e}", is_error=True)
         return ToolResult(content=f"Finding saved (event_id={eid}) for {args.path}; "
                                   f"searchable via search_findings.")
+
+
+@registry.register
+class SuggestSupersedeTool(Tool):
+    name = "suggest_supersede"
+    description = ("K1 reconcile: list distillate redistills that are safe to "
+                   "supersede (identical source-set FACT verdicts, not already "
+                   "dropped). Read-only - proposes; apply_supersede executes.")
+    args_schema = None
+    def execute(self, args, context: dict) -> ToolResult:
+        sid = context.get("session_id", "qt_session")
+        from agentkern.reconcile import reconcile_dossier, standing_dropped
+        dossier = reconcile_dossier(sid)
+        already = standing_dropped(sid)
+        facts = [f for f in dossier["facts"] if str(f["target"]) not in already]
+        n_judg = len(dossier["judgments"])
+        if not facts:
+            return ToolResult(content=(
+                f"No supersedable redistills ({dossier['total_distillates']} "
+                f"distillates; {n_judg} need agent judgment, not auto-supersede)."))
+        lines = [f"{len(facts)} redistill(s) safe to supersede "
+                 f"(FACT: identical source-set):"]
+        for f in facts:
+            lines.append(f"  eid {f['target']} (seq {f['target_seq']}) "
+                         f"'{f['title']}' -> canonical eid {f['canonical']} "
+                         f"[{f['reason']}]")
+        if n_judg:
+            lines.append(f"\n({n_judg} JUDGMENT pair(s) NOT listed - those need "
+                         f"your review, never auto-supersede.)")
+        lines.append("\nApply with apply_supersede(eids=[...]) - reversible.")
+        return ToolResult(content="\n".join(lines))
+
+
+class ApplySupersedeArgs(BaseModel):
+    eids: list[str] = Field(..., description="Distillate event_ids to supersede. "
+                            "Only FACT-verdict eids from suggest_supersede are "
+                            "accepted; others are refused.")
+
+
+@registry.register
+class ApplySupersedeTool(Tool):
+    name = "apply_supersede"
+    description = ("K1 reconcile: supersede (drop from recall) the given distillate "
+                   "redistills. Reversible overlay - never deletes. FACT-only: refuses "
+                   "any eid not in the current suggest_supersede FACT set.")
+    args_schema = ApplySupersedeArgs
+    decision_kind = "supersede"   # K6-gated (s8.2 default: confirm)
+    def execute(self, args: "ApplySupersedeArgs", context: dict) -> ToolResult:
+        sid = context.get("session_id", "qt_session")
+        want = {str(e) for e in (args.eids or [])}
+        if not want:
+            return ToolResult(content="No eids provided.", is_error=True)
+        # FACT-only rail: re-derive the safe set; refuse anything outside it, so a
+        # granted (autonomous) path can NEVER touch a JUDGMENT-verdict distillate.
+        from agentkern.reconcile import (reconcile_dossier, standing_dropped,
+                                         apply_supersede as _apply)
+        dossier = reconcile_dossier(sid)
+        already = standing_dropped(sid)
+        safe = {str(f["target"]) for f in dossier["facts"]
+                if str(f["target"]) not in already}
+        refused = sorted(want - safe)
+        if refused:
+            return ToolResult(content=(
+                f"Refused {len(refused)} eid(s) not in the FACT set "
+                f"(not an identical-source-set redistill, or already dropped): "
+                f"{refused}. Run suggest_supersede for the safe list."),
+                is_error=True)
+        done = _apply(list(want), sid)
+        return ToolResult(content=(
+            f"Superseded {len(done)} redistill(s): {sorted(done)}. Reversible via "
+            f"restore_supersede. Dropped from recall + dedup."))
 
 
 @registry.register
