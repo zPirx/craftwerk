@@ -152,8 +152,7 @@ INSTRUCTIONS_FILENAME = "agent_instructions.md"
 
 
 def dc_dir(project_root=".") -> "Path":
-    """patch665: THE project data-dir resolver. .craftwerk if present, else
-    legacy .dev_center (non-migrated projects), else .craftwerk (fresh)."""
+    """patch665: THE project data-dir resolver. .craftwerk if present, else fresh .craftwerk."""
     from pathlib import Path as _P
     r = _P(project_root)
     new = r / ".craftwerk"
