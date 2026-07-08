@@ -17,10 +17,10 @@ if [[ -z "$VIRTUAL_ENV" ]]; then
 fi
 if [[ "$1" == "--debug" ]]; then
     shift
-    export QTWEBENGINE_REMOTE_DEBUGGING=9223
+    CW_DEBUG_PORT=9223
     echo ">> remote debugging on http://127.0.0.1:9223 (tools/jseval.py)"
 fi
-export QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu --disable-gpu-compositing"
+export QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu --disable-gpu-compositing${CW_DEBUG_PORT:+ --remote-debugging-port=$CW_DEBUG_PORT --remote-allow-origins=*}"
 mkdir -p .craftwerk/logs
 python -X faulthandler run.py "$@" 2>&1 | tee .craftwerk/logs/last_run.log
 rc=${PIPESTATUS[0]}
