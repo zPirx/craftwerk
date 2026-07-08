@@ -42,7 +42,7 @@ should OUTLIVE the current bug.
 ## Procedure
 
 1. **Read the current channel registry.**
-   `read_file("src/dev_center/core/debug.py")`. Note the existing channels
+   `read_file("src/craftwerk/core/debug.py")`. Note the existing channels
    (registered near the bottom with `register_channel(...)`) and the `log`,
    `is_enabled`, `set_enabled`, `set_all_enabled` surface. Reuse an existing
    channel if one fits — do not mint a duplicate.
@@ -70,18 +70,18 @@ should OUTLIVE the current bug.
 6. **Verify wiring without running the app.** Grep that the channel is registered
    AND used; `ast.parse` the edited `.py`. Confirm Settings will render it (it
    iterates the registered channels — no extra wiring needed).
-   `search_file_content(query="register_channel", directory="src/dev_center/core")`
+   `search_file_content(query="register_channel", directory="src/craftwerk/core")`
 
 7. **Confirm.** One sentence: channel name, the seams instrumented, default off.
 
 ## Example invocation
 ```
 use_skill("debug-instrumentation")
-read_file("src/dev_center/core/debug.py")        # see existing channels
+read_file("src/craftwerk/core/debug.py")        # see existing channels
 # add: register_channel("rollup", "L2 roll-up core: select/fold/supersede")
 # add at the seam in session_store.rollup_summaries:
 #   _dbg.log("rollup", f"folding {len(ids)} L1 -> L2 covers {lo}-{hi}")
-search_file_content(query="register_channel", directory="src/dev_center/core")
+search_file_content(query="register_channel", directory="src/craftwerk/core")
 end_skill("debug-instrumentation")
 ```
 
