@@ -259,14 +259,14 @@ class ProjectConfig:
         self.context_dir              = self._base / "context"
         self.presets_dir              = self.context_dir   # deprecated alias
         self.scripts_dir              = self._base / "scripts"
-        self.knowledge_dir            = self._base / "knowledge"
+        self.reference_dir            = self._base / "reference"
         self.hooks_dir                = self._base / "hooks"
         self.edit_history_db          = self._base / "edit_history.db"
         self.chat_sessions_dir        = self._base / "chat_sessions"
         self.excludes_file            = self._base / "excludes.txt"
         self.architect_instructions   = resolve_instructions_path(self._base)
 
-        for d in [self.context_dir, self.scripts_dir, self.knowledge_dir]:
+        for d in [self.context_dir, self.scripts_dir, self.reference_dir]:
             d.mkdir(parents=True, exist_ok=True)
 
         self.settings = self._load()

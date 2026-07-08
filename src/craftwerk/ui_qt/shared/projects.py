@@ -18,7 +18,7 @@ SCAFFOLD_INSTRUCTIONS_TEMPLATE = """# {project_name} — Project Map
 This file is the project-local complement to `core.md`. It covers what's
 specific to this project: layout, terminology, conventions, and active
 focus. For agent capabilities and operating rules, see `core.md`. For
-deep reference, see `.craftwerk/knowledge/`.
+deep reference, see `.craftwerk/reference/`.
 
 ---
 
@@ -36,13 +36,13 @@ _Fill in the top-level structure of this project. Example:_
 
 ## Knowledge base index
 
-Deep documentation lives in `.craftwerk/knowledge/`. Add a `README_*.md`
+Deep documentation lives in `.craftwerk/reference/`. Add a `README_*.md`
 per major subsystem and list it here so the agent finds it before
 scanning the filesystem.
 
 | Topic | File |
 |-------|------|
-| _(none yet)_ | _add `README_<topic>.md` files in `.craftwerk/knowledge/`_ |
+| _(none yet)_ | _add `README_<topic>.md` files in `.craftwerk/reference/`_ |
 
 ---
 
@@ -118,7 +118,7 @@ def scaffold_craftwerk(project_path: Path, agent_name: str = "Agent"):
     the top of the window auto-populates from this file."""
     import json
     dc_dir = project_path / ".craftwerk"
-    for folder in ["context", "knowledge", "scripts", "skills",
+    for folder in ["context", "reference", "scripts", "skills",
                    "chat_sessions", "hooks", "logs"]:
         (dc_dir / folder).mkdir(parents=True, exist_ok=True)
 
@@ -135,7 +135,7 @@ def scaffold_craftwerk(project_path: Path, agent_name: str = "Agent"):
 
     # Knowledge base index. Empty by default; users (or the bootstrap
     # workflow) append rows as README_*.md / RESEARCH_*.md files appear.
-    kb_index = dc_dir / "knowledge" / "FILE_REGISTER.md"
+    kb_index = dc_dir / "reference" / "FILE_REGISTER.md"
     if not kb_index.exists():
         kb_index.write_text(
             "# Knowledge Base Index\n\n"

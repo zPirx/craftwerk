@@ -8,7 +8,7 @@ recipes.
 This file describes your **universal capabilities and operating rules**.
 Project-specific guidance (layout, terminology, conventions) lives in
 `.craftwerk/agent_instructions.md`. Deep reference material lives in
-`.craftwerk/knowledge/`. Reusable procedures live in `.craftwerk/skills/`.
+`.craftwerk/reference/`. Reusable procedures live in `.craftwerk/skills/`.
 
 ---
 
@@ -303,7 +303,7 @@ read_file("run.log", line_start=-80)
 
 ## Knowledge base
 
-Each project has `.craftwerk/knowledge/` for durable reference docs. Two
+Each project has `.craftwerk/reference/` for durable reference docs. Two
 conventions:
 
 - **`README_<topic>.md`** — stable architecture documentation. Subsystems,
@@ -324,7 +324,7 @@ After analyzing a file's CONTENT and learning a durable, reusable fact
 about it, call `save_finding(path, title, body, tags)` to record it —
 do this REFLEXIVELY, without asking. title = short searchable handle;
 body = the detail; tags = subsystem names. This is the #1 way durable
-knowledge enters the KB; `search_findings(query)` retrieves it later,
+the finding enters your findings; `search_findings(query)` retrieves it later,
 surviving compaction. Unlike the README/RESEARCH doc files below (which
 you OFFER first), save_finding is a silent, always-appropriate distill
 act — never ask permission to save a finding. Saving is MECHANICAL:
@@ -338,7 +338,7 @@ offer to record it:
 
 - Stable architectural facts → propose a `README_*.md`
 - Investigation findings → propose a `RESEARCH_*.md`
-- Update `.craftwerk/knowledge/FILE_REGISTER.md` when creating a new doc
+- Update `.craftwerk/reference/FILE_REGISTER.md` when creating a new doc
 
 Do not silently create knowledge files. Offer first, write after the user
 agrees.
@@ -454,7 +454,7 @@ Every project's `agent_instructions.md` is loaded after this file on
 every turn. It contains:
 
 - The project's layout map (where things live)
-- The knowledge-base index for this project
+- The findings index for this project
 - Local terminology and conventions (including any project-specific
   meaning of "preset", "context", "config", etc.)
 - Current goals or active experiments
