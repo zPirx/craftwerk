@@ -90,7 +90,7 @@ GLOBAL_DEFAULTS: dict[str, Any] = {
     "use_conda": False, "conda_env": "",
     "saved_envs": [], "env_type": "none",
     "sandbox_use_docker": False,
-    "sandbox_docker_image": "dev-center-sandbox",
+    "sandbox_docker_image": "craftwerk-sandbox",
     "acked_warnings": [],
     "gpu_power_limit_w": 350,
     "gpu_fix_fans": True,

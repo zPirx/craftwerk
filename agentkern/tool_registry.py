@@ -1505,7 +1505,7 @@ class ExecuteBashTool(Tool):
             CMD ["/bin/bash"]
 
         Build it with:
-            docker build -t dev-center-sandbox .
+            docker build -t craftwerk-sandbox .
 
     Security model:
         - Container runs as non-root (uid 1000) by default.
@@ -1529,7 +1529,7 @@ class ExecuteBashTool(Tool):
 
     # ── Configuration ──────────────────────────────────────────────────────
     # Override these via context["config"] or change the defaults here.
-    SANDBOX_IMAGE   = "dev-center-sandbox"
+    SANDBOX_IMAGE   = "craftwerk-sandbox"
     MAX_OUTPUT_CHARS = 12_000   # truncate very long outputs before sending to LLM
     MAX_TIMEOUT     = 300
 

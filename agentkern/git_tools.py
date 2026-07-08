@@ -210,7 +210,7 @@ def commit_edit(event_id: str, file_path, session_id: str):
             rel = str(fp)
 
         branch = shadow_branch_name(session_id) if session_id else "craftwerk/session-unknown"
-        msg = (f"[dev-center] edit {rel}\n\n"
+        msg = (f"[craftwerk] edit {rel}\n\n"
                f"event={event_id} session={session_id}")
         sha = _git_commit_file_plumbing(root, rel, branch, msg)
         if sha:
@@ -241,7 +241,7 @@ def restore_to_sha(sha: str):
         dirty = _git(["status", "--porcelain"], root)
         if dirty.returncode == 0 and dirty.stdout.strip():
             st = _git(["stash", "push", "-u", "-m",
-                       f"dev-center pre-restore {sha}"], root)
+                       f"craftwerk pre-restore {sha}"], root)
             out["stashed"] = st.returncode == 0
         co = _git(["checkout", sha], root)
         if co.returncode != 0:

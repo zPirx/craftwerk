@@ -1,6 +1,6 @@
 """agentkern - host-agnostic agentic-context engine.
 
-AGENTCORE PUBLIC CONTRACT (extraction s4). A HOST (dev-center Qt, rldeck FastAPI,
+AGENTCORE PUBLIC CONTRACT (extraction s4). A HOST (craftwerk Qt, rldeck FastAPI,
 a CLI) depends on this package and PROJECTS its events; it does NOT reach past
 the surface below into store/file internals. The core never imports a host.
 
