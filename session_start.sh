@@ -27,6 +27,10 @@ PY="${VIRTUAL_ENV:-x}/bin/python"; [ -x "$PY" ] || PY=python3
 ARG_MSG="${1:-}"
 pause() { read -rp "$1 [y/N] " a; [ "$a" = "y" ] || [ "$a" = "Y" ]; }
 
+# --- FULL-RUN LOG (all phases) -> docs/, overwrites each run (paste-once) ---
+S11LOG="docs/session_start.log"
+exec > >(tee "$S11LOG") 2>&1
+
 echo "############ PHASE 1 — GIT ############"
 git status -sb; echo
 DIRTY=$(git status --porcelain | wc -l)
@@ -59,8 +63,6 @@ fi
 echo
 
 echo "############ PHASE 3 — VERIFY (paths + §11 reconcile) ############"
-S11LOG="$(mktemp /tmp/s11_XXXX.log)"
-exec > >(tee "$S11LOG") 2>&1
 
 echo "=== GIT ==="
 # patch593: fossil-incident guard - HEAD must stay on the main family (589 class)
@@ -257,5 +259,5 @@ else
   echo "❌ ATTENTION — copy from here down and paste to the assistant:"
   grep -E "^  (!!|\?\?) " "$S11LOG"
 fi
-rm -f "$S11LOG"
+echo ">> full log saved: $S11LOG (overwritten each run)"
 
