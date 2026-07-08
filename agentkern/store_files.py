@@ -386,7 +386,7 @@ def save_finding(path, title, body, session_id, source_from_seq=None,
                       (old_id,))
             # 914: drop the superseded note's FTS row (906 filters at query;
             # prevents unbounded stale-row accretion in search_index).
-            c.execute("DELETE FROM search_index WHERE kind='kb' AND event_id=?",
+            c.execute("DELETE FROM search_index WHERE kind='finding' AND event_id=?",
                       (old_id,))
         try:
             if _has_fts5(c):
@@ -411,7 +411,7 @@ def reindex_findings():
             "SELECT event_id, title, body FROM kb_notes WHERE status='active'"
         ).fetchall()
         indexed = {r[0] for r in c.execute(
-            "SELECT event_id FROM search_index WHERE kind='kb'").fetchall()}
+            "SELECT event_id FROM search_index WHERE kind='finding'").fetchall()}
         n = 0
         for eid, title, body in rows:
             if eid in indexed:

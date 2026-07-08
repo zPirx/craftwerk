@@ -2,7 +2,7 @@
 REQUIRED keys per structure; extra keys allowed (hosts enrich, core never removes).
 Bump = deliberate API change, both hosts re-run tests/test_contract.py first."""
 
-CONTRACT_VERSION = 1
+CONTRACT_VERSION = 2
 
 STREAM_PROGRESS = {"total", "cache", "processed", "time_ms"}  # 782 pp-eta seam
 

@@ -196,7 +196,7 @@ _FTS_SCHEMA = """
 -- writes simple under the append-only model). One row per searchable item.
 CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
     event_id UNINDEXED,
-    kind     UNINDEXED,   -- 'chat'|'commit'|'summary'|'kb'|'document'
+    kind     UNINDEXED,   -- 'chat'|'commit'|'summary'|'finding'|'document'
     title,
     body
 );
@@ -228,8 +228,8 @@ def connect() -> sqlite3.Connection:
         if _has_fts5(conn):
             conn.executescript(_FTS_SCHEMA)
         _migrate(conn)
-        if get_user_version(conn) < 31:
-            _set_user_version(conn, 31)
+        if get_user_version(conn) < 32:
+            _set_user_version(conn, 32)
         conn.commit()
         _ensured_paths.add(sp)
     return conn
@@ -270,6 +270,10 @@ def _migrate(conn: sqlite3.Connection) -> None:
             pth = _derive_path_for_result(conn, tcid, sid)
             if pth:
                 conn.execute("UPDATE chat_turns SET path=? WHERE event_id=?", (pth, eid))
+    # K7b (982): retire kind='kb' -> 'finding' in the FTS index (UNINDEXED col,
+    # UPDATE-safe). Idempotent: second run matches 0 rows. Keeps saved findings
+    # visible after the vocabulary rename.
+    conn.execute("UPDATE search_index SET kind='finding' WHERE kind='kb'")
 
 
 def next_seq(conn: sqlite3.Connection) -> int:
