@@ -26,6 +26,11 @@ def save_layout(window):
     import json
     qs.setValue("logs_panel_state", json.dumps(window.logs_panel.get_state()))
     qs.setValue("context_panel_state", json.dumps(window.context_panel.get_state()))
+    try:  # patch1005: settings-panel scroll position (close-only save, no clobber)
+        qs.setValue("settings_scroll_pos", int(
+            window.settings_panel.scroll_area.verticalScrollBar().value()))
+    except Exception:
+        pass
     global_logs.append("System Log", "[SYSTEM] Window layout saved to layout.ini")
 
 def restore_layout(window):
@@ -47,6 +52,15 @@ def restore_layout(window):
         import json
         try: window.logs_panel.restore_state(json.loads(logs_state))
         except: pass
+    _sv = qs.value("settings_scroll_pos")
+    if _sv is not None:
+        try:  # patch1005: restore after geometry (bar_max>0 by here - probe 1004)
+            from PySide6.QtCore import QTimer as _QTsl
+            _val = int(_sv)
+            _QTsl.singleShot(0, lambda: window.settings_panel.scroll_area
+                             .verticalScrollBar().setValue(_val))
+        except Exception:
+            pass
     ctx_state = qs.value("context_panel_state")
     if ctx_state:
         import json

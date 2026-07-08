@@ -664,6 +664,22 @@ class SettingsPanel(QWidget):
         except Exception:
             pass
 
+    def _restore_scroll_pos(self):
+        try:
+            v = int(self.app_config.settings.get("settings_scroll_pos", 0)) if self.app_config else 0
+            self.scroll_area.verticalScrollBar().setValue(v)
+        except Exception:
+            pass
+
+    def _save_scroll_pos(self):
+        try:
+            if self.app_config:
+                self.app_config.settings["settings_scroll_pos"] = int(
+                    self.scroll_area.verticalScrollBar().value())
+                self.app_config.save()
+        except Exception:
+            pass
+
     def build_llm_server_section(self):
         sec = self.create_section("LLM Server")
         _hint = QLabel("All settings auto-save the moment you change them - no save button needed. "
@@ -2169,69 +2185,6 @@ class SettingsPanel(QWidget):
         cb_docker.toggled.connect(lambda v: [self.app_config.settings.update({"sandbox_use_docker": v}), self.app_config.save()])
         sec.addWidget(cb_docker)
 
-        # K6(1001): curation matrix - decision-kind x {thinking, autonomy}.
-        # Rows mirror agentkern.curation.DEFAULTS; only 'supersede' has a live
-        # decision_kind today (998) - other rows are configurable-but-dormant
-        # until their tool declares decision_kind (the matrix-gated migration).
-        _LIVE_KINDS = {"supersede"}   # kinds wired to a tool's decision_kind today
-        _KIND_ROWS = [
-            ("save_finding", "Save finding"),
-            ("distill",      "Distill"),
-            ("evict",        "Evict raw"),
-            ("supersede",    "Supersede finding"),
-            ("delete",       "Delete turns"),
-        ]
-        _AUT = ["autonomous", "confirm", "suggest", "human-only"]
-        _cur_matrix = dict(self.app_config.settings.get("curation_matrix", {}) or {})
-        _cur_think = dict(self.app_config.settings.get("curation_thinking", {}) or {})
-        _DEF_AUT = {"save_finding": "autonomous", "distill": "autonomous",
-                    "evict": "confirm", "supersede": "confirm", "delete": "human-only"}
-
-        cur_lbl = QLabel("Curation matrix (per decision-kind)")
-        cur_lbl.setStyleSheet("font-weight: bold; margin-top: 6px;")
-        sec.addWidget(cur_lbl)
-
-        cb_grant = QCheckBox("Session autonomy grant (relax confirm/human-only -> autonomous)")
-        cb_grant.setToolTip("Scoped, logged gate-relaxation for this session.<br>Changes WHO authorizes, never the mechanism or logging.")
-        cb_grant.setChecked(bool(self.app_config.settings.get("autonomy_grant", False)))
-        cb_grant.toggled.connect(lambda v: [self.app_config.settings.update({"autonomy_grant": bool(v)}), self.app_config.save()])
-        sec.addWidget(cb_grant)
-
-        _cur_grid = QGridLayout()
-        _cur_grid.addWidget(QLabel("Decision"), 0, 0)
-        _cur_grid.addWidget(QLabel("Thinking"), 0, 1)
-        _cur_grid.addWidget(QLabel("Autonomy"), 0, 2)
-        for _ri, (_k, _label) in enumerate(_KIND_ROWS, start=1):
-            _dormant = _k not in _LIVE_KINDS
-            _kl = QLabel(_label + ("  (dormant)" if _dormant else ""))
-            if _dormant:
-                _kl.setStyleSheet("color: #8b949e;")
-                _kl.setToolTip("Configurable, but not yet wired to a tool's decision_kind.<br>Setting is stored; it takes effect when the tool declares this kind.")
-            _cb_t = QCheckBox()
-            _cb_t.setChecked(bool(_cur_think.get(_k, False)))
-            def _mk_think(kind):
-                def _h(v):
-                    d = dict(self.app_config.settings.get("curation_thinking", {}) or {})
-                    d[kind] = bool(v)
-                    self.app_config.settings["curation_thinking"] = d
-                    self.app_config.save()
-                return _h
-            _cb_t.toggled.connect(_mk_think(_k))
-            _dd = QComboBox()
-            _dd.addItems(_AUT)
-            _dd.setCurrentText(_cur_matrix.get(_k, _DEF_AUT.get(_k, "autonomous")))
-            def _mk_aut(kind):
-                def _h(txt):
-                    d = dict(self.app_config.settings.get("curation_matrix", {}) or {})
-                    d[kind] = txt
-                    self.app_config.settings["curation_matrix"] = d
-                    self.app_config.save()
-                return _h
-            _dd.currentTextChanged.connect(_mk_aut(_k))
-            _cur_grid.addWidget(_kl, _ri, 0)
-            _cur_grid.addWidget(_cb_t, _ri, 1)
-            _cur_grid.addWidget(_dd, _ri, 2)
-        sec.addLayout(_cur_grid)
 
         # Live Docker daemon status — polled when the section first opens
         # and after the user clicks 'Start daemon'.
@@ -2270,6 +2223,210 @@ class SettingsPanel(QWidget):
         sec.addWidget(docker_row)
         from PySide6.QtCore import QTimer
         QTimer.singleShot(300, self._refresh_docker_status)
+
+        # K6(1002r): curation matrix - foldable, below docker. Presets + per-kind
+        # {thinking, autonomy} + session grant + legend. _detect_preset re-selects a
+        # preset when the grid matches it (revert an edit -> the preset returns).
+        # UI-ONLY: thinking axis stored, not yet consumed (387/388 router unwired);
+        # evict/delete take effect once their tool declares decision_kind.
+        _KIND_ROWS = [
+            ("save_finding", "Save finding",
+             "The agent records a durable fact it learned. Additive and reversible - safe unattended."),
+            ("distill", "Distill",
+             "The agent compresses a stretch of old conversation into one dense summary, freeing context while keeping the knowledge. Reversible."),
+            ("evict", "Evict",
+             "The agent drops a bulky item (usually a large file it read) out of live context to reclaim space. Content stays recoverable."),
+            ("supersede", "Supersede finding",
+             "The agent replaces an older finding with a newer, better one. The old version is kept in history."),
+            ("delete", "Delete turns",
+             "The agent permanently removes turns from the database. Unrecoverable - the only destructive action, defaults to human-only."),
+        ]
+        _AUT = ["autonomous", "confirm", "suggest", "human-only"]
+        _AUT_HELP = ("<b>autonomous</b>: the agent just does it.<br>"
+                     "<b>confirm</b>: the agent asks you first, each time.<br>"
+                     "<b>suggest</b>: the agent proposes it but never runs it.<br>"
+                     "<b>human-only</b>: only you can do it; the agent never proposes it.")
+        _PRESETS = {
+            "Paranoid": {k: ("human-only", True) for k, _, _ in _KIND_ROWS},
+            "Safe": {"save_finding": ("confirm", False), "distill": ("confirm", False),
+                     "evict": ("confirm", True), "supersede": ("confirm", True), "delete": ("human-only", True)},
+            "Balanced": {"save_finding": ("autonomous", False), "distill": ("autonomous", False),
+                         "evict": ("confirm", False), "supersede": ("confirm", True), "delete": ("human-only", True)},
+            "Smart": {"save_finding": ("autonomous", False), "distill": ("autonomous", False),
+                      "evict": ("confirm", True), "supersede": ("confirm", True), "delete": ("human-only", True)},
+            "Autonomous": {"save_finding": ("autonomous", False), "distill": ("autonomous", False),
+                           "evict": ("autonomous", False), "supersede": ("autonomous", False), "delete": ("confirm", True)},
+        }
+        _BUILTIN = list(_PRESETS.keys())
+        _DEF_AUT = {"save_finding": "autonomous", "distill": "autonomous",
+                    "evict": "confirm", "supersede": "confirm", "delete": "human-only"}
+
+        # -- fold toggle --
+        cur_btn = QPushButton("▼ Curation matrix")
+        cur_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        cur_btn.setStyleSheet("text-align: left; font-weight: normal; color: #8b949e; border: none; font-size: 13px; padding-top: 10px;")
+        cur_btn.setCheckable(True); cur_btn.setChecked(True)
+        _ck = "curation_matrix_subsection"
+        if self.app_config and not self.app_config.settings.get("settings_collapsed", {}).get(_ck, True):
+            from PySide6.QtCore import QTimer as _QTc
+            _QTc.singleShot(0, lambda b=cur_btn: b.setChecked(False))
+        def _save_cur_fold(v, _k=_ck):
+            if self.app_config:
+                d = self.app_config.settings.setdefault("settings_collapsed", {})
+                if d.get(_k) != v: d[_k] = v; self.app_config.save()
+        cur_btn.toggled.connect(_save_cur_fold)
+        sec.addWidget(cur_btn)
+
+        cur_container = QWidget()
+        cur_v = QVBoxLayout(cur_container); cur_v.setContentsMargins(10, 0, 0, 0)
+
+        # -- preset row --
+        _pr_row = QHBoxLayout()
+        _pr_row.addWidget(QLabel("Preset:"))
+        self._cur_preset_dd = QComboBox()
+        self._cur_preset_dd.setToolTip("A named set of autonomy + thinking values.<br>Editing a cell switches to 'Custom'; reverting to a preset's values re-selects it.")
+        _pr_row.addWidget(self._cur_preset_dd, 1)
+        def _txt_btn(t):
+            b = QPushButton(t); b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setStyleSheet("QPushButton { background: transparent; border: none; color: #d4d4d4; font-size: 11px; padding: 4px 8px; } QPushButton:hover { color: #79c0ff; }")
+            return b
+        _btn_save = _txt_btn("save"); _btn_remove = _txt_btn("remove")
+        _pr_row.addWidget(_btn_save); _pr_row.addWidget(_btn_remove)
+        cur_v.addLayout(_pr_row)
+
+        # -- session grant (honest label + spacing) --
+        cur_v.addSpacing(10)
+        cb_grant = QCheckBox("Let the agent act without asking (this session)")
+        cb_grant.setToolTip("A scoped, logged relaxation for this session only. It relaxes confirm/human-only to autonomous, so the agent stops pausing for matrix approval.<br><br>It changes WHO authorizes (agent instead of you), never the mechanism - every action is still logged. Genuinely destructive actions (delete) keep their own per-call confirmation and are NOT silently armed by this.")
+        cb_grant.setChecked(bool(self.app_config.settings.get("autonomy_grant", False)))
+        cb_grant.toggled.connect(lambda v: [self.app_config.settings.update({"autonomy_grant": bool(v)}), self.app_config.save()])
+        cur_v.addWidget(cb_grant)
+        cur_v.addSpacing(10)
+
+        # -- the grid --
+        _cur_grid = QGridLayout(); _cur_grid.setSpacing(10)
+        _h_dec = QLabel("Decision"); _h_dec.setStyleSheet("font-weight: bold;")
+        _h_th = QLabel("Thinking"); _h_th.setStyleSheet("font-weight: bold;")
+        _h_th.setToolTip("Let the agent reason step-by-step before this decision. Improves judgment, costs latency.")
+        _h_au = QLabel("Autonomy"); _h_au.setStyleSheet("font-weight: bold;"); _h_au.setToolTip(_AUT_HELP)
+        _cur_grid.addWidget(_h_dec, 0, 0); _cur_grid.addWidget(_h_th, 0, 1); _cur_grid.addWidget(_h_au, 0, 2)
+        _cur_matrix = dict(self.app_config.settings.get("curation_matrix", {}) or {})
+        _cur_think = dict(self.app_config.settings.get("curation_thinking", {}) or {})
+        self._cur_think_cbs = {}; self._cur_aut_dds = {}
+        self._cur_applying = False
+        for _ri, (_k, _label, _desc) in enumerate(_KIND_ROWS, start=1):
+            _kl = QLabel(_label); _kl.setToolTip(_desc)
+            _cb_t = QCheckBox(); _cb_t.setChecked(bool(_cur_think.get(_k, False)))
+            def _mk_think(kind):
+                def _h(v):
+                    d = dict(self.app_config.settings.get("curation_thinking", {}) or {})
+                    d[kind] = bool(v); self.app_config.settings["curation_thinking"] = d
+                    self.app_config.save()
+                    if not self._cur_applying: _detect_preset()
+                return _h
+            _cb_t.toggled.connect(_mk_think(_k))
+            _dd = QComboBox(); _dd.addItems(_AUT); _dd.setToolTip(_AUT_HELP)
+            _dd.setCurrentText(_cur_matrix.get(_k, _DEF_AUT.get(_k, "autonomous")))
+            def _mk_aut(kind):
+                def _h(txt):
+                    d = dict(self.app_config.settings.get("curation_matrix", {}) or {})
+                    d[kind] = txt; self.app_config.settings["curation_matrix"] = d
+                    self.app_config.save()
+                    if not self._cur_applying: _detect_preset()
+                return _h
+            _dd.currentTextChanged.connect(_mk_aut(_k))
+            self._cur_think_cbs[_k] = _cb_t; self._cur_aut_dds[_k] = _dd
+            _cur_grid.addWidget(_kl, _ri, 0); _cur_grid.addWidget(_cb_t, _ri, 1); _cur_grid.addWidget(_dd, _ri, 2)
+        cur_v.addLayout(_cur_grid)
+
+        # -- legend (foldable, small font) --
+        _leg_btn = QPushButton("▶ What these mean")
+        _leg_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        _leg_btn.setStyleSheet("text-align: left; font-weight: normal; color: #8b949e; border: none; font-size: 11px; padding-top: 6px;")
+        _leg_btn.setCheckable(True); _leg_btn.setChecked(False)
+        _lk = "curation_legend_subsection"
+        if self.app_config and self.app_config.settings.get("settings_collapsed", {}).get(_lk, False):
+            from PySide6.QtCore import QTimer as _QTl
+            _QTl.singleShot(0, lambda b=_leg_btn: b.setChecked(True))
+        def _save_leg_fold(v, _k=_lk):
+            if self.app_config:
+                d = self.app_config.settings.setdefault("settings_collapsed", {})
+                if d.get(_k) != v: d[_k] = v; self.app_config.save()
+        _leg_btn.toggled.connect(_save_leg_fold)
+        cur_v.addWidget(_leg_btn)
+        _legend = QLabel("<br>".join(f"<b>{_lb}</b> - {_ds}" for _k, _lb, _ds in _KIND_ROWS))
+        _legend.setWordWrap(True); _legend.setStyleSheet("color: #8b949e; font-size: 10px; margin-top: 2px;")
+        _leg_box = QWidget(); _leg_vv = QVBoxLayout(_leg_box); _leg_vv.setContentsMargins(10, 2, 0, 0); _leg_vv.addWidget(_legend)
+        _leg_box.setVisible(False)
+        cur_v.addWidget(_leg_box)
+        _leg_btn.toggled.connect(lambda checked, w=_leg_box, b=_leg_btn:
+            [w.setVisible(checked), b.setText("▼ What these mean" if checked else "▶ What these mean")])
+
+        sec.addWidget(cur_container)
+        cur_btn.toggled.connect(lambda checked, w=cur_container, b=cur_btn:
+            [w.setVisible(checked), b.setText("▼ Curation matrix" if checked else "▶ Curation matrix")])
+
+        # -- preset logic --
+        def _user_presets():
+            return dict(self.app_config.settings.get("curation_presets", {}) or {})
+        def _reload_preset_dd(select=None):
+            self._cur_preset_dd.blockSignals(True); self._cur_preset_dd.clear()
+            self._cur_preset_dd.addItems(_BUILTIN + list(_user_presets().keys()) + ["Custom"])
+            if select: self._cur_preset_dd.setCurrentText(select)
+            self._cur_preset_dd.blockSignals(False)
+        def _current_grid():
+            return {k: (self._cur_aut_dds[k].currentText(), self._cur_think_cbs[k].isChecked())
+                    for k, _, _ in _KIND_ROWS}
+        def _apply_preset(spec):
+            self._cur_applying = True
+            for k, (aut, th) in spec.items():
+                if k in self._cur_aut_dds:
+                    self._cur_aut_dds[k].setCurrentText(aut)
+                    self._cur_think_cbs[k].setChecked(bool(th))
+            self._cur_applying = False
+            self.app_config.settings["curation_matrix"] = {k: v[0] for k, v in spec.items()}
+            self.app_config.settings["curation_thinking"] = {k: bool(v[1]) for k, v in spec.items()}
+            self.app_config.save()
+        def _detect_preset():
+            # THE FEATURE: name the preset the grid currently matches, else Custom.
+            cur = _current_grid()
+            match = "Custom"
+            for _pn, _spec in {**_PRESETS, **_user_presets()}.items():
+                if len(cur) == len(_spec) and all(
+                        cur.get(_k) == (_v[0], bool(_v[1])) for _k, _v in _spec.items()):
+                    match = _pn; break
+            self.app_config.settings["curation_preset_selected"] = match
+            self.app_config.save()
+            self._cur_preset_dd.blockSignals(True)
+            self._cur_preset_dd.setCurrentText(match)
+            self._cur_preset_dd.blockSignals(False)
+        def _on_preset_changed(name):
+            if name == "Custom": return
+            spec = _PRESETS.get(name) or _user_presets().get(name)
+            if not spec: return
+            _apply_preset(spec)
+            self.app_config.settings["curation_preset_selected"] = name
+            self.app_config.save()
+            self._cur_preset_dd.blockSignals(True)
+            self._cur_preset_dd.setCurrentText(name)
+            self._cur_preset_dd.blockSignals(False)
+        def _on_save():
+            nm, ok = QInputDialog.getText(self, "Save preset", "Preset name:")
+            nm = (nm or "").strip()
+            if not ok or not nm or nm in _BUILTIN: return
+            d = _user_presets(); d[nm] = _current_grid()
+            self.app_config.settings["curation_presets"] = d
+            self.app_config.settings["curation_preset_selected"] = nm
+            self.app_config.save(); _reload_preset_dd(select=nm)
+        def _on_remove():
+            nm = self._cur_preset_dd.currentText()
+            if nm in _BUILTIN or nm == "Custom": return
+            d = _user_presets(); d.pop(nm, None)
+            self.app_config.settings["curation_presets"] = d
+            self.app_config.save(); _reload_preset_dd(select="Custom")
+        self._cur_preset_dd.currentTextChanged.connect(_on_preset_changed)
+        _btn_save.clicked.connect(_on_save); _btn_remove.clicked.connect(_on_remove)
+        _reload_preset_dd(select=self.app_config.settings.get("curation_preset_selected", "Balanced"))
 
     def build_shutdown_section(self):
         sec = self.create_section("App Shutdown Behavior")

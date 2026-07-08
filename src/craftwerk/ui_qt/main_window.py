@@ -538,6 +538,7 @@ class CraftwerkWindow(QMainWindow):
         except Exception:
             pass
 
+
     def restore_active_tab(self):
         try:
             idx = int(self.app_config.settings.get(

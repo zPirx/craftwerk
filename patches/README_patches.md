@@ -6837,3 +6837,66 @@ LESSON: delete/evict -> decision_kind migration is NOT substrate - needs the con
 - K2 recall->raw jump (pull folded range behind a distillate) -> ROADMAP s7.2 / K2
 - restore_supersede tool + autonomy_decision render leg -> next-session warm-up
 - lifecycle-tag column (forward-only) -> ROADMAP s7.2 / K1
+
+## 2026-07-09 - patches 1000-1005 (K6 curation-matrix surface + UI)
+
+### 1000 - confirm-tier <-> requires_confirmation reconciliation
+ROOT:   K6 'confirm' verdict at the gate would pre-empt a tool's OWN per-call
+        prompt (delete/evict requires_confirmation) - double prompt, or the gate's
+        generic string replacing the specific one.
+FIX:    gate falls through when verdict=='confirm' AND getattr(tool,
+        'requires_confirmation', False); suggest/human-only + confirm-without-prompt
+        still pause. Armed-delete byte-parity (grant->autonomous->requires_confirmation).
+ANCHOR: 'if _verdict != "autonomous":' (tool_registry execute@144)
+SMOKE:  decision_for parity (supersede=confirm, delete armed=autonomous) + guard source present
+LESSON: two orthogonal gates (policy-level decision_kind vs instance-level
+        requires_confirmation) must defer to each other, never stack.
+
+### 1001 - curation-matrix panel v1 + settings->options bridge
+ROOT:   K6 resolver+gate live (997/998) but no control surface.
+FIX:    settings->options bridge (curation_matrix + autonomy_grant after
+        allow_agent_delete, agent_controller ~211); panel in live Agent section.
+ANCHOR: '"allow_agent_delete":' (bridge); 'sec.addWidget(cb_docker)' (panel)
+SMOKE:  matrix override + grant reach decision_for; bridge keys present
+GOTCHA: settings.py has a 158/1337 dead-dup build_ method - rfind the LIVE one.
+
+### 1002 - matrix CLEAN REBUILD (fold + presets + _detect_preset + legend)
+ROOT:   the panel needed presets, a fold, honest labels, a legend, and preset
+        match-detection; prior in-session edits (1002-1013, unbanked) corrupted
+        settings.py via stacked indentation - git-reverted to 1001 HEAD, rebuilt once.
+FIX:    foldable container below docker-status; preset dropdown (Paranoid/Safe/
+        Balanced/Smart/Autonomous + user save/remove + Custom); session grant with
+        honest label+tooltip (delete still confirms); 5-row grid (plain, tooltips);
+        foldable small-font legend; _detect_preset names the matching preset on any
+        edit (revert-to-preset re-selects it - THE feature the saga missed).
+ANCHOR: '# K6(1001): curation matrix' (excise) .. rfind
+        'QTimer.singleShot(300, self._refresh_docker_status)' (insert, LIVE docker)
+SMOKE:  _detect_preset wired to both handlers; 5 presets; {**_PRESETS,**_user_presets()}
+GOTCHA: the whole re-seat "bug" was a MISSING FEATURE (match-detection), not a
+        plumbing bug - the signal/timing patches chased a ghost (see LESSON scars).
+LESSON: probe the handler ENTRY + after-state (P3) before theorizing signal timing;
+        the plumbing worked all along.
+
+### 1003 - scroll persist v1 (SUPERSEDED by 1005)
+ROOT:   settings-panel scroll not saved across restart.
+FIX:    hideEvent save + singleShot restore. WRONG: settings is a QTabWidget PAGE -
+        hideEvent never fires; and the tab-change save clobbered the value with 0 at
+        startup. Superseded by 1005.
+LESSON: a QTabWidget page never receives hideEvent.
+
+### 1005 - scroll persist in layout.ini (the working fix)
+ROOT:   probe 1004 proved SAVE worked (838/1132) but a startup 'SAVE val=0' (fired by
+        restore_active_tab's setCurrentIndex -> currentChanged -> _save_scroll_pos)
+        CLOBBERED the stored value; restore timing was fine (bar_max=1509).
+FIX:    store scroll in layout.ini (save_layout, close-only - never the startup
+        phantom-save); restore in restore_layout via singleShot after geometry.
+        Removed the clobbering tab-change + closeEvent saves.
+ANCHOR: 'qs.setValue("context_panel_state"...' (save); 'ctx_state = qs.value(' (restore)
+SMOKE:  clobber call gone from mw; layout save+restore present; probe reverted
+LESSON: probe the SAVE and RESTORE values before hooking - a save fired by startup
+        tab-restore clobbers with 0; persist panel-page state in the layout path.
+
+### NOT done (deliberate)
+- thinking axis stored (curation_thinking) but NOT consumed (387/388 router unwired) -> baton 070 frontier
+- evict/delete decision_kind migration (matrix rows configurable, tools don't declare kind yet) -> baton 070
+- dead in-session patch files 1002-1004,1006-1013 on disk, superseded by 1002r/1005; never reached committed code
