@@ -6715,3 +6715,49 @@ GOTCHA: bare `import context_manifest` was a substring-prefix of the `, loaded_f
 - K7 KB->findings rename -> next (this session)
 - SACRED devcenter bridge/scheme -> own jseval session (FOLLOWUP_034)
 - --dev-center alias kill (main.py) -> standalone
+
+## 2026-07-08 - patches 980-986 (K7 KB->findings vocabulary + dev-center sweep tail)
+
+### 980 - K7a KB->findings prose + internal identifiers
+FIX:    _kb_index_block->_findings_index_block, _KB_FROZEN_BY_SESSION->_FINDINGS_, ## KB index->## Findings, tool descriptions + core.md + picker button "knowledge base"->"findings"; 12 edits 4 files
+SMOKE:  _findings_index_block present, _kb_index_block gone
+GOTCHA: '## KB index' is injected into the FROZEN HEAD -> renaming breaks the KV prefix ONCE on next launch (expected, K8 wants refreshable index).
+
+### 981 - K7a evict_turns kb_event_id -> finding_event_id + kb_id local + kb# cosmetics
+ROOT:   evict_turns was the sole kb_event_id holdout (render_eviction_stub + callers already finding_event_id)
+FIX:    param + docstring + 1 kwarg call site + kb_id local var + "kb#" stub prefix; 11 edits 2 files
+SMOKE:  inspect.signature shows finding_event_id, kb_event_id gone
+GOTCHA: param was accept-but-ignored (forward-compat, no body use) -> rename couldn't break a body ref; confirmed by body grep before applying.
+
+### 982 - K7b kind='kb' -> 'finding' in search_index + row migration + versions
+ROOT:   FTS search_index rows tagged kind='kb'; renaming code without migrating rows hides saved findings
+FIX:    3 SQL sites + schema comment + idempotent UPDATE in _migrate + user_version 31->32 + CONTRACT_VERSION 1->2
+SMOKE:  tmp-copy invoke: kb 5->0, finding 5, user_version 32, CONTRACT 2
+LESSON: FTS5 UNINDEXED columns (kind) are UPDATE-safe in place; indexed FTS cols would need delete+reinsert.
+
+### 983 - K7c rename table kb_notes -> findings
+ROOT:   table + 11 queries + DDL + index + migration ALTER carried kb_notes; single-host (rldeck no live refs)
+FIX:    DDL/index/all queries + ordered migration + cosmetic event-types (kb_note->finding, kb_distillate->distillate) + user_version 32->33; 20 edits 5 files
+SMOKE:  tmp-copy: findings=19 rows, kb_notes GONE, user_version 33, read-path (loaded_files_in_context) no crash
+ROOT2:  FIRST migration attempt ORPHANED kb_notes - the DDL "CREATE TABLE IF NOT EXISTS findings" runs on every connect BEFORE _migrate, so an empty findings shadow existed and the naive "findings not in tables" guard skipped the RENAME.
+FIX2:   drop the empty findings shadow (rowcount==0) BEFORE ALTER RENAME.
+GOTCHA: anchor 'FROM kb_notes n "' was a substring-PREFIX of the SELECT-prefixed line 363 -> count==2; anchor the FULL line incl leading whitespace for short SQL fragments.
+LESSON: existence-check vs content-check, AGAIN (kin of 975/976b) - a skip-on-EXISTS guard is wrong when the target may be an empty stub/shadow; gate on rowcount/content.
+
+### 984 - K7d knowledge_dir -> reference_dir (code + prose)
+FIX:    config attr + path + mkdir list + projects.py refs + FILE_REGISTER path + core.md folder prose + 2 lingering KB-concept lines; 12 edits 3 files
+SMOKE:  ProjectConfig.reference_dir present, knowledge_dir gone
+
+### 985 - K7d move .craftwerk/knowledge/ -> reference/ (5 projects)
+FIX:    per-project dir move, shadow-safe (drop empty reference/ shadow first), knowledge/ archived .pre985.bak
+SMOKE:  all 5 roots ref populated, knowledge gone, bak present
+GOTCHA: craftwerk had an empty reference/ shadow (from #984 smoke's ProjectConfig mkdir) - dropped before move; the shadow trap, third appearance this session.
+
+### 986 - kill --dev-center argparse alias
+FIX:    drop back-compat alt-string, --craftwerk stays; main.py
+SMOKE:  --dev-center residual 0, --craftwerk kept
+
+### NOT done (deliberate)
+- SACRED devcenter JS bridge + devcenter:// scheme -> own jseval session (FOLLOWUP_067)
+- kind='digest'->'overview' -> deferred to K9 (only a docstring live; real digest rows land with overview/B5)
+- docker build -t craftwerk-sandbox -> daemon was down; rebuild when up
