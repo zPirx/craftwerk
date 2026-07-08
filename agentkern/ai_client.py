@@ -54,7 +54,7 @@ def _load_context_list(project_root: Path = None):
             debug.log('models', 'preset skipped ' + str(f) + ': ' + repr(e))
     return result
 
-def _kb_index_block(limit: int = 30) -> str:
+def _findings_index_block(limit: int = 30) -> str:
     """B5 digest snapshot: compact index of active findings, built ONCE per
     session. Frozen into options so the system HEAD stays byte-stable (587).
     Agent pulls full bodies via search_findings mid-session. Empty on error."""
@@ -79,7 +79,7 @@ def _kb_index_block(limit: int = 30) -> str:
             except Exception:
                 _tag = ""
             lines.append(f"- {title}{_tag}")
-        return ("\n\n## KB index\nDurable findings you have saved. Call "
+        return ("\n\n## Findings\nDurable findings you have saved. Call "
                 "search_findings(query) to pull the full body of any.\n"
                 + "\n".join(lines))
     except Exception:
@@ -615,9 +615,9 @@ class AgentLoop:
             # rebuilt per turn, so a dict-keyed freeze re-froze fresh KB bytes
             # into the HEAD every turn (903b scar; byte-diff proof 2026-07-07).
             _sid940 = (context or {}).get("chat_session_id") or "qt_session"
-            _g940 = globals().setdefault("_KB_FROZEN_BY_SESSION", {})
+            _g940 = globals().setdefault("_FINDINGS_FROZEN_BY_SESSION", {})
             if _sid940 not in _g940:
-                _g940[_sid940] = _kb_index_block()
+                _g940[_sid940] = _findings_index_block()
             self.options['_kb_index_frozen'] = _g940[_sid940]
         except Exception:
             pass

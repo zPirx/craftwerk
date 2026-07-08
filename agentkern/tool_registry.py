@@ -1127,7 +1127,7 @@ class SearchFindingsArgs(BaseModel):
 class SaveFindingTool(Tool):
     name = "save_finding"
     description = ("Save a durable finding (a fact about a file's CONTENT) to the "
-                   "knowledge base. title = short searchable handle; body = the "
+                   "findings store. title = short searchable handle; body = the "
                    "detail; tags = subsystem names. Use after analyzing a file, "
                    "before evicting the read.")
     args_schema = SaveFindingArgs
@@ -1150,7 +1150,7 @@ class SaveFindingTool(Tool):
 @registry.register
 class SearchFindingsTool(Tool):
     name = "search_findings"
-    description = "Search the knowledge base of saved findings by keyword (FTS5). Returns matching findings the agent has collected over time."
+    description = "Search your saved findings by keyword (FTS5). Returns matching findings the agent has collected over time."
     args_schema = SearchFindingsArgs
     def execute(self, args: SearchFindingsArgs, context: dict[str, Any]) -> ToolResult:
         from agentkern.store_db import connect as _connect, _has_fts5 as _hf
@@ -1894,7 +1894,7 @@ class ListDirectoryTool(Tool):
 
 class EvictContextArgs(BaseModel):
     path: str = Field(..., description="Project-relative path whose loaded bytes to evict from context.")
-    finding: str = Field(..., description="The DURABLE FACT you learned about this file's CONTENT (stored in the knowledge base). A fact, true regardless of the current task — NOT a verdict about whether the file is useful for this task.")
+    finding: str = Field(..., description="The DURABLE FACT you learned about this file's CONTENT (stored in your findings). A fact, true regardless of the current task — NOT a verdict about whether the file is useful for this task.")
     rating: Literal["important", "keep_if_low", "discard"] = Field(..., description="Context-aware rating for THIS task: 'important' (keep), 'keep_if_low' (evict only under pressure), 'discard' (safe to evict now). Transient — informs you/the panel, never stored as a property of the file.")
     reason: str = Field(..., description="One line: why this rating, for the active-file panel and debugging. Transient.")
     tags: List[str] = Field(default_factory=list, description="Subsystem names this finding concerns (e.g. compaction, token-counter, persistence-spine). Queryable; not just the file path.")
@@ -2108,7 +2108,7 @@ class EvictContextTool(Tool):
     description = (
         "Reclaim the context tokens a file's bytes cost once you are DONE with "
         "them, while keeping your reasoning. Stores your FINDING (a durable fact "
-        "about the file's content) in the knowledge base and replaces the loaded "
+        "about the file's content) in your findings and replaces the loaded "
         "bytes with a short stub. Use after analyzing a file you no longer need "
         "in full. NOTE: the reclaim takes effect on the NEXT turn's context "
         "(this turn already has the bytes); your finding + the stub persist. "

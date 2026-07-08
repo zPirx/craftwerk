@@ -1126,7 +1126,7 @@ class WelcomeWindow(QDialog):
 
         self.btn_gen_preflight = _make_ob_btn("Phase 0:", "🔍 Pre-flight codebase analysis", ONBOARD_PREFLIGHT_PROMPT)
         self.btn_gen_map       = _make_ob_btn("Phase 1:", "📋 Generate project map", ONBOARD_MAP_PROMPT)
-        self.btn_gen_kb        = _make_ob_btn("Phase 2:", "📚 Generate knowledge base", ONBOARD_KNOWLEDGE_PROMPT)
+        self.btn_gen_kb        = _make_ob_btn("Phase 2:", "📚 Generate findings", ONBOARD_KNOWLEDGE_PROMPT)
         self.btn_gen_presets   = _make_ob_btn("Phase 3:", "📌 Generate context presets", ONBOARD_PRESETS_PROMPT)
 
         self._ob_btn_list = [self.btn_gen_preflight, self.btn_gen_map, self.btn_gen_kb, self.btn_gen_presets]

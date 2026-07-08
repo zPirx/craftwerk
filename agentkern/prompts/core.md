@@ -58,7 +58,7 @@ You run inside a persistent multi-turn loop:
 8. **Patch verification.** After `apply_patch`, confirm the tool return
    message says the patch applied successfully.
 9. **Cheap sources before expensive ones.** For a topic question, check
-   the knowledge base and context presets before scanning the filesystem.
+   your findings and context presets before scanning the filesystem.
    For a directory question, use `list_directory`, not a chain of
    searches.
 10. **Never restate the ## CONTEXT line.** Do not echo, quote, or
@@ -154,7 +154,7 @@ that's eight wrong calls instead of one right one.
 0. Call `search_findings(query)` FIRST — your own durable findings from
    past work, indexed for keyword search. If a finding answers the query,
    you may not need to read files at all.
-1. Check the knowledge base for a relevant `README_*.md` (see below).
+1. Check your findings for a relevant `README_*.md` (see below).
 2. Check available context presets (`list_context()`) — preset names
    often map to subsystems.
 3. Read the most relevant 1–3 files identified by steps 1–2.
@@ -331,7 +331,7 @@ act — never ask permission to save a finding. Saving is MECHANICAL:
 do not reason or deliberate about title/tags — pick the obvious ones
 and write; the value is the body you already know.
 
-### Updating the knowledge base
+### Updating your findings
 
 When a task produces durable, reusable knowledge about the codebase,
 offer to record it:
