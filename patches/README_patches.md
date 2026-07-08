@@ -6761,3 +6761,42 @@ SMOKE:  --dev-center residual 0, --craftwerk kept
 - SACRED devcenter JS bridge + devcenter:// scheme -> own jseval session (FOLLOWUP_067)
 - kind='digest'->'overview' -> deferred to K9 (only a docstring live; real digest rows land with overview/B5)
 - docker build -t craftwerk-sandbox -> daemon was down; rebuild when up
+
+## 2026-07-08 - patches 988-991 (SACRED seam + K1 reconcile rungs 1-2 + FTS residual)
+
+### 988 - devcenter->craftwerk JS bridge + URL scheme rename (SACRED seam)
+ROOT:   the devcenter QWebChannel bridge object + devcenter:// scheme were the last unshipped dev-center sweep piece; 5 coupled sites, drift = dead bridge.
+FIX:    atomic bare-token devcenter->craftwerk across agent_controller.py(1), chat.py(2), chat_render.js(8); registerObject + channel.objects halves moved together; devcenterConfig folded in.
+ANCHOR: count-gated per file (1/2/8); qwebchannel.js generic channel.objects[...] left untouched.
+SMOKE:  fresh run.sh --here --debug; jseval window._bridge=='present', craftwerkConfig live, 1892 chat nodes, 0 JS errors; residual devcenter=0.
+GOTCHA: blank chat after apply was the WARM-APP trap (591) - in-app restart does not re-read run.sh env; fresh launch fixed it. No name-drift.
+LESSON: a jseval-only seam is judged by cold-restart + bridge probe, never node --check alone.
+
+### 989 - K1 rung 1: read-only reconcile_dossier (supersession brief)
+ROOT:   ~10 redistill distillate rows accreted (append-only, no reaper); 969 phantom-bar class. memory.md s4.3 reconcile primitive was UNBUILT.
+FIX:    new agentkern/reconcile.py; reconcile_dossier parses sources= eid-sets from documents.path (findings.source_*_seq are NULL on disk), groups by set, emits FACT (identical-set redistill -> supersede) vs JUDGMENT (overlap/title-echo -> consult). Read-only.
+ANCHOR: new file (idempotent-guarded on existence).
+SMOKE:  invoked vs real store - 16 distillates, 10 FACT verdicts (matches the ~10 redistills), 0 judgments; post-run count unchanged=16.
+GOTCHA: source range is the sources= query-param in path, NOT a seq column - a seq-overlap check would have been blind.
+LESSON: reference-check leg stubs (no finding_refs/tasks table on disk); tag-currency needs a lifecycle column that does not exist yet.
+
+### 990 - K1 rung 2: reversible distillate supersede overlay (confirm tier)
+ROOT:   reaping a redistill must be reversible + append-only; documents has no status column, distillates are NOT in search_index (K2 unbuilt).
+FIX:    append distillate_dropped / distillate_restored overlay rows (mirrors distill_to_kb's append_event+documents-insert pattern); standing_dropped reconciles newest-wins by seq; suggest_supersede returns FACT eids minus already-dropped.
+ANCHOR: appended to reconcile.py (guarded on def apply_supersede absent).
+SMOKE:  round-trip on 1 real FACT eid - suggest(10)->apply->standing shows it->restore->standing clears it; distillate rows still 16 (append-only held).
+GOTCHA: distillates not searchable yet, so "drop-from-search" is really "supersede overlay the dedup+future-K2 honor".
+LESSON: reuse the existing append+detail-row pattern; never a second reduction path (one gate).
+
+### 991 - K7 residual: save_finding FTS kind 'kb'->'finding'
+ROOT:   migration 982 renamed existing search_index rows kb->finding but save_finding's INSERT literal still wrote 'kb' - new findings landed search-invisible (recall + reindex read 'finding').
+FIX:    one-token literal swap at store_files.py:393; save/reindex/recall now all agree on 'finding'.
+ANCHOR: exact INSERT-literal string, count==1.
+SMOKE:  tmp-DB save_finding(path,title,body,session)->FTS MATCH under kind='finding' returns 1; grep residual 'kb' in search_index INSERTs = 0.
+GOTCHA: the apply-block PASSED; a follow-up smoke assert used a bad substring ('finding', ?) and false-failed on a green apply - re-probed ground truth (the 955/404 assert-blind class).
+LESSON: a smoke's string match must target the ACTUAL disk literal (VALUES (?, 'finding'), not 'finding', ?); the patch's own anchor-count gate already proved the swap.
+
+### NOT done (deliberate)
+- K1 rung 3 (autonomous tier + curation-matrix wiring) -> ROADMAP s7.2
+- K2 index distillates into search_index (recall loop-closer) -> ROADMAP s7.2
+- lifecycle-tag column (forward-only) -> ROADMAP s7.2 / K1
