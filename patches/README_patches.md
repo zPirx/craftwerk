@@ -6800,3 +6800,40 @@ LESSON: a smoke's string match must target the ACTUAL disk literal (VALUES (?, '
 - K1 rung 3 (autonomous tier + curation-matrix wiring) -> ROADMAP s7.2
 - K2 index distillates into search_index (recall loop-closer) -> ROADMAP s7.2
 - lifecycle-tag column (forward-only) -> ROADMAP s7.2 / K1
+
+## 2026-07-09 - patches 995-998 (K2 recall + K6 substrate + rung-3)
+
+### 995 - K2: index distillates into FTS + recall branch
+ROOT:   distill wrote documents kind='distillate' only; search_index had 0 distillate rows. ROADMAP s7.2 "FTS write BUILT" was false prose (only a comment on disk).
+FIX:    FTS insert on distill_to_kb; reindex_distillates backfill (16 orphans); SearchFindingsTool distillate branch honoring standing_dropped.
+ANCHOR: 'VALUES (?,?,?,?)", (eid, "distillate", _src, body))'; 'No findings matched'
+SMOKE:  reindex_distillates -> 16 rows; search_findings THROUGH the gate returns a [distilled] block.
+GOTCHA: recall dedups via standing_dropped (rung-2 overlay), NOT a hard FTS DELETE - one supersession mechanism, reversible.
+LESSON: a roadmap "BUILT" claim is a CLAIM - grep the write site before trusting it.
+
+### 996 - roadmap merge: F11 requirements + K6 keystone
+ROOT:   F11 was a one-line loose end; K6-blocks-three-things undocumented.
+FIX:    s8.5 F11 requirements chain; s7.2 K6-keystone note.
+ANCHOR: '+ session_start.sh --yes.'; 'NOT one global toggle.'
+GOTCHA: same-line .replace insertions -> line count 610->610 unchanged; content landed, not a dropped heredoc.
+
+### 997 - K6 substrate: curation-matrix resolver + one-gate hook (dormant)
+ROOT:   two ad-hoc gates (allow_agent_delete inline; curation_eagerness soft prose) - no single autonomy mechanism.
+FIX:    agentkern/curation.py (decision_for, s8.2 defaults) + hook at ToolRegistry.execute@98 (DORMANT until a tool sets decision_kind) + autonomy_decision event + tests/test_curation.py (6 tests).
+ANCHOR: skill-authority gate block; 'WRITE_TOOLS = {'
+SMOKE:  6/6 pytest; 0 tools carry decision_kind (dormant); decision_for delete-parity asserts.
+LESSON: build the gate as dormant substrate (default = today's behavior) - zero-regression, smallest cross-repo crossing; flip it on in the NEXT patch.
+
+### 998 - K1 rung-3: SuggestSupersedeTool + ApplySupersedeTool (K6 first consumer)
+ROOT:   reconcile.suggest_supersede/apply_supersede had NO caller (baton gap); rung-3 unbuilt.
+FIX:    SuggestSupersedeTool (read-only FACT dossier) + ApplySupersedeTool (decision_kind='supersede', K6-gated, joins WRITE_TOOLS). FACT-only rail re-derives the safe set, refuses any eid outside it.
+ANCHOR: '@registry.register\nclass SearchFindingsTool(Tool):'; 'WRITE_TOOLS = {'
+SMOKE:  via registry.execute: real FACT eid + no grant -> 'Confirmation required (confirm)', no mutation; granted+bogus eid -> 'Refused'.
+GOTCHA: a smoke calling tool.execute() DIRECTLY bypasses the one gate - the gate never fires, the in-tool rail answers instead (false-fail 'gate did not fire', cost one round). Route gate smokes through registry.execute(name, args, context).
+LESSON: delete/evict -> decision_kind migration is NOT substrate - needs the confirm-tier <-> requires_confirmation reconciliation (the matrix session's first task).
+
+### NOT done (deliberate)
+- delete/evict -> decision_kind migration -> ROADMAP s7.2 / K6 matrix session
+- K2 recall->raw jump (pull folded range behind a distillate) -> ROADMAP s7.2 / K2
+- restore_supersede tool + autonomy_decision render leg -> next-session warm-up
+- lifecycle-tag column (forward-only) -> ROADMAP s7.2 / K1
