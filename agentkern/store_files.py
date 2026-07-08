@@ -201,7 +201,7 @@ def disk_deltas(paths, session_id, max_chars, project_root):
     return out
 
 
-def evict_turns(turn_ids, session_id, stub=None, kb_event_id=None,
+def evict_turns(turn_ids, session_id, stub=None, finding_event_id=None,
                 skill=None, tags=None):
     """patch100: evict raw turn bodies from context (in_context=2) and stash a
     short stub the assembler emits in their place. Append-only: the original
@@ -209,7 +209,7 @@ def evict_turns(turn_ids, session_id, stub=None, kb_event_id=None,
     column, so restore_evicted() brings the bytes back verbatim.
 
     `stub` is the text shown in context (default a generic marker). The
-    kb_event_id / skill / tags params are accepted for step-3 finding-capture
+    finding_event_id / skill / tags params are accepted for step-3 finding-capture
     (they let a stub point at the durable kb_note that holds the analysis); the
     backend stores only the rendered stub here, so callers that don't have a kb
     note yet pass stub= and leave the rest None. No-op for ids not present.
@@ -528,7 +528,7 @@ def render_eviction_stub(path, reclaimed_tokens=None, finding_event_id=None,
     if finding_peek:
         parts.append(" — finding: " + str(finding_peek)[:120])
     if finding_event_id:
-        parts.append(" (kb#%s)" % str(finding_event_id)[:8])
+        parts.append(" (#%s)" % str(finding_event_id)[:8])
     parts.append("]")
     return "".join(parts)
 

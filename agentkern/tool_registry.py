@@ -956,7 +956,7 @@ class ReadFileTool(Tool):
                 _sk = note.get("skill")
                 _skill_txt = (f", via skill '{_sk}'" if _sk else "")
                 banner = (
-                    f"[Prior finding (kb#{_kb}, file unchanged since it was "
+                    f"[Prior finding (#{_kb}, file unchanged since it was "
                     f"recorded{_skill_txt}) — reuse this analysis instead of "
                     f"re-deriving it; the full current file follows below]:\n"
                     f"{note['body']}\n"
@@ -2128,9 +2128,9 @@ class EvictContextTool(Tool):
             return ToolResult(content=f"evict_context: lookup failed: {e}",
                               is_error=True)
         # Persist the FINDING (fact only) — rating/reason are NOT stored here.
-        kb_id = None
+        finding_id = None
         try:
-            kb_id = _store.save_finding(
+            finding_id = _store.save_finding(
                 args.path, args.path, args.finding, sid,
                 skill=(args.skill or None),
                 tags=list(args.tags or []))
@@ -2146,22 +2146,22 @@ class EvictContextTool(Tool):
         try:
             car = context.setdefault("car_ratings", {})
             car[args.path] = {"rating": args.rating, "reason": args.reason,
-                              "kb_id": kb_id}
+                              "finding_id": finding_id}
         except Exception:
             pass
         if not tids:
             # Nothing in context to reclaim (already evicted/folded, or read in
             # the current unpersisted turn). Finding still saved; report honestly.
             stub = _store.render_eviction_stub(
-                args.path, finding_event_id=kb_id, finding_peek=args.finding)
+                args.path, finding_event_id=finding_id, finding_peek=args.finding)
             return ToolResult(
                 content=stub + " (no loaded bytes found in context to reclaim "
                 "now; finding saved).",
-                details=f"finding kb#{str(kb_id)[:8]}; 0 turns evicted")
+                details=f"finding #{str(finding_id)[:8]}; 0 turns evicted")
         stub = _store.render_eviction_stub(
-            args.path, finding_event_id=kb_id, finding_peek=args.finding)
+            args.path, finding_event_id=finding_id, finding_peek=args.finding)
         try:
-            n = _store.evict_turns(tids, sid, stub=stub, kb_event_id=kb_id,
+            n = _store.evict_turns(tids, sid, stub=stub, finding_event_id=finding_id,
                                    skill=(args.skill or None),
                                    tags=list(args.tags or []))
         except Exception as e:
@@ -2173,4 +2173,4 @@ class EvictContextTool(Tool):
         return ToolResult(
             content=stub,
             details=(f"evicted {n} turn(s) for {args.path}; "
-                     f"rating={args.rating}; finding kb#{str(kb_id)[:8]}"))
+                     f"rating={args.rating}; finding #{str(finding_id)[:8]}"))
