@@ -1664,10 +1664,27 @@ class AgentSessionController(QObject):
                                  key=lambda x: (x.get("from") or 0)):
                     _tcalls.append("if(window.startCompaction) startCompaction(0, "
                                    + str(int(tb.get("level") or 1)) + ");")
+                    _fc1040 = 0
+                    try:  # 1040: real count from the covers range (was literal 0)
+                        if tb.get("from") is not None and tb.get("to") is not None:
+                            from agentkern.store_db import connect as _c1040
+                            _cn = _c1040()
+                            try:
+                                _fc1040 = _cn.execute(
+                                    "SELECT COUNT(*) FROM chat_turns ct "
+                                    "JOIN events e ON e.id=ct.event_id "
+                                    "WHERE e.seq BETWEEN ? AND ? AND e.session_id=?",
+                                    (int(tb["from"]), int(tb["to"]),
+                                     self.chat_session_id)).fetchone()[0]
+                            finally:
+                                _cn.close()
+                    except Exception as _e1040:
+                        from craftwerk.ui_qt.shared import global_logs as _gl1040
+                        _gl1040.append("System Log", f"[DISTILL] tombstone count failed: {_e1040}")
                     _tcalls.append("if(window.endCompaction) endCompaction("
                                    + _j952.dumps({
                                          "summary": tb.get("body") or "",
-                                         "folded_count": 0,
+                                         "folded_count": int(_fc1040),
                                          "covers_from_seq": tb.get("from"),
                                          "covers_to_seq": tb.get("to"),
                                          "level": int(tb.get("level") or 1),

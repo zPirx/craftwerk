@@ -1,26 +1,65 @@
 # craftwerk
 
-Local-first AI development workspace built around an embedded agent (Python / PySide6).
+**Local-first AI development workspace with a fully inspectable agent memory.**
 
-The agent's work stays transparent: you see exactly what it reads, searches, and executes. Every context reduction is a reversible overlay on an append-only event log — every token in the agent's context is inspectable and losslessly reclaimable.
+<p align="center">
+  <a href="media/craftwerk_fullres.jpeg">
+    <img src="media/craftwerk_fullres.jpeg" alt="craftwerk workspace" width="720">
+  </a>
+  <br><em>click for full resolution</em>
+</p>
 
-The agentic core is the standalone `agentkern/` package (event spine, one-gate tool registry, sandbox jail, secret redaction, governed skill spans, snapshots, SQLite knowledge base); the Qt UI is one host of it.
+Long-running agent sessions eventually outgrow the model's context window.
+Most tools handle this by truncating or summarizing, and the discarded detail
+is gone for good. craftwerk treats it as a storage problem instead. The
+agent's context is an append-only event log, and every reduction is a
+reversible overlay on top of it. You can see where each token in the prompt
+came from, fold or evict what you don't need right now, and restore it later
+without losing anything. Everything runs against your own local LLM endpoint,
+so nothing leaves the machine.
 
-## Key Features
+The agentic core is the standalone [`agentkern/`](agentkern/) package (event
+spine, one-gate tool registry, sandbox jail, secret redaction, governed skill
+spans, snapshots, findings store, headless eval harness). The Qt UI is its
+first host; a FastAPI host runs the same core.
 
-* **Token Inspector:** every token in the assembled context is visible and attributable; drop, fold, evict, or restore any of it — reductions are overlays, never deletions.
-* **Diff Panel:** proposed changes as side-by-side diffs; approve, modify, or reject individually or in batches.
-* **Approval Queue:** shell execution, deletions, and skill installs pause until explicitly authorized.
-* **Sandbox Jail:** agent writes confined to configured roots; policy-bearing files deny-listed; bash inspected at the one tool gate.
-* **Secret Hygiene:** tool output scanned and redacted at the boundary before persistence; leaked secrets scrubbed via supersede + delete.
-* **Markdown Skills:** governed, bracketed agent behaviors as `SKILL.md` recipes; per-skill write authority; the agent may author skills, never install them without approval.
-* **Snapshots:** label an instant (chat position + git SHA) and restore; code revert and chat restore are separate, explicit choices.
-* **Context Presets & Exports:** curated codebase slices to prime the context window.
-* **Split-Stream Terminals & Status LED:** categorized output panes; live status for local LLM endpoints.
+## Design principles
 
-## Installation
+- **Glass-box context.** The Token Inspector shows every token in the
+  assembled prompt and where it came from. Reductions (fold / evict / drop)
+  are overlays on the append-only spine, never deletions. One click restores.
+- **Durable memory that round-trips.** The agent distills raw ranges into
+  findings, searches them, and pulls them back on demand, because the raw
+  material is never discarded, every conclusion is re-derivable and auditable.
+- **Mechanism over prompt.** Consequential actions (writes, deletes, shell,
+  skill installs) are gated by an enforcement matrix at ONE tool gate, not by
+  hoping the model follows instructions.
+- **Measured, not claimed.** A headless eval harness runs the same model with
+  the machinery on vs. off (honest truncate-when-full baseline) and reports
+  the lift, pass^k, with committed baselines.
 
-Requires Python 3.9+.
+## Features
+
+- **Token Inspector**, per-token attribution, drop/fold/evict/restore, live
+  manifest reconciled against the assembler (delta-0 asserted).
+- **Diff Panel & Approval Queue**, proposed edits as side-by-side diffs;
+  shell, deletions, and skill installs pause for explicit authorization.
+- **Sandbox Jail & Secret Hygiene**, writes confined to configured roots,
+  policy files deny-listed, bash inspected at the gate; tool output scanned
+  and redacted before persistence, leaked secrets scrubbed via supersede+delete.
+- **Markdown Skills**, governed, bracketed behaviors as `SKILL.md` recipes
+  with per-skill write authority; the agent may author skills, never install.
+- **Snapshots**, label an instant (chat position + git SHA), restore either
+  or both, always an explicit choice.
+- **Compaction you can trust**, segmented summaries with pair-snapped cut
+  points, nested L2 roll-ups, sticky per-fold controls, and one-click access
+  to every original turn.
+- **Local-model economics**, KV-prefix-stable prompt assembly, quantized
+  status injection, prompt-reprocess detection surfaced in the log.
+
+## Quickstart
+
+Requires Python 3.9+ and an OpenAI-compatible LLM endpoint (e.g. llama.cpp).
 
 ```bash
 python -m venv venv
@@ -30,18 +69,34 @@ pip install -e ./agentkern
 python run.py
 ```
 
-## LLM Server Configuration
+Open **Settings → LLM Server**: model profiles are YAMLs under
+`~/.config/craftwerk/models/` (**Save As** generates one); set launch command,
+host (`127.0.0.1`) and port (`8080`), then **Start / Stop Server**. No bundled
+weights, craftwerk is a client for your own endpoint.
 
-No bundled weights — this is a client for an OpenAI-compatible endpoint. Open **Settings > LLM Server**; model profiles are YAMLs under `~/.config/dev_center/models/` (**Save As** generates one); configure launch command, host (`127.0.0.1`), port (`8080`); use **Start / Stop Server**.
+## Agent modes
 
-## Agent Modes
+Enforced at the tool-registry layer, not by prompt: **Review** (writes need
+diff approval) · **Agent** (full autonomy) · **Ask** (read-only) · **Plan**
+(markdown plans only).
 
-Enforced at the tool-registry layer: **Review** (writes need diff-panel approval), **Agent** (full autonomy), **Ask** (read-only), **Plan** (markdown plans only).
+## State layout
 
-## State Layout
+Global config: `~/.config/craftwerk/` (model YAMLs, logs, layout).
+Per-project: `<root>/.craftwerk/` (presets, reference docs, skills, the
+append-only event store).
 
-Global: `~/.config/dev_center/` (model YAMLs, logs, layout). Per-project: `<root>/.dev_center/` (presets, knowledge, skills, event store).
+## Architecture
+
+```
+agentkern/            host-agnostic agentic core (pip package)
+  harness/            headless driver + eval suites + committed baselines
+src/craftwerk/ui_qt/  PySide6 host: panels are thin projections of the core
+```
+
+Render is a dumb projection behind a `window.*` bridge; no store or compute on
+the GUI thread; every tool call passes one gate.
 
 ## License
 
-Apache-2.0 — see LICENSE.
+Apache-2.0, see [LICENSE](LICENSE).
