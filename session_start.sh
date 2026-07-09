@@ -165,9 +165,11 @@ has("agentkern.store_db", "list_pending_tasks")
 PY
 echo
 
-echo "=== SCHEMA user_version (expect 31, patch282 chat_turns.path) ==="
-grep -rnE "_set_user_version\(conn, 31\)|user_version = 31" "$ROOTDIR/agentkern/store_db.py" 2>/dev/null | head -2 \
-  || echo "  !!  schema-31 bump not found in store_db.py — grep manually"
+echo "=== SCHEMA user_version (expect 33, K7 982/983) ==="
+# 1012: grep|head exits 0 even on no match -> count explicitly, fail LOUD
+_sv=$(grep -cE "_set_user_version\(conn, 33\)" "$ROOTDIR/agentkern/store_db.py" 2>/dev/null)
+if [ "$_sv" -ge 1 ]; then echo "  OK  schema bump to 33 present (store_db.py)"
+else echo "  !!  schema-33 bump NOT FOUND in store_db.py - migration regressed or version moved"; fi
 echo
 
 echo "=== NEGATIVE checks (still-unbuilt — expect NOT present) ==="
@@ -199,6 +201,18 @@ f = loaded_files_in_context('qt_session')
 assert f is not None, 'FAIL: loaded_files_in_context None (the 336 class — _current_seq_value unbound)'
 print(f'  OK  loaded_files_in_context: {len(f)} rows')
 " || echo '  !!  INVOKE-CHECK FAILED — an extracted fn resolves as a name but raises on call (the 335/336 class)'
+echo
+
+echo "=== DELTA-0 RECONCILE (manifest total == assembler total; context-mgmt s4.3) ==="
+PYTHONPATH=src "$PY" -c "
+from agentkern.session_store import load_active_context, context_manifest
+from agentkern.compaction import estimate_tokens
+direct = sum(estimate_tokens(m) for m in load_active_context('qt_session'))
+man = sum(int(i.get('tokens') or 0) for i in context_manifest('qt_session') if i.get('in_assembler'))
+d = man - direct
+tag = '  OK ' if d == 0 else '  !! '
+print(f'{tag} delta-0: assembler={direct} manifest={man} delta={d}' + ('' if d==0 else ' (manifest lies vs assembler - the s4.3 invariant)'))
+" || echo '  !!  delta-0 probe crashed'
 echo
 
 echo "=== REMAINING .bak (expect none if cleaned) ==="
