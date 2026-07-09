@@ -74,6 +74,19 @@ def _tail_is_self_contained(messages: list, cut: int) -> bool:
             tcid = getattr(m, "tool_call_id", "") or ""
             if tcid and tcid not in kept_call_ids:
                 return False
+    # patch1018: symmetric direction - every kept CALLER's issued ids must have
+    # their results kept too (else the caller is live but its results folded ->
+    # the 528 split). Covers multi-call turns: ALL ids must be present.
+    kept_result_ids = set()
+    for m in messages[cut:]:
+        if isinstance(m, ToolResultMessage):
+            rid = getattr(m, "tool_call_id", "") or ""
+            if rid:
+                kept_result_ids.add(rid)
+    for m in messages[cut:]:
+        for cid in _tool_call_ids(m):
+            if cid not in kept_result_ids:
+                return False
     return True
 
 
