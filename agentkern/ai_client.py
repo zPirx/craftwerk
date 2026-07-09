@@ -621,6 +621,10 @@ class AgentLoop:
             self.options['_kb_index_frozen'] = _g940[_sid940]
         except Exception:
             pass
+        try:
+            self._stamp_session_config1015()
+        except Exception:
+            pass
         self.messages: list[AgentMessage] = []
 
         from agentkern.hooks import HookRegistry, HookEvent
@@ -637,6 +641,48 @@ class AgentLoop:
         self._steering_queue: queue.Queue = queue.Queue()
         self.before_tool_call: Callable[[str, dict], bool] | None = None
         self.on_messages_replaced: Callable[[list[AgentMessage]], None] | None = None
+
+    def _stamp_session_config1015(self):
+        """P0/1015: one-time provenance stamp from FROZEN init values (903b-safe)."""
+        import json as _j, hashlib as _h
+        try:
+            from agentkern import __version__ as _akver
+        except Exception:
+            _akver = "unknown"
+        mc = self.model_config if isinstance(self.model_config, dict) else {}
+        opt = self.options if isinstance(self.options, dict) else {}
+        model_card = {k: mc.get(k) for k in ("model", "name", "id", "n_ctx", "chat_template")
+                      if k in mc}
+        preset = opt.get("agent_mode") or opt.get("preset")
+        flags = {k: opt.get(k) for k in ("curation_eagerness", "allow_agent_delete",
+                 "context_hard_limit", "active_skill_name") if k in opt}
+        prompt_set = opt.get("_kb_index_frozen", "")
+        payload = {
+            "model_card_hash": _h.sha1(_j.dumps(model_card, sort_keys=True).encode()).hexdigest()[:16],
+            "preset": preset,
+            "component_flags": flags,
+            "prompt_set_hash": _h.sha1((prompt_set or "").encode()).hexdigest()[:16],
+            "agentkern_version": _akver,
+        }
+        cfg_hash = _h.sha1(_j.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
+        payload["config_hash"] = cfg_hash
+        sid = (self.context or {}).get("chat_session_id") or "qt_session"
+        from agentkern.store_db import connect as _connect, append_event as _append
+        c = _connect()
+        try:
+            eid, _seq = _append(c, "session", "session_config", sid)
+            c.execute("INSERT INTO documents(event_id, kind, path, body) VALUES (?,?,?,?)",
+                      (eid, "session_config", "session_config/" + cfg_hash, _j.dumps(payload)))
+            c.commit()
+        finally:
+            c.close()
+        try:
+            from craftwerk.ui_qt.shared import global_logs as _gl
+            _gl.append("System Log", "[SESSION] config " + cfg_hash
+                       + " (preset=" + str(preset) + ", ak=" + str(_akver) + ")")
+        except Exception:
+            pass
+        return cfg_hash
 
     def subscribe(self, callback: Callable[[AgentEvent], None]):
         self._subscribers.append(callback)
