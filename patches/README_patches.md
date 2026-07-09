@@ -6938,3 +6938,31 @@ LESSON: when a block's escape set includes a var read at the very NEXT line afte
 - run residual CC 34 (E): outer for-loop skeleton + limit-catch; under the s8.4a >=40 bar -> STOP. -> further split is diminishing returns; logged ROADMAP s8.4a.
 - thinking-router consumption (baton 070 frontier 1): NOW unblocked - lands in _prepare_turn_frame (C 18). -> baton 071.
 - stream thinking/prefix_break legs exercised by replay (not just scripted fingerprint). -> baton 071 owed-test.
+## 2026-07-09 - patches 1012-1014 (external review: s11 hardening + doc-corpus sync)
+
+### 1012 - session_start.sh schema-33 check + delta-0 reconcile invoke
+ROOT:   schema check grepped 'user_version = 31' on a v33 tree; grep|head exits 0 on no match -> silently dead guard. Delta-0 invariant (context-mgmt s4.3) never wired into s11 at all.
+FIX:    fail-loud schema-33 count check + a delta-0 invoke section (assembler vs manifest totals).
+ANCHOR: 'expect 31, patch282' block; 'REMAINING .bak' insert point.
+SMOKE:  bash -n; full s11 run - delta-0 correctly RED (349), exposing the live blocker.
+LESSON: a grep piped to head can never fail its || branch - count matches explicitly and print both verdicts (the silently-inert-guard class, shell edition).
+
+### 1013 - concept-doc sweep (6 docs, 14 edits)
+ROOT:   post-K7 doc lag: skill-system claimed no WRITE_TOOLS constant (s9.4 self-contradictory); spine/memory said kb_notes + v31; timeline listed event types that exist under NEITHER old nor new names; prefix-econ s3 contradicted its own closed section; context-mgmt carried the unresolved 57k note.
+FIX:    WRITE_TOOLS reality (424); schema 33 + findings; real event types (finding/distillate) + HARD type-alias rule + stability_baseline rename (pre-disk); superseded marker; 349 root-cause resolution note. History preserved in place, never deleted.
+ANCHOR: single-line disk-true fragments, stopped short of em-dashes/arrows.
+SMOKE:  per-file marker grep, 6/6.
+GOTCHA: v1 aborted - pasted docs carried ASCII where disk has em-dashes; recon with cat -A then re-anchor (the s4 long-anchor class, doc edition).
+LESSON: anchors for docs authored pre-ASCII-rule must be recon'd from disk first; pasted document text is a CLAIM about bytes.
+
+### 1014 - ROADMAP_V12 review sync (9 edits)
+ROOT:   roadmap lagged the review: no fix-of-record for the blocker, eval design unpointered, stale Part-C/s8.6 notes, ceiling note wrong about its own staleness, untracked absolute constant.
+FIX:    s0.3b evidence hierarchy (baselines win empirics - user decision); s8.3 SPLIT-PAIR blocker entry -> implementation-guide P0-P6; s7.1 eval DESIGN SETTLED -> eval-harness.md; s8.4a P4 scheduling; 2 stale notes resolved in place; max_read_tokens=20000 tracked; ceiling corrected; spine ledger row bumped 1013.
+ANCHOR: 9 single-line fragments short of non-ASCII bytes.
+SMOKE:  6-marker grep.
+
+### NOT done (deliberate)
+- P0-P8 fix+eval patches -> FOLLOWUP_072 + implementation-guide.md (own session by design).
+- memory.md deep prose rewrite beyond table rows -> post-fix checkout.
+- 8 orphan skill-ends probe -> baton P7 slot.
+- restructure pass (host-contract.md, reconcile constitution entry) -> gated on positioning decision.
