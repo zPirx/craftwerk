@@ -128,6 +128,20 @@ def _seq807(msg, seq):
         pass
     return msg
 
+# --- patch1020: scrubber self-count (the 528 split detector's truth source) ---
+_SPLIT_DROP_LOG = []  # seqs the 528 scrubber dropped in the last assembly
+
+
+def split_drop_count(session_id):
+    """Clear the log, run a REAL assembly, return (count, seqs) the 528 scrubber
+    dropped - live callers with all-folded partners. s11 asserts count==0."""
+    global _SPLIT_DROP_LOG
+    _SPLIT_DROP_LOG = []
+    load_active_context(session_id)
+    dropped = [s for s in _SPLIT_DROP_LOG if s is not None]
+    return len(dropped), dropped
+
+
 def load_active_context(session_id, include_hidden=False, max_seq=None):
     """THE assembler. Rebuild the live conversation honoring BOTH axes:
       - skip turns with status != 'active' (user hide/drop)
@@ -221,6 +235,7 @@ def load_active_context(session_id, include_hidden=False, max_seq=None):
                 if len(kept) != len(tcs):
                     m.tool_calls = kept
                     if not kept and not (getattr(m, "content", "") or "").strip():
+                        _SPLIT_DROP_LOG.append(getattr(m, "seq", None))  # patch1020
                         continue
             _healed.append(m)
         _msgs = _healed
