@@ -232,6 +232,18 @@ def list_summaries(session_id):
     return items
 
 
+def _turn_membership(event_id, status, in_ctx, pinned, seq, ceiling, attribution=None):
+    """patch1022: does load_active_context COUNT this turn? ONE computation the
+    manifest PROJECTS (reconcile-law). attribution=None -> the row predicate
+    (byte-identical to pre-1022). P5+ passes the assembler's {event_id: tokens}
+    map -> membership = presence in the map (P6 flips this line, callers unchanged)."""
+    if attribution is not None:
+        return event_id in attribution
+    return (status == 'active') and not (
+        (in_ctx == 0 and not pinned)) and (
+        ceiling is None or seq <= ceiling)  # patch363
+
+
 def context_manifest(session_id):
     """patch237 (A1): THE shared manifest — one cheap read returning, per context
     item, the metadata the Token Inspector (UI) and the cleanup skill (agent) both
@@ -391,9 +403,9 @@ def context_manifest(session_id):
                 # classification only; tokens always from the manifest). Guarded.
                 _path = _tcid_path.get(tcid) if tcid else None
                 # in_assembler: does load_active_context COUNT this? (active path)
-                in_asm = (status == 'active') and not (
-                    (in_ctx == 0 and not pinned)) and (
-                    _ceiling is None or seq <= _ceiling)  # patch363
+                # patch1022: via _turn_membership (attribution=None -> the predicate,
+                # byte-identical; P5+ passes the assembler map -> reconcile-law seam).
+                in_asm = _turn_membership(tid, status, in_ctx, pinned, seq, _ceiling)
                 items.append({
                     "kind": "turn", "seq": seq, "event_id": tid,
                     "role": role, "agent_mode": None,  # monochrome until Phase-F
