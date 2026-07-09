@@ -349,6 +349,22 @@ def compute_suspend_floor(hard, keep_recent_tokens):
     return min(floor, hard - SERVER_MARGIN)
 
 
+def pp_verdict(total, cache):
+    """1029/E0: classify prompt-processing from prompt_progress fields.
+    ratio = reprocessed fraction. <0.3 -> cached. Response carries no
+    slot-selection signal (LRU/LCP lives only in llama-server.log)."""
+    try:
+        t, c = int(total or 0), int(cache or 0)
+    except (TypeError, ValueError):
+        return None
+    if t <= 0:
+        return None
+    ratio = (t - c) / t
+    verdict = "cached" if ratio < 0.3 else "reprocess"
+    return {"prompt_n": t - c, "total": t, "cache": c,
+            "ratio": round(ratio, 3), "verdict": verdict}
+
+
 def compact_messages(messages, model_config, options, session_id, emit=None,
                      on_messages_replaced=None, keep_recent_tokens=None):
     from agentkern.compaction import (
@@ -1082,12 +1098,27 @@ class AgentLoop:
                             tc._raw_args += edata["chunk"]
                             self.emit(AgentEvent(type="tool_arg", data={"id": tc.id, "raw_args": tc._raw_args, "chunk": edata["chunk"]}))
                     elif etype == "pp_progress":
+                        self._last_pp1029 = edata  # 1029/E0
                         self.emit(AgentEvent(type="pp_progress", data=edata))
                     elif etype == "usage":
                         self.total_tokens = edata.get("total_tokens", 0)
                         self.emit(AgentEvent(type="message_update", data={"type": "usage", "tokens": edata.get("total_tokens", edata.get("output_tokens", 0))}))
 
                 success = True # Stream completed normally
+                # --- 1029/E0: pp_report from the turn's final prompt_progress ---
+                _pp1029 = getattr(self, "_last_pp1029", None)
+                self._last_pp1029 = None
+                if _pp1029:
+                    _v1029 = pp_verdict(_pp1029.get("total"), _pp1029.get("cache"))
+                    if _v1029 and _v1029["verdict"] != "cached":
+                        self.emit(AgentEvent(type="pp_report", data=_v1029))
+                        try:
+                            from craftwerk.ui_qt.shared import global_logs as _gl1029
+                            _gl1029.append("System Log",
+                                "[PP] reprocess: %d/%d tok (ratio %.2f) - cause in llama-server.log"
+                                % (_v1029["prompt_n"], _v1029["total"], _v1029["ratio"]))
+                        except Exception:
+                            pass  # headless host has no System Log
 
             except requests.HTTPError as e:
                 if hasattr(e, "response") and e.response.status_code in (400, 413) and "context" in e.response.text.lower():
