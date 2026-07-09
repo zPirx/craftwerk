@@ -7031,3 +7031,46 @@ LESSON: extract the SWAP-SEAM (reconcile-law: one computation, N projections), n
 - compute_context_tokens collapse into the map -> the gated restructure pass (DECISION #1 positioning, HUMAN)
 - guide P-labels renumbered (P0=1015..P4=1022) but drifted +N vs real slots -> fix guide at next checkout
 - guide lives docs/implementation-guide.md not docs/concepts/ -> mv or fix baton path
+## 2026-07-09 - patches 1023..1027 (thinking-token verdict + attribution P5/P6 + monaco/fd fixes)
+
+### 1023 - remove 938 reasoning_content round-trip
+ROOT:   938 workaround (send thinking back per turn) superseded by qwen_fixed template + --reasoning-preserve; probe: sim_best 0.994/0.996 after thinking turns WITHOUT the client feed.
+FIX:    deleted the 5-line send-back block (ai_client 230-234); template pinned to docs/reference/qwen_fixed_chat_template.jinja.pinned-1023.
+ANCHOR: "# 938: send reasoning back" .. 'msg_dict["reasoning_content"] = m.thinking'
+SMOKE:  reasoning_content count == stream-read hits only; load_active_context assembles; one-time ~7.7k prefix reprocess paid at probe.
+GOTCHA: the fixed .jinja (14 reasoning refs) is now the SOLE preserve mechanism - unversioned external dep, G4 pin item sharpened.
+LESSON: a workaround's necessity is a disk fact, not a config toggle - probe the off-state once, then delete or keep outright.
+
+### 1024 (P5) - assemble_with_attribution
+ROOT:   manifest re-derived membership/tokens the assembler already knew (the delta-349 class); thinking still billed by estimate_tokens post-1023.
+FIX:    load_active_context body -> _assemble_active_context returning (msgs, attribution); map stamped at the 3 emit sites (turn/stub/summary) + scrubbed seqs at the 1020 drop; assemble_with_attribution finalizes tokens from the FINAL emitted messages; load_active_context = frozen wrapper. compaction.py:29 m.thinking count removed.
+ANCHOR: emit lines disambiguated via unique preceding lines (_stub =, continue, sid_) - the 490 prefix-twin class hit on first issue.
+SMOKE:  tmp-DB: wrapper byte-identical; sum(map)==direct 9800==9800; scrubbed 0.
+GOTCHA: raw-emit anchor was a prefix-substring of the stub-emit (x2 abort) - cat -A re-anchor.
+LESSON: decision "does the map count thinking" answered itself once 1023 landed - measure the real prefix, no flag.
+
+### 1025 (P6) - manifest consumes the map
+ROOT:   1022 seam unused; summary-side membership still inline; s11 delta-0 aggregate-only.
+FIX:    context_manifest fetches assemble_with_attribution once; _turn_membership(attribution=_attr) = presence; tokens from map for in-assembler items (turns + summaries), inline estimate for non-members; s11 delta-0 per-item (prints first 5 mismatches).
+ANCHOR: _est import line, in_asm call, tokens dict lines, patch363 summary in_assembler, s11 delta block (bash -n in-gate).
+SMOKE:  live-store read: 10071==10071, 0 per-item mismatches. Ladder P0-P6 CLOSED.
+GOTCHA: summary tk was count_text, map uses estimate_tokens - agreed today; the per-item s11 line is the tripwire if a store shape diverges them.
+
+### 1026 - fd hygiene on detached llama-server launch
+ROOT:   934's startDetached bypassed 927's CloseFileDescriptors QProcess flags -> the app's CDP listener (9223) leaked into llama-server and SURVIVED app exit (llama reparents to systemd by design).
+FIX:    close fds>2 in the bash launcher command itself.
+SMOKE:  post-restart ss: 9223 held by the app only.
+LESSON: a spawn-path rewrite (934) silently orphans flags set on the object it abandoned - re-verify prior fixes when the mechanism changes.
+
+### 1027 - monaco.html content-check
+ROOT:   check_monaco_url loaded any existing monaco.html; the Jun-9 cache baked file:///.config/dev_center/ paths (pre-K7 migration) -> require undefined -> dead editor everywhere; regen never ran because the file EXISTED.
+FIX:    content-check the embedded base_url against the live cache dir; mismatch -> unlink + System Log line; download path rebuilds.
+SMOKE:  guard present x1, parses; user's settings-menu redownload restored function; full branch verifies on next stale-cache encounter.
+LESSON: #975/#983 existence-vs-content class, GENERATED-ARTIFACT edition - any app-written file embedding absolute paths must be content-checked after a path migration.
+
+### NOT done (deliberate)
+- P8+ eval skeleton -> own session (guide session B); baselines now legitimately capturable (P0-P7 green).
+- pp_reprocess System Log detector (label LRU-idle vs low-sim live) -> baton 074 frontier.
+- P7 orphan skill_ends: probed, VERDICT BENIGN (8 ends clustered seqs 832-901, 0 unclosed starts) -> doc line only.
+- .craftwerk/craftwerk_settings.json + ignore carry dev_center strings -> s9 audit line.
+- dev_center.log filename; open_file_in_editor double-preamble -> s9 cosmetic.
