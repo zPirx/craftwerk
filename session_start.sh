@@ -214,6 +214,14 @@ tag = '  OK ' if d == 0 else '  !! '
 print(f'{tag} delta-0: assembler={direct} manifest={man} delta={d}' + ('' if d==0 else ' (manifest lies vs assembler - the s4.3 invariant)'))
 " || echo '  !!  delta-0 probe crashed'
 echo
+echo "=== SPLIT-PAIR DETECTOR (P3/1021: 528 scrubber drops == 0 forever) ==="
+PYTHONPATH=src "$PY" -c "
+from agentkern.store_compaction import split_drop_count
+n, seqs = split_drop_count('qt_session')
+tag = '  OK ' if n == 0 else '  !! '
+print(tag + ' split-pair: ' + str(n) + ' scrubber drops (expect 0; the 528/delta-349 class)' + ('' if n==0 else ' seqs=' + str(seqs[:12])))
+" || echo '  !!  split-pair detector crashed'
+echo
 
 echo "=== REMAINING .bak (expect none if cleaned) ==="
 find "$SRC" docs/.bak -type f -name '*.bak*' 2>/dev/null | head
