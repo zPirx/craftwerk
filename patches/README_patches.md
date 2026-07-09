@@ -6966,3 +6966,68 @@ SMOKE:  6-marker grep.
 - memory.md deep prose rewrite beyond table rows -> post-fix checkout.
 - 8 orphan skill-ends probe -> baton P7 slot.
 - restructure pass (host-contract.md, reconcile constitution entry) -> gated on positioning decision.
+
+## 2026-07-09 - patches 1015-1022 (split-pair fix + attribution foundation)
+
+### 1015 - session_config provenance stamp
+ROOT:   every session without provenance is unlabeled eval data (P0, implementation-guide)
+FIX:    _stamp_session_config1015 @AgentLoop init - hashes frozen init values, appends session_config event + documents row + System Log leg
+ANCHOR: self.options['_kb_index_frozen'] = _g940[_sid940] (call site); def subscribe (method)
+SMOKE:  tmp-DB: 1 session_config event + 1 parseable documents row, hash agrees; live store clean (smoke_sess=0)
+GOTCHA: hash from FROZEN init values, never live-mirrored (903b)
+
+### 1016 - _kb_index_frozen -> _findings_index_frozen (K7 tail)
+ROOT:   K7 sweep left the options KEY _kb_index_frozen (3 sites, ai_client.py 216/621/659)
+FIX:    rename all 3 to _findings_index_frozen; census-confirmed no other consumer
+ANCHOR: _kb_index_frozen (3x)
+SMOKE:  0 residual, 3 new-key sites, P0 stamp reads new key, module parses
+LESSON: match DISK key when reading (659), not the doc's intended name - guessed keys fail silently as None (586)
+
+### 1017 - split-pair repair (P1, live-store overlay)
+ROOT:   fold split assistant<->tool_result pairs; the 528 scrubber dropped 10 live callers -> LLM missed them (delta-0 red, 349 tok)
+FIX:    one-time overlay - flip 10 orphaned callers (seqs 2865-3082) in_context 1->0 to fold with partners
+ANCHOR: n/a (standalone repair script, re-derives + verifies target set at run)
+SMOKE:  delta-0 349->0 EXACT (assembler==manifest==8745)
+GOTCHA: SOLE live-store write, APP CLOSED. Reversible via snapshot. Store = regression fixture, no K1/L3.
+LESSON: FOUR SQL re-derives of "what the scrubber drops" all WRONG (19/10/9/73) - the instrumented scrubber (its own voice) gave the truth (10). Don't re-derive a consumer's logic from outside (489).
+
+### 1018 - pair-snap at fold boundary (P2)
+ROOT:   _tail_is_self_contained checked only results-need-callers, not callers-need-results (one-directional)
+FIX:    make it bidirectional - every kept caller's ids must have kept results; the existing backward-walk folds the pair whole
+ANCHOR: the patch40 result-check block (before return True)
+SMOKE:  headless - straddling pair kept whole (single/multi/both-sides), control cut clean
+GOTCHA: divergence from baton's "outward snap" framing - disk showed find_cut_point ALREADY has the backward-walk; strengthening the gate is the cleaner seam. Scrubber untouched.
+
+### 1019 - split_pair_snap harness scenario (P3)
+ROOT:   the fix needs a permanent regression lock
+FIX:    scenario asserts find_cut_point never returns a cut splitting a call-pair (pure, no server)
+ANCHOR: n/a (new file agentkern/harness/scenarios/split_pair_snap.py)
+SMOKE:  3 cases (single/multi/both-sides) all gate=True no_split=True
+LESSON: v1 tested the STORE fold - flaked to a vacuous pass (fold skipped, server unreachable -> both stayed live -> "not split" trivially true, 684). Retargeted to the PURE find_cut_point invariant (the decision the fix owns, 874).
+
+### 1020 - scrubber self-count (P3)
+ROOT:   the s11 detector needs a TRUE drop count; SQL proxies all lied (489)
+FIX:    _SPLIT_DROP_LOG at the scrubber's drop-continue + split_drop_count(sid) reader (clears, assembles, returns count)
+ANCHOR: the scrubber's "if not kept and not (...): continue"
+SMOKE:  split_drop_count('qt_session') == 0 on repaired store
+LESSON: the scrubber is the ONLY code that knows what it drops - count it there, not via a parallel re-derive.
+
+### 1021 - s11 split-pair detector line (P3)
+ROOT:   step-zero must catch any new split forever
+FIX:    session_start.sh calls split_drop_count, asserts 0 (OK/!! marker)
+ANCHOR: " || echo '  !!  delta-0 probe crashed'
+SMOKE:  in-situ block prints "OK split-pair: 0"
+GOTCHA: single-quote-only embedded python (double-quote inside "$PY" -c "..." broke v1); bash -n gated (593b)
+
+### 1022 - extract _turn_membership + reconcile-seam (P4)
+ROOT:   context_manifest re-derives membership load_active_context already knows (the delta-349 disease class); CC-62 decompose before P5's feature
+FIX:    _turn_membership(event_id,status,in_ctx,pinned,seq,ceiling,attribution=None) - default None = the predicate (byte-identical); P5+ passes the assembler map -> membership by presence (P6 = one line)
+ANCHOR: the in_asm predicate block (393-396); def context_manifest (placement)
+SMOKE:  both seam paths correct; delta-0 STILL 8745==8745==0 (byte-identical)
+LESSON: extract the SWAP-SEAM (reconcile-law: one computation, N projections), not the re-derivation as-is - makes P6 a one-liner not a rewrite.
+
+### NOT done (deliberate)
+- P5 (1023) assemble_with_attribution -> BLOCKED on thinking-token disk-verify (docs/NOTES.md P5 BLOCKER)
+- compute_context_tokens collapse into the map -> the gated restructure pass (DECISION #1 positioning, HUMAN)
+- guide P-labels renumbered (P0=1015..P4=1022) but drifted +N vs real slots -> fix guide at next checkout
+- guide lives docs/implementation-guide.md not docs/concepts/ -> mv or fix baton path
