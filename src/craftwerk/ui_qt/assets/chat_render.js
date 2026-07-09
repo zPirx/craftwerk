@@ -221,7 +221,7 @@
       // (6) §6-paired: a STILL-STREAMING bar must not have an active
       //     fold-expand button (folded turns don't exist until endCompaction).
       if (S.compactionDiv) {
-        const b = S.compactionDiv.querySelector('.act-show-folded');
+        const b = (S.compactionDiv.closest('.compaction') || S.compactionDiv).querySelector('.act-show-folded'); /* 1039d */
         if (b && b.getAttribute('data-shown') === '1') {
           V.push('streaming bar has an active fold-expand button');
         }
@@ -1078,7 +1078,7 @@
     if (!folded.querySelector('.folded-area')) {
       folded.innerHTML = '<div class="folded-area"></div>';
     }
-    if (!cbody.querySelector('.fold-controls')) {
+    if (!cbody.parentElement.querySelector('.fold-controls')) { /* 1039b: root-level */
       const n = foldedCount || 0;
       const ctrls = document.createElement('div');
       ctrls.className = 'fold-controls';
@@ -1087,7 +1087,7 @@
         '<button class="cbtn act-export-disk">export \u2192 disk</button>' +
         '<button class="cbtn act-export-editor">export \u2192 editor</button>' +
         '<button class="cbtn disabled act-restore" title="Restore these turns to the model\u2019s context (coming in a later update). Expanding above is free and does NOT use context.">restore to context</button>';
-      cbody.appendChild(ctrls);
+      cbody.parentElement.appendChild(ctrls); /* 1039b: outside the inner scroller */
     }
   }
 
@@ -1238,7 +1238,7 @@
     if (div) {
       div.setAttribute('data-folds-loaded', '1');
       div.setAttribute('data-real-count', count);  // patch815: ONE count
-      const b = div.querySelector('.act-show-folded');
+      const b = (div.closest('.compaction') || div).querySelector('.act-show-folded'); /* 1039d */
       if (b) {
         b.textContent = 'hide ' + count + ' original turns';
         b.setAttribute('data-shown', '1');
