@@ -828,59 +828,15 @@ class AgentLoop:
                              f"Read the file directly for the full contents.]")
 
     def run(self, prompt: str):
-        from agentkern.hooks import HookEvent
-        prompt_results = self.hooks.fire(HookEvent.USER_PROMPT_SUBMIT, prompt=prompt, messages=self.messages)
-        if any(r.cancel for r in prompt_results):
-            msg = next((r.message for r in prompt_results if r.cancel and r.message), "Blocked by hook")
-            self.emit(AgentEvent(type="agent_error", data={"error": msg}))
+        _cancel = self._fire_prompt_hook(prompt)
+        if _cancel is not None:
+            self.emit(AgentEvent(type="agent_error", data={"error": _cancel}))
             return
 
         self.is_running = True
         try:
             self.messages.append(UserMessage(content=prompt))
-            project_root = None
-            if self.context and self.context.get("project") is not None:
-                project_root = getattr(self.context["project"], "project_root", None)
-            try:
-                _as = self.context.get("active_skill") if self.context else None
-                self.options["active_skill_name"] = getattr(_as, "name", None) if _as else None
-                # patch387: skill-level thinking router. thinking: off -> disable
-                # enable_thinking + Qwen NON-thinking sampling preset (0.7/0.8).
-                # Restore only what we set (the _skill_sampling flag), never user options.
-                _th = str(getattr(_as, "thinking", "on")).lower() if _as else "on"
-                if _th in ("off", "false", "no", "0"):
-                    self.options.update({"enable_thinking": False,
-                                         "temperature": 0.7, "top_p": 0.8,
-                                         "_skill_sampling": True})
-                elif self.options.pop("_skill_sampling", None):
-                    for _k in ("enable_thinking", "temperature", "top_p"):
-                        self.options.pop(_k, None)
-            except Exception:
-                pass
-            system_prompt = _build_system(self.options, project_root)
-            try:  # 585: per-turn budget line - recomputed, never accreted, no trigger
-                from agentkern.tool_registry import context_status
-                _sid585 = getattr(self, "chat_session_id", None) or (
-                    self.context.get("chat_session_id") if self.context else None) or "qt_session"
-                _st = context_status(_sid585, self.messages, self.options)
-                if not _st.get("error"):
-                    # 587: QUANTIZED - byte-stable until the situation moves, or the
-                    # changing prefix invalidates the server's whole KV cache per turn.
-                    _uq = (int(_st['used_tokens']) // 2000) * 2  # nearest 2k, in k
-                    _pq = f" (~{int(_st['pct'] // 5) * 5}%)" if _st.get("pct") is not None else ""
-                    _w = _st.get("window") or "?"
-                    _wk = f"{int(_w) // 1000}k" if _w != "?" else "?"
-                    # 792: quantize whale/stale counts too - raw values
-                    # changed the head every turn and blew the KV prefix.
-                    _whq = (int(_st['whales_gt4k']) // 3) * 3
-                    _stq = (int(_st['stale_candidates']) // 3) * 3
-                    self._ctx_line585 = (f"\n\n## CONTEXT\n~{_uq}k/{_wk} tok{_pq} | "
-                                      f"~{_whq}+ results >4k, ~{_stq}+ stale. "
-                                      "Awareness only - evict/distill when YOU judge it useful, "
-                                      "at any fill level; prefer extract-then-evict (save_finding).")
-            except Exception:
-                pass
-
+            system_prompt = self._prepare_turn_frame()
             self.emit(AgentEvent(type="agent_start"))
             limit = self.options.get("tool_call_limit", 25)
 
@@ -1185,3 +1141,50 @@ class AgentLoop:
             self.is_running = False
             if not self._stop_requested and not getattr(self, "_error_emitted", False):
                 self.emit(AgentEvent(type="agent_end", data={"reason": "completed"}))
+
+    def _fire_prompt_hook(self, prompt: str):
+        # 1006 extract: USER_PROMPT_SUBMIT hook; returns cancel msg or None (no emit).
+        from agentkern.hooks import HookEvent
+        prompt_results = self.hooks.fire(HookEvent.USER_PROMPT_SUBMIT, prompt=prompt, messages=self.messages)
+        if any(r.cancel for r in prompt_results):
+            return next((r.message for r in prompt_results if r.cancel and r.message), "Blocked by hook")
+        return None
+
+    def _prepare_turn_frame(self) -> str:
+        # 1006 extract: skill thinking-router (387) + system prompt + 585 ## CONTEXT line. No emit.
+        project_root = None
+        if self.context and self.context.get("project") is not None:
+            project_root = getattr(self.context["project"], "project_root", None)
+        try:
+            _as = self.context.get("active_skill") if self.context else None
+            self.options["active_skill_name"] = getattr(_as, "name", None) if _as else None
+            _th = str(getattr(_as, "thinking", "on")).lower() if _as else "on"
+            if _th in ("off", "false", "no", "0"):
+                self.options.update({"enable_thinking": False,
+                                     "temperature": 0.7, "top_p": 0.8,
+                                     "_skill_sampling": True})
+            elif self.options.pop("_skill_sampling", None):
+                for _k in ("enable_thinking", "temperature", "top_p"):
+                    self.options.pop(_k, None)
+        except Exception:
+            pass
+        system_prompt = _build_system(self.options, project_root)
+        try:
+            from agentkern.tool_registry import context_status
+            _sid585 = getattr(self, "chat_session_id", None) or (
+                self.context.get("chat_session_id") if self.context else None) or "qt_session"
+            _st = context_status(_sid585, self.messages, self.options)
+            if not _st.get("error"):
+                _uq = (int(_st['used_tokens']) // 2000) * 2
+                _pq = f" (~{int(_st['pct'] // 5) * 5}%)" if _st.get("pct") is not None else ""
+                _w = _st.get("window") or "?"
+                _wk = f"{int(_w) // 1000}k" if _w != "?" else "?"
+                _whq = (int(_st['whales_gt4k']) // 3) * 3
+                _stq = (int(_st['stale_candidates']) // 3) * 3
+                self._ctx_line585 = (f"\n\n## CONTEXT\n~{_uq}k/{_wk} tok{_pq} | "
+                                  f"~{_whq}+ results >4k, ~{_stq}+ stale. "
+                                  "Awareness only - evict/distill when YOU judge it useful, "
+                                  "at any fill level; prefer extract-then-evict (save_finding).")
+        except Exception:
+            pass
+        return system_prompt
