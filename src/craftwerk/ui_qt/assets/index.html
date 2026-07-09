@@ -96,7 +96,7 @@
         .compaction-header:hover { color: #79c0ff; }
         .compaction-body { padding: 6px 10px 0 10px; border-top: 1px dashed #30363d; position: relative; max-height: 70vh; overflow-y: auto; }
         .compaction.collapsed .compaction-body { display: none; }
-        .compaction .summary { white-space: pre-wrap; margin: 4px 0; }
+        .compaction .summary { white-space: normal; margin: 4px 0; } /* 1038e: pre-wrap painted every md \n as a line */
         /* compact markdown blocks inside the bar: kill the default
            <p>/<h*> margins that opened a big gap under the title */
         .compaction .summary > :first-child { margin-top: 0; }
@@ -128,6 +128,16 @@
             padding: 6px 0 2px 0; margin-top: 4px;
             background: #0d1117; border-top: 1px dotted #30363d; }
         .compaction .fold-controls .cbtn { margin-right: 0; }
+        /* 1039: pin the controls to the scroll-viewport bottom while the
+           expanded container is in view - show/hide reachable mid-scroll */
+        .compaction .fold-controls { position: sticky; bottom: 0; z-index: 5;
+            background: #0d1117; padding: 6px 0 4px 0;
+            border-top: 1px solid #21262d; display: flex; gap: 6px; }
+        /* 1039: air ABOVE a summary title (bold-lead p), tight below it */
+        .compaction .summary p:has(> strong:first-child) {
+            margin-top: 10px; margin-bottom: 2px; }
+        .compaction .summary p:has(> strong:first-child):first-child {
+            margin-top: 2px; }
         .compaction .fold-subhead { position: sticky; top: 0; z-index: 1; background: #0d1117; color: #6e7681; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; padding: 4px 0; border-bottom: 1px dotted #30363d; }
         .compaction .fold-subhead .ctx-note { color: #8b6914; text-transform: none; letter-spacing: 0; margin-left: 6px; }
         /* [patch195] skill governance envelope — border-left encodes write_authority */

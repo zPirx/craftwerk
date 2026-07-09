@@ -450,7 +450,7 @@
         if (summ) {
           b.setAttribute('data-summary-md', digestBody);
           if (window._hasMarked) {
-            try { summ.innerHTML = marked.parse(digestBody); window._cwStripWsNodes(summ); }
+            try { summ.innerHTML = marked.parse(digestBody); window._cwStripWsNodes(summ); summ.style.whiteSpace = 'normal'; /* 1038d */ }
             catch (e) { summ.textContent = digestBody; }
           } else { summ.textContent = digestBody; }
         }
