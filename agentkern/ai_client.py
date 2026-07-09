@@ -774,6 +774,8 @@ class AgentLoop:
         results_ordered = [None] * len(tool_calls)
 
         def _run_one(tc: ToolCall):
+            import time as _t1035
+            _t0_1035 = _t1035.monotonic()
             if getattr(tc, "args", None) is None:
                 err = getattr(tc, "_json_error", "unknown JSON error")
                 preview = getattr(tc, "_raw_args_preview", "")
@@ -787,7 +789,8 @@ class AgentLoop:
                 result = ToolResult(content=content, is_error=True)
                 self.emit(AgentEvent(type="tool_execution_end", data={
                     "name": tc.name, "result": result.content, "is_error": True,
-                    "details": result.content, "tool_call_id": tc.id
+                    "details": result.content, "tool_call_id": tc.id,
+                    "duration_ms": int((_t1035.monotonic() - _t0_1035) * 1000)
                 }))
                 return ToolResultMessage(
                     tool_call_id=tc.id, content=result.content, is_error=True,
@@ -806,11 +809,19 @@ class AgentLoop:
                 # 2. Execute
                 result = registry.execute(tc.name, tc.args, self.context)
 
+            _dur1035 = int((_t1035.monotonic() - _t0_1035) * 1000)
             self.emit(AgentEvent(type="tool_execution_end", data={
                 "name": tc.name, "result": result.content, "is_error": result.is_error,
                 "details": result.details, "tool_call_id": tc.id,
-                "args": tc.args, "live_diff": getattr(result, "live_diff", None)
+                "args": tc.args, "live_diff": getattr(result, "live_diff", None),
+                "duration_ms": _dur1035
             }))
+            try:  # 1035: timing debug channel - greppable ground truth per call
+                from agentkern import debug as _dbg1035
+                _dbg1035.log("timing", "%s %dms%s" % (
+                    tc.name, _dur1035, " ERROR" if result.is_error else ""))
+            except Exception:
+                pass
             # patch193: first-class skill spans. use_skill/end_skill are
             # execution_mode=sequential, so this never runs on a batch thread.
             # The tool's execute() already mutated context['active_skill']
