@@ -1078,6 +1078,16 @@
     if (!folded.querySelector('.folded-area')) {
       folded.innerHTML = '<div class="folded-area"></div>';
     }
+    { /* 1039e: refresh a surviving root-level bar's stale label */
+      const _ex = cbody.parentElement.querySelector('.fold-controls');
+      if (_ex) {
+        const _n = foldedCount || 0;
+        const _b = _ex.querySelector('.act-show-folded');
+        if (_b && _n > 0 && _b.getAttribute('data-shown') !== '1') {
+          _b.textContent = 'show ' + _n + ' original turns';
+        }
+      }
+    }
     if (!cbody.parentElement.querySelector('.fold-controls')) { /* 1039b: root-level */
       const n = foldedCount || 0;
       const ctrls = document.createElement('div');
