@@ -52,14 +52,55 @@ def cmd_passk(path: str) -> int:
     return 0
 
 
+def cmd_capture_baseline(path: str) -> int:
+    """E7: deliberate baseline capture (eval-harness s4.2). Refuses unless
+    ALL records pass and share one (model, config_hash). Copy only - the
+    git commit of the baseline file is the human's own step, never chained."""
+    import shutil as _sh
+    from pathlib import Path as _P
+    rows = []
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+    if not rows:
+        print("REFUSED: no records")
+        return 1
+    fails = [r for r in rows if not r["pass"]]
+    if fails:
+        print(f"REFUSED: {len(fails)} failed record(s) - a baseline is captured "
+              f"only from an all-green run (s4.2). First: "
+              f"{fails[0]['scenario_id']}/{fails[0]['arm']}")
+        return 1
+    models = {r["model"] for r in rows}
+    hashes = {r["config_hash"] for r in rows}
+    if len(models) != 1 or len(hashes) != 1:
+        print(f"REFUSED: mixed provenance (models={models}, hashes={hashes})")
+        return 1
+    model, ch = models.pop(), hashes.pop()
+    dst = _P(__file__).resolve().parent / "results" / f"baseline-{model}-{ch}.jsonl"
+    if dst.exists():
+        print(f"REFUSED: {dst.name} exists - a baseline is never auto-overwritten; "
+              f"remove it deliberately first")
+        return 1
+    _sh.copy2(path, dst)
+    print(f"CAPTURED: {len(rows)} records -> {dst}")
+    print("Now COMMIT the baseline file with its own message (human step).")
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="agentkern.harness.eval.report")
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--validate", metavar="JSONL")
     g.add_argument("--passk", metavar="JSONL")
+    g.add_argument("--capture-baseline", metavar="JSONL", dest="capture")
     a = p.parse_args(argv)
     if a.validate:
         return cmd_validate(a.validate)
+    if a.capture:
+        return cmd_capture_baseline(a.capture)
     return cmd_passk(a.passk)
 
 
