@@ -1,44 +1,54 @@
 # agentkern
 
-Host-agnostic agentic-context engine, extracted from dev-center (2026-06-24).
-ONE engine; multiple HOSTS depend on it. dev-center (Qt) is the first host;
-rldeck (FastAPI/React) is the second. A bug fixed here is fixed everywhere -
-this ends the two-fork divergence.
-
-## Plan of record
-`docs/AGENTCORE_EXTRACTION.md` in the dev-center tree is authoritative. Read it
-before changing the boundary. This README is orientation only.
+Host-agnostic agentic-context engine. One engine, multiple hosts: craftwerk
+(Qt) is the first host, a FastAPI/React host runs the same core. A bug fixed
+here is fixed in every host.
 
 ## What it is
-The mature original: one-gate ToolRegistry (auto schemas), sandbox jail, secret
-redaction, governed skill spans + write_authority, KB/findings, snapshots, the
-L1-drop / L2-collect / L3-delete removal ladder, append-only event spine
-(schema v31), the context assembler + token-counter source of truth.
 
-## The contract (extraction s4)
-Core EMITS a typed event stream and EXPOSES the gate + assembler; the host
-SUBSCRIBES and projects. The host never reaches past the public surface into
-store/file internals; core never imports a host.
+The context and memory machinery for a long-running local agent: an
+append-only event spine, the context assembler with a single token-counter
+source of truth, a one-gate tool registry with auto-generated schemas, a
+sandbox jail, secret redaction at the tool boundary, governed skill spans
+with per-skill write authority, a findings store with full-text search,
+snapshots, and the drop / roll-up / delete removal ladder. Reductions are
+reversible overlays; the raw material is never destroyed by the system.
 
-- `agent_service.AgentService` - construct, subscribe(cb), run/steer/stop.
-- `ai_client.AgentLoop` - the bus: subscribe/emit/run/request_stop/steer/
-  compact_history. Drive `run()`, OR drive `execute_tool` + the assembler.
-- `agent_types` - AgentEvent + typed messages (the vocabulary).
-- `tool_registry.registry` - THE one gate (execute). Every write routes here;
-  hosts NEVER call a write path (file_tools.write_file/apply_patch) directly.
-- `session_store` / `store_db` - assembler + event-spine reads.
-- `compaction` / `tokenizer` - the single token-counter.
-- `config` / `skills` / `scanner` - discovery + read-only fs-tree scan.
+`agentkern/harness/` adds a headless driver (temp-DB, scripted LLM) plus an
+eval layer: suites, pass^k reporting, an honest no-machinery baseline arm,
+and committed baselines.
 
-`agentkern.__all__` is the greppable public module list. Everything else
-(file_tools writes, hooks, backup, store_* internals) is private.
+## The host contract
 
-## Install (dev: editable, in both hosts' envs)
-    pip install -e ./agentkern
-Pure-Python, zero heavy deps - safe into a GPU env (no PyO3/TF/CUDA touch).
+The core emits a typed event stream and exposes the gate and the assembler.
+A host subscribes and projects; it never reaches past the public surface,
+and the core never imports a host.
+
+- `ai_client.AgentLoop`: the bus. subscribe / emit / run / request_stop /
+  steer / compact_history. A host may drive `run()`, or drive
+  `registry.execute` plus the assembler itself.
+- `agent_types`: AgentEvent and the typed message vocabulary.
+- `tool_registry.registry`: the one gate. Every write routes through
+  `execute`; hosts never call a write path directly.
+- `session_store` / `store_db`: assembler and event-spine reads.
+- `compaction` / `tokenizer`: the single token counter.
+- `config` / `skills` / `scanner`: discovery and read-only tree scans.
+
+`agentkern.__all__` is the greppable public module list. Everything else is
+private.
+
+## Install
+
+```bash
+pip install -e ./agentkern
+```
+
+Pure Python, no heavy dependencies. Safe to install into a GPU environment.
 
 ## Status
-Extraction step 1 (boundary) + step 2 (contract) COMPLETE. Step 3 = merge
-rldeck's context-hygiene advances back in (the hard part - data-shape
-reconciliation). Phase B (own repo + rename - the pip name `agentkern` is a
-PLACEHOLDER, taken on PyPI by another project) deferred until the API settles.
+
+Boundary and host contract complete; the bidirectional merge with the second
+host's context-hygiene advances has landed; two hosts run this engine live
+via editable installs. The package is developed inside the craftwerk
+repository and will split into its own repository once the public API
+settles. The name `agentkern` is reserved on PyPI for this project.
