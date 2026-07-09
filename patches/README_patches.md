@@ -7074,3 +7074,71 @@ LESSON: #975/#983 existence-vs-content class, GENERATED-ARTIFACT edition - any a
 - P7 orphan skill_ends: probed, VERDICT BENIGN (8 ends clustered seqs 832-901, 0 unclosed starts) -> doc line only.
 - .craftwerk/craftwerk_settings.json + ignore carry dev_center strings -> s9 audit line.
 - dev_center.log filename; open_file_in_editor double-preamble -> s9 cosmetic.
+## 2026-07-09 - patches 1029-1040 (E0-E7 eval ladder + timing + UI fix chain)
+
+### 1029 - pp_reprocess detector (E0)
+ROOT:   reprocess events only visible by grepping llama-server.log
+FIX:    pp_verdict (pure) + pp_report event + System Log leg from prompt_progress cache ratio
+ANCHOR: compute_suspend_floor block; pp_progress elif; success = True
+SMOKE:  pure decision fn 5 asserts; rldeck event-kind grep clean
+LESSON: SSE tail carries NO timings/prompt_n; prompt_progress{total,cache} is the signal
+
+### 1030 - eval pkg + record schema (E1)
+ROOT:   no result pipe existed for the eval layer
+FIX:    eval/{record.py,suites/} make_record/validate_record + config_hash helper (1015 shape) + tests/test_eval_record.py
+SMOKE:  6/6 pytest green
+GOTCHA: stamp fn NOT rewired to helper (uncommitted 1029 on same file) -> s9 debt
+
+### 1031 - report CLI (E2)
+FIX:    --validate/--passk + schema-true fixture (built via the REAL record module)
+SMOKE:  validate exit 0; passk 2 rows
+
+### 1032 - suite #1 promoted (E3)
+FIX:    split_pair_snap wrapper (calls scenario helpers, re-implements nothing) + runner.py (glob+SUITE_META, k, JSONL)
+SMOKE:  2 records -> validate green -> passk true. PIPE PROVEN.
+
+### 1033 - honest baseline arm (E4)
+FIX:    standalone truncate-oldest loop, self-policed negative metrics; deliberately NOT HarnessRun
+SMOKE:  truncate branch exercised (404 rule); honesty metrics 0
+
+### 1034 - suite #2 skill authority (E5)
+FIX:    write THROUGH registry.execute blocked under read-authority skill (full); baseline raw write succeeds = visible lift
+GOTCHA: write lands under test_agent/ so the SKILL gate is measured, not the jail
+
+### 1035 - tool-call timing
+ROOT:   no per-call duration anywhere; "long break" unmeasurable
+FIX:    duration_ms on both tool_execution_end emits + timing debug channel
+SMOKE:  HarnessRun scripted call carries duration_ms
+
+### 1036+1036b - qa recall suite (E6)
+ROOT:   1036 guessed save_finding signature (path is positional-first) -> TypeError; runner had no crash isolation
+FIX:    path-first calls, DISTINCT paths (supersession would eat fixtures); runner try/except -> red record not dead batch
+SMOKE:  10 records, 5 passk rows true
+LESSON: a broken suite = a RED row, not a crash; crash is silence, red row is data
+
+### 1037 - baseline capture (E7)
+FIX:    --capture-baseline: refuses on any fail / mixed provenance / existing file; first baseline committed (15 rec k=3)
+SMOKE:  refuse branch (fixture) + capture branch both exercised
+
+### 1038-1038e - markdown gap hunt (compaction summaries)
+ROOT:   index.html rule .compaction .summary{white-space:pre-wrap} painted every md \n as a line (22.5px gaps)
+FIX:    1038e flips the CSS rule to normal (THE fix); 1038/b/c ws-node strip helper retained as belt-and-braces
+GOTCHA: 3 JS-site attempts failed first - the rule was stylesheet-level, inherited by every render path
+LESSON: a style bug that survives per-site JS fixes lives in the STYLESHEET; probe computed style on the EXACT visible element
+
+### 1039-1039e - sticky fold-controls chain
+ROOT:   controls lived inside .compaction-body (overflow:auto) = sticky trap; then visibility/lookup/label fallout
+FIX:    controls -> compaction root; hidden while collapsed; act-show-folded lookups via closest('.compaction'); stale-label refresh on rebuild survival
+GOTCHA: 1039 CSS block double-applied (INS contained anchor A - not idempotent); 1039c2 deduped
+LESSON: insertion patches must guard on the INSERTED MARKER's absence, not only anchor count
+
+### 1040 - tombstone folded_count
+ROOT:   952b painter hardcoded folded_count:0 (948 hand-payload class) - the s8.3 'show 0 original turns' bug
+FIX:    store-resolved COUNT over covers_from/to at replay
+SMOKE:  distilled bars show real counts
+
+### NOT done (deliberate)
+- content-only dup hash + embedding similarity -> ROADMAP s9 / baton
+- B3 Activity panel (frontier) / F11 -> baton
+- K1 fold-boundary hook + clean-up button -> roadmap K1
+- qtflex pip pin + in-tree removal -> baton
