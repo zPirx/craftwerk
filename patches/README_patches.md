@@ -6900,3 +6900,41 @@ LESSON: probe the SAVE and RESTORE values before hooking - a save fired by start
 - thinking axis stored (curation_thinking) but NOT consumed (387/388 router unwired) -> baton 070 frontier
 - evict/delete decision_kind migration (matrix rows configurable, tools don't declare kind yet) -> baton 070
 - dead in-session patch files 1002-1004,1006-1013 on disk, superseded by 1002r/1005; never reached committed code
+
+## 2026-07-09 - patches 1006-1009 (AgentLoop.run decomposition: CC 119 F -> 34 E)
+
+### 1006 - extract run prologue -> _fire_prompt_hook + _prepare_turn_frame
+ROOT:   run CC 119 (radon F, worst fn in codebase); thinking-router must land inside a phase, not a monolith (baton 070).
+FIX:    prompt-cancel hook -> _fire_prompt_hook(prompt)->cancel|None; skill thinking-router + system-prompt + 585 ## CONTEXT assembly -> _prepare_turn_frame()->str. Pure loop-independent prologue.
+ANCHOR: AST-located AgentLoop.run; landmarks is_running/project_root/agent_start (unique+ordered).
+SMOKE:  invoke _prepare_turn_frame() on stub instance -> 24413-char system prompt; run sig frozen. CC 119->98.
+GOTCHA: assemble block carries 0 emits -> trace-neutral by construction (no fingerprint diff needed at this cut).
+LESSON: an extraction whose region contains zero self.emit( is trace-neutral without a replay - assert emit-count-in-region==0.
+
+### 1007 - extract compaction-check -> _compaction_check
+ROOT:   run still F (98); pre-call compaction trigger is a self-contained ~85-line block.
+FIX:    # -- 2. COMPACTION CHECK region (token compute, threshold, force/suspend/skip/defer, 3 emits) -> _compaction_check(). ESCAPES=[] (self-contained, no return).
+ANCHOR: COMPACTION-CHECK header + turn_start boundary, inside run span; in-gate escape analysis.
+SMOKE:  fingerprint() trace-diff before(.bak)/after via HarnessRun+ScriptedLLM = fad06589 identical. CC 98->78.
+GOTCHA: hardcoded EXPECT_EMITS=4 was wrong (3) - the turn_start emit is the excluded boundary. Gate caught it; corrected to 3.
+LESSON: an emit-count literal in a gate is itself a fact to verify - prefer MEASURING the region's emits + asserting whole-file conservation over a hand-counted constant.
+
+### 1008 - extract stream/overflow-retry while -> _stream_llm_turn
+ROOT:   run F (78); the LLM-stream while is the largest remaining CC contributor.
+FIX:    while stream_retries<2 -> _stream_llm_turn(system_prompt, llm_messages, tool_schemas) -> (ast_msg, success, llm_messages). 3 inner breaks are stream-for/tail-inject scoped (NOT run-loop); 'if not success: raise' stays in run.
+ANCHOR: While node located by test-source 'stream_retries < 2 and not success'; escape analysis -> returns ast_msg+success+llm_messages.
+SMOKE:  4-facet fingerprint diff (fp+tools+thinking_tokens+prefix_breaks) = a7d05ac3 identical. CC 78->51.
+GOTCHA: EXPECT_EMITS miscounted again (10 not 11) -> switched gate to MEASURE region emits, not compare a literal. Scripted smoke read thinking_tok=0/prefix_breaks=0 -> those moved-but-not-exercised legs are pure line-moves w/ conserved emit count; full replay owed to exercise them.
+LESSON: a break inside an extracted region is safe ONLY if it targets a loop INTERNAL to the region (stream-for), never the caller's loop - classify every break's target scope before cutting.
+
+### 1009 - extract tool-dispatch middle -> _dispatch_tools
+ROOT:   run E-adjacent (51); dispatch middle (arg-parse + execute + evict-refresh) is self-contained between two loop-level breaks.
+FIX:    turn_end(has_tools:True) emit through 102 evict-refresh -> _dispatch_tools(ast_msg) -> tool_results. Natural-exit guard+break and should_terminate+break STAY in run.
+ANCHOR: cut-head 'turn_end has_tools:True' emit -> cut-tail 'should_terminate' comment (excludes the terminate check); escapes = exactly ['tool_results'].
+SMOKE:  fingerprint diff (fp+tools+hygiene+turns) = fad06589 identical, turns=2, tools=['list_directory']. CC 51->34 (E).
+LESSON: when a block's escape set includes a var read at the very NEXT line after the cut boundary, bound the cut to EXCLUDE that consumer and return the var - do not extend the cut to swallow it (would drag a loop-level break in).
+
+### NOT done (deliberate)
+- run residual CC 34 (E): outer for-loop skeleton + limit-catch; under the s8.4a >=40 bar -> STOP. -> further split is diminishing returns; logged ROADMAP s8.4a.
+- thinking-router consumption (baton 070 frontier 1): NOW unblocked - lands in _prepare_turn_frame (C 18). -> baton 071.
+- stream thinking/prefix_break legs exercised by replay (not just scripted fingerprint). -> baton 071 owed-test.

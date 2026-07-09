@@ -896,75 +896,9 @@ class AgentLoop:
                     import logging as _lg831b
                     _lg831b.warning("[ceiling-guard] failed: %s", _e831)
 
-                # ── 3. LLM STREAM WITH OVERFLOW RETRY ─────────────────────────
-                stream_retries = 0
-                success = False
-
-                while stream_retries < 2 and not success:
-                    ast_msg = AssistantMessage()
-                    active_tools: dict[int, ToolCall] = {}
-                    self.emit(AgentEvent(type="message_start", data=ast_msg))
-
-                    try:
-                        # patch800: prefix-stability guard (587/792/799 class -> trace assertion)
-                        try:
-                            import hashlib as _h800, json as _j800
-                            _head800 = _h800.sha1((system_prompt + _j800.dumps(tool_schemas or [], sort_keys=True)).encode()).hexdigest()[:12]
-                            _prev800 = getattr(self, '_prefix_hash800', None)
-                            if _prev800 is not None and _prev800 != _head800:
-                                self.emit(AgentEvent(type='prefix_break', data={'prev': _prev800, 'now': _head800}))
-                            self._prefix_hash800 = _head800
-                        except Exception as _e800:
-                            import logging; logging.warning('[prefix-guard] %s', _e800)
-                        for etype, edata in stream_llama(self.model_config, system_prompt, llm_messages, tool_schemas, self.options):
-                            if self._stop_requested: break
-
-                            if etype == "text":
-                                ast_msg.content += edata
-                                self.emit(AgentEvent(type="message_update", data={"type": "text", "delta": edata}))
-                            elif etype == "thinking":
-                                ast_msg.thinking = (ast_msg.thinking or "") + edata
-                                self.emit(AgentEvent(type="message_update", data={"type": "thinking", "delta": edata}))
-                            elif etype == "tool_start":
-                                tc = ToolCall(id=edata["id"], name=edata["name"], index=edata["index"])
-                                ast_msg.tool_calls.append(tc)
-                                active_tools[edata["index"]] = tc
-                                self.emit(AgentEvent(type="tool_start", data={"id": tc.id, "name": tc.name}))
-                            elif etype == "tool_arg":
-                                tc = active_tools.get(edata["index"])
-                                if tc:
-                                    tc._raw_args += edata["chunk"]
-                                    self.emit(AgentEvent(type="tool_arg", data={"id": tc.id, "raw_args": tc._raw_args, "chunk": edata["chunk"]}))
-                            elif etype == "pp_progress":
-                                self.emit(AgentEvent(type="pp_progress", data=edata))
-                            elif etype == "usage":
-                                self.total_tokens = edata.get("total_tokens", 0)
-                                self.emit(AgentEvent(type="message_update", data={"type": "usage", "tokens": edata.get("total_tokens", edata.get("output_tokens", 0))}))
-
-                        success = True # Stream completed normally
-
-                    except requests.HTTPError as e:
-                        if hasattr(e, "response") and e.response.status_code in (400, 413) and "context" in e.response.text.lower():
-                            self.emit(AgentEvent(type="message_end", data=ast_msg))
-                            self.emit(AgentEvent(type="agent_error", data={"error": "Context Overflow caught! Emergency Compaction..."}))
-                            self._error_emitted = False
-                            self.compact_history()
-                            _sid796 = getattr(self, "chat_session_id", None) or (
-                                self.context.get("chat_session_id") if self.context else None) or "qt_session"
-                            from agentkern import session_store as _ss796
-                            from agentkern import store_compaction as _sc796
-                            _ss796.save_turns(self.messages, _sid796)
-                            llm_messages = convert_to_llm(_sc796.load_active_context(_sid796))
-                            # patch799: ## CONTEXT rides the TAIL (587 stable-head rule), never the system frame
-                            _cl799 = getattr(self, "_ctx_line585", None)
-                            if _cl799:
-                                for _m799 in reversed(llm_messages):
-                                    if _m799.get("role") == "user":
-                                        _m799["content"] = (_m799.get("content") or "") + _cl799
-                                        break
-                            stream_retries += 1
-                        else:
-                            raise
+                # ── 3. LLM STREAM WITH OVERFLOW RETRY ──────────── (1008 -> _stream_llm_turn)
+                ast_msg, success, llm_messages = self._stream_llm_turn(
+                    system_prompt, llm_messages, tool_schemas)
 
                 if not success:
                     raise Exception("Failed to stream LLM response after retries.")
@@ -982,56 +916,7 @@ class AgentLoop:
                     self.emit(AgentEvent(type="turn_end", data={"has_tools": False}))
                     break  # Natural exit
 
-                self.emit(AgentEvent(type="turn_end", data={"has_tools": True}))
-
-                # Parse JSON args
-                for tc in ast_msg.tool_calls:
-                    try: tc.args = json.loads(tc._raw_args) if tc._raw_args else {}
-                    except json.JSONDecodeError as e:
-                        tc.args = None
-                        tc._json_error = str(e)
-                        tc._raw_args_preview = tc._raw_args[:200] if tc._raw_args else ""
-
-                # Execute
-                tool_results = self._execute_tools_parallel(ast_msg.tool_calls)
-                self.messages.extend(tool_results)
-                # 795: mid-turn sweep REMOVED - it evicted mid-body results
-                # (~pos 8192), breaking the KV prefix on the next prefill.
-                # Turn-end sweep (keep_latest=False) collapses all reversibly.
-
-                # patch102: if a tool (evict_context) reclaimed context, rebuild
-                # the in-memory message list from the store's assembler so the
-                # evicted bytes stop counting toward the prompt on the NEXT
-                # iteration. The tool flagged context['_evict_refresh']; it never
-                # touched self.messages directly. Reuses on_messages_replaced.
-                # 887 A4.5: surface a keep_result pin on the bus (the
-                # tool set _pending_keep; tools cannot emit directly).
-                if self.context and self.context.get("_pending_keep"):
-                    _pk = self.context.pop("_pending_keep", None) or {}
-                    self.emit(AgentEvent(type="hygiene_report", data={
-                        "action": "keep_result", "count": _pk.get("count", 1),
-                        "detail": _pk.get("reason", ""),
-                        "evicted_tcids": [_pk.get("tcid")] if _pk.get("tcid") else []}))
-                if self.context and self.context.get("_evict_refresh"):
-                    self.context["_evict_refresh"] = False
-                    try:
-                        from agentkern import session_store as _store102
-                        _sid = getattr(self, "chat_session_id", None) or (
-                            self.context.get("chat_session_id")
-                            if self.context else None) or "qt_session"
-                        _rebuilt = _store102.load_active_context(_sid)
-                        if _rebuilt:
-                            self.messages = _rebuilt
-                            self.total_tokens = 0
-                            if self.on_messages_replaced:
-                                try:
-                                    self.on_messages_replaced(self.messages)
-                                except Exception:
-                                    pass
-                    except Exception as _e102:
-                        import logging as _lg102
-                        _lg102.warning("[EVICT] context refresh failed: %s", _e102)
-
+                tool_results = self._dispatch_tools(ast_msg)
                 # Check if ALL tools requested termination
                 should_terminate = all(getattr(r, "terminate", False) for r in tool_results) and bool(tool_results)
                 if should_terminate: break
@@ -1055,6 +940,137 @@ class AgentLoop:
             self.is_running = False
             if not self._stop_requested and not getattr(self, "_error_emitted", False):
                 self.emit(AgentEvent(type="agent_end", data={"reason": "completed"}))
+
+    def _dispatch_tools(self, ast_msg):
+        # 1009 extract: turn_end(has_tools) emit + JSON arg-parse +
+        # _execute_tools_parallel + 102 evict-refresh rebuild + 887 keep_result
+        # hygiene_report emit. No breaks (natural-exit + terminate stay in run).
+        self.emit(AgentEvent(type="turn_end", data={"has_tools": True}))
+
+        # Parse JSON args
+        for tc in ast_msg.tool_calls:
+            try: tc.args = json.loads(tc._raw_args) if tc._raw_args else {}
+            except json.JSONDecodeError as e:
+                tc.args = None
+                tc._json_error = str(e)
+                tc._raw_args_preview = tc._raw_args[:200] if tc._raw_args else ""
+
+        # Execute
+        tool_results = self._execute_tools_parallel(ast_msg.tool_calls)
+        self.messages.extend(tool_results)
+        # 795: mid-turn sweep REMOVED - it evicted mid-body results
+        # (~pos 8192), breaking the KV prefix on the next prefill.
+        # Turn-end sweep (keep_latest=False) collapses all reversibly.
+
+        # patch102: if a tool (evict_context) reclaimed context, rebuild
+        # the in-memory message list from the store's assembler so the
+        # evicted bytes stop counting toward the prompt on the NEXT
+        # iteration. The tool flagged context['_evict_refresh']; it never
+        # touched self.messages directly. Reuses on_messages_replaced.
+        # 887 A4.5: surface a keep_result pin on the bus (the
+        # tool set _pending_keep; tools cannot emit directly).
+        if self.context and self.context.get("_pending_keep"):
+            _pk = self.context.pop("_pending_keep", None) or {}
+            self.emit(AgentEvent(type="hygiene_report", data={
+                "action": "keep_result", "count": _pk.get("count", 1),
+                "detail": _pk.get("reason", ""),
+                "evicted_tcids": [_pk.get("tcid")] if _pk.get("tcid") else []}))
+        if self.context and self.context.get("_evict_refresh"):
+            self.context["_evict_refresh"] = False
+            try:
+                from agentkern import session_store as _store102
+                _sid = getattr(self, "chat_session_id", None) or (
+                    self.context.get("chat_session_id")
+                    if self.context else None) or "qt_session"
+                _rebuilt = _store102.load_active_context(_sid)
+                if _rebuilt:
+                    self.messages = _rebuilt
+                    self.total_tokens = 0
+                    if self.on_messages_replaced:
+                        try:
+                            self.on_messages_replaced(self.messages)
+                        except Exception:
+                            pass
+            except Exception as _e102:
+                import logging as _lg102
+                _lg102.warning("[EVICT] context refresh failed: %s", _e102)
+
+        return tool_results
+
+    def _stream_llm_turn(self, system_prompt, llm_messages, tool_schemas):
+        # 1008 extract: LLM stream + overflow-retry while (800 prefix guard,
+        # message_start/update/tool_start/tool_arg/pp_progress/usage emits, 400/413 retry).
+        # Inner breaks are stream-for/tail-inject scoped, not run-loop. Returns the
+        # assistant message, stream success flag, and (possibly retried) llm_messages.
+        stream_retries = 0
+        success = False
+
+        while stream_retries < 2 and not success:
+            ast_msg = AssistantMessage()
+            active_tools: dict[int, ToolCall] = {}
+            self.emit(AgentEvent(type="message_start", data=ast_msg))
+
+            try:
+                # patch800: prefix-stability guard (587/792/799 class -> trace assertion)
+                try:
+                    import hashlib as _h800, json as _j800
+                    _head800 = _h800.sha1((system_prompt + _j800.dumps(tool_schemas or [], sort_keys=True)).encode()).hexdigest()[:12]
+                    _prev800 = getattr(self, '_prefix_hash800', None)
+                    if _prev800 is not None and _prev800 != _head800:
+                        self.emit(AgentEvent(type='prefix_break', data={'prev': _prev800, 'now': _head800}))
+                    self._prefix_hash800 = _head800
+                except Exception as _e800:
+                    import logging; logging.warning('[prefix-guard] %s', _e800)
+                for etype, edata in stream_llama(self.model_config, system_prompt, llm_messages, tool_schemas, self.options):
+                    if self._stop_requested: break
+
+                    if etype == "text":
+                        ast_msg.content += edata
+                        self.emit(AgentEvent(type="message_update", data={"type": "text", "delta": edata}))
+                    elif etype == "thinking":
+                        ast_msg.thinking = (ast_msg.thinking or "") + edata
+                        self.emit(AgentEvent(type="message_update", data={"type": "thinking", "delta": edata}))
+                    elif etype == "tool_start":
+                        tc = ToolCall(id=edata["id"], name=edata["name"], index=edata["index"])
+                        ast_msg.tool_calls.append(tc)
+                        active_tools[edata["index"]] = tc
+                        self.emit(AgentEvent(type="tool_start", data={"id": tc.id, "name": tc.name}))
+                    elif etype == "tool_arg":
+                        tc = active_tools.get(edata["index"])
+                        if tc:
+                            tc._raw_args += edata["chunk"]
+                            self.emit(AgentEvent(type="tool_arg", data={"id": tc.id, "raw_args": tc._raw_args, "chunk": edata["chunk"]}))
+                    elif etype == "pp_progress":
+                        self.emit(AgentEvent(type="pp_progress", data=edata))
+                    elif etype == "usage":
+                        self.total_tokens = edata.get("total_tokens", 0)
+                        self.emit(AgentEvent(type="message_update", data={"type": "usage", "tokens": edata.get("total_tokens", edata.get("output_tokens", 0))}))
+
+                success = True # Stream completed normally
+
+            except requests.HTTPError as e:
+                if hasattr(e, "response") and e.response.status_code in (400, 413) and "context" in e.response.text.lower():
+                    self.emit(AgentEvent(type="message_end", data=ast_msg))
+                    self.emit(AgentEvent(type="agent_error", data={"error": "Context Overflow caught! Emergency Compaction..."}))
+                    self._error_emitted = False
+                    self.compact_history()
+                    _sid796 = getattr(self, "chat_session_id", None) or (
+                        self.context.get("chat_session_id") if self.context else None) or "qt_session"
+                    from agentkern import session_store as _ss796
+                    from agentkern import store_compaction as _sc796
+                    _ss796.save_turns(self.messages, _sid796)
+                    llm_messages = convert_to_llm(_sc796.load_active_context(_sid796))
+                    # patch799: ## CONTEXT rides the TAIL (587 stable-head rule), never the system frame
+                    _cl799 = getattr(self, "_ctx_line585", None)
+                    if _cl799:
+                        for _m799 in reversed(llm_messages):
+                            if _m799.get("role") == "user":
+                                _m799["content"] = (_m799.get("content") or "") + _cl799
+                                break
+                    stream_retries += 1
+                else:
+                    raise
+        return ast_msg, success, llm_messages
 
     def _compaction_check(self):
         # 1007 extract: pre-call compaction trigger + context_tokens/compaction_status
