@@ -226,7 +226,8 @@ class LLMProcessManager(QObject):
         # (log tail 425-430 is the log source). handle_stdout/state stay wired
         # but silent for the detached path.
         from PySide6.QtCore import QProcess as _QPD939
-        _ok934, _pid934 = _QPD939.startDetached("/bin/bash", ["-c", cmd], str(work_dir))
+        _cmd1026 = "for fd in $(ls /proc/self/fd); do [ $fd -gt 2 ] && eval \"exec $fd>&-\" 2>/dev/null; done; " + cmd  # 1026: close inherited fds (927 flag bypassed by startDetached)
+        _ok934, _pid934 = _QPD939.startDetached("/bin/bash", ["-c", _cmd1026], str(work_dir))
         self._detached_pid = _pid934 if _ok934 else None
         self.process = None
         if not _ok934:
