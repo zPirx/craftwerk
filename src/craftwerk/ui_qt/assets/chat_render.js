@@ -27,6 +27,22 @@
 
   // ── lib availability detection (markdown/highlight gate) ─────────────────
   window._hasMarked = (typeof marked !== 'undefined' && marked.parse);
+  // 1038: marked emits \n text nodes between blocks; in the summary container
+  // they render as one lineHeight of phantom gap (jseval-diagnosed 2026-07-09).
+  window._cwStripWsNodes = function(root) {
+    try {
+      var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+      var kill = [];
+      while (w.nextNode()) {
+        var n = w.currentNode;
+        if (!/\S/.test(n.textContent) && n.parentNode &&
+            /^(DIV|UL|OL|BLOCKQUOTE|TABLE)$/.test(n.parentNode.nodeName)) {
+          kill.push(n);
+        }
+      }
+      for (var i = 0; i < kill.length; i++) kill[i].remove();
+    } catch (e) { /* cosmetic only - never break render */ }
+  };
   window._hasHljs   = (typeof hljs   !== 'undefined' && hljs.highlightElement);
   if (!window._hasMarked || !window._hasHljs) {
     var _warn = document.createElement('div');
@@ -434,7 +450,7 @@
         if (summ) {
           b.setAttribute('data-summary-md', digestBody);
           if (window._hasMarked) {
-            try { summ.innerHTML = marked.parse(digestBody); }
+            try { summ.innerHTML = marked.parse(digestBody); window._cwStripWsNodes(summ); }
             catch (e) { summ.textContent = digestBody; }
           } else { summ.textContent = digestBody; }
         }
@@ -491,7 +507,7 @@
     }
     const target = _foldHost();
     const div = document.createElement('div');
-    div.innerHTML = html;
+    div.innerHTML = html; if (window._cwStripWsNodes) window._cwStripWsNodes(div);
     target.appendChild(div);
     return div.firstElementChild;
   }
@@ -808,7 +824,7 @@
       '<div class="batch-header" style="cursor: pointer; color: #d29922; font-size: 11px; font-weight: bold; padding: 5px 10px 5px 7px; user-select: none;">PARALLEL BATCH (' + count + ' tools)</div>' +
       '<div class="batch-tools" style="padding-left: 10px; display: none;"></div></div>';
     const div = document.createElement('div');
-    div.innerHTML = html;
+    div.innerHTML = html; if (window._cwStripWsNodes) window._cwStripWsNodes(div);
     const host = _foldHost();
     host.appendChild(div.firstElementChild);
 
@@ -839,7 +855,7 @@
       '</div>' +
       '<div class="skill-body"></div></div>';
     const div = document.createElement('div');
-    div.innerHTML = html;
+    div.innerHTML = html; if (window._cwStripWsNodes) window._cwStripWsNodes(div);
     const node = div.firstElementChild;
     _foldHost().appendChild(node);
     S.skillDiv = node;
@@ -875,7 +891,7 @@
       '<pre><code class="tool-output">\u2026</code></pre>' +
       '</div></div>';
     const div = document.createElement('div');
-    div.innerHTML = html;
+    div.innerHTML = html; if (window._cwStripWsNodes) window._cwStripWsNodes(div);
     if (S.batchDiv) {
       S.batchDiv.appendChild(div.firstElementChild);
     } else if (S.skillBody) {
