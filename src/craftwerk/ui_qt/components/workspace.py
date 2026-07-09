@@ -146,6 +146,19 @@ class WorkspaceEditor(QWidget):
         if self.editor_monaco.url().isEmpty():
             html_path = Path.home() / ".config" / "craftwerk" / "cache" / "monaco.html"
             if html_path.exists():
+                # 1027: content-check - a cached html whose base_url is not under the
+                # live cache dir (e.g. old .config/dev_center) is poison; drop it and
+                # surface it. Existence-check alone lied for a month (#975 class).
+                try:
+                    _live = str((Path.home() / ".config" / "craftwerk" / "cache").resolve())
+                    if _live not in html_path.read_text(encoding="utf-8", errors="ignore"):
+                        html_path.unlink()
+                        from craftwerk.ui_qt.shared import global_logs as _gl1027
+                        _gl1027.append("System Log",
+                            "[EDITOR] stale monaco.html removed (old base_url) - re-download Monaco in Settings.")
+                        return
+                except Exception:
+                    pass  # unreadable -> fall through; the load fails visibly
                 self.editor_monaco.setUrl(QUrl.fromLocalFile(str(html_path.resolve())))
 
     def _on_monaco_loaded(self, ok):
