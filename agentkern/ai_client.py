@@ -227,11 +227,6 @@ def convert_to_llm(messages: list[AgentMessage]) -> list[dict]:
             result.append({"role": "user", "content": m.content})
         elif isinstance(m, AssistantMessage):
             msg_dict = {"role": "assistant", "content": m.content or ""}
-            # 938: send reasoning back - the preserve_thinking template renders
-            # prior think blocks; omitting them shrank the prompt mid-prefix
-            # (KV collapse, sim_best 0.99 -> 0.55 after every thinking turn).
-            if getattr(m, "thinking", None):
-                msg_dict["reasoning_content"] = m.thinking
             if m.tool_calls:
                 msg_dict["tool_calls"] = [
                     {
