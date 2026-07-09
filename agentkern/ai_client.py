@@ -849,93 +849,7 @@ class AgentLoop:
                 while not self._steering_queue.empty():
                     self.messages.append(self._steering_queue.get_nowait())
 
-                # ── 2. COMPACTION CHECK (Pre-Call) ────────────────────────────
-                # patch97: ONE number. Use compute_context_tokens — the
-                # SAME function the UI label uses — so the compaction trigger
-                # and the displayed counter can never diverge. server_exact
-                # (last usage.prompt_tokens) wins when present; else estimate
-                # = sum(estimate_tokens) + system/skills cost.
-                from agentkern.compaction import compute_context_tokens
-                _proot97 = None
-                if self.context and self.context.get("project") is not None:
-                    _proot97 = getattr(self.context["project"], "project_root", None)
-                _se97 = getattr(self, "total_tokens", 0) or None
-                current_tokens = compute_context_tokens(
-                    self.messages, self.options, _proot97, server_exact=_se97)
-
-                # patch836: server /props is the window source of truth
-                # (YAML can be stale); reserve derives from it, never fixed.
-                from agentkern.compaction import (resolve_window as _rw836,
-                    window_derived_defaults as _wdd836)
-                _hard = _rw836(self.options, self.model_config, emit=self.emit)
-                _hard = int(_hard)
-                reserve = _wdd836(_hard)["reserve"]
-                soft = min(_hard - reserve, int(_hard * 0.85))
-                soft = max(soft, 1000)  # never negative/absurd
-                # TEST OVERRIDE: compaction_trigger_tokens wins when set.
-                _ovr = self.options.get("compaction_trigger_tokens", 0) or 0
-                if _ovr and int(_ovr) > 0:
-                    threshold = int(_ovr)
-                    _mode = "OVERRIDE"
-                else:
-                    threshold = soft
-                    _mode = "derived"
-                import logging as _lg
-                _lg.info("[COMPACT] check: tokens=%d trigger=%d (soft=%d hard=%d %s) %s",
-                         current_tokens, threshold, soft, _hard, _mode,
-                         "-> COMPACTING" if current_tokens > threshold
-                         else "(under)")
-                _forced = self.options.get("force_compact_now", False) or getattr(self, "_force_compact_now", False)
-                _suspended = self.options.get("compaction_suspended", False)
-                _skip = self.options.get("skip_next_compaction", False) or getattr(self, "_skip_next_compaction", False)
-                from agentkern.compaction import window_derived_defaults as _wdd910
-                _def910 = _wdd910(_hard)["keep_recent_tokens"]
-                _krt = int((self.options or {}).get("keep_recent_tokens", _def910) or _def910)  # patch778/910
-                _floor = compute_suspend_floor(_hard, _krt)
-                _over = current_tokens > threshold
-                _suppressed = False
-                if _forced:
-                    self._force_compact_now = False
-                    self.compact_history()
-                elif _suspended:
-                    if current_tokens >= _floor:
-                        _lg.info("[COMPACT] suspend floor reached (%d >= %d) -> forcing", current_tokens, _floor)
-                        self.compact_history()
-                    else:
-                        _suppressed = _over
-                elif _skip:
-                    self._skip_next_compaction = False
-                    self.options["skip_next_compaction"] = False
-                    _suppressed = _over
-                elif _over and self._defer_allowed(current_tokens, _hard):
-                    # patch852 A4.2: agent deferred this fold; BOUNDED by
-                    # (hard - SERVER_MARGIN). The 831 pre-send guard still
-                    # overrules near the cliff. One-shot: consumed here.
-                    self._defer_compaction = False
-                    self.options["defer_compaction"] = False
-                    _suppressed = _over
-                    self.emit(AgentEvent(type="compaction_status", data={
-                        "current_tokens": current_tokens, "threshold": threshold,
-                        "hard": _hard, "deferred": True,
-                        "defer_reason": getattr(self, "_defer_reason", "") or
-                            (self.options or {}).get("defer_reason", "")}))
-                elif _over:
-                    self.compact_history()
-                # patch97: emit the authoritative context size so the UI
-                # label tracks the trigger on EVERY checkpoint (incl. after a
-                # file read) — not only on usage/turn_end. This is the single
-                # number; the label is now a mirror of the decision input.
-                self.emit(AgentEvent(type="context_tokens", data={
-                    "current_tokens": current_tokens, "threshold": threshold,
-                    "hard": _hard, "soft": soft, "floor": _floor,
-                    "suspended": bool(_suspended), "skip_next": bool(_skip),
-                    "over_soft": bool(_over), "suppressed": bool(_suppressed)}))
-                self.emit(AgentEvent(type="compaction_status", data={
-                    "current_tokens": current_tokens, "threshold": threshold,
-                    "hard": _hard, "soft": soft, "floor": _floor,
-                    "suspended": bool(_suspended), "skip_next": bool(_skip),
-                    "over_soft": bool(_over), "suppressed": bool(_suppressed)}))
-
+                self._compaction_check()
                 self.emit(AgentEvent(type="turn_start"))
                 _sid796 = getattr(self, "chat_session_id", None) or (
                     self.context.get("chat_session_id") if self.context else None) or "qt_session"
@@ -1141,6 +1055,97 @@ class AgentLoop:
             self.is_running = False
             if not self._stop_requested and not getattr(self, "_error_emitted", False):
                 self.emit(AgentEvent(type="agent_end", data={"reason": "completed"}))
+
+    def _compaction_check(self):
+        # 1007 extract: pre-call compaction trigger + context_tokens/compaction_status
+        # emits (in order). Self-contained (ESCAPES=[]); mutates only self flags/options.
+        # ── 2. COMPACTION CHECK (Pre-Call) ────────────────────────────
+        # patch97: ONE number. Use compute_context_tokens — the
+        # SAME function the UI label uses — so the compaction trigger
+        # and the displayed counter can never diverge. server_exact
+        # (last usage.prompt_tokens) wins when present; else estimate
+        # = sum(estimate_tokens) + system/skills cost.
+        from agentkern.compaction import compute_context_tokens
+        _proot97 = None
+        if self.context and self.context.get("project") is not None:
+            _proot97 = getattr(self.context["project"], "project_root", None)
+        _se97 = getattr(self, "total_tokens", 0) or None
+        current_tokens = compute_context_tokens(
+            self.messages, self.options, _proot97, server_exact=_se97)
+
+        # patch836: server /props is the window source of truth
+        # (YAML can be stale); reserve derives from it, never fixed.
+        from agentkern.compaction import (resolve_window as _rw836,
+            window_derived_defaults as _wdd836)
+        _hard = _rw836(self.options, self.model_config, emit=self.emit)
+        _hard = int(_hard)
+        reserve = _wdd836(_hard)["reserve"]
+        soft = min(_hard - reserve, int(_hard * 0.85))
+        soft = max(soft, 1000)  # never negative/absurd
+        # TEST OVERRIDE: compaction_trigger_tokens wins when set.
+        _ovr = self.options.get("compaction_trigger_tokens", 0) or 0
+        if _ovr and int(_ovr) > 0:
+            threshold = int(_ovr)
+            _mode = "OVERRIDE"
+        else:
+            threshold = soft
+            _mode = "derived"
+        import logging as _lg
+        _lg.info("[COMPACT] check: tokens=%d trigger=%d (soft=%d hard=%d %s) %s",
+                 current_tokens, threshold, soft, _hard, _mode,
+                 "-> COMPACTING" if current_tokens > threshold
+                 else "(under)")
+        _forced = self.options.get("force_compact_now", False) or getattr(self, "_force_compact_now", False)
+        _suspended = self.options.get("compaction_suspended", False)
+        _skip = self.options.get("skip_next_compaction", False) or getattr(self, "_skip_next_compaction", False)
+        from agentkern.compaction import window_derived_defaults as _wdd910
+        _def910 = _wdd910(_hard)["keep_recent_tokens"]
+        _krt = int((self.options or {}).get("keep_recent_tokens", _def910) or _def910)  # patch778/910
+        _floor = compute_suspend_floor(_hard, _krt)
+        _over = current_tokens > threshold
+        _suppressed = False
+        if _forced:
+            self._force_compact_now = False
+            self.compact_history()
+        elif _suspended:
+            if current_tokens >= _floor:
+                _lg.info("[COMPACT] suspend floor reached (%d >= %d) -> forcing", current_tokens, _floor)
+                self.compact_history()
+            else:
+                _suppressed = _over
+        elif _skip:
+            self._skip_next_compaction = False
+            self.options["skip_next_compaction"] = False
+            _suppressed = _over
+        elif _over and self._defer_allowed(current_tokens, _hard):
+            # patch852 A4.2: agent deferred this fold; BOUNDED by
+            # (hard - SERVER_MARGIN). The 831 pre-send guard still
+            # overrules near the cliff. One-shot: consumed here.
+            self._defer_compaction = False
+            self.options["defer_compaction"] = False
+            _suppressed = _over
+            self.emit(AgentEvent(type="compaction_status", data={
+                "current_tokens": current_tokens, "threshold": threshold,
+                "hard": _hard, "deferred": True,
+                "defer_reason": getattr(self, "_defer_reason", "") or
+                    (self.options or {}).get("defer_reason", "")}))
+        elif _over:
+            self.compact_history()
+        # patch97: emit the authoritative context size so the UI
+        # label tracks the trigger on EVERY checkpoint (incl. after a
+        # file read) — not only on usage/turn_end. This is the single
+        # number; the label is now a mirror of the decision input.
+        self.emit(AgentEvent(type="context_tokens", data={
+            "current_tokens": current_tokens, "threshold": threshold,
+            "hard": _hard, "soft": soft, "floor": _floor,
+            "suspended": bool(_suspended), "skip_next": bool(_skip),
+            "over_soft": bool(_over), "suppressed": bool(_suppressed)}))
+        self.emit(AgentEvent(type="compaction_status", data={
+            "current_tokens": current_tokens, "threshold": threshold,
+            "hard": _hard, "soft": soft, "floor": _floor,
+            "suspended": bool(_suspended), "skip_next": bool(_skip),
+            "over_soft": bool(_over), "suppressed": bool(_suppressed)}))
+
 
     def _fire_prompt_hook(self, prompt: str):
         # 1006 extract: USER_PROMPT_SUBMIT hook; returns cancel msg or None (no emit).
