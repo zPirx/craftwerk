@@ -142,7 +142,7 @@ def split_drop_count(session_id):
     return len(dropped), dropped
 
 
-def load_active_context(session_id, include_hidden=False, max_seq=None):
+def _assemble_active_context(session_id, include_hidden=False, max_seq=None):
     """THE assembler. Rebuild the live conversation honoring BOTH axes:
       - skip turns with status != 'active' (user hide/drop)
       - skip turns with in_context=0 (folded into a summary) UNLESS pinned
@@ -179,6 +179,7 @@ def load_active_context(session_id, include_hidden=False, max_seq=None):
         else:
             _hidden_ids = {r[0] for r in rows if r[6] == 'dropped'}
         ordered = []
+        attribution = {"items": {}, "scrubbed": []}  # patch1024
         for (tid, role, content, thinking, tcj, details,
              status, in_ctx, pinned, seq, evict_stub) in rows:
             if role == "compaction":
@@ -190,9 +191,11 @@ def load_active_context(session_id, include_hidden=False, max_seq=None):
                 # bytes, preserving the message + tool_call_id so the
                 # assistant<->tool_result pairing stays valid for the LLM API.
                 _stub = evict_stub or "[evicted from context]"
+                _attr1024(attribution, tid, "stub", seq)
                 ordered.append((float(seq), _seq807(_message_from_row(
                     tid, role, _stub, None, tcj, details), seq)))
                 continue
+            _attr1024(attribution, tid, "turn", seq)
             ordered.append((float(seq), _seq807(_message_from_row(
                 tid, role, content, thinking, tcj, details), seq)))
 
@@ -213,11 +216,13 @@ def load_active_context(session_id, include_hidden=False, max_seq=None):
                 "SELECT covers_to_seq FROM summaries WHERE event_id=?",
                 (sid_,)).fetchone()
             _ctv = _ct[0] if _ct else None
+            _attr1024(attribution, sid_, "summary", seq)
             ordered.append((sort_key, _summary_message_from_row(
                 sid_, body, level, covers_from_seq=cf, covers_to_seq=_ctv)))
 
         ordered.sort(key=lambda x: x[0])
         _msgs = [m for _, m in ordered]
+        _msgs_attr = attribution  # patch1024
         # patch528: HEAL split call/result pairs. A fold can cut between an
         # assistant tool-call turn and its tool_result (results folded, call
         # left live) -> dangling calls = malformed LLM context + forever-
@@ -236,6 +241,7 @@ def load_active_context(session_id, include_hidden=False, max_seq=None):
                     m.tool_calls = kept
                     if not kept and not (getattr(m, "content", "") or "").strip():
                         _SPLIT_DROP_LOG.append(getattr(m, "seq", None))  # patch1020
+                        attribution["scrubbed"].append(getattr(m, "seq", None))  # patch1024
                         continue
             _healed.append(m)
         _msgs = _healed
@@ -250,7 +256,7 @@ def load_active_context(session_id, include_hidden=False, max_seq=None):
                  or m.tool_call_id in _calls530]
         if include_hidden:
             return _msgs, _hidden_ids
-        return _msgs
+        return _msgs, attribution
     finally:
         c.close()
 
@@ -875,3 +881,31 @@ def restore_snapshot(session_id, snapshot_event_id):
         return eid
     finally:
         c.close()
+
+
+# ---- patch1024: attribution map (P5) ----
+def _attr1024(attribution, event_id, kind, seq):
+    attribution["items"][event_id] = {"kind": kind, "seq": int(seq) if seq is not None else -1}
+
+def _finalize_attr1024(messages, attribution):
+    from .compaction import estimate_tokens
+    by_eid = {}
+    for m in messages:
+        eid = getattr(m, "event_id", None) or getattr(m, "turn_id", None) or getattr(m, "id", None)
+        if eid is not None:
+            by_eid[eid] = by_eid.get(eid, 0) + estimate_tokens(m)
+    kept = {}
+    for eid, rec in attribution["items"].items():
+        if eid in by_eid:
+            rec["tokens"] = by_eid[eid]; kept[eid] = rec
+    attribution["items"] = kept
+    return attribution
+
+def assemble_with_attribution(session_id, include_hidden=False, max_seq=None):
+    """(messages, attribution): {'items': {event_id:{tokens,kind,seq}}, 'scrubbed':[seqs]}."""
+    msgs, attribution = _assemble_active_context(session_id, include_hidden, max_seq)
+    return msgs, _finalize_attr1024(msgs, attribution)
+
+def load_active_context(session_id, include_hidden=False, max_seq=None):
+    """FROZEN wrapper (twin-host): messages only, byte-identical to pre-1024."""
+    return _assemble_active_context(session_id, include_hidden, max_seq)[0]

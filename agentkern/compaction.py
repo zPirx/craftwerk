@@ -26,7 +26,6 @@ def _heuristic_tokens(m: AgentMessage) -> int:
         return len(str(m.content)) // 4
     elif isinstance(m, AssistantMessage):
         t = len(m.content or "") // 4
-        if m.thinking: t += len(m.thinking) // 4
         for tc in m.tool_calls:
             t += len(tc.name) + len(json.dumps(tc.args)) // 4
         return t
