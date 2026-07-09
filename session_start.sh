@@ -208,10 +208,21 @@ PYTHONPATH=src "$PY" -c "
 from agentkern.session_store import load_active_context, context_manifest
 from agentkern.compaction import estimate_tokens
 direct = sum(estimate_tokens(m) for m in load_active_context('qt_session'))
-man = sum(int(i.get('tokens') or 0) for i in context_manifest('qt_session') if i.get('in_assembler'))
+from agentkern.store_compaction import assemble_with_attribution
+_, attr = assemble_with_attribution('qt_session')
+amap = {k: v['tokens'] for k, v in attr['items'].items()}
+mism = []
+man = 0
+for i in context_manifest('qt_session'):
+    if not i.get('in_assembler'): continue
+    man += int(i.get('tokens') or 0)
+    eid = i.get('event_id')
+    if eid not in amap or int(i.get('tokens') or 0) != amap[eid]:
+        mism.append((eid, i.get('tokens'), amap.get(eid)))
 d = man - direct
-tag = '  OK ' if d == 0 else '  !! '
-print(f'{tag} delta-0: assembler={direct} manifest={man} delta={d}' + ('' if d==0 else ' (manifest lies vs assembler - the s4.3 invariant)'))
+tag = '  OK ' if d == 0 and not mism else '  !! '
+print(f'{tag} delta-0: assembler={direct} manifest={man} delta={d} per-item-mismatches={len(mism)}')
+for x in mism[:5]: print('      mismatch:', x)
 " || echo '  !!  delta-0 probe crashed'
 echo
 echo "=== SPLIT-PAIR DETECTOR (P3/1021: 528 scrubber drops == 0 forever) ==="

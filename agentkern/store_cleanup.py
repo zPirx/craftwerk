@@ -278,6 +278,12 @@ def context_manifest(session_id):
     try:
         try:
             from agentkern.compaction import estimate_tokens as _est
+            # patch1025 (P6): the assembler's own map is the membership+token truth
+            try:
+                from agentkern.store_compaction import assemble_with_attribution as _awa
+                _attr = _awa(session_id)[1]["items"]
+            except Exception:
+                _attr = None  # degrade to the 1022 predicate
         except Exception:
             _est = None
 
@@ -405,12 +411,13 @@ def context_manifest(session_id):
                 # in_assembler: does load_active_context COUNT this? (active path)
                 # patch1022: via _turn_membership (attribution=None -> the predicate,
                 # byte-identical; P5+ passes the assembler map -> reconcile-law seam).
-                in_asm = _turn_membership(tid, status, in_ctx, pinned, seq, _ceiling)
+                in_asm = _turn_membership(tid, status, in_ctx, pinned, seq, _ceiling, attribution=_attr)
                 items.append({
                     "kind": "turn", "seq": seq, "event_id": tid,
                     "role": role, "agent_mode": None,  # monochrome until Phase-F
                     "status": status, "in_context": in_ctx, "pinned": pinned,
-                    "in_assembler": bool(in_asm), "tokens": tk,
+                    "in_assembler": bool(in_asm),
+                    "tokens": (_attr[tid]["tokens"] if (_attr is not None and in_asm and tid in _attr) else tk),
                     "full_tokens": full_tk,
                     "preview": _prev(content),
                     "skill_span": _span_for(seq)[0],
@@ -458,8 +465,8 @@ def context_manifest(session_id):
                 items.append({
                     "kind": "summary", "seq": seq, "event_id": sid_,
                     "level": level, "covers_from_seq": cf, "covers_to_seq": ct,
-                    "in_context": in_ctx, "in_assembler": bool(in_ctx != 0) and (_ceiling is None or seq <= _ceiling),  # patch363
-                    "tokens": tk, "preview": _prev(body),
+                    "in_context": in_ctx, "in_assembler": (sid_ in _attr) if _attr is not None else (bool(in_ctx != 0) and (_ceiling is None or seq <= _ceiling)),  # patch1025
+                    "tokens": (_attr[sid_]["tokens"] if (_attr is not None and sid_ in _attr) else tk), "preview": _prev(body),
                     "turns_folded": folded, "original_tokens": orig,
                     "compression_ratio": ratio, "folded_duplicates": fdup,
                 })
