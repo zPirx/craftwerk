@@ -49,7 +49,19 @@ def main(argv=None) -> int:
         for m in mods:
             for arm in m.SUITE_META["arm_flags"]:
                 for ki in range(a.k):
-                    rec = m.run(arm=arm, k_index=ki, model=a.model, config_hash=ch)
+                    try:
+                        rec = m.run(arm=arm, k_index=ki, model=a.model, config_hash=ch)
+                    except Exception as e:  # 1036b: a broken suite = a RED row, not a dead batch
+                        import traceback
+                        from agentkern.harness.eval.record import make_record
+                        rec = make_record(
+                            scenario_id=m.SUITE_META["scenario_id"],
+                            suite=m.SUITE_META["suite"], tier=m.SUITE_META["tier"],
+                            model=a.model, config_hash=ch, arm=arm, k_index=ki,
+                            passed=False,
+                            asserts=[{"name": "suite_crashed", "pass": False,
+                                      "detail": traceback.format_exc()[-400:]}],
+                            artifacts=None)
                     errs = validate_record(rec)
                     if errs:
                         print(f"INVALID record from {m.SUITE_META['scenario_id']}: {errs}")

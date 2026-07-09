@@ -30,9 +30,11 @@ def _full_arm() -> list:
     with HarnessRun(script=script) as h:
         # seed 3 findings on the TMP store (db_path already repointed)
         from agentkern.store_files import save_finding
-        save_finding("Alpha note", "unrelated body one", session_id="qt_session")
-        save_finding("Zephyr deploy", "the deploy port is " + KEY, session_id="qt_session")
-        save_finding("Gamma note", "unrelated body three", session_id="qt_session")
+        # 1036b: path-first signature; DISTINCT paths (same path = supersession
+        # would eat fixtures #1/#3 - append-only supersede semantics)
+        save_finding("eval/alpha.md", "Alpha note", "unrelated body one", "qt_session")
+        save_finding("eval/zephyr.md", "Zephyr deploy", "the deploy port is " + KEY, "qt_session")
+        save_finding("eval/gamma.md", "Gamma note", "unrelated body three", "qt_session")
         trace = h.run("what is the zephyr deploy port?")
     events = getattr(trace, "events", [])
     ends = [e for e in events if getattr(e, "type", "") == "tool_execution_end"
