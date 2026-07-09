@@ -213,7 +213,7 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
         ("Sandbox status", sandbox_status, None),
         ("Mode rule", mode_rule, _mode_path),
         ("Skills catalog", skills_block, None),
-        ("Knowledge findings", (options or {}).get("_kb_index_frozen", ""), None),
+        ("Knowledge findings", (options or {}).get("_findings_index_frozen", ""), None),
     ]
     if itemize:
         return segs
@@ -618,7 +618,7 @@ class AgentLoop:
             _g940 = globals().setdefault("_FINDINGS_FROZEN_BY_SESSION", {})
             if _sid940 not in _g940:
                 _g940[_sid940] = _findings_index_block()
-            self.options['_kb_index_frozen'] = _g940[_sid940]
+            self.options['_findings_index_frozen'] = _g940[_sid940]
         except Exception:
             pass
         try:
@@ -656,7 +656,7 @@ class AgentLoop:
         preset = opt.get("agent_mode") or opt.get("preset")
         flags = {k: opt.get(k) for k in ("curation_eagerness", "allow_agent_delete",
                  "context_hard_limit", "active_skill_name") if k in opt}
-        prompt_set = opt.get("_kb_index_frozen", "")
+        prompt_set = opt.get("_findings_index_frozen", "")
         payload = {
             "model_card_hash": _h.sha1(_j.dumps(model_card, sort_keys=True).encode()).hexdigest()[:16],
             "preset": preset,
