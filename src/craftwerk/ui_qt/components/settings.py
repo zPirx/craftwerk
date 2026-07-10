@@ -2059,6 +2059,11 @@ class SettingsPanel(QWidget):
         def _strip_toggled_1045(v):
             self.app_config.settings.update({'strip_thinking_from_history': v})
             self.app_config.save()
+            try:  # 1066: live push - containers re-render without restart/send
+                _pg = self.controller.window.chat_panel.web_view.page()
+                _pg.runJavaScript(f"if (window.setStripThinking) window.setStripThinking({str(bool(v)).lower()});")
+            except Exception:
+                pass
             if v and cb_rp.isChecked():
                 from PySide6.QtWidgets import QMessageBox as _MB
                 _MB.information(self, 'strip thinking',

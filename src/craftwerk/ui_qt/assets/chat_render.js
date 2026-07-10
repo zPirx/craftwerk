@@ -728,6 +728,24 @@
     else { window._droppedThinking1060.delete(tid); if (cfg().strip_thinking) window._keptThinking1065.add(tid); }  /* 1065: restore under global strip = explicit keep */
     _pushDroppedThinking();
   }
+  window.syncAllThinkStates = function () {  /* 1066: setting/per-block derived state, pre-send */
+    try {
+      var strip = !!cfg().strip_thinking;
+      document.querySelectorAll('.think[data-think-for]').forEach(function (div) {
+        var tid = div.getAttribute('data-think-for');
+        var dropped = window._droppedThinking1060.has(tid) || (strip && !window._keptThinking1065.has(tid));
+        div.classList.toggle('think-dropped', dropped);
+        syncThinkHeader(div);
+      });
+    } catch (e) {}
+  };
+  window.setStripThinking = function (on) {  /* 1066: live toggle from settings */
+    try {
+      window.craftwerkConfig = window.craftwerkConfig || {};
+      window.craftwerkConfig.strip_thinking = !!on;
+      window.syncAllThinkStates();
+    } catch (e) {}
+  };
   window.applyThinkingStates = function (states) {  /* 1064: assembler truth */
     try {
       Object.keys(states || {}).forEach(function (id) {
@@ -820,7 +838,10 @@
     const bubbles = document.querySelectorAll('.msg-assistant:not([data-turn-id])');
     if (bubbles.length) bubbles[bubbles.length - 1].setAttribute('data-turn-id', id);
     const th = document.querySelectorAll('.think:not([data-think-for])');  /* 1060 */
-    if (th.length) th[th.length - 1].setAttribute('data-think-for', id);
+    if (th.length) {
+      th[th.length - 1].setAttribute('data-think-for', id);
+      window.syncAllThinkStates && window.syncAllThinkStates();  /* 1066: state correct from birth */
+    }
   }
 
   function finishThinking() {
