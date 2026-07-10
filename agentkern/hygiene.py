@@ -3,7 +3,7 @@ AgentLoop 582/583). Consumers: AgentLoop (craftwerk), rldeck SSE loop (H4),
 harness. Pure: takes messages + session_id + options; emits via callback."""
 
 
-EPHEMERAL_TOOLS = {"context_manifest", "list_summaries", "get_context_status"}
+EPHEMERAL_TOOLS = {"context_manifest", "list_summaries"}  # 1055: get_context_status EXEMPT - tiny result, sweep cost >> reclaim (prefix-economics)
 RESULT_CAP_TOKENS = 8000
 CAP_PRESSURE = 0.60
 
