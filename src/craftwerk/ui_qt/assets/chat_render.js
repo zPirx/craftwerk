@@ -747,6 +747,13 @@
       });
     } catch (e) {}
   };
+  window.setAllThinking = function (dropped) {  /* 1070: bulk drop/restore via the chokepoint */
+    try {
+      document.querySelectorAll('.think[data-think-for]').forEach(function (div) {
+        _setThinkDropped(div, !!dropped);
+      });
+    } catch (e) {}
+  };
   window.setStripThinking = function (on) {  /* 1066: live toggle from settings */
     try {
       window.craftwerkConfig = window.craftwerkConfig || {};

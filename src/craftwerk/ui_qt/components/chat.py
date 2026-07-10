@@ -218,6 +218,8 @@ class ChatPanel(QWidget):
         _grey_btn = 'QPushButton { background: transparent; color: #8b949e; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #d4d4d4; }'
         self.btn_exp_all = self._row1b.add_button(["expand", "exp", "e"], tooltip="Expand all containers now.", on_click=lambda: self._fire_toggle(None, True), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)
         self.btn_coll_all = self._row1b.add_button(["collapse", "coll", "c"], tooltip="Collapse all containers now.", on_click=lambda: self._fire_toggle(None, False), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)
+        self.btn_think_drop = self._row1b.add_button(["drop thinking", "drop thk", "dt"], tooltip="Drop ALL thinking blocks from context (reversible).", on_click=lambda: self._fire_all_thinking(True), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)  # 1070
+        self.btn_think_restore = self._row1b.add_button(["restore thinking", "rest thk", "rt"], tooltip="Restore ALL thinking blocks into context.", on_click=lambda: self._fire_all_thinking(False), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)  # 1070
         self._row1b.add_stretch()
         self._row1b.add_widget(self.btn_jump_compaction)
         ab_layout.addWidget(self._row1b)
@@ -791,6 +793,12 @@ class ChatPanel(QWidget):
             pass
 
 
+    def _fire_all_thinking(self, dropped):  # 1070
+        try:
+            self.web_view.page().runJavaScript(
+                f"if (window.setAllThinking) window.setAllThinking({'true' if dropped else 'false'});")
+        except Exception:
+            pass
     def _on_exp_type_toggled(self, kind, key, v):
         """Per-type toggle: persist + push creation-default. No retroactive
         change to containers already rendered."""
