@@ -62,7 +62,8 @@
             box-shadow: 0 4px 14px rgba(0,0,0,.5); z-index: 50; min-width: 150px;
             overflow: hidden; }
         .msg-menu.open { display: block; }
-        .msg-menu .item { padding: 7px 12px; font-size: 12px; color: #c9d1d9;
+        .msg-menu { font-family: -apple-system, 'Segoe UI', sans-serif; font-style: normal; font-weight: normal; } /* 1058: reset host inherit (think italic, tool mono) */
+        .msg-menu .item { padding: 4px 10px; line-height: 1.35; font-size: 12px; color: #c9d1d9;
             cursor: pointer; white-space: nowrap; }
         .msg-menu .item:hover { background: #21262d; }
         .msg-menu .item.danger { color: #f85149; }

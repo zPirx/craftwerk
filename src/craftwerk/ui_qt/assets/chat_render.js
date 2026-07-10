@@ -127,6 +127,13 @@
   (function initChannel() {
     function bind(channel) {
       window._bridge = channel.objects.craftwerk;
+      /* 1058: durable copy-mode from app_config (async; overrides the localStorage guess) */
+      try { window._bridge.get_ui_pref('copy_mode', function (v) {
+        if (v === 'all' || v === 'visible') {
+          window._copyMode = v;
+          document.querySelectorAll('.act-copymode').forEach(function (x) { x.innerText = 'Mode: ' + v; });
+        }
+      }); } catch (e) {}
       window._channelReady = true;
       var q = window._channelQueue; window._channelQueue = [];
       console.log('[bridge] BOUND; draining ' + q.length + ' queued call(s); '
@@ -1542,7 +1549,8 @@
     e.stopPropagation(); e.preventDefault();
     if (isM) {
       window._copyMode = (window._copyMode === 'visible') ? 'all' : 'visible';
-      try { localStorage.setItem('cw_copyMode', window._copyMode); } catch (e) {}  /* 1052 */
+      try { localStorage.setItem('cw_copyMode', window._copyMode); } catch (e) {}
+      try { window._bridge && window._bridge.set_ui_pref('copy_mode', window._copyMode); } catch (e) {}  /* 1058 */
       document.querySelectorAll('.act-copymode').forEach(function (x) {
         x.innerText = 'Mode: ' + window._copyMode;
       });
