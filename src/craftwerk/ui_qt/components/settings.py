@@ -2329,7 +2329,9 @@ class SettingsPanel(QWidget):
 
         _bd_row = QHBoxLayout()  # 1051 tools-spinner row: backup | docker | Max Tools/Loop
         _bd_row.addWidget(cb_backup)
+        _bd_row.addStretch()
         _bd_row.addWidget(cb_docker)
+        _bd_row.addStretch()
         _bd_row.addWidget(lbl_tools)
         _bd_row.addWidget(spin_tools)
         _bd_row.addStretch()
