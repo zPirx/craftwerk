@@ -58,6 +58,12 @@ class WheelDelayFilter(QObject):
         self.cfg = cfg
         self.enter_times = {}
     def eventFilter(self, obj, event):
+        # 1050 input channel: register once, idempotent
+        try:
+            from agentkern.debug import register_channel as _rc
+            _rc("input", "wheel/focus event-filter trace (patch432/433 probes)")
+        except Exception:
+            pass
         import time
         if event.type() == QEvent.Type.Enter:
             self.enter_times[id(obj)] = time.time()
@@ -66,8 +72,8 @@ class WheelDelayFilter(QObject):
         elif event.type() == QEvent.Type.FocusIn:
             # patch434 PROBE: does clicking a guarded widget focus it?
             try:
-                from craftwerk.ui_qt.shared import global_logs as _gl
-                _gl.append("System Log", f"[FOCUSIN] {type(obj).__name__}")
+                from agentkern.debug import log as _dbg  # 1050 input channel
+                _dbg("input", f"[FOCUSIN] {type(obj).__name__}")
             except Exception:
                 pass
         elif event.type() == QEvent.Type.Wheel:
@@ -84,8 +90,8 @@ class WheelDelayFilter(QObject):
             # patch433 PROBE v2 (stays until click-to-engage is PROVEN)
             try:
                 _fw = QApplication.focusWidget()
-                from craftwerk.ui_qt.shared import global_logs as _gl
-                _gl.append("System Log",
+                from agentkern.debug import log as _dbg  # 1050 input channel
+                _dbg("input",
                            f"[WHEEL2] obj={type(obj).__name__} target={type(target).__name__} "
                            f"target.hasFocus={target.hasFocus()} "
                            f"focusWidget={type(_fw).__name__ if _fw else None} "
