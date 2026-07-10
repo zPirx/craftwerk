@@ -717,7 +717,16 @@
   }
   function syncThinkHeader(div) {  /* 1062b: SOLE label writer - glyph, brackets, no arrow */
     const lbl = div.querySelector('.think-label');
-    if (lbl) lbl.innerText = '\ud83d\udcad ' + (div.classList.contains('think-dropped') ? '[ thinking ]' : 'thinking');
+    const _drp = div.classList.contains('think-dropped');
+    if (lbl) lbl.innerText = '\ud83d\udcad ' + (_drp ? '[ thinking ]' : 'thinking');
+    try {  /* 1069 */
+      const tk = div.querySelector('.think-tok');
+      const bd = div.querySelector('.think-body');
+      if (tk && bd) {
+        const n = _estTokens(bd.innerText || '');
+        tk.textContent = n ? (n + (_drp ? ' tok dropped' : ' tok')) : '';
+      }
+    } catch (e) {}
   }
   function _setThinkDropped(div, dropped) {  /* 1061 */
     const tid = div.getAttribute('data-think-for');
