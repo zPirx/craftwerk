@@ -36,7 +36,22 @@ def _heuristic_tokens(m: AgentMessage) -> int:
     return 50
 
 
-def estimate_tokens(m: AgentMessage) -> int:
+
+def thinking_survives(m, options) -> bool:  # 1067: THE send predicate (mirrors ai_client 236-237)
+    """True iff this message's thinking will be sent to the LLM under the
+    current strip/drop/keep options. ONE rule - counters consume it, never
+    reimplement it. No options / no thinking -> True (bill it, back-compat)."""
+    if not getattr(m, "thinking", None):
+        return True
+    o = options or {}
+    mid = getattr(m, "id", None)
+    if mid in (o.get("dropped_thinking_ids") or ()):
+        return False
+    if mid in (o.get("kept_thinking_ids") or ()):
+        return True
+    return not o.get("strip_thinking_from_history", False)
+
+def estimate_tokens(m: AgentMessage, options=None) -> int:  # 1067
     """Token estimate for one message. Prefers an exact/calibrated count
     from core.tokenizer; falls back to the len//4 heuristic if that module
     can't be used. NEVER raises — compaction must not break on counting.
@@ -46,7 +61,7 @@ def estimate_tokens(m: AgentMessage) -> int:
     are consumed by the 30b compaction layer, not here."""
     try:
         from agentkern.tokenizer import get_counter
-        return get_counter("qwen3").count_message(m)
+        return get_counter("qwen3").count_message(m, include_thinking=thinking_survives(m, options))  # 1067
     except Exception:
         return _heuristic_tokens(m)
 
@@ -89,7 +104,7 @@ def _tail_is_self_contained(messages: list, cut: int) -> bool:
     return True
 
 
-def find_cut_point(messages: list[AgentMessage], keep_recent_tokens: int,
+def find_cut_point(messages: list[AgentMessage], keep_recent_tokens: int, options=None,  # 1067
                    keep_head_turns: int = 0) -> int:
     """Index at which to cut; messages BEFORE it get summarized.
 
@@ -122,7 +137,7 @@ def find_cut_point(messages: list[AgentMessage], keep_recent_tokens: int,
     accumulated = 0
     cut = 0
     for i in range(len(messages) - 1, -1, -1):
-        accumulated += estimate_tokens(messages[i])
+        accumulated += estimate_tokens(messages[i], options)  # 1067
         if accumulated > keep_recent_tokens:
             # Original behaviour: snap forward to the next UserMessage.
             cut = i
@@ -187,7 +202,7 @@ def compute_context_tokens(messages, options=None, project_root=None,
     except Exception:
         pass
     try:
-        msg_toks = sum(estimate_tokens(m) for m in (messages or []))
+        msg_toks = sum(estimate_tokens(m, options) for m in (messages or []))  # 1067
     except Exception:
         msg_toks = 0
     return msg_toks + system_skills_tokens(options, project_root)

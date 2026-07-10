@@ -220,7 +220,7 @@ class TokenCounter:
             return 0
         return int(len(text) / self._chars_per_token)
 
-    def count_message(self, m) -> int:
+    def count_message(self, m, include_thinking: bool = True) -> int:  # 1067
         """Count an agent_types dataclass. Mirrors the structure the old
         compaction.estimate_tokens used, but on real (or calibrated)
         token counts rather than len//4 of each part."""
@@ -229,7 +229,7 @@ class TokenCounter:
             return self.count_text(str(getattr(m, "content", "")))
         if role == "assistant":
             t = self.count_text(getattr(m, "content", "") or "")
-            think = getattr(m, "thinking", None)
+            think = getattr(m, "thinking", None) if include_thinking else None  # 1067
             if think:
                 t += self.count_text(think)
             for tc in getattr(m, "tool_calls", []) or []:
@@ -267,5 +267,5 @@ def count_text(text: str, adapter_id: str = "default") -> int:
     return get_counter(adapter_id).count_text(text)
 
 
-def count_message(m, adapter_id: str = "default") -> int:
-    return get_counter(adapter_id).count_message(m)
+def count_message(m, adapter_id: str = "default", include_thinking: bool = True) -> int:  # 1067
+    return get_counter(adapter_id).count_message(m, include_thinking=include_thinking)

@@ -399,7 +399,7 @@ def compact_messages(messages, model_config, options, session_id, emit=None,
         _def910 = _wdd910(_rw910(options or {}, model_config))["keep_recent_tokens"]
         keep_recent_tokens = int((options or {}).get("keep_recent_tokens", _def910) or _def910)
     keep_head = int((options or {}).get("keep_head_turns", 2) or 0)
-    cut_idx = find_cut_point(messages, keep_recent_tokens, keep_head)
+    cut_idx = find_cut_point(messages, keep_recent_tokens, options=options, keep_head=keep_head)  # 1067
     if cut_idx <= 0:
         import logging
         logging.info("[COMPACT] nothing to fold (context below keep-tail of "
