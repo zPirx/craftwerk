@@ -204,6 +204,12 @@ class LLMProcessManager(QObject):
 
 
         cmd = data.get("server_command_template", "")
+        try:  # 1045: honor flags_off override
+            from craftwerk.ui_qt.shared import model_overrides as _mo1045
+            for _f in (_mo1045.load_override(model_name).get("flags_off") or []):
+                cmd = cmd.replace(" " + _f, "")
+        except Exception:
+            pass
         params = data.get("server_parameters", {})
 
         for k, v in data.items():

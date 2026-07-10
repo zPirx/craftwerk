@@ -68,6 +68,8 @@ def save_override(name, values):
     base = base_defaults(load_base(name) or {})
     diff = {k: v for k, v in values.items()
             if k in base and str(v) != str(base[k])}
+    fo = values.get("flags_off")
+    if fo: diff["flags_off"] = sorted(fo)  # 1045: no base counterpart, kept verbatim
     p = _ovr_path(name)
     if not diff:
         if p.exists(): p.unlink()
@@ -93,4 +95,7 @@ def render_command(name, data=None):
     for k, v in data.items():
         if isinstance(v, (str, int, float)):
             cmd = cmd.replace("{%s}" % k, str(v))
-    return cmd
+    # 1045: flags_off - literal bare flags removed from the rendered command
+    for f in (load_override(name).get("flags_off") or []):
+        cmd = cmd.replace(" " + f, "")
+    return " ".join(cmd.split())

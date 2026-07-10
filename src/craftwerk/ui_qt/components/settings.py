@@ -1883,7 +1883,7 @@ class SettingsPanel(QWidget):
     def build_llm_server_section(self):
         sec = self.create_section("LLM Server")
         _hint = QLabel("All settings auto-save the moment you change them - no save button needed. "
-                       "The server log follows ~/.config/craftwerk/logs/llama-server.log, "
+                       "\n\nThe server log follows ~/.config/craftwerk/logs/llama-server.log, "
                        "so a server left running survives app restarts WITH its log view.")
         _hint.setStyleSheet("color: #8b949e; font-size: 10px;")
         _hint.setWordWrap(True)
@@ -1909,21 +1909,26 @@ class SettingsPanel(QWidget):
         _QT777.singleShot(0, self._ensure_models_watcher)  # patch777 (s16: never at import time)
 
         btn_open = QPushButton("open in editor")
+        btn_open.setStyleSheet("background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: #efb85a;")
         btn_open.setStyleSheet("background: transparent; color: #79c0ff; font-weight: bold; border: none; font-size: 11px;")
         btn_open.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_open.clicked.connect(self._open_model_yaml)
 
         btn_save1041 = QPushButton("save")
+        btn_save1041.setStyleSheet("background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: #7fe0c3;")
         btn_save1041.clicked.connect(self._save_preset_1041)
         row.addWidget(btn_save1041)
         btn_load1041 = QPushButton("load")
+        btn_load1041.setStyleSheet("background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: #79c0ff;")
         btn_load1041.setToolTip("restore preset defaults (discard edits)")
         btn_load1041.clicked.connect(self._restore_preset_1041)
         row.addWidget(btn_load1041)
         btn_del1041 = QPushButton("delete")
+        btn_del1041.setStyleSheet("background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: #f85149;")
         btn_del1041.clicked.connect(self._delete_preset_1041)
         row.addWidget(btn_del1041)
         btn_save_as = QPushButton("save as")
+        btn_save_as.setStyleSheet("background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: #5dcaa5;")
         btn_save_as.setStyleSheet("background: transparent; color: #79c0ff; font-weight: bold; border: none; font-size: 11px;")
         btn_save_as.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_save_as.clicked.connect(self._save_as_model_yaml)
@@ -1967,28 +1972,23 @@ class SettingsPanel(QWidget):
         btn_row.addStretch()
         sec.addLayout(btn_row)
 
-        sec.addWidget(QLabel("Command Preview:"))
+        # 1044: label removed (fold header owns the title)
 
         # --- 1041: launch parameters (grouped controls, live preview) ---
         from PySide6.QtWidgets import QDoubleSpinBox, QSlider, QGridLayout
         from PySide6.QtCore import Qt as _Qt
         from craftwerk.ui_qt.shared import model_overrides as _mo
         self._p1041 = {}
-        params_box = QGroupBox("Launch parameters")
-        params_box.setCheckable(True)  # 1043 foldable
-        params_box.setChecked(bool(self.app_config.settings.get('launch_params_open', True)))
+        params_box = QWidget()  # 1044: frameless, house fold
 
-        params_v = QVBoxLayout(params_box)
+        params_v = QVBoxLayout(params_box); params_v.setContentsMargins(15, 0, 5, 5)
         _groups = {}
-        _inner1043 = QWidget(); params_v.addWidget(_inner1043)
-        params_v = QVBoxLayout(_inner1043); params_v.setContentsMargins(0,0,0,0)
-        params_box.toggled.connect(lambda v: [_inner1043.setVisible(v),
-            self.app_config.settings.update({'launch_params_open': v}), self.app_config.save()])
-        _inner1043.setVisible(params_box.isChecked())
+        # 1044: fold handled by _mini_fold_1044 at addWidget site
 
         for _grp, _key, _wt, _cfg in _mo.PARAM_SPECS:
             if _grp not in _groups:
                 _gb = QGroupBox(_grp); _gl = QGridLayout(_gb)
+                _gb.setStyleSheet("QGroupBox{border:none; margin-top:14px; color:#8b949e; font-size:12px;} QGroupBox::title{subcontrol-origin: margin; left:0;}")  # 1044 frameless
                 _groups[_grp] = (_gl, [0]); params_v.addWidget(_gb)
             _gl, _cnt = _groups[_grp]
             _r, _c = divmod(_cnt[0], 3); _cnt[0] += 1
@@ -2032,20 +2032,46 @@ class SettingsPanel(QWidget):
         _tcell.addWidget(self.tpl_combo_1043); _tcell.addStretch(1)
         _r, _c = divmod(_rcnt[0], 3); _rcnt[0] += 1
         _rgl.addLayout(_tcell, _r, _c)
+        # 1045: reasoning-preserve flag checkbox (bare template flag via flags_off)
+        _pcell = QHBoxLayout(); _pcell.addWidget(QLabel('reasoning preserve'))
+        cb_rp = QCheckBox()
+        cb_rp.setToolTip('llama-server --reasoning-preserve.<br>OFF is required for strip-thinking to fully work (server restart needed).')
+        def _rp_state():
+            return '--reasoning-preserve' not in (_mo.load_override(self._combo_base_name_1041()).get('flags_off') or [])
+        cb_rp.setChecked(_rp_state())
+        def _rp_toggled(v):
+            if getattr(self, '_p1041_loading', False): return
+            name = self._combo_base_name_1041()
+            o = _mo.load_override(name); fo = set(o.get('flags_off') or [])
+            (fo.discard if v else fo.add)('--reasoning-preserve')
+            vals = self._param_values_1041(); vals['flags_off'] = fo
+            self._mark_edited_1041(_mo.save_override(name, vals) or bool(fo))
+            self.on_model_changed(name)
+        cb_rp.toggled.connect(_rp_toggled)
+        _pcell.addWidget(cb_rp); _pcell.addStretch(1)
+        _r, _c = divmod(_rcnt[0], 3); _rcnt[0] += 1
+        _rgl.addLayout(_pcell, _r, _c)
         _scell = QHBoxLayout(); _scell.addWidget(QLabel('strip thinking from prompt'))
         cb_strip = QCheckBox()
         cb_strip.setToolTip('Prior-turn thinking is never sent back to the server.<br>'
                             'Flipping mid-session reprocesses the prefix ONCE.')
         cb_strip.setChecked(bool(self.app_config.settings.get('strip_thinking_from_history', False)))
-        cb_strip.toggled.connect(lambda v: [self.app_config.settings.update({'strip_thinking_from_history': v}), self.app_config.save()])
+        def _strip_toggled_1045(v):
+            self.app_config.settings.update({'strip_thinking_from_history': v})
+            self.app_config.save()
+            if v and cb_rp.isChecked():
+                from PySide6.QtWidgets import QMessageBox as _MB
+                _MB.information(self, 'strip thinking',
+                    'Full effect needs reasoning-preserve OFF + a server restart.\n'
+                    'Flipping mid-session reprocesses the prefix once.')
+        cb_strip.toggled.connect(_strip_toggled_1045)
         _scell.addWidget(cb_strip); _scell.addStretch(1)
         _r, _c = divmod(_rcnt[0], 3); _rcnt[0] += 1
         _rgl.addLayout(_scell, _r, _c)
+        sec.addWidget(self._mini_fold_1044("Launch parameters", "launch_params", params_box))
         sec.addWidget(params_box)
-        prev_box = QGroupBox("Command preview")  # 1043 foldable
-        prev_box.setCheckable(True)
-        prev_box.setChecked(bool(self.app_config.settings.get('cmd_preview_open', True)))
-        prev_v = QVBoxLayout(prev_box)
+        prev_box = QWidget()  # 1044: frameless, house fold
+        prev_v = QVBoxLayout(prev_box); prev_v.setContentsMargins(15, 0, 5, 5)
         self.cmd_preview = QPlainTextEdit()
 
         self.cmd_preview.setReadOnly(True)
@@ -2053,9 +2079,7 @@ class SettingsPanel(QWidget):
         self.cmd_preview.setMinimumHeight(120)
         self.cmd_preview.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; background-color: #0d1117; color: #a5d6ff; border: 1px solid #2d2d2d;")
         prev_v.addWidget(self.cmd_preview)
-        prev_box.toggled.connect(lambda v: [self.cmd_preview.setVisible(v),
-            self.app_config.settings.update({'cmd_preview_open': v}), self.app_config.save()])
-        self.cmd_preview.setVisible(prev_box.isChecked())
+        sec.addWidget(self._mini_fold_1044("Command preview", "cmd_preview", prev_box))
         sec.addWidget(prev_box)
         # patch434: drag handle to resize the preview vertically
         from PySide6.QtWidgets import QFrame
@@ -2074,6 +2098,8 @@ class SettingsPanel(QWidget):
             if _state["y"] is not None:
                 _nh = int(_state["h"] + e.globalPosition().y() - _state["y"])
                 self.cmd_preview.setFixedHeight(max(60, min(800, _nh)))
+                self.app_config.settings["cmd_preview_height"] = self.cmd_preview.height()  # 1044
+                self.app_config.save()
 
         def _gr(e):
             _state["y"] = None
@@ -2205,8 +2231,9 @@ class SettingsPanel(QWidget):
                  for j in range(0, len(_short), 2)]
         cmd_text = '\n'.join([_head] + _long + _rows)
         self.cmd_preview.setPlainText(cmd_text)
-        _n = cmd_text.count('\n') + 1  # 1043 auto-height
-        self.cmd_preview.setFixedHeight(min(620, _n * self.cmd_preview.fontMetrics().lineSpacing() + 24))
+        _n = cmd_text.count('\n') + 1  # 1043 auto-height (1044: manual size wins)
+        _mh = self.app_config.settings.get("cmd_preview_height")
+        self.cmd_preview.setFixedHeight(int(_mh) if _mh else min(620, _n * self.cmd_preview.fontMetrics().lineSpacing() + 24))
 
     def build_agent_section(self):
         sec = self.create_section("Agent")
@@ -2995,4 +3022,24 @@ class SettingsPanel(QWidget):
             return
         _mo.delete_preset(name)
         self.model_combo.removeItem(self.model_combo.currentIndex())
+
+    def _mini_fold_1044(self, title, key, content, default=True):
+        """house ▶/▼ fold (create_section style, no frame), state in settings_collapsed."""
+        btn = QPushButton()
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setStyleSheet("text-align: left; font-weight: normal; color: #8b949e; border: none; font-size: 12px; padding: 4px 0;")
+        btn.setCheckable(True)
+        _c = self.app_config.settings.get("settings_collapsed", {}) if self.app_config else {}
+        _open = bool(_c.get(key, default)) if isinstance(_c, dict) else default
+        btn.setChecked(_open); content.setVisible(_open)
+        btn.setText(("▼ " if _open else "▶ ") + title)
+        def _t(checked, w=content, b=btn, t=title, k=key):
+            w.setVisible(checked)
+            b.setText(("▼ " if checked else "▶ ") + t)
+            if self.app_config:
+                d = self.app_config.settings.setdefault("settings_collapsed", {})
+                if d.get(k) != checked:
+                    d[k] = checked; self.app_config.save()
+        btn.toggled.connect(_t)
+        return btn
 
