@@ -1964,8 +1964,8 @@ class AgentSessionController(QObject):
 
     def set_turn_pinned(self, turn_id, on):  # 1062a
         try:
-            from agentkern.session_store import set_pinned
-            set_pinned(turn_id, 1 if on else 0)
+            from agentkern.store_files import set_pinned
+            set_pinned([str(turn_id)], "qt_session", pinned=bool(on))
             js = "window.applyPinnedState && window.applyPinnedState(%s, %s);" % (
                 __import__('json').dumps(str(turn_id)), 'true' if on else 'false')
             self.window.chat_panel.run_js(js)
