@@ -2122,6 +2122,8 @@ class SettingsPanel(QWidget):
             pass
 
     def on_model_changed(self, model_name):
+        model_name = str(model_name).removesuffix(' *')  # 1042 marker-strip
+
         self.app_config.settings["llm_model"] = model_name
         self.app_config.save()
         import yaml
@@ -2891,7 +2893,7 @@ class SettingsPanel(QWidget):
         name = self._combo_base_name_1041()
         edited = _mo.save_override(name, self._param_values_1041())
         self._mark_edited_1041(edited)   # matrix mechanic: back-at-base -> marker gone
-        self.update_command_preview()
+        self.on_model_changed(self._combo_base_name_1041())
 
     def _combo_base_name_1041(self):
         return self.model_combo.currentText().removesuffix(" *")
@@ -2915,7 +2917,7 @@ class SettingsPanel(QWidget):
         name = self._combo_base_name_1041()
         _mo.clear_override(name)
         self._load_params_1041(name)     # marker auto-clears (has_override False)
-        self.update_command_preview()
+        self.on_model_changed(self._combo_base_name_1041())
 
     def _delete_preset_1041(self):
         from PySide6.QtWidgets import QMessageBox
