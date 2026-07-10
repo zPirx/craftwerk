@@ -682,7 +682,7 @@
   // ── user / assistant / thinking ───────────────────────────────────────────
   function appendUser(text, id) {
     const el = appendHtml('<div class="msg msg-user">' + _msgTools() +
-      'User: ' + escapeHtml(text) + '</div>');
+      escapeHtml(text) + '</div>');  /* 1052 */
     _stampId(el, id);
     if (!S.foldRedirect && window.forceScrollBottom) window.forceScrollBottom();  // patch820: folded turns must not drive autofollow
   }
@@ -1440,7 +1440,19 @@
   // patch415: per-turn copy. ONE walker (blockToText), second consumer (s6).
   // Visible honors .collapsed; All expands containers. Mode remembered per
   // session in window._copyMode.
-  window._copyMode = window._copyMode || 'visible';
+  /* 1052 */ try { window._copyMode = window._copyMode || localStorage.getItem('cw_copyMode') || 'visible'; }
+  catch (e) { window._copyMode = window._copyMode || 'visible'; }
+  /* 1052 menu viewport clamp: after any menu opens, flip upward if it would overflow */
+  document.addEventListener('click', function () {
+    requestAnimationFrame(function () {
+      document.querySelectorAll('.msg-menu').forEach(function (m) {
+        if (!m.offsetParent) return;
+        m.classList.remove('menu-up');
+        var r = m.getBoundingClientRect();
+        if (r.bottom > window.innerHeight - 4) m.classList.add('menu-up');
+      });
+    });
+  }, true);
   function _copyText415(t) {
     function _fb() {
       const ta = document.createElement('textarea');
@@ -1530,6 +1542,7 @@
     e.stopPropagation(); e.preventDefault();
     if (isM) {
       window._copyMode = (window._copyMode === 'visible') ? 'all' : 'visible';
+      try { localStorage.setItem('cw_copyMode', window._copyMode); } catch (e) {}  /* 1052 */
       document.querySelectorAll('.act-copymode').forEach(function (x) {
         x.innerText = 'Mode: ' + window._copyMode;
       });
