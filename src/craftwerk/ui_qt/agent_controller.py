@@ -237,6 +237,15 @@ class AgentSessionController(QObject):
             "compaction_suspended": bool(getattr(self, "_compaction_suspended", False)),
             "skip_next_compaction": bool(getattr(self, "_skip_next_compaction", False)),
         }
+        # 1049b server_params: merged launch view for get_context_status (options seam, core never imports host)
+        try:
+            from craftwerk.ui_qt.shared import model_overrides as _mo
+            _mn = model_config.get("name") or model_config.get("model_name")
+            if _mn:
+                opts["server_params"] = dict(_mo.merged_params(_mn))
+        except Exception as _e:
+            from agentkern.debug import log as _dbg
+            _dbg("controller", f"server_params freeze failed: {_e}")
 
         self.service = AgentService(
             self.window.project_context, model_config, opts,
