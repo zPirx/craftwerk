@@ -1028,6 +1028,8 @@ class AgentLoop:
                 tc._raw_args_preview = tc._raw_args[:200] if tc._raw_args else ""
 
         # Execute
+        if self.context is not None:  # 1053: footer-grade number for get_context_status
+            self.context["_server_exact_tokens"] = getattr(self, "total_tokens", 0) or None
         tool_results = self._execute_tools_parallel(ast_msg.tool_calls)
         self.messages.extend(tool_results)
         # 795: mid-turn sweep REMOVED - it evicted mid-body results

@@ -2026,7 +2026,7 @@ class EvictContextArgs(BaseModel):
     skill: str = Field("", description="The skill you used to produce this finding, if any.")
 
 
-def context_status(session_id, messages=None, options=None):
+def context_status(session_id, messages=None, options=None, server_exact=None):  # 1053
     """585: ONE status algorithm - tool AND injection line call this (s6 rule).
     Pure read; never raises. window resolved from options n_ctx/context_limit."""
     try:
@@ -2035,7 +2035,7 @@ def context_status(session_id, messages=None, options=None):
         used = 0
         if messages is not None:
             try:
-                used = int(compute_context_tokens(messages, options=options))
+                used = int(compute_context_tokens(messages, options=options, server_exact=server_exact))  # 1053: same number as the footer
             except Exception:
                 used = 0
         window = None
@@ -2076,11 +2076,14 @@ def context_status(session_id, messages=None, options=None):
 class GetContextStatusTool(Tool):
     """585: the agent's own budget - cheap, bounded, through the one gate."""
     name = "get_context_status"
-    description = ("Returns YOUR OWN context budget: used_tokens, window, pct, "
-                   "headroom, evictable_results, whales_gt4k (results >4k tok), "
-                   "stale_candidates. Cheap and bounded. Awareness only - YOU "
-                   "decide if/when to evict, distill (save_finding) or propose "
-                   "compaction; no automatic action is attached to any value.")
+    description = ("Returns YOUR OWN context budget: used_tokens (as of turn "
+                   "start), window, pct, headroom, evictable_results, whales_gt4k "
+                   "(results >4k tok), stale_candidates, and server_params (the "
+                   "live llama-server launch parameters: n_ctx, template, flags, "
+                   "overrides) - call THIS for any question about the running "
+                   "server's configuration. Cheap and bounded. Awareness only - "
+                   "YOU decide if/when to evict, distill (save_finding) or "
+                   "propose compaction; no automatic action is attached.")  # 1053
     requires_confirmation = False
 
     def execute(self, args, context=None):
@@ -2094,7 +2097,8 @@ class GetContextStatusTool(Tool):
             except Exception:
                 msgs = None
         opts = (context or {}).get("options")
-        return ToolResult(content=_json.dumps(context_status(sid, msgs, opts), indent=1))
+        _se = (context or {}).get("_server_exact_tokens")  # 1053: host/loop-threaded
+        return ToolResult(content=_json.dumps(context_status(sid, msgs, opts, server_exact=_se), indent=1))
 
 
 class DeferCompactionArgs(BaseModel):
