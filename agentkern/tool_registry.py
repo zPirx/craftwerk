@@ -2058,10 +2058,16 @@ def context_status(session_id, messages=None, options=None):
         except Exception:
             pass
         pct = round(100.0 * used / window, 1) if window and used else None
-        return {"used_tokens": used, "window": window, "pct": pct,
-                "headroom": (window - used) if window else None,
-                "evictable_results": evictable, "whales_gt4k": whales,
-                "stale_candidates": stale}
+        sp = None  # 1049 server_params: host-frozen merged launch params (options seam)
+        if options:
+            sp = options.get("server_params") if isinstance(options, dict) else getattr(options, "server_params", None)
+        out = {"used_tokens": used, "window": window, "pct": pct,
+               "headroom": (window - used) if window else None,
+               "evictable_results": evictable, "whales_gt4k": whales,
+               "stale_candidates": stale}
+        if sp:
+            out["server_params"] = sp
+        return out
     except Exception as e:
         return {"error": str(e)}
 
