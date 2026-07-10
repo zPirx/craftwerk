@@ -2304,7 +2304,7 @@ class SettingsPanel(QWidget):
         spin_tools.setRange(1, 100); spin_tools.setFixedWidth(80)
         spin_tools.setValue(self.app_config.settings.get("agent_tool_call_limit", 25))
         spin_tools.valueChanged.connect(lambda v: [self.app_config.settings.update({"agent_tool_call_limit": v}), self.app_config.save()])
-        grid.addWidget(lbl_tools, 0, 2); grid.addWidget(spin_tools, 0, 3)
+        # 1051 tools-spinner row: moved to the backup/docker row below
 
         lbl_conf = QLabel("Confirm Timeout (s):")
         self.conf_lbl = QLabel(); self.conf_lbl.setStyleSheet("color: #79c0ff; font-weight: bold;")
@@ -2322,12 +2322,18 @@ class SettingsPanel(QWidget):
         cb_backup = QCheckBox("Backup before edit (SQLite)")
         cb_backup.setChecked(self.app_config.settings.get("agent_backup", True))
         cb_backup.toggled.connect(lambda v: [self.app_config.settings.update({"agent_backup": v}), self.app_config.save()])
-        sec.addWidget(cb_backup)
 
         cb_docker = QCheckBox("Sandbox uses Docker")
         cb_docker.setChecked(self.app_config.settings.get("sandbox_use_docker", False))
         cb_docker.toggled.connect(lambda v: [self.app_config.settings.update({"sandbox_use_docker": v}), self.app_config.save()])
-        sec.addWidget(cb_docker)
+
+        _bd_row = QHBoxLayout()  # 1051 tools-spinner row: backup | docker | Max Tools/Loop
+        _bd_row.addWidget(cb_backup)
+        _bd_row.addWidget(cb_docker)
+        _bd_row.addWidget(lbl_tools)
+        _bd_row.addWidget(spin_tools)
+        _bd_row.addStretch()
+        sec.addLayout(_bd_row)
 
 
         # Live Docker daemon status — polled when the section first opens
