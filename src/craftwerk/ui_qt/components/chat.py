@@ -591,7 +591,8 @@ class ChatPanel(QWidget):
              f"timer_tools:{str(bool(s.get('show_timer_tools', True))).lower()},"
              f"timer_compaction:{str(bool(s.get('show_timer_compaction', True))).lower()},"
              f"tokens_thinking:{str(bool(s.get('show_tokens_thinking', True))).lower()},"
-             f"tokens_compaction:{str(bool(s.get('show_tokens_compaction', True))).lower()}"
+             f"tokens_compaction:{str(bool(s.get('show_tokens_compaction', True))).lower()},"
+             f"strip_thinking:{str(bool(s.get('strip_thinking_from_history', False))).lower()}"
              "});"),
         ):
             try: page.runJavaScript(js)

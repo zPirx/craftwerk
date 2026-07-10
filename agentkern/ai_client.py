@@ -219,8 +219,10 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
         return segs
     return "".join(t for _, t, _ in segs)
 
-def convert_to_llm(messages: list[AgentMessage], options=None) -> list[dict]:
-    """Strips internal app state (and tool 'details') into raw LLM-compatible dictionaries."""
+def convert_to_llm(messages: list[AgentMessage], options=None, thinking_state_out=None) -> list[dict]:
+    """Strips internal app state (and tool 'details') into raw LLM-compatible dictionaries.
+    thinking_state_out (1064): optional dict, filled {msg.id: bool} for thinking-carrying
+    assistant turns - True = reasoning_content attached (assembler truth for the UI)."""
     result = []
     for m in messages:
         if isinstance(m, UserMessage):
@@ -230,7 +232,10 @@ def convert_to_llm(messages: list[AgentMessage], options=None) -> list[dict]:
             # 1043: strip-thinking-from-history - prior CoT never re-sent
             # 1059: per-block drop - id in dropped_thinking_ids skips this turn's CoT
             _dropped1059 = (options or {}).get('dropped_thinking_ids') or ()
-            if getattr(m, 'thinking', None) and m.id not in _dropped1059 and not (options or {}).get('strip_thinking_from_history', False):
+            _send1064 = bool(getattr(m, 'thinking', None) and m.id not in _dropped1059 and not (options or {}).get('strip_thinking_from_history', False))
+            if getattr(m, 'thinking', None) and thinking_state_out is not None:
+                thinking_state_out[m.id] = _send1064
+            if _send1064:
                 msg_dict['reasoning_content'] = m.thinking
 
             if m.tool_calls:
@@ -930,7 +935,12 @@ class AgentLoop:
                 from agentkern import session_store as _ss796
                 from agentkern import store_compaction as _sc796
                 _ss796.save_turns(self.messages, _sid796)
-                llm_messages = convert_to_llm(_sc796.load_active_context(_sid796), options=getattr(self, 'options', None))
+                _tstate1064 = {}
+                llm_messages = convert_to_llm(_sc796.load_active_context(_sid796), options=getattr(self, 'options', None), thinking_state_out=_tstate1064)
+                try:
+                    self.emit(AgentEvent(type="thinking_state", data={"states": _tstate1064}))
+                except Exception:
+                    pass
                 # patch799: ## CONTEXT rides the TAIL (587 stable-head rule), never the system frame
                 _cl799 = getattr(self, "_ctx_line585", None)
                 if _cl799:
@@ -1150,7 +1160,12 @@ class AgentLoop:
                     from agentkern import session_store as _ss796
                     from agentkern import store_compaction as _sc796
                     _ss796.save_turns(self.messages, _sid796)
-                    llm_messages = convert_to_llm(_sc796.load_active_context(_sid796), options=getattr(self, 'options', None))
+                    _tstate1064 = {}
+                llm_messages = convert_to_llm(_sc796.load_active_context(_sid796), options=getattr(self, 'options', None), thinking_state_out=_tstate1064)
+                try:
+                    self.emit(AgentEvent(type="thinking_state", data={"states": _tstate1064}))
+                except Exception:
+                    pass
                     # patch799: ## CONTEXT rides the TAIL (587 stable-head rule), never the system frame
                     _cl799 = getattr(self, "_ctx_line585", None)
                     if _cl799:

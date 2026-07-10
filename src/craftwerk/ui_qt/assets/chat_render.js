@@ -726,6 +726,16 @@
     else window._droppedThinking1060.delete(tid);
     _pushDroppedThinking();
   }
+  window.applyThinkingStates = function (states) {  /* 1064: assembler truth */
+    try {
+      Object.keys(states || {}).forEach(function (id) {
+        document.querySelectorAll('.think[data-think-for="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]').forEach(function (div) {
+          div.classList.toggle('think-dropped', !states[id]);
+          syncThinkHeader(div);
+        });
+      });
+    } catch (e) {}
+  };
   window.applyPinnedState = function (turnId, on) {  /* 1062b */
     document.querySelectorAll('[data-turn-id="' + (window.CSS && CSS.escape ? CSS.escape(turnId) : turnId) + '"]')
       .forEach(function (el) { el.classList.toggle('turn-pinned', !!on); });
@@ -1671,8 +1681,9 @@
           if (_dt) {
             if (_thost) {
               const _isDropped = _thost.classList.contains('think-dropped');
-              _dt.textContent = _isDropped ? 'Restore to prompt' : 'Drop from prompt';
-              _dt.classList.toggle('disabled', !_thost.getAttribute('data-think-for'));
+              const _gstrip = !!cfg().strip_thinking;  /* 1064: intent hint */
+              _dt.textContent = _gstrip ? 'Stripped globally (settings)' : (_isDropped ? 'Restore to prompt' : 'Drop from prompt');
+              _dt.classList.toggle('disabled', _gstrip || !_thost.getAttribute('data-think-for'));
               _dt.style.display = '';
             } else { _dt.style.display = 'none'; }
           }

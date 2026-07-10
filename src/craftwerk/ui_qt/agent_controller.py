@@ -2712,6 +2712,11 @@ class AgentSessionController(QObject):
             lv = int(d.get("level", 1) or 1)
             js(f"if(window.startCompaction) window.startCompaction({fc}, {lv});")
 
+        elif t == "thinking_state":  # 1064: assembler truth -> render
+            try:
+                js(f"if(window.applyThinkingStates) window.applyThinkingStates({json.dumps(d.get('states') or {})});")
+            except Exception:
+                import traceback; traceback.print_exc()
         elif t == "compaction_end":
             # patch945: server-exact predates the fold - stale until next
             # LLM turn; invalidate so the counter falls back to the 785
