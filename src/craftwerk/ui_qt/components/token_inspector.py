@@ -228,6 +228,37 @@ class TokenInspectorPanel(QWidget):
         parent.addChild(it)
         return it
 
+    def select_seq(self, seq):
+        # 1054: reverse of patch808 - find the row carrying this seq, raise + select
+        try:
+            it = None
+            tree = self.tree if hasattr(self, "tree") else None
+            if tree is None:
+                for _t in self.findChildren(type(self).__mro__[0], ""):
+                    break
+            from PySide6.QtWidgets import QTreeWidgetItemIterator, QTreeWidget
+            tw = self.findChild(QTreeWidget)
+            if tw is None:
+                return
+            itr = QTreeWidgetItemIterator(tw)
+            while itr.value():
+                if itr.value().data(0, _SEQ_ROLE) == int(seq):
+                    it = itr.value(); break
+                itr += 1
+            if it is None:
+                return
+            # raise the hosting Workshop section/panel chain
+            w = self
+            while w is not None:
+                if hasattr(w, "raise_"):
+                    w.raise_()
+                w = w.parentWidget()
+            tw.setCurrentItem(it)
+            tw.scrollToItem(tw.currentItem())
+        except Exception:
+            import traceback, logging
+            logging.warning("select_seq failed:\n%s", traceback.format_exc())
+
     def _on_header_clicked(self, col):
         # toggle direction on same col, else select new col. col 0 = source(label).
         if self._sort_col == col:

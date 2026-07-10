@@ -43,6 +43,16 @@ class _CompactionBridge(_QObject41b):
             pass
 
     @_Slot41b()
+    def focus_inspector_seq(self, seq):
+        # 1054: chat menu seq -> raise Workshop/Inspector + select the row
+        try:
+            ti = getattr(self.controller, "token_inspector", None)
+            if ti is not None:
+                ti.select_seq(int(seq))
+        except Exception:
+            import traceback, logging
+            logging.warning("focus_inspector_seq failed:\n%s", traceback.format_exc())
+
     def compact_now(self):
         try:
             self._c.compact_now()

@@ -266,7 +266,7 @@
         '<div class="item act-copyturn">Copy turn</div>' +
         '<div class="item act-copymode">Mode: visible</div>' +
         '<div class="item danger act-drop">Delete</div>' +
-        '<div class="item seqinfo" style="opacity:.5;font-size:11px;pointer-events:none"></div>' +
+        '<div class="item seqinfo act-seqjump" style="opacity:.7;font-size:11px"></div>' +  /* 1054 */
       '</span></span>';
   }
   function _stampId(el, id) {
@@ -1561,12 +1561,7 @@
   // ONE open path: hover reuses the click handler (grey/flip logic), then
   // unmarks the pin. Containers get copy-only items (hide/delete needs turn
   // resolution - blocked on per-container stable IDs).
-  const _COPY_MENU420 = '<span class="msg-tools"><span class="dots">\u22ef</span>' +
-    '<span class="msg-menu">' +
-      '<div class="item act-copy">Copy</div>' +
-      '<div class="item act-copyturn">Copy turn</div>' +
-      '<div class="item act-copymode">Mode: visible</div>' +
-    '</span></span>';
+  const _COPY_MENU420 = _msgTools();  /* 1054: one builder, one design (fill site hides N/A items per host) */
   document.addEventListener('mouseover', function (e) {
     const c = e.target.closest('.think, .tool, .batch-header');
     if (c && !c.querySelector(':scope > .msg-tools') && !e.target.closest('.folded-area')) {
@@ -1619,8 +1614,12 @@
           const _si = menu.querySelector('.seqinfo');
           if (_host && _si) {
             const _sq = _host.getAttribute('data-seq');
-            _si.textContent = (_sq != null && _sq !== '') ? ('seq ' + _sq)
-              : ('id ' + _host.getAttribute('data-turn-id'));
+            /* 1054: never show the raw hex id; seq or a pending note */
+            _si.textContent = (_sq != null && _sq !== '') ? ('seq ' + _sq + ' \u2192 inspector') : 'seq pending';
+            _si.classList.toggle('disabled', !(_sq != null && _sq !== ''));
+            _si.onclick = (_sq != null && _sq !== '') ? function () {
+              try { window._bridge && window._bridge.focus_inspector_seq(parseInt(_sq, 10)); } catch (e) {}
+            } : null;
           }
         } catch (e) {}
         const _s = menu.querySelector('.act-show');
