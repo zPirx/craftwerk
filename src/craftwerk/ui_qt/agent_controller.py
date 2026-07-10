@@ -237,6 +237,7 @@ class AgentSessionController(QObject):
             "compaction_suspended": bool(getattr(self, "_compaction_suspended", False)),
             "skip_next_compaction": bool(getattr(self, "_skip_next_compaction", False)),
             "dropped_thinking_ids": set(getattr(self, "_dropped_thinking_ids", ()) or ()),  # 1059
+            "kept_thinking_ids": set(getattr(self, "_kept_thinking_ids", ()) or ()),  # 1065
         }
         # 1049b server_params: merged launch view for get_context_status (options seam, core never imports host)
         try:
@@ -1971,6 +1972,19 @@ class AgentSessionController(QObject):
             self.window.chat_panel.web_view.page().runJavaScript(js)  # 1062c
         except Exception:
             import traceback; traceback.print_exc()
+
+    def set_thinking_kept(self, ids_json):  # 1065
+        import json as _j
+        try:
+            ids = set(_j.loads(ids_json or '[]'))
+        except Exception:
+            ids = set()
+        self._kept_thinking_ids = ids
+        if self.service is not None:
+            try:
+                self.service.options['kept_thinking_ids'] = set(ids)
+            except Exception:
+                import traceback; traceback.print_exc()
 
     def set_thinking_dropped(self, ids_json):  # 1059
         import json as _j

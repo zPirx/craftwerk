@@ -100,6 +100,13 @@ class _CompactionBridge(_QObject41b):
         except Exception:
             import traceback; traceback.print_exc()
 
+    @_Slot41b(str)  # 1065: per-block keep (overrides global strip)
+    def set_thinking_kept(self, ids_json):
+        try:
+            self._c.set_thinking_kept(ids_json)
+        except Exception:
+            import traceback; traceback.print_exc()
+
     @_Slot41b(str)
     def distill_selected(self, ranges_json):
         try:

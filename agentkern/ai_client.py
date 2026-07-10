@@ -232,7 +232,9 @@ def convert_to_llm(messages: list[AgentMessage], options=None, thinking_state_ou
             # 1043: strip-thinking-from-history - prior CoT never re-sent
             # 1059: per-block drop - id in dropped_thinking_ids skips this turn's CoT
             _dropped1059 = (options or {}).get('dropped_thinking_ids') or ()
-            _send1064 = bool(getattr(m, 'thinking', None) and m.id not in _dropped1059 and not (options or {}).get('strip_thinking_from_history', False))
+            _kept1065 = (options or {}).get('kept_thinking_ids') or ()
+            _send1064 = bool(getattr(m, 'thinking', None) and m.id not in _dropped1059
+                             and (m.id in _kept1065 or not (options or {}).get('strip_thinking_from_history', False)))
             if getattr(m, 'thinking', None) and thinking_state_out is not None:
                 thinking_state_out[m.id] = _send1064
             if _send1064:

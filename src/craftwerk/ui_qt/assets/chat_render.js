@@ -710,8 +710,10 @@
     );
   }
   window._droppedThinking1060 = window._droppedThinking1060 || new Set();
+  window._keptThinking1065 = window._keptThinking1065 || new Set();
   function _pushDroppedThinking() {  /* 1060 */
     try { window._bridge && window._bridge.set_thinking_dropped(JSON.stringify(Array.from(window._droppedThinking1060))); } catch (e) {}
+    try { window._bridge && window._bridge.set_thinking_kept(JSON.stringify(Array.from(window._keptThinking1065))); } catch (e) {}  /* 1065 */
   }
   function syncThinkHeader(div) {  /* 1062b: SOLE label writer - glyph, brackets, no arrow */
     const lbl = div.querySelector('.think-label');
@@ -722,8 +724,8 @@
     if (!tid) return;
     div.classList.toggle('think-dropped', dropped);
     syncThinkHeader(div);
-    if (dropped) window._droppedThinking1060.add(tid);
-    else window._droppedThinking1060.delete(tid);
+    if (dropped) { window._droppedThinking1060.add(tid); window._keptThinking1065.delete(tid); }
+    else { window._droppedThinking1060.delete(tid); if (cfg().strip_thinking) window._keptThinking1065.add(tid); }  /* 1065: restore under global strip = explicit keep */
     _pushDroppedThinking();
   }
   window.applyThinkingStates = function (states) {  /* 1064: assembler truth */
@@ -1681,9 +1683,9 @@
           if (_dt) {
             if (_thost) {
               const _isDropped = _thost.classList.contains('think-dropped');
-              const _gstrip = !!cfg().strip_thinking;  /* 1064: intent hint */
-              _dt.textContent = _gstrip ? 'Stripped globally (settings)' : (_isDropped ? 'Restore to prompt' : 'Drop from prompt');
-              _dt.classList.toggle('disabled', _gstrip || !_thost.getAttribute('data-think-for'));
+              const _gstrip = !!cfg().strip_thinking;  /* 1065: always actionable; hint in label */
+              _dt.textContent = _isDropped ? (_gstrip ? 'Restore to prompt (override strip)' : 'Restore to prompt') : 'Drop from prompt';
+              _dt.classList.toggle('disabled', !_thost.getAttribute('data-think-for'));
               _dt.style.display = '';
             } else { _dt.style.display = 'none'; }
           }
