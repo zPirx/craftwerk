@@ -928,7 +928,7 @@ class AgentLoop:
                 from agentkern import session_store as _ss796
                 from agentkern import store_compaction as _sc796
                 _ss796.save_turns(self.messages, _sid796)
-                llm_messages = convert_to_llm(_sc796.load_active_context(_sid796, options=getattr(self, 'options', None)))
+                llm_messages = convert_to_llm(_sc796.load_active_context(_sid796), options=getattr(self, 'options', None))
                 # patch799: ## CONTEXT rides the TAIL (587 stable-head rule), never the system frame
                 _cl799 = getattr(self, "_ctx_line585", None)
                 if _cl799:
@@ -955,7 +955,7 @@ class AgentLoop:
                             from agentkern import session_store as _ss831
                             from agentkern import store_compaction as _sc831
                             _ss831.save_turns(self.messages, _sid831)
-                            llm_messages = convert_to_llm(_sc831.load_active_context(_sid831, options=getattr(self, 'options', None)))
+                            llm_messages = convert_to_llm(_sc831.load_active_context(_sid831), options=getattr(self, 'options', None))
                             _asm2831 = _cct831(self.messages, options=self.options)
                             if _asm2831 > _hard831:
                                 self.emit(AgentEvent(type="agent_error", data={"error":
@@ -1146,7 +1146,7 @@ class AgentLoop:
                     from agentkern import session_store as _ss796
                     from agentkern import store_compaction as _sc796
                     _ss796.save_turns(self.messages, _sid796)
-                    llm_messages = convert_to_llm(_sc796.load_active_context(_sid796, options=getattr(self, 'options', None)))
+                    llm_messages = convert_to_llm(_sc796.load_active_context(_sid796), options=getattr(self, 'options', None))
                     # patch799: ## CONTEXT rides the TAIL (587 stable-head rule), never the system frame
                     _cl799 = getattr(self, "_ctx_line585", None)
                     if _cl799:
