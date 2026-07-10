@@ -694,17 +694,40 @@
     if (!S.foldRedirect && window.forceScrollBottom) window.forceScrollBottom();  // patch820: folded turns must not drive autofollow
   }
 
-  function _newThinkDiv() {
+  function _newThinkDiv() {  /* 1060 */
     const c = cfg();
     const open = (c.exp_thinking !== false);
     const cls = 'think empty' + (open ? '' : ' collapsed');
     const lbl = open ? '\u25bc thinking' : '\u25b6 thinking';
     return appendHtml(
       '<div class="' + cls + '">' +
-        '<div class="think-header"><span class="think-label">' + lbl + '</span></div>' +
+        '<div class="think-header">' +
+          '<span class="think-state" title="in prompt"></span>' +
+          '<span class="think-label">' + lbl + '</span>' +
+          '<span class="think-tok"></span>' +
+        '</div>' +
         '<div class="think-body"></div>' +
       '</div>'
     );
+  }
+  window._droppedThinking1060 = window._droppedThinking1060 || new Set();
+  function _pushDroppedThinking() {  /* 1060 */
+    try { window._bridge && window._bridge.set_thinking_dropped(JSON.stringify(Array.from(window._droppedThinking1060))); } catch (e) {}
+  }
+  function _setThinkDropped(div, dropped) {  /* 1060 */
+    const tid = div.getAttribute('data-think-for');
+    if (!tid) return;
+    div.classList.toggle('think-dropped', dropped);
+    const st = div.querySelector('.think-state');
+    if (st) st.title = dropped ? 'dropped from prompt' : 'in prompt';
+    const lbl = div.querySelector('.think-label');
+    if (lbl) {
+      const arrow = div.classList.contains('collapsed') ? '\u25b6 ' : '\u25bc ';
+      lbl.innerText = arrow + (dropped ? '[ thinking ]' : 'thinking');
+    }
+    if (dropped) window._droppedThinking1060.add(tid);
+    else window._droppedThinking1060.delete(tid);
+    _pushDroppedThinking();
   }
 
   function startAssistant() {
@@ -721,6 +744,7 @@
     S.assistantDiv = appendHtml('<div class="msg msg-assistant">' + _msgTools() + '</div>');
     if (S.pendingAssistantId) {
       _stampId(S.assistantDiv, S.pendingAssistantId);
+      if (S.thinkDiv) S.thinkDiv.setAttribute('data-think-for', S.pendingAssistantId);  /* 1060 */
       S.pendingAssistantId = null;
     }
     S.content = "";
@@ -782,6 +806,8 @@
     if (!id) return;
     const bubbles = document.querySelectorAll('.msg-assistant:not([data-turn-id])');
     if (bubbles.length) bubbles[bubbles.length - 1].setAttribute('data-turn-id', id);
+    const th = document.querySelectorAll('.think:not([data-think-for])');  /* 1060 */
+    if (th.length) th[th.length - 1].setAttribute('data-think-for', id);
   }
 
   function finishThinking() {
@@ -1633,6 +1659,22 @@
         const _s = menu.querySelector('.act-show');
         if (_h) _h.classList.toggle('disabled', _dropped);
         if (_s) _s.classList.toggle('disabled', !_dropped);
+        try {  /* 1060: Drop/Restore thinking item, only on a think host with a turn id */
+          const _thost = menu.closest('.think');
+          let _dt = menu.querySelector('.act-dropthink');
+          if (_thost) {
+            if (!_dt) {
+              const _mi = document.createElement('div');
+              _mi.className = 'menu-item act-dropthink';
+              menu.appendChild(_mi);
+              _dt = _mi;
+            }
+            const _isDropped = _thost.classList.contains('think-dropped');
+            _dt.textContent = _isDropped ? 'Restore thinking' : 'Drop thinking';
+            _dt.classList.toggle('disabled', !_thost.getAttribute('data-think-for'));
+            _dt.style.display = '';
+          } else if (_dt) { _dt.style.display = 'none'; }
+        } catch (e) {}
         // patch226: open downward by default; flip up if the menu would
         // spill past #chat's bottom edge (last short message was clipped).
         menu.classList.remove('flip-up');
@@ -1709,15 +1751,27 @@
       /* patch522: batch caret via CSS ::before - never innerText */
       return;
     }
-    if (e.target.closest('.think-header')) {
+    if (e.target.closest('.think-header')) {  /* 1060 */
       const div = e.target.closest('.think');
       div.classList.toggle('collapsed');
       const lbl = div.querySelector('.think-label');
-      if (lbl) lbl.innerText = div.classList.contains('collapsed') ? '\u25b6 thinking' : '\u25bc thinking';
+      if (lbl) {
+        const arrow = div.classList.contains('collapsed') ? '\u25b6 ' : '\u25bc ';
+        const word = div.classList.contains('think-dropped') ? '[ thinking ]' : 'thinking';
+        lbl.innerText = arrow + word;
+      }
       if (div.classList.contains('collapsed')) {
         const h = e.target.closest('.think-header');
         if (h && h.scrollIntoView && Date.now() >= (window._scrollLock813 || 0)) h.scrollIntoView({ block: 'nearest' });  // patch814
       }
+      return;
+    }
+    const _dt1060 = e.target.closest('.act-dropthink');
+    if (_dt1060) {  /* 1060: menu Drop/Restore thinking */
+      const div = _dt1060.closest('.think');
+      if (div && div.getAttribute('data-think-for') && !_dt1060.classList.contains('disabled'))
+        _setThinkDropped(div, !div.classList.contains('think-dropped'));
+      _closeMenus();
       return;
     }
     const toolHeader = e.target.closest('.tool-header');

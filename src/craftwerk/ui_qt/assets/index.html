@@ -69,8 +69,13 @@
         .msg-menu .item.danger { color: #f85149; }
         .msg-menu .item.danger:hover { background: rgba(248,81,73,.12); }
 
-        .think { color: #8b949e; font-style: italic; border-left: 2px solid #30363d; padding: 4px 8px; margin: 8px 0; font-size: 0.95em; background: #0a0d12; border-radius: 0 4px 4px 0; }
-        .think-header { font-weight: bold; color: #6e7681; font-style: normal; cursor: pointer; user-select: none; font-size: 11px; margin-bottom: 2px; position: sticky; top: 0; z-index: 2; background: #0a0d12; padding: 2px 12px 2px 0; }
+        .think { color: #8b949e; font-style: italic; border-left: 2px solid #30363d; padding: 4px 8px; margin: 4px 0; font-size: 0.95em; background: #0a0d12; border-radius: 0 4px 4px 0; }  /* 1060 */
+        .think-header { font-weight: bold; color: #6e7681; font-style: normal; cursor: pointer; user-select: none; font-size: 11px; display: flex; justify-content: space-between; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 2; background: #0a0d12; padding: 2px 12px 2px 0; }  /* 1060 tool-height */
+        .think-state { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: #d29922; }  /* 1060 orange = in prompt */
+        .think.think-dropped .think-state { background: #484f58; }  /* 1060 grey = dropped */
+        .think-label { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+        .think-tok { flex: 0 0 auto; color: #d29922; font-weight: normal; }  /* 1060 right-aligned tokens */
+        .think.think-dropped .think-body { opacity: 0.45; }
         .think-body { white-space: pre-wrap; }
         .think.collapsed .think-body { display: none; }
         .think.empty { display: none; }
