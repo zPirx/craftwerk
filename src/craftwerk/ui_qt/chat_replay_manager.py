@@ -165,4 +165,14 @@ def chat_history_to_js(chat_history):
     _map807 = {getattr(m, "id", None): getattr(m, "seq", None)
                for m in chat_history if getattr(m, "id", None)}
     calls.insert(0, "window._seqMap807 = " + _j807.dumps(_map807) + ";")
+    try:  # 1072: seed JS drop/keep sets from the store (survives restart)
+        from agentkern.session_store import thinking_states as _ts1072
+        _st = _ts1072(session_id)
+        _drop = [k for k, v in _st.items() if v == 0]
+        _keep = [k for k, v in _st.items() if v == 1]
+        calls.insert(1, "window._droppedThinking1060 = new Set(" + _j807.dumps(_drop) + ");"
+                        "window._keptThinking1065 = new Set(" + _j807.dumps(_keep) + ");"
+                        "window.syncAllThinkStates && setTimeout(window.syncAllThinkStates, 0);")
+    except Exception:
+        import logging; logging.exception("1072 thinking-state seed failed")
     return calls

@@ -228,8 +228,8 @@ def connect() -> sqlite3.Connection:
         if _has_fts5(conn):
             conn.executescript(_FTS_SCHEMA)
         _migrate(conn)
-        if get_user_version(conn) < 33:
-            _set_user_version(conn, 33)
+        if get_user_version(conn) < 34:  # 1072 (33: K7 rename)
+            _set_user_version(conn, 34)
         conn.commit()
         _ensured_paths.add(sp)
     return conn
@@ -246,6 +246,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE chat_turns ADD COLUMN in_context INTEGER DEFAULT 1")
     if "evict_stub" not in cols:   # patch100: stub shown when in_context=2
         conn.execute("ALTER TABLE chat_turns ADD COLUMN evict_stub TEXT")
+    if "thinking_state" not in cols:  # 1072: per-turn CoT drop/keep (NULL/0/1)
+        conn.execute("ALTER TABLE chat_turns ADD COLUMN thinking_state INTEGER")
     scols = {r[1] for r in conn.execute("PRAGMA table_info(summaries)").fetchall()}
     if "in_context" not in scols:  # patch54a: same fold axis on summaries
         conn.execute("ALTER TABLE summaries ADD COLUMN in_context INTEGER DEFAULT 1")

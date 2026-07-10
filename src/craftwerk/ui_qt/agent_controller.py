@@ -1991,7 +1991,17 @@ class AgentSessionController(QObject):
             ids = set(_j.loads(ids_json or '[]'))
         except Exception:
             ids = set()
+        _prev1072k = set(getattr(self, "_kept_thinking_ids", ()) or ())
         self._kept_thinking_ids = ids
+        try:  # 1072: persist deltas (kept=1; leaving both sets -> NULL)
+            from agentkern.session_store import set_thinking_state
+            for _tid in ids - _prev1072k:
+                set_thinking_state(_tid, 1)
+            for _tid in _prev1072k - ids:
+                if _tid not in getattr(self, "_dropped_thinking_ids", set()):
+                    set_thinking_state(_tid, None)
+        except Exception:
+            import logging; logging.exception("1072 persist kept failed")
         if self.service is not None:
             try:
                 self.service.options['kept_thinking_ids'] = set(ids)
@@ -2004,7 +2014,17 @@ class AgentSessionController(QObject):
             ids = set(_j.loads(ids_json or '[]'))
         except Exception:
             ids = set()
+        _prev1072 = set(getattr(self, "_dropped_thinking_ids", ()) or ())
         self._dropped_thinking_ids = ids
+        try:  # 1072: persist deltas (dropped=0; leaving both sets -> NULL)
+            from agentkern.session_store import set_thinking_state
+            for _tid in ids - _prev1072:
+                set_thinking_state(_tid, 0)
+            for _tid in _prev1072 - ids:
+                if _tid not in getattr(self, "_kept_thinking_ids", set()):
+                    set_thinking_state(_tid, None)
+        except Exception:
+            import logging; logging.exception("1072 persist dropped failed")
         if self.service is not None:
             try:
                 self.service.options['dropped_thinking_ids'] = set(ids)

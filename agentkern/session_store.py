@@ -160,6 +160,33 @@ def recent_id_seq_pairs(session_id, limit=30):  # 1068c
         c.close()
 
 
+def set_thinking_state(event_id, state):  # 1072
+    """Persist per-turn thinking drop/keep: state None=default, 0=dropped, 1=kept.
+    UPDATE-in-place on a UI-preference column (not spine content - CoT bytes
+    untouched; mirrors the pinned-column precedent)."""
+    c = connect()
+    try:
+        c.execute("UPDATE chat_turns SET thinking_state=? WHERE event_id=?",
+                  (state, event_id))
+        c.commit()
+    finally:
+        c.close()
+
+
+def thinking_states(session_id):  # 1072
+    """{event_id: 0|1} for all turns with a non-NULL thinking_state."""
+    c = connect()
+    try:
+        rows = c.execute(
+            "SELECT t.event_id, t.thinking_state FROM chat_turns t "
+            "JOIN events e ON e.id=t.event_id "
+            "WHERE e.session_id=? AND t.thinking_state IS NOT NULL",
+            (session_id,)).fetchall()
+        return {r[0]: r[1] for r in rows}
+    finally:
+        c.close()
+
+
 def seq_for_event(event_id):  # 1068b
     """Spine seq for one event id, or None. Single indexed lookup."""
     c = connect()
