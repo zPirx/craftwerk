@@ -47,7 +47,7 @@ class _CompactionBridge(_QObject41b):
     def focus_inspector_seq(self, seq):
         # 1054: chat menu seq -> raise Workshop/Inspector + select the row
         try:
-            ti = getattr(self.controller, "token_inspector", None)
+            ti = getattr(self._c, "token_inspector", None)
             if ti is not None:
                 ti.select_seq(int(seq))
         except Exception:
@@ -57,7 +57,7 @@ class _CompactionBridge(_QObject41b):
     @_Slot41b(str, str)  # 1058: UI prefs persist via app_config (localStorage profile is ephemeral)
     def set_ui_pref(self, key, value):
         try:
-            s = self.controller.window.app_config.settings
+            s = self._c.window.app_config.settings
             s["ui_pref_" + str(key)] = str(value)
             self.controller.window.app_config.save()
         except Exception:
@@ -67,7 +67,7 @@ class _CompactionBridge(_QObject41b):
     @_Slot41b(str, result=str)
     def get_ui_pref(self, key):
         try:
-            return str(self.controller.window.app_config.settings.get("ui_pref_" + str(key), ""))
+            return str(self._c.window.app_config.settings.get("ui_pref_" + str(key), ""))
         except Exception:
             return ""
 
