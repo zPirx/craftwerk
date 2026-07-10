@@ -2060,7 +2060,7 @@ class SettingsPanel(QWidget):
             self.app_config.settings.update({'strip_thinking_from_history': v})
             self.app_config.save()
             try:  # 1066: live push - containers re-render without restart/send
-                _pg = self.controller.window.chat_panel.web_view.page()
+                _pg = self.window().chat_panel.web_view.page()  # 1066b: settings reaches top-level via QWidget.window()
                 _pg.runJavaScript(f"if (window.setStripThinking) window.setStripThinking({str(bool(v)).lower()});")
             except Exception:
                 pass
