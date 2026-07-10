@@ -7217,3 +7217,58 @@ probe (does the template drop thinking without reprocess) still owed.
 - strip-thinking pp/sim_best cost probe -> baton DO-NOT/next
 - 'open in editor' color skips if constructed inline (regex-gated) -> cosmetic, next touch
 - compaction-limit %-of-n_ctx slider + n_ctx->label coupling (patch-2 remainder) -> s8.5
+## 2026-07-10 - patches 1049-1058d (agent-visible params + UI fixes + eviction economics groundwork)
+
+### 1049/1049b - server_params agent-visible
+ROOT:   agent had no view of live llama-server launch params (user request, baton 076 frontier)
+FIX:    context_status returns options["server_params"]; host freezes model_overrides.merged_params into opts at AgentService ctor (options seam, core never imports host)
+ANCHOR: 'return {"used_tokens"' / '"skip_next_compaction"'
+SMOKE:  passthrough + absent-safe invoke
+
+### 1050 - monaco probes -> input channel
+ROOT:   WHEEL2/FOCUSIN probes wrote raw to System Log, always-on
+FIX:    routed through debug.log("input"), register_channel idempotent; toggleable in Debug Tools
+SMOKE:  2 probes routed, registration present
+
+### 1051 (+inline) - agent-section layout
+ROOT:   lbl_tools/spin_tools at grid (0,2)/(0,3) overlapped the Max-Tokens row
+FIX:    spinner moved to a 3-col row (backup | docker | Max Tools/Loop), stretches distribute full width
+GOTCHA: settings.py dup-shadow - anchors count==2, edit LAST (rfind)
+
+### 1052 - chat menu clamp + copy-mode + user bubble
+FIX:    msg-menu viewport flip-up; copy-mode localStorage; user bubble right-aligned no-label brighter
+GOTCHA: localStorage NOT durable in this profile -> 1058 bridge persistence superseded it
+
+### 1053 - context_status server-exact + tool description
+ROOT:   tool showed estimate while footer showed server-exact (~2k delta); agent grepped codebase instead of calling the tool
+FIX:    server_exact kwarg threaded (loop context _server_exact_tokens); description names server_params
+GOTCHA: description edit = one-time FULL reprocess (sim 0.143, 35357 tok) - schemas are prefix
+LESSON: batch tool-description edits, never trickle (prefix-economics s2, added 1057)
+
+### 1054/1058/1058b/1058c/1058d - menu unify + seq-jump
+ROOT:   two menu builders (containers vs messages); hex event_id shown when data-seq missing; no chat->inspector jump
+FIX:    one _msgTools builder; seqinfo clickable -> bridge focus_inspector_seq -> TokenInspectorPanel.select_seq; "seq pending" never hex
+GOTCHA: 4-stage crash chain: bare @Slot (module import NameError, app down), Slot bound as _Slot41b, self.controller vs self._c (x2 sites)
+LESSON: a decorator/name in patch text is a NEW symbol - grep its binding in the TARGET file first; a guard string-matching "import present" is the 403b class
+LESSON: menu font unify = CSS reset on .msg-menu (hosts leak italic/mono), not the builder
+
+### 1055 - get_context_status sweep-exempt
+ROOT:   sweeping a ~150-tok status result N turns deep reprocessed ~5k suffix to reclaim 150 (user-caught economics inversion)
+FIX:    removed from EPHEMERAL_TOOLS; manifest/list_summaries stay swept
+LESSON: eviction eligibility weighs reclaim vs suffix cost, not class alone -> evict_worth spec (NOTES)
+
+### 1056/1056b - fractional whale cap
+ROOT:   RESULT_CAP_TOKENS=8000 absolute (s7.1 debt); AND the 841 fractional consumer read key 'whale_frac' that never existed - KeyError swallowed, cap silently 8000 since 841
+FIX:    whale_frac in window_derived_defaults (hard*0.08 floor 1000) + resolve_whale_cap; key unified; INVOKED live (96k->7680)
+LESSON: the 489 swallowed-failure class, derivation edition; invoke the consumer, not the derivation
+
+### 1057 - concept sync (4 docs)
+FIX:    prefix-economics: 061-closed header, schema-edit rule, sweep-economics law, strip-probe CLOSED, three-cache-insights distributed (owed since 076); context-mgmt Addendum 2 history; safeguards s7.1 resolved + 841 scar; eval config_hash regime flags
+
+### NOT done (deliberate)
+- tabs +2px/rounded + settings -> baton 077
+- thinking-container restyle + per-block drop (spec locked in NOTES) -> 077 frontier
+- hygiene chat-visible line (38k->15k silent evict) -> 077
+- agent-surface doc generator -> 077
+- seq-jump only works when Workshop tab focused (raise_ != setCurrentWidget) -> s9 one-liner
+- hygiene consumer grep residual: RESULT_CAP_TOKENS docstrings stale -> next hygiene touch
