@@ -411,7 +411,7 @@ def window_derived_defaults(hard):
         "reserve": max(512, int(hard * 0.15)),
         "keep_recent_tokens": max(1000, int(hard * 0.25)),
         "max_read_tokens": max(1000, int(hard * 0.5)),   # 843b: ~half window in tokens
-        "whale_cap_tokens": max(int(hard * 0.08), 1000),  # 1056: was RESULT_CAP_TOKENS=8000 absolute (8k window -> 1000 floor; 96k -> 7680; 1M -> 80k)
+        "whale_frac": max(int(hard * 0.08), 1000),  # key matches the 841 consumer  # 1056: was RESULT_CAP_TOKENS=8000 absolute (8k window -> 1000 floor; 96k -> 7680; 1M -> 80k)
         "max_batch_result_tokens": max(2000, int(hard * 0.30)),
     }
 

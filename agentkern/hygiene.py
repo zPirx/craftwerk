@@ -13,7 +13,7 @@ def resolve_whale_cap(options=None, model_config=None):
         from agentkern.compaction import resolve_window, window_derived_defaults
         hard = resolve_window(options or {}, model_config or {})
         if hard and int(hard) > 0:
-            return window_derived_defaults(int(hard))["whale_cap_tokens"]
+            return window_derived_defaults(int(hard))["whale_frac"]
     except Exception:
         pass
     return RESULT_CAP_TOKENS
