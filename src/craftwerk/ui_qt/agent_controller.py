@@ -1968,7 +1968,7 @@ class AgentSessionController(QObject):
             set_pinned([str(turn_id)], "qt_session", pinned=bool(on))
             js = "window.applyPinnedState && window.applyPinnedState(%s, %s);" % (
                 __import__('json').dumps(str(turn_id)), 'true' if on else 'false')
-            self.window.chat_panel.run_js(js)
+            self.window.chat_panel.web_view.page().runJavaScript(js)  # 1062c
         except Exception:
             import traceback; traceback.print_exc()
 

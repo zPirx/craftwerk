@@ -267,8 +267,8 @@
   function _msgTools() {  /* 1061: grouped */
     return '<span class="msg-tools"><span class="dots">\u22ef</span>' +
       '<span class="msg-menu">' +
-        '<div class="item act-hide">Drop turn</div>' +
-        '<div class="item act-show">Restore turn</div>' +
+        '<div class="item act-turnstate">Drop turn</div>' +
+        '<div class="item act-pin">Pin turn</div>' +
         '<div class="item act-dropthink menu-sep"></div>' +
         '<div class="item act-copy menu-sep">Copy</div>' +
         '<div class="item act-copyturn">Copy turn</div>' +
@@ -713,16 +713,23 @@
   function _pushDroppedThinking() {  /* 1060 */
     try { window._bridge && window._bridge.set_thinking_dropped(JSON.stringify(Array.from(window._droppedThinking1060))); } catch (e) {}
   }
+  function syncThinkHeader(div) {  /* 1062b: SOLE label writer - glyph, brackets, no arrow */
+    const lbl = div.querySelector('.think-label');
+    if (lbl) lbl.innerText = '\ud83d\udcad ' + (div.classList.contains('think-dropped') ? '[ thinking ]' : 'thinking');
+  }
   function _setThinkDropped(div, dropped) {  /* 1061 */
     const tid = div.getAttribute('data-think-for');
     if (!tid) return;
     div.classList.toggle('think-dropped', dropped);
-    const lbl = div.querySelector('.think-label');
-    if (lbl) lbl.innerText = '\ud83d\udcad ' + (dropped ? '[ thinking ]' : 'thinking');
+    syncThinkHeader(div);
     if (dropped) window._droppedThinking1060.add(tid);
     else window._droppedThinking1060.delete(tid);
     _pushDroppedThinking();
   }
+  window.applyPinnedState = function (turnId, on) {  /* 1062b */
+    document.querySelectorAll('[data-turn-id="' + (window.CSS && CSS.escape ? CSS.escape(turnId) : turnId) + '"]')
+      .forEach(function (el) { el.classList.toggle('turn-pinned', !!on); });
+  };
 
   function startAssistant() {
     S.thinkDiv = _newThinkDiv();
@@ -811,14 +818,8 @@
       } else {
         const c = cfg();
         const keepOpen = c.auto_collapse ? false : (c.exp_thinking !== false);
-        const hdr = S.thinkDiv.querySelector('.think-label');
-        if (keepOpen) {
-          S.thinkDiv.classList.remove('collapsed');
-          if (hdr) hdr.innerText = '\u25bc thinking';
-        } else {
-          S.thinkDiv.classList.add('collapsed');
-          if (hdr) hdr.innerText = '\u25b6 thinking';
-        }
+        S.thinkDiv.classList.toggle('collapsed', !keepOpen);
+        syncThinkHeader(S.thinkDiv);  /* 1062b */
       }
     }
     if (S.thinkDiv && S.thinkDiv.id) {
@@ -1340,15 +1341,8 @@
     if (want.includes('think')) sel.push('.think');
     if (want.includes('compaction')) sel.push('.compaction');
     if (sel.length) document.querySelectorAll(sel.join(', ')).forEach(el => {
-      if (wantExpanded) {
-        el.classList.remove('collapsed');
-        const hdr = el.querySelector('.think-label');
-        if (hdr) hdr.innerText = '\u25bc thinking';
-      } else {
-        el.classList.add('collapsed');
-        const hdr = el.querySelector('.think-label');
-        if (hdr) hdr.innerText = '\u25b6 thinking';
-      }
+      el.classList.toggle('collapsed', !wantExpanded);
+      if (el.classList.contains('think')) syncThinkHeader(el);  /* 1062b */
     });
     if (want.includes('batch') || want.includes('tool')) {
       document.querySelectorAll('.batch-container').forEach(div => {
@@ -1634,8 +1628,19 @@
       if (!wasOpen) {
         // patch224: grey the item that doesn't apply to this turn's
         // current state. dropped turn -> can't hide; active -> can't restore.
-        const _bubble = e.target.closest('.msg');
-        const _dropped = !!(_bubble && _bubble.classList.contains('turn-dropped'));
+        const _thostEl = menu.closest('[data-turn-id]') || e.target.closest('[data-turn-id]');  /* 1062b: works on think/tool hosts */
+        const _dropped = !!(_thostEl && _thostEl.classList.contains('turn-dropped'));
+        const _pinned = !!(_thostEl && _thostEl.classList.contains('turn-pinned'));
+        const _ts = menu.querySelector('.act-turnstate');
+        if (_ts) {
+          _ts.textContent = _dropped ? 'Restore turn' : 'Drop turn';
+          _ts.classList.toggle('disabled', !_thostEl);
+        }
+        const _pi = menu.querySelector('.act-pin');
+        if (_pi) {
+          _pi.textContent = _pinned ? 'Unpin turn' : 'Pin turn';
+          _pi.classList.toggle('disabled', !_thostEl);
+        }
         const _h = menu.querySelector('.act-hide');
         try {
           const _host = menu.closest('[data-turn-id]');
@@ -1650,9 +1655,16 @@
             } : null;
           }
         } catch (e) {}
-        const _s = menu.querySelector('.act-show');
+        const _s = menu.querySelector('.act-show');  /* 1062b: legacy pair absent from template; guards keep old DOM safe */
         if (_h) _h.classList.toggle('disabled', _dropped);
         if (_s) _s.classList.toggle('disabled', !_dropped);
+        try {  /* 1062b: seq via parent turn for think/tool hosts */
+          const _si2 = menu.querySelector('.seqinfo');
+          if (_si2 && _thostEl && !_si2.textContent) {
+            const _sq2 = _thostEl.getAttribute('data-seq');
+            if (_sq2 != null && _sq2 !== '') _si2.textContent = 'seq ' + _sq2 + ' \u2192 inspector';
+          }
+        } catch (e) {}
         try {  /* 1061: thinking item - one state-dependent label, .item styling */
           const _thost = menu.closest('.think');
           const _dt = menu.querySelector('.act-dropthink');
@@ -1752,6 +1764,29 @@
         const h = e.target.closest('.think-header');
         if (h && h.scrollIntoView && Date.now() >= (window._scrollLock813 || 0)) h.scrollIntoView({ block: 'nearest' });  // patch814
       }
+      return;
+    }
+    const _tsClick = e.target.closest('.act-turnstate');
+    if (_tsClick && !_tsClick.classList.contains('disabled')) {  /* 1062b */
+      const host = _tsClick.closest('[data-turn-id]');
+      if (host && !_tsClick.closest('.folded-area')) {  /* patch219 guard preserved */
+        const id = host.getAttribute('data-turn-id');
+        const dropped = host.classList.contains('turn-dropped');
+        if (dropped) { _ungreyTurn(id); window.location.href = 'craftwerk://show/' + encodeURIComponent(id); }
+        else { _greyTurn(id); window.location.href = 'craftwerk://hide/' + encodeURIComponent(id); }
+      }
+      _closeMenus();
+      return;
+    }
+    const _piClick = e.target.closest('.act-pin');
+    if (_piClick && !_piClick.classList.contains('disabled')) {  /* 1062b */
+      const host = _piClick.closest('[data-turn-id]');
+      if (host) {
+        const on = !host.classList.contains('turn-pinned');
+        try { window._bridge && window._bridge.set_turn_pinned(host.getAttribute('data-turn-id'), on); } catch (e) {}
+        window.applyPinnedState(host.getAttribute('data-turn-id'), on);
+      }
+      _closeMenus();
       return;
     }
     const _dt1060 = e.target.closest('.act-dropthink');
