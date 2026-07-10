@@ -244,7 +244,7 @@ def _turn_membership(event_id, status, in_ctx, pinned, seq, ceiling, attribution
         ceiling is None or seq <= ceiling)  # patch363
 
 
-def context_manifest(session_id):
+def context_manifest(session_id, options=None):  # 1073
     """patch237 (A1): THE shared manifest — one cheap read returning, per context
     item, the metadata the Token Inspector (UI) and the cleanup skill (agent) both
     consume. Pure read; NEVER raises (every row guarded, tokens degrade to an
@@ -281,7 +281,7 @@ def context_manifest(session_id):
             # patch1025 (P6): the assembler's own map is the membership+token truth
             try:
                 from agentkern.store_compaction import assemble_with_attribution as _awa
-                _attr = _awa(session_id)[1]["items"]
+                _attr = _awa(session_id, options=options)[1]["items"]
             except Exception:
                 _attr = None  # degrade to the 1022 predicate
         except Exception:

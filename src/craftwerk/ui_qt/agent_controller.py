@@ -2008,6 +2008,10 @@ class AgentSessionController(QObject):
             except Exception:
                 import traceback; traceback.print_exc()
 
+        try:  # 1073: counter reflects the toggle immediately (fresh estimate)
+            self._refresh_token_counter(use_server_exact=False)
+        except Exception:
+            pass
     def set_thinking_dropped(self, ids_json):  # 1059
         import json as _j
         try:
@@ -2031,6 +2035,10 @@ class AgentSessionController(QObject):
             except Exception:
                 import traceback; traceback.print_exc()
 
+        try:  # 1073: counter reflects the toggle immediately (fresh estimate)
+            self._refresh_token_counter(use_server_exact=False)
+        except Exception:
+            pass
     def set_compaction_suspended(self, on):
         self._compaction_suspended = bool(on)
         try:
@@ -2498,7 +2506,7 @@ class AgentSessionController(QObject):
             try:
                 from agentkern.session_store import context_manifest
                 from agentkern.compaction import system_skills_tokens
-                _man = context_manifest(self.chat_session_id) or []
+                _man = context_manifest(self.chat_session_id, options=self._context_opts()) or []  # 1073
                 _base = int(system_skills_tokens(
                     self._context_opts(), self._project_root()) or 0)
                 _chat = sum(int(i.get("tokens") or 0) for i in _man

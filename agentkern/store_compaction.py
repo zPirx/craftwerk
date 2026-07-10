@@ -887,13 +887,13 @@ def restore_snapshot(session_id, snapshot_event_id):
 def _attr1024(attribution, event_id, kind, seq):
     attribution["items"][event_id] = {"kind": kind, "seq": int(seq) if seq is not None else -1}
 
-def _finalize_attr1024(messages, attribution):
+def _finalize_attr1024(messages, attribution, options=None):  # 1073
     from .compaction import estimate_tokens
     by_eid = {}
     for m in messages:
         eid = getattr(m, "event_id", None) or getattr(m, "turn_id", None) or getattr(m, "id", None)
         if eid is not None:
-            by_eid[eid] = by_eid.get(eid, 0) + estimate_tokens(m)
+            by_eid[eid] = by_eid.get(eid, 0) + estimate_tokens(m, options)
     kept = {}
     for eid, rec in attribution["items"].items():
         if eid in by_eid:
@@ -901,10 +901,10 @@ def _finalize_attr1024(messages, attribution):
     attribution["items"] = kept
     return attribution
 
-def assemble_with_attribution(session_id, include_hidden=False, max_seq=None):
+def assemble_with_attribution(session_id, include_hidden=False, max_seq=None, options=None):  # 1073
     """(messages, attribution): {'items': {event_id:{tokens,kind,seq}}, 'scrubbed':[seqs]}."""
     msgs, attribution = _assemble_active_context(session_id, include_hidden, max_seq)
-    return msgs, _finalize_attr1024(msgs, attribution)
+    return msgs, _finalize_attr1024(msgs, attribution, options)
 
 def load_active_context(session_id, include_hidden=False, max_seq=None):
     """FROZEN wrapper (twin-host): messages only, byte-identical to pre-1024."""
