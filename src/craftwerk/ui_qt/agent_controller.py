@@ -1962,6 +1962,16 @@ class AgentSessionController(QObject):
                     pass
         return False
 
+    def set_turn_pinned(self, turn_id, on):  # 1062a
+        try:
+            from agentkern.session_store import set_pinned
+            set_pinned(turn_id, 1 if on else 0)
+            js = "window.applyPinnedState && window.applyPinnedState(%s, %s);" % (
+                __import__('json').dumps(str(turn_id)), 'true' if on else 'false')
+            self.window.chat_panel.run_js(js)
+        except Exception:
+            import traceback; traceback.print_exc()
+
     def set_thinking_dropped(self, ids_json):  # 1059
         import json as _j
         try:

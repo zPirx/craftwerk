@@ -86,6 +86,13 @@ class _CompactionBridge(_QObject41b):
             global_logs.append("System Log",
                 f"[CHAT] export_compaction bridge failed: {_e}")
 
+    @_Slot41b(str, bool)  # 1062a: pin/unpin a turn (fold exempt, A3-pin)
+    def set_turn_pinned(self, turn_id, on):
+        try:
+            self._c.set_turn_pinned(turn_id, bool(on))
+        except Exception:
+            import traceback; traceback.print_exc()
+
     @_Slot41b(str)  # 1059: per-block thinking drop
     def set_thinking_dropped(self, ids_json):
         try:
