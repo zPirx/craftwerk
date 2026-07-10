@@ -146,6 +146,16 @@ def _derive_path_for_result(conn, tool_call_id, session_id):
     return None
 
 
+def seq_for_event(event_id):  # 1068b
+    """Spine seq for one event id, or None. Single indexed lookup."""
+    c = connect()
+    try:
+        row = c.execute("SELECT seq FROM events WHERE id=?", (event_id,)).fetchone()
+        return row[0] if row else None
+    finally:
+        c.close()
+
+
 def load_folded_range(session_id, from_seq, to_seq):
     """patch811: shim -> store_compaction (one algorithm); the controller
     expand slot imports it from here."""

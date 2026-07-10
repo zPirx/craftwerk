@@ -2643,6 +2643,13 @@ class AgentSessionController(QObject):
             # turn id so its hover menu can hide/delete it.
             _aid = getattr(d, "id", None)
             if _aid:
+                try:  # 1068b: live seq push - new turns get data-seq without restart
+                    from agentkern.session_store import seq_for_event
+                    _sq = seq_for_event(_aid)
+                    if _sq is not None:
+                        js(f"window._seqMap807 = window._seqMap807 || {{}}; window._seqMap807[{json.dumps(_aid)}] = {int(_sq)};")
+                except Exception:
+                    import traceback; traceback.print_exc()
                 js(f"if(window.stampLastAssistant) window.stampLastAssistant({json.dumps(_aid)});")
             # Close any open think container at the end of the turn.
             # This is the ONLY place finishThinking() is called now.
