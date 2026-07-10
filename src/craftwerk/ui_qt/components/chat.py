@@ -126,7 +126,9 @@ class ChatPanel(QWidget):
         def _save_click():
             self.save_requested.emit(); self._do_save()
         self.btn_save = row1.add_button(["save", "sv"], tooltip="Save transcript", on_click=_save_click, style=link_btn, cursor=Qt.CursorShape.PointingHandCursor)
-        self.btn_clear = row1.add_button(["clear", "clr"], tooltip="Clear the chat", on_click=self.clear_requested.emit, style=link_btn, cursor=Qt.CursorShape.PointingHandCursor)
+        # 1071: clear button removed - session lifecycle ops (new/clear) move to the
+        # snapshot panel design pass (s8.5 new-chat item); clear_requested signal +
+        # main_window.clear_chat stay wired for that consumer.
 
         # patch42: 'expand all' button retired; the master 'expand' checkbox
         # in row2 now drives toggleAllBlocks (see _on_expand_master_toggled).
