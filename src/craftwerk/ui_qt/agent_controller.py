@@ -2285,6 +2285,14 @@ class AgentSessionController(QObject):
         s = self.window.app_config.settings
         return {"agent_mode": s.get("agent_mode", "agent")}
 
+    def _thinking_opts(self):  # 1073d: the 1064 send-predicate inputs, ONE builder
+        s = self.window.app_config.settings
+        return {
+            "strip_thinking_from_history": s.get("strip_thinking_from_history", False),
+            "dropped_thinking_ids": set(getattr(self, "_dropped_thinking_ids", ()) or ()),
+            "kept_thinking_ids": set(getattr(self, "_kept_thinking_ids", ()) or ()),
+        }
+
     def _project_root(self):
         pr = getattr(self.window, "project_context", None)
         return getattr(pr, "project_root", None) if pr else None
@@ -2299,7 +2307,9 @@ class AgentSessionController(QObject):
         try:
             from agentkern.session_store import context_manifest
             from agentkern.compaction import system_skills_tokens
-            manifest = context_manifest(self.chat_session_id) or []
+            manifest = context_manifest(
+                self.chat_session_id,
+                options={**self._context_opts(), **self._thinking_opts()}) or []  # 1073d
             baseline = int(system_skills_tokens(
                 self._context_opts(), self._project_root()) or 0)
             chat = sum(int(i.get("tokens") or 0) for i in manifest
@@ -2510,7 +2520,7 @@ class AgentSessionController(QObject):
                 self._tok_seq = getattr(self, "_tok_seq", 0) + 1
                 _my1073 = self._tok_seq
                 _sid1073 = self.chat_session_id
-                _opts1073 = self._context_opts()
+                _opts1073 = {**self._context_opts(), **self._thinking_opts()}  # 1073d
                 _root1073 = self._project_root()
                 def _sum1073(_seq=_my1073):  # 1073c: seq rides the payload
                     from agentkern.session_store import context_manifest
