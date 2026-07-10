@@ -264,15 +264,16 @@
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
-  function _msgTools() {
+  function _msgTools() {  /* 1061: grouped */
     return '<span class="msg-tools"><span class="dots">\u22ef</span>' +
       '<span class="msg-menu">' +
         '<div class="item act-hide">Drop turn</div>' +
         '<div class="item act-show">Restore turn</div>' +
-        '<div class="item act-copy">Copy</div>' +
+        '<div class="item act-dropthink menu-sep"></div>' +
+        '<div class="item act-copy menu-sep">Copy</div>' +
         '<div class="item act-copyturn">Copy turn</div>' +
         '<div class="item act-copymode">Mode: visible</div>' +
-        '<div class="item danger act-drop">Delete</div>' +
+        '<div class="item danger act-drop menu-sep">Delete</div>' +
         '<div class="item seqinfo act-seqjump" style="opacity:.7;font-size:11px"></div>' +  /* 1054 */
       '</span></span>';
   }
@@ -694,16 +695,14 @@
     if (!S.foldRedirect && window.forceScrollBottom) window.forceScrollBottom();  // patch820: folded turns must not drive autofollow
   }
 
-  function _newThinkDiv() {  /* 1060 */
+  function _newThinkDiv() {  /* 1061 */
     const c = cfg();
     const open = (c.exp_thinking !== false);
     const cls = 'think empty' + (open ? '' : ' collapsed');
-    const lbl = open ? '\u25bc thinking' : '\u25b6 thinking';
     return appendHtml(
       '<div class="' + cls + '">' +
         '<div class="think-header">' +
-          '<span class="think-state" title="in prompt"></span>' +
-          '<span class="think-label">' + lbl + '</span>' +
+          '<span class="think-label">\ud83d\udcad thinking</span>' +
           '<span class="think-tok"></span>' +
         '</div>' +
         '<div class="think-body"></div>' +
@@ -714,17 +713,12 @@
   function _pushDroppedThinking() {  /* 1060 */
     try { window._bridge && window._bridge.set_thinking_dropped(JSON.stringify(Array.from(window._droppedThinking1060))); } catch (e) {}
   }
-  function _setThinkDropped(div, dropped) {  /* 1060 */
+  function _setThinkDropped(div, dropped) {  /* 1061 */
     const tid = div.getAttribute('data-think-for');
     if (!tid) return;
     div.classList.toggle('think-dropped', dropped);
-    const st = div.querySelector('.think-state');
-    if (st) st.title = dropped ? 'dropped from prompt' : 'in prompt';
     const lbl = div.querySelector('.think-label');
-    if (lbl) {
-      const arrow = div.classList.contains('collapsed') ? '\u25b6 ' : '\u25bc ';
-      lbl.innerText = arrow + (dropped ? '[ thinking ]' : 'thinking');
-    }
+    if (lbl) lbl.innerText = '\ud83d\udcad ' + (dropped ? '[ thinking ]' : 'thinking');
     if (dropped) window._droppedThinking1060.add(tid);
     else window._droppedThinking1060.delete(tid);
     _pushDroppedThinking();
@@ -1659,21 +1653,21 @@
         const _s = menu.querySelector('.act-show');
         if (_h) _h.classList.toggle('disabled', _dropped);
         if (_s) _s.classList.toggle('disabled', !_dropped);
-        try {  /* 1060: Drop/Restore thinking item, only on a think host with a turn id */
+        try {  /* 1061: thinking item - one state-dependent label, .item styling */
           const _thost = menu.closest('.think');
-          let _dt = menu.querySelector('.act-dropthink');
-          if (_thost) {
-            if (!_dt) {
-              const _mi = document.createElement('div');
-              _mi.className = 'menu-item act-dropthink';
-              menu.appendChild(_mi);
-              _dt = _mi;
-            }
-            const _isDropped = _thost.classList.contains('think-dropped');
-            _dt.textContent = _isDropped ? 'Restore thinking' : 'Drop thinking';
-            _dt.classList.toggle('disabled', !_thost.getAttribute('data-think-for'));
-            _dt.style.display = '';
-          } else if (_dt) { _dt.style.display = 'none'; }
+          const _dt = menu.querySelector('.act-dropthink');
+          if (_dt) {
+            if (_thost) {
+              const _isDropped = _thost.classList.contains('think-dropped');
+              _dt.textContent = _isDropped ? 'Restore to prompt' : 'Drop from prompt';
+              _dt.classList.toggle('disabled', !_thost.getAttribute('data-think-for'));
+              _dt.style.display = '';
+            } else { _dt.style.display = 'none'; }
+          }
+        } catch (e) {}
+        try {  /* 1061: copy-mode label sync at open (constant bakes 'visible') */
+          const _cm = menu.querySelector('.act-copymode');
+          if (_cm) _cm.innerText = 'Mode: ' + (window._copyMode || 'visible');
         } catch (e) {}
         // patch226: open downward by default; flip up if the menu would
         // spill past #chat's bottom edge (last short message was clipped).
@@ -1751,15 +1745,9 @@
       /* patch522: batch caret via CSS ::before - never innerText */
       return;
     }
-    if (e.target.closest('.think-header')) {  /* 1060 */
+    if (e.target.closest('.think-header')) {  /* 1061 */
       const div = e.target.closest('.think');
       div.classList.toggle('collapsed');
-      const lbl = div.querySelector('.think-label');
-      if (lbl) {
-        const arrow = div.classList.contains('collapsed') ? '\u25b6 ' : '\u25bc ';
-        const word = div.classList.contains('think-dropped') ? '[ thinking ]' : 'thinking';
-        lbl.innerText = arrow + word;
-      }
       if (div.classList.contains('collapsed')) {
         const h = e.target.closest('.think-header');
         if (h && h.scrollIntoView && Date.now() >= (window._scrollLock813 || 0)) h.scrollIntoView({ block: 'nearest' });  // patch814
