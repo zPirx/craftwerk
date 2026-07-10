@@ -146,6 +146,20 @@ def _derive_path_for_result(conn, tool_call_id, session_id):
     return None
 
 
+def recent_id_seq_pairs(session_id, limit=30):  # 1068c
+    """Last-N (event_id, seq) pairs for chat turns, newest last. Feeds the
+    UI seq back-fill; single indexed query."""
+    c = connect()
+    try:
+        rows = c.execute(
+            "SELECT t.event_id, e.seq FROM chat_turns t JOIN events e ON e.id=t.event_id "
+            "WHERE e.session_id=? ORDER BY e.seq DESC LIMIT ?",
+            (session_id, limit)).fetchall()
+        return [(r[0], r[1]) for r in rows]
+    finally:
+        c.close()
+
+
 def seq_for_event(event_id):  # 1068b
     """Spine seq for one event id, or None. Single indexed lookup."""
     c = connect()

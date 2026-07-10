@@ -597,6 +597,18 @@ class AgentSessionController(QObject):
         (grey, counter) stays here; the store scan already happened off-thread."""
         from agentkern import session_store as _store
         from craftwerk.ui_qt.shared import global_logs
+        try:  # 1068c: seq back-fill (post-persist; fills any stamped bubble missing data-seq)
+            import json as _j1068
+            _pairs1068 = _store.recent_id_seq_pairs(self.chat_session_id, limit=30)
+            if _pairs1068:
+                self.window.chat_panel.web_view.page().runJavaScript(
+                    "(function(m){window._seqMap807=Object.assign(window._seqMap807||{},m);"
+                    "document.querySelectorAll('[data-turn-id]:not([data-seq])').forEach(function(el){"
+                    "var s=window._seqMap807[el.getAttribute('data-turn-id')];"
+                    "if(s!=null)el.setAttribute('data-seq',s);});})("
+                    + _j1068.dumps(dict(_pairs1068)) + ");")
+        except Exception:
+            import logging; logging.exception("1068c seq backfill failed")
         any_change = False
         try:
             for rec in (rows or []):
@@ -2643,13 +2655,6 @@ class AgentSessionController(QObject):
             # turn id so its hover menu can hide/delete it.
             _aid = getattr(d, "id", None)
             if _aid:
-                try:  # 1068b: live seq push - new turns get data-seq without restart
-                    from agentkern.session_store import seq_for_event
-                    _sq = seq_for_event(_aid)
-                    if _sq is not None:
-                        js(f"window._seqMap807 = window._seqMap807 || {{}}; window._seqMap807[{json.dumps(_aid)}] = {int(_sq)};")
-                except Exception:
-                    import traceback; traceback.print_exc()
                 js(f"if(window.stampLastAssistant) window.stampLastAssistant({json.dumps(_aid)});")
             # Close any open think container at the end of the turn.
             # This is the ONLY place finishThinking() is called now.
