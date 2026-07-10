@@ -7272,3 +7272,57 @@ FIX:    prefix-economics: 061-closed header, schema-edit rule, sweep-economics l
 - agent-surface doc generator -> 077
 - seq-jump only works when Workshop tab focused (raise_ != setCurrentWidget) -> s9 one-liner
 - hygiene consumer grep residual: RESULT_CAP_TOKENS docstrings stale -> next hygiene touch
+## 2026-07-10 - patches 1059-1066b (thinking per-block drop + container truth-state + menu unification)
+
+### 1059 - per-block thinking drop (plumbing)
+ROOT:   no per-turn control over CoT re-send; only the global 1043 strip existed
+FIX:    bridge set_thinking_dropped -> controller set (survives per-send AgentService rebuild, 903b class) -> options dropped_thinking_ids -> convert_to_llm skip; key = m.id (== event_id == data-turn-id, stamped by _message_from_row)
+ANCHOR: 1043 strip branch; distill_selected slot; skip_next_compaction opts line
+SMOKE:  headless convert_to_llm, dropped/kept/empty-set arms, role-filtered
+GOTCHA: first smoke indexed out[0] on a list convert_to_llm PREPENDS to (continuation stub) - false fail on a green patch
+LESSON: filter smoke asserts by role/key, never positional - the 955 class, prepend edition (-> READ_FIRST s14)
+
+### 1060 - thinking restyle v1 + Drop/Restore menu item
+ROOT:   thinking container styled unlike tools; no drop UI
+FIX:    data-think-for stamping (live at pendingAssistantId, replay at stampLastAssistant); state dot + tok slot; menu item -> _setThinkDropped -> bridge push
+SMOKE:  node --check staged in-gate + on disk
+
+### 1061 - think/tool parity + menu mechanics fixes
+ROOT:   user review: dot redundant (color IS state), arrow still shown, .item.disabled had NO CSS rule (disabled items looked live everywhere), copy-mode label baked 'visible' into the _COPY_MENU420 constant
+FIX:    glyph label, full radius, token state colors (orange live / grey out, universal), .item.disabled {opacity+pointer-events}, menu-sep separators, copy-mode label synced at open
+LESSON: a menu label written only at toggle-time lies at every open - sync display state at the open site, not the mutation site
+
+### 1062a/1063 - pin/unpin wire
+ROOT:   pin existed store-side (A3-pin 912/913) with no UI wire
+FIX:    bridge set_turn_pinned -> controller -> store_files.set_pinned([ids], session, pinned=)
+GOTCHA: 1062a shipped with session_store.set_pinned (wrong module) + run_js (nonexistent method) despite my own "unverified" flag in the delivery note; 1063 + 1062c fixed
+LESSON: grep the callee's def line BEFORE delivery - a prose warning gates nothing; extends the "grep __init__ before Cls()" rule to every cross-module call in patch text
+
+### 1062b/c - syncThinkHeader chokepoint + toggle-single menu
+ROOT:   3 surviving label-writers (finishThinking, replay bulk x2) kept rewriting the arrow - N-writers class; menu had pair-with-grey AND toggle-single conventions mixed
+FIX:    ONE syncThinkHeader label-writer, all sites route through; toggle-single everywhere (Drop/Restore turn one item via closest [data-turn-id] + the existing craftwerk://hide|show path, patch219 fold-guard kept; Pin/Unpin item; prompt item); seq footer via parent turn; turn-pinned orange edge; controller pin-push via page().runJavaScript
+LESSON: state rendered by N inline writers = patch 3 of N and regress; build the chokepoint FIRST, route writers through it
+
+### 1064 - assembler-truth thinking state
+ROOT:   UI derived in-prompt state from nothing (then almost from the settings switch) - user: "2nd level check needed, not just the setting"
+FIX:    convert_to_llm optional thinking_state_out fills {id: bool} (non-breaking kwarg; rldeck unaffected - ref copies only); thinking_state AgentEvent emitted per send; controller leg -> applyThinkingStates; orange/grey left edge = in/out
+SMOKE:  verdict map: per-block, global-strip, legacy-shape arms
+LESSON: render the assembler's FACT, not the setting's INTENT - the assembled-view-must-not-lie rule applied to CoT state
+
+### 1065 - kept_thinking_ids override
+ROOT:   global strip made per-block restore impossible (user: restore must win)
+FIX:    precedence dropped > kept > global-strip > default; JS restore-under-strip adds to kept set; menu always actionable, '(override strip)' hint
+SMOKE:  4-arm precedence table headless
+
+### 1066/1066b - strip state rendered pre-send + live toggle
+ROOT:   truth-map only arrives at next send; nothing rendered setting-derived state at replay/stamp/toggle (probe: strip:true, dropped:0/12); 1066's settings push used self.controller (settings.py uses self.window()) - dead push, restart-only effect
+FIX:    syncAllThinkStates (cfg + both sets), called at stamp-time; setStripThinking live push from the checkbox; 1066b accessor fix
+GOTCHA: jseval cannot see IIFE-scoped cfg() - probe window.craftwerkConfig directly
+LESSON: a pushed state map with no load-time/replay-time consumer renders nothing until the first event - every state channel ships with its replay seed
+
+### NOT done (deliberate)
+- .think-tok live token wiring (instrTokens exists; slot styled, unwired) -> baton FRONTIER
+- debug-mode titlebar label (CW_DEBUG_PORT keyed) -> baton FRONTIER
+- drop/restore-all thinking toolbar -> baton FRONTIER
+- act-hide/act-show legacy handlers (1705/1717) still in JS for old DOM - dead-code sweep on next chat_render touch -> ROADMAP s8.8
+- thinking drop-state not persisted across restart (JS sets are session-local) -> ROADMAP s8.5
