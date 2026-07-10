@@ -837,6 +837,8 @@
     if (!id) return;
     const bubbles = document.querySelectorAll('.msg-assistant:not([data-turn-id])');
     if (bubbles.length) bubbles[bubbles.length - 1].setAttribute('data-turn-id', id);
+    if (bubbles.length && window._seqMap807 && window._seqMap807[id] != null)
+      bubbles[bubbles.length - 1].setAttribute('data-seq', window._seqMap807[id]);  /* 1068a */
     const th = document.querySelectorAll('.think:not([data-think-for])');  /* 1060 */
     if (th.length) {
       th[th.length - 1].setAttribute('data-think-for', id);
