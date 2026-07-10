@@ -213,6 +213,7 @@ class AgentSessionController(QObject):
             "curation_matrix":         s.get("curation_matrix", {}) or {},          # K6(1001)
             "autonomy_grant":          bool(s.get("autonomy_grant", False)),        # K6(1001) session grant
             "enable_thinking":         s.get("enable_thinking", True),
+            "strip_thinking_from_history": s.get("strip_thinking_from_history", False),
             "thinking_budget_tokens":  s.get("think_budget_slider", 4096),
             "keep_recent_tokens":      s.get("keep_recent_tokens", 20000),  # patch779
             "tool_call_limit":         s.get("agent_tool_call_limit", 25),

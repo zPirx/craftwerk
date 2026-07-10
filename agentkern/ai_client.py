@@ -219,18 +219,7 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
         return segs
     return "".join(t for _, t, _ in segs)
 
-def _strip_thinking_enabled() -> bool:
-    # 1043: read the app setting fresh (options seam not available here)
-    try:
-        import json as _j
-        from pathlib import Path as _P
-        _p = _P.home() / '.config/craftwerk/settings.json'
-        return bool(_j.loads(_p.read_text()).get('strip_thinking_from_history', False))
-    except Exception:
-        return False
-
-
-def convert_to_llm(messages: list[AgentMessage]) -> list[dict]:
+def convert_to_llm(messages: list[AgentMessage], options=None) -> list[dict]:
     """Strips internal app state (and tool 'details') into raw LLM-compatible dictionaries."""
     result = []
     for m in messages:
@@ -239,7 +228,7 @@ def convert_to_llm(messages: list[AgentMessage]) -> list[dict]:
         elif isinstance(m, AssistantMessage):
             msg_dict = {"role": "assistant", "content": m.content or ""}
             # 1043: strip-thinking-from-history - prior CoT never re-sent
-            if getattr(m, 'thinking', None) and not _strip_thinking_enabled():
+            if getattr(m, 'thinking', None) and not (options or {}).get('strip_thinking_from_history', False):
                 msg_dict['reasoning_content'] = m.thinking
 
             if m.tool_calls:
@@ -939,7 +928,7 @@ class AgentLoop:
                 from agentkern import session_store as _ss796
                 from agentkern import store_compaction as _sc796
                 _ss796.save_turns(self.messages, _sid796)
-                llm_messages = convert_to_llm(_sc796.load_active_context(_sid796))
+                llm_messages = convert_to_llm(_sc796.load_active_context(_sid796, options=getattr(self, 'options', None)))
                 # patch799: ## CONTEXT rides the TAIL (587 stable-head rule), never the system frame
                 _cl799 = getattr(self, "_ctx_line585", None)
                 if _cl799:
@@ -966,7 +955,7 @@ class AgentLoop:
                             from agentkern import session_store as _ss831
                             from agentkern import store_compaction as _sc831
                             _ss831.save_turns(self.messages, _sid831)
-                            llm_messages = convert_to_llm(_sc831.load_active_context(_sid831))
+                            llm_messages = convert_to_llm(_sc831.load_active_context(_sid831, options=getattr(self, 'options', None)))
                             _asm2831 = _cct831(self.messages, options=self.options)
                             if _asm2831 > _hard831:
                                 self.emit(AgentEvent(type="agent_error", data={"error":
@@ -1157,7 +1146,7 @@ class AgentLoop:
                     from agentkern import session_store as _ss796
                     from agentkern import store_compaction as _sc796
                     _ss796.save_turns(self.messages, _sid796)
-                    llm_messages = convert_to_llm(_sc796.load_active_context(_sid796))
+                    llm_messages = convert_to_llm(_sc796.load_active_context(_sid796, options=getattr(self, 'options', None)))
                     # patch799: ## CONTEXT rides the TAIL (587 stable-head rule), never the system frame
                     _cl799 = getattr(self, "_ctx_line585", None)
                     if _cl799:
