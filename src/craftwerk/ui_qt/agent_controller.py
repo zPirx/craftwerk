@@ -1993,13 +1993,12 @@ class AgentSessionController(QObject):
             ids = set()
         _prev1072k = set(getattr(self, "_kept_thinking_ids", ()) or ())
         self._kept_thinking_ids = ids
-        try:  # 1072: persist deltas (kept=1; leaving both sets -> NULL)
-            from agentkern.session_store import set_thinking_state
-            for _tid in ids - _prev1072k:
-                set_thinking_state(_tid, 1)
-            for _tid in _prev1072k - ids:
-                if _tid not in getattr(self, "_dropped_thinking_ids", set()):
-                    set_thinking_state(_tid, None)
+        try:  # 1072, 1073c: persist deltas in ONE connection
+            from agentkern.session_store import set_thinking_states_bulk
+            _st = {t: 1 for t in ids - _prev1072k}
+            _st.update({t: None for t in _prev1072k - ids
+                        if t not in getattr(self, "_dropped_thinking_ids", set())})
+            set_thinking_states_bulk(_st)
         except Exception:
             import logging; logging.exception("1072 persist kept failed")
         if self.service is not None:
@@ -2017,13 +2016,12 @@ class AgentSessionController(QObject):
             ids = set()
         _prev1072 = set(getattr(self, "_dropped_thinking_ids", ()) or ())
         self._dropped_thinking_ids = ids
-        try:  # 1072: persist deltas (dropped=0; leaving both sets -> NULL)
-            from agentkern.session_store import set_thinking_state
-            for _tid in ids - _prev1072:
-                set_thinking_state(_tid, 0)
-            for _tid in _prev1072 - ids:
-                if _tid not in getattr(self, "_kept_thinking_ids", set()):
-                    set_thinking_state(_tid, None)
+        try:  # 1072, 1073c: persist deltas in ONE connection
+            from agentkern.session_store import set_thinking_states_bulk
+            _st = {t: 0 for t in ids - _prev1072}
+            _st.update({t: None for t in _prev1072 - ids
+                        if t not in getattr(self, "_kept_thinking_ids", set())})
+            set_thinking_states_bulk(_st)
         except Exception:
             import logging; logging.exception("1072 persist dropped failed")
         if self.service is not None:
@@ -2514,15 +2512,15 @@ class AgentSessionController(QObject):
                 _sid1073 = self.chat_session_id
                 _opts1073 = self._context_opts()
                 _root1073 = self._project_root()
-                def _sum1073():
+                def _sum1073(_seq=_my1073):  # 1073c: seq rides the payload
                     from agentkern.session_store import context_manifest
                     from agentkern.compaction import system_skills_tokens
                     _man = context_manifest(_sid1073, options=_opts1073) or []
                     _base = int(system_skills_tokens(_opts1073, _root1073) or 0)
-                    return _base + sum(int(i.get("tokens") or 0) for i in _man
-                                       if i.get("in_assembler"))
+                    return (_seq, _base + sum(int(i.get("tokens") or 0) for i in _man
+                                              if i.get("in_assembler")))
                 th = _StoreScanThread(_sum1073)
-                th.scanned.connect(lambda tot, _s=_my1073: self._apply_token_total(tot, _s))
+                th.scanned.connect(self._apply_manifest_total)  # 1073c: BOUND method -> queued to GUI thread
                 if not hasattr(self, "_tok_threads"):
                     self._tok_threads = []
                 self._tok_threads.append(th)
@@ -2551,6 +2549,15 @@ class AgentSessionController(QObject):
             return 0
 
     @Slot(int)
+    def _apply_manifest_total(self, payload):  # 1073c: queued GUI-thread landing
+        try:
+            if not payload:
+                return
+            _seq, _tot = payload
+            self._apply_token_total(int(_tot), _seq)
+        except Exception as _e:
+            from craftwerk.ui_qt.shared import global_logs
+            global_logs.append("System Log", f"[TOKENS] manifest apply failed: {_e}")
     def _apply_token_total(self, tot, seq=None):
         # 946b: refresh the input-counter hard limit here (fires constantly;
         # pp_progress-only hand-off left it 0 before the first LLM turn).

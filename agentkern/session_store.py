@@ -160,6 +160,20 @@ def recent_id_seq_pairs(session_id, limit=30):  # 1068c
         c.close()
 
 
+def set_thinking_states_bulk(states):  # 1073c: ONE connection for N updates
+    """states: {event_id: None|0|1}. Single connect + executemany + commit."""
+    if not states:
+        return 0
+    c = connect()
+    try:
+        c.executemany("UPDATE chat_turns SET thinking_state=? WHERE event_id=?",
+                      [(v, k) for k, v in states.items()])
+        c.commit()
+        return len(states)
+    finally:
+        c.close()
+
+
 def set_thinking_state(event_id, state):  # 1072
     """Persist per-turn thinking drop/keep: state None=default, 0=dropped, 1=kept.
     UPDATE-in-place on a UI-preference column (not spine content - CoT bytes
