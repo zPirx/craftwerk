@@ -43,7 +43,7 @@ class _CompactionBridge(_QObject41b):
             pass
 
     @_Slot41b()
-    @Slot(int)  # 1058: QWebChannel exposes SLOTS only - bare method was invisible
+    @_Slot41b(int)  # 1058: QWebChannel exposes SLOTS only - bare method was invisible
     def focus_inspector_seq(self, seq):
         # 1054: chat menu seq -> raise Workshop/Inspector + select the row
         try:
@@ -54,7 +54,7 @@ class _CompactionBridge(_QObject41b):
             import traceback, logging
             logging.warning("focus_inspector_seq failed:\n%s", traceback.format_exc())
 
-    @Slot(str, str)  # 1058: UI prefs persist via app_config (localStorage profile is ephemeral)
+    @_Slot41b(str, str)  # 1058: UI prefs persist via app_config (localStorage profile is ephemeral)
     def set_ui_pref(self, key, value):
         try:
             s = self.controller.window.app_config.settings
@@ -64,7 +64,7 @@ class _CompactionBridge(_QObject41b):
             import logging, traceback
             logging.warning("set_ui_pref failed:\n%s", traceback.format_exc())
 
-    @Slot(str, result=str)
+    @_Slot41b(str, result=str)
     def get_ui_pref(self, key):
         try:
             return str(self.controller.window.app_config.settings.get("ui_pref_" + str(key), ""))
