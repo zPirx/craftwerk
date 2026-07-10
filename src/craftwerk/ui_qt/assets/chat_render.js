@@ -719,12 +719,11 @@
     const lbl = div.querySelector('.think-label');
     const _drp = div.classList.contains('think-dropped');
     if (lbl) lbl.innerText = '\ud83d\udcad ' + (_drp ? '[ thinking ]' : 'thinking');
-    try {  /* 1069 */
+    try {  /* 1069b: suffix-only - instrTokens owns the number */
       const tk = div.querySelector('.think-tok');
-      const bd = div.querySelector('.think-body');
-      if (tk && bd) {
-        const n = _estTokens(bd.innerText || '');
-        tk.textContent = n ? (n + (_drp ? ' tok dropped' : ' tok')) : '';
+      if (tk && tk.textContent) {
+        const base = tk.textContent.replace(/ dropped$/, '');
+        tk.textContent = _drp ? (base + ' dropped') : base;
       }
     } catch (e) {}
   }
