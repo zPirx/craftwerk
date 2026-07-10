@@ -711,7 +711,8 @@
   }
   window._droppedThinking1060 = window._droppedThinking1060 || new Set();
   window._keptThinking1065 = window._keptThinking1065 || new Set();
-  function _pushDroppedThinking() {  /* 1060 */
+  function _pushDroppedThinking() {  /* 1060, 1073b: suppressed during bulk */
+    if (window._bulkThinking1073) return;
     try { window._bridge && window._bridge.set_thinking_dropped(JSON.stringify(Array.from(window._droppedThinking1060))); } catch (e) {}
     try { window._bridge && window._bridge.set_thinking_kept(JSON.stringify(Array.from(window._keptThinking1065))); } catch (e) {}  /* 1065 */
   }
@@ -747,12 +748,16 @@
       });
     } catch (e) {}
   };
-  window.setAllThinking = function (dropped) {  /* 1070: bulk drop/restore via the chokepoint */
+  window.setAllThinking = function (dropped) {  /* 1070, 1073b: bulk with ONE bridge push */
     try {
+      window._bulkThinking1073 = true;
       document.querySelectorAll('.think[data-think-for]').forEach(function (div) {
         _setThinkDropped(div, !!dropped);
       });
-    } catch (e) {}
+    } finally {
+      window._bulkThinking1073 = false;
+      _pushDroppedThinking();
+    }
   };
   window.setStripThinking = function (on) {  /* 1066: live toggle from settings */
     try {

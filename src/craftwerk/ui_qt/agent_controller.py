@@ -2008,10 +2008,7 @@ class AgentSessionController(QObject):
             except Exception:
                 import traceback; traceback.print_exc()
 
-        try:  # 1073: counter reflects the toggle immediately (fresh estimate)
-            self._refresh_token_counter(use_server_exact=False)
-        except Exception:
-            pass
+        self._debounced_counter_refresh()  # 1073b
     def set_thinking_dropped(self, ids_json):  # 1059
         import json as _j
         try:
@@ -2035,10 +2032,7 @@ class AgentSessionController(QObject):
             except Exception:
                 import traceback; traceback.print_exc()
 
-        try:  # 1073: counter reflects the toggle immediately (fresh estimate)
-            self._refresh_token_counter(use_server_exact=False)
-        except Exception:
-            pass
+        self._debounced_counter_refresh()  # 1073b
     def set_compaction_suspended(self, on):
         self._compaction_suspended = bool(on)
         try:
@@ -2480,6 +2474,16 @@ class AgentSessionController(QObject):
             from craftwerk.ui_qt.shared import global_logs
             global_logs.append("System Log", f"[INSPECTOR] apply failed: {_e}")
 
+    def _debounced_counter_refresh(self):  # 1073b: N toggles -> ONE refresh
+        from PySide6.QtCore import QTimer
+        t = getattr(self, "_ctr_debounce", None)
+        if t is None:
+            t = QTimer(self)
+            t.setSingleShot(True)
+            t.setInterval(300)
+            t.timeout.connect(lambda: self._refresh_token_counter(use_server_exact=False))
+            self._ctr_debounce = t
+        t.start()
     def _refresh_token_counter(self, use_server_exact=True):
         """Single writer for the context-size counter. patch299: the compute
         (estimate_tokens over history, 163ms) runs on a worker thread; the GUI
@@ -2503,17 +2507,27 @@ class AgentSessionController(QObject):
             # patch785: estimate path now sums manifest in_assembler
             # tokens + baseline — the SAME algorithm the inspector uses
             # (2082), so counter == inspector == assembler by construction.
-            try:
-                from agentkern.session_store import context_manifest
-                from agentkern.compaction import system_skills_tokens
-                _man = context_manifest(self.chat_session_id, options=self._context_opts()) or []  # 1073
-                _base = int(system_skills_tokens(
-                    self._context_opts(), self._project_root()) or 0)
-                _chat = sum(int(i.get("tokens") or 0) for i in _man
-                            if i.get("in_assembler"))
-                _tot = _base + _chat
-                self._apply_token_total(_tot)
-                return _tot
+            try:  # 1073b: manifest sum OFF-thread (s6 invariant; was 180ms GUI blocks)
+                from craftwerk.ui_qt.shared.threads import _StoreScanThread
+                self._tok_seq = getattr(self, "_tok_seq", 0) + 1
+                _my1073 = self._tok_seq
+                _sid1073 = self.chat_session_id
+                _opts1073 = self._context_opts()
+                _root1073 = self._project_root()
+                def _sum1073():
+                    from agentkern.session_store import context_manifest
+                    from agentkern.compaction import system_skills_tokens
+                    _man = context_manifest(_sid1073, options=_opts1073) or []
+                    _base = int(system_skills_tokens(_opts1073, _root1073) or 0)
+                    return _base + sum(int(i.get("tokens") or 0) for i in _man
+                                       if i.get("in_assembler"))
+                th = _StoreScanThread(_sum1073)
+                th.scanned.connect(lambda tot, _s=_my1073: self._apply_token_total(tot, _s))
+                if not hasattr(self, "_tok_threads"):
+                    self._tok_threads = []
+                self._tok_threads.append(th)
+                th.start()
+                return None
             except Exception as _e:
                 from craftwerk.ui_qt.shared import global_logs
                 global_logs.append("System Log", f"[TOKENS] manifest sum failed: {_e}")
