@@ -167,9 +167,9 @@ echo
 
 echo "=== SCHEMA user_version (expect 34, 1072) ==="
 # 1012: grep|head exits 0 even on no match -> count explicitly, fail LOUD
-_sv=$(grep -cE "_set_user_version\(conn, 33\)" "$ROOTDIR/agentkern/store_db.py" 2>/dev/null)
+_sv=$(grep -cE "_set_user_version\(conn, 34\)" "$ROOTDIR/agentkern/store_db.py" 2>/dev/null)
 if [ "$_sv" -ge 1 ]; then echo "  OK  schema bump to 34 present (store_db.py)"
-else echo "  !!  schema-33 bump NOT FOUND in store_db.py - migration regressed or version moved"; fi
+else echo "  !!  schema-34 bump NOT FOUND in store_db.py - migration regressed or version moved"; fi
 echo
 
 echo "=== NEGATIVE checks (still-unbuilt — expect NOT present) ==="
