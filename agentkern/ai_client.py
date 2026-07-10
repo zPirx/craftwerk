@@ -219,6 +219,17 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
         return segs
     return "".join(t for _, t, _ in segs)
 
+def _strip_thinking_enabled() -> bool:
+    # 1043: read the app setting fresh (options seam not available here)
+    try:
+        import json as _j
+        from pathlib import Path as _P
+        _p = _P.home() / '.config/craftwerk/settings.json'
+        return bool(_j.loads(_p.read_text()).get('strip_thinking_from_history', False))
+    except Exception:
+        return False
+
+
 def convert_to_llm(messages: list[AgentMessage]) -> list[dict]:
     """Strips internal app state (and tool 'details') into raw LLM-compatible dictionaries."""
     result = []
@@ -227,6 +238,10 @@ def convert_to_llm(messages: list[AgentMessage]) -> list[dict]:
             result.append({"role": "user", "content": m.content})
         elif isinstance(m, AssistantMessage):
             msg_dict = {"role": "assistant", "content": m.content or ""}
+            # 1043: strip-thinking-from-history - prior CoT never re-sent
+            if getattr(m, 'thinking', None) and not _strip_thinking_enabled():
+                msg_dict['reasoning_content'] = m.thinking
+
             if m.tool_calls:
                 msg_dict["tool_calls"] = [
                     {

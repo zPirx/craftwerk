@@ -1975,8 +1975,17 @@ class SettingsPanel(QWidget):
         from craftwerk.ui_qt.shared import model_overrides as _mo
         self._p1041 = {}
         params_box = QGroupBox("Launch parameters")
+        params_box.setCheckable(True)  # 1043 foldable
+        params_box.setChecked(bool(self.app_config.settings.get('launch_params_open', True)))
+
         params_v = QVBoxLayout(params_box)
         _groups = {}
+        _inner1043 = QWidget(); params_v.addWidget(_inner1043)
+        params_v = QVBoxLayout(_inner1043); params_v.setContentsMargins(0,0,0,0)
+        params_box.toggled.connect(lambda v: [_inner1043.setVisible(v),
+            self.app_config.settings.update({'launch_params_open': v}), self.app_config.save()])
+        _inner1043.setVisible(params_box.isChecked())
+
         for _grp, _key, _wt, _cfg in _mo.PARAM_SPECS:
             if _grp not in _groups:
                 _gb = QGroupBox(_grp); _gl = QGridLayout(_gb)
@@ -2001,16 +2010,53 @@ class SettingsPanel(QWidget):
                 _lbl = QLabel("0"); _cell.addWidget(_lbl)
                 _w.valueChanged.connect(lambda v, l=_lbl: l.setText(str(v)))
                 _w.valueChanged.connect(lambda *_: self._on_param_edit_1041())
-            _cell.addWidget(_w)
+            _cell.addWidget(_w); _cell.addStretch(1)
             _gl.addLayout(_cell, _r, _c)
             self._p1041[_key] = (_wt, _w)
+        # 1043: template dropdown + strip-thinking into the Reasoning group
+        _rgl, _rcnt = _groups['Reasoning']
+        _tdir = Path.home() / '.config/craftwerk/models/templates'
+        _tdir.mkdir(parents=True, exist_ok=True)
+        _tcell = QHBoxLayout(); _tcell.addWidget(QLabel('template'))
+        self.tpl_combo_1043 = QComboBox()
+        self.tpl_combo_1043.addItem('(model default)')
+        for _f in sorted(_tdir.glob('*.jinja')): self.tpl_combo_1043.addItem(_f.name)
+        def _tpl_changed(txt):
+            if getattr(self, '_p1041_loading', False): return
+            vals = self._param_values_1041()
+            if txt != '(model default)': vals['chat_template_file'] = str(_tdir / txt)
+            edited = _mo.save_override(self._combo_base_name_1041(), vals)
+            self._mark_edited_1041(edited)
+            self.on_model_changed(self._combo_base_name_1041())
+        self.tpl_combo_1043.currentTextChanged.connect(_tpl_changed)
+        _tcell.addWidget(self.tpl_combo_1043); _tcell.addStretch(1)
+        _r, _c = divmod(_rcnt[0], 3); _rcnt[0] += 1
+        _rgl.addLayout(_tcell, _r, _c)
+        _scell = QHBoxLayout(); _scell.addWidget(QLabel('strip thinking from prompt'))
+        cb_strip = QCheckBox()
+        cb_strip.setToolTip('Prior-turn thinking is never sent back to the server.<br>'
+                            'Flipping mid-session reprocesses the prefix ONCE.')
+        cb_strip.setChecked(bool(self.app_config.settings.get('strip_thinking_from_history', False)))
+        cb_strip.toggled.connect(lambda v: [self.app_config.settings.update({'strip_thinking_from_history': v}), self.app_config.save()])
+        _scell.addWidget(cb_strip); _scell.addStretch(1)
+        _r, _c = divmod(_rcnt[0], 3); _rcnt[0] += 1
+        _rgl.addLayout(_scell, _r, _c)
         sec.addWidget(params_box)
+        prev_box = QGroupBox("Command preview")  # 1043 foldable
+        prev_box.setCheckable(True)
+        prev_box.setChecked(bool(self.app_config.settings.get('cmd_preview_open', True)))
+        prev_v = QVBoxLayout(prev_box)
         self.cmd_preview = QPlainTextEdit()
+
         self.cmd_preview.setReadOnly(True)
         self.cmd_preview.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.cmd_preview.setMinimumHeight(120)
         self.cmd_preview.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; background-color: #0d1117; color: #a5d6ff; border: 1px solid #2d2d2d;")
-        sec.addWidget(self.cmd_preview)
+        prev_v.addWidget(self.cmd_preview)
+        prev_box.toggled.connect(lambda v: [self.cmd_preview.setVisible(v),
+            self.app_config.settings.update({'cmd_preview_open': v}), self.app_config.save()])
+        self.cmd_preview.setVisible(prev_box.isChecked())
+        sec.addWidget(prev_box)
         # patch434: drag handle to resize the preview vertically
         from PySide6.QtWidgets import QFrame
         _grip = QFrame(self.cmd_preview)   # patch436: lives ON the bottom border
@@ -2149,12 +2195,23 @@ class SettingsPanel(QWidget):
                     cmd_text = "\n".join([_head] + _long + _rows)
                     break
             except: pass
+        from craftwerk.ui_qt.shared import model_overrides as _mo1043
+        cmd_text = _mo1043.render_command(model_name)  # 1043 merged view
+        _toks = _re.split(r'\s+(?=-{1,2}[a-zA-Z])', cmd_text)
+        _head = _toks[0] if _toks else cmd_text
+        _long = [t for t in _toks[1:] if len(t) > 44]
+        _short = [t for t in _toks[1:] if len(t) <= 44]
+        _rows = ['%-44s %s' % (_short[j], _short[j+1] if j+1 < len(_short) else '')
+                 for j in range(0, len(_short), 2)]
+        cmd_text = '\n'.join([_head] + _long + _rows)
         self.cmd_preview.setPlainText(cmd_text)
+        _n = cmd_text.count('\n') + 1  # 1043 auto-height
+        self.cmd_preview.setFixedHeight(min(620, _n * self.cmd_preview.fontMetrics().lineSpacing() + 24))
 
     def build_agent_section(self):
         sec = self.create_section("Agent")
         b_row = QHBoxLayout()
-        b_row.addWidget(QLabel("Think Budget (Tokens):"))
+        b_row.addWidget(QLabel("Thinking budget:"))
         self.bgt_lbl = QLabel()
         self.bgt_lbl.setStyleSheet("color: #79c0ff; font-weight: bold;")
         self.bgt_slider = QSlider(Qt.Orientation.Horizontal)
@@ -2162,16 +2219,16 @@ class SettingsPanel(QWidget):
         self.bgt_slider.setSingleStep(1024)
         self.bgt_slider.setValue(self.app_config.settings.get("think_budget_slider", 4096))
         def update_bgt(v):
-            self.bgt_lbl.setText(f"{v:,}")
+            self.bgt_lbl.setText(f"{v:,} tok")
             self.app_config.settings["think_budget_slider"] = v
             self.app_config.save()
         self.bgt_slider.valueChanged.connect(update_bgt)
         update_bgt(self.bgt_slider.value())
         b_row.addWidget(self.bgt_lbl)
-        sec.addLayout(b_row)
-        sec.addWidget(self.bgt_slider)
+        _agrid1043 = QGridLayout()  # 1043 2x2 sliders
+        _agrid1043.addLayout(b_row, 0, 0); _agrid1043.addWidget(self.bgt_slider, 1, 0)
         c_row = QHBoxLayout()  # patch779
-        c_row.addWidget(QLabel("Compaction keep-tail (Tokens):"))
+        c_row.addWidget(QLabel("Compaction keep-tail:"))
         self.cmp_lbl = QLabel()
         self.cmp_lbl.setStyleSheet("color: #79c0ff; font-weight: bold;")
         self.cmp_slider = QSlider(Qt.Orientation.Horizontal)
@@ -2192,23 +2249,28 @@ class SettingsPanel(QWidget):
         self.cmp_slider.setSingleStep(2048)
         self.cmp_slider.setValue(self.app_config.settings.get("keep_recent_tokens", 20000))
         def update_cmp(v):
-            self.cmp_lbl.setText(f"{v:,}")
+            self.cmp_lbl.setText(f"{v:,} tok")
             self.app_config.settings["keep_recent_tokens"] = v
             self.app_config.save()
         self.cmp_slider.valueChanged.connect(update_cmp)
         update_cmp(self.cmp_slider.value())
         c_row.addWidget(self.cmp_lbl)
-        sec.addLayout(c_row)
-        sec.addWidget(self.cmp_slider)
+        _agrid1043.addLayout(c_row, 2, 0); _agrid1043.addWidget(self.cmp_slider, 3, 0)
+        sec.addLayout(_agrid1043)
 
-        grid = QGridLayout()
+        grid = _agrid1043  # 1043: one grid, 2 cols
         lbl_read = QLabel("Max tokens per file:")
         lbl_read.setToolTip("Maximum characters the agent reads from a single file into context.<br>Larger files are truncated to this cap.<br>Shown in tokens beside the field — your per-file context budget.")
-        spin_read = QSpinBox()
-        spin_read.setRange(1000, 125000); spin_read.setSingleStep(1000); spin_read.setFixedWidth(90)
+        self.read_lbl = QLabel(); self.read_lbl.setStyleSheet("color: #79c0ff; font-weight: bold;")
+        spin_read = QSlider(Qt.Orientation.Horizontal)  # 1043 slider
+        spin_read.setRange(1000, 125000); spin_read.setSingleStep(1000)
         spin_read.setValue(int(self.app_config.settings.get("max_read_tokens", self.app_config.settings.get("max_read_chars", 80000) / 4)))  # 843c token-native
-        spin_read.valueChanged.connect(lambda v: [self.app_config.settings.update({"max_read_tokens": v}), self.app_config.save()])
-        grid.addWidget(lbl_read, 0, 0); grid.addWidget(spin_read, 0, 1)
+        def _upd_read(v):
+            self.read_lbl.setText(f"{v:,} tok")
+            self.app_config.settings["max_read_tokens"] = v; self.app_config.save()
+        spin_read.valueChanged.connect(_upd_read); _upd_read(spin_read.value())
+        _rr = QHBoxLayout(); _rr.addWidget(lbl_read); _rr.addWidget(self.read_lbl)
+        grid.addLayout(_rr, 0, 2); grid.addWidget(spin_read, 1, 2)
 
         lbl_tools = QLabel("Max Tools/Loop:")
         spin_tools = QSpinBox()
@@ -2218,11 +2280,16 @@ class SettingsPanel(QWidget):
         grid.addWidget(lbl_tools, 0, 2); grid.addWidget(spin_tools, 0, 3)
 
         lbl_conf = QLabel("Confirm Timeout (s):")
-        spin_conf = QSpinBox()
-        spin_conf.setRange(30, 1200); spin_conf.setSingleStep(30); spin_conf.setFixedWidth(80)
+        self.conf_lbl = QLabel(); self.conf_lbl.setStyleSheet("color: #79c0ff; font-weight: bold;")
+        spin_conf = QSlider(Qt.Orientation.Horizontal)  # 1043 slider
+        spin_conf.setRange(30, 1200); spin_conf.setSingleStep(30)
         spin_conf.setValue(self.app_config.settings.get("confirmation_timeout", 300))
-        spin_conf.valueChanged.connect(lambda v: [self.app_config.settings.update({"confirmation_timeout": v}), self.app_config.save()])
-        grid.addWidget(lbl_conf, 1, 0); grid.addWidget(spin_conf, 1, 1)
+        def _upd_conf(v):
+            self.conf_lbl.setText(f"{v} s")
+            self.app_config.settings["confirmation_timeout"] = v; self.app_config.save()
+        spin_conf.valueChanged.connect(_upd_conf); _upd_conf(spin_conf.value())
+        _cr = QHBoxLayout(); _cr.addWidget(lbl_conf); _cr.addWidget(self.conf_lbl)
+        grid.addLayout(_cr, 2, 2); grid.addWidget(spin_conf, 3, 2)
         sec.addLayout(grid)
 
         cb_backup = QCheckBox("Backup before edit (SQLite)")
