@@ -165,14 +165,21 @@ def chat_history_to_js(chat_history):
     _map807 = {getattr(m, "id", None): getattr(m, "seq", None)
                for m in chat_history if getattr(m, "id", None)}
     calls.insert(0, "window._seqMap807 = " + _j807.dumps(_map807) + ";")
-    try:  # 1072: seed JS drop/keep sets from the store (survives restart)
+    try:  # 1072b: seed JS drop/keep sets from the store, scoped to THIS history's ids
         from agentkern.session_store import thinking_states as _ts1072
-        _st = _ts1072(session_id)
+        _hist_ids = set(_map807.keys())
+        _st = {k: v for k, v in _ts1072().items() if k in _hist_ids}
         _drop = [k for k, v in _st.items() if v == 0]
         _keep = [k for k, v in _st.items() if v == 1]
         calls.insert(1, "window._droppedThinking1060 = new Set(" + _j807.dumps(_drop) + ");"
                         "window._keptThinking1065 = new Set(" + _j807.dumps(_keep) + ");"
+                        "window._pushDroppedThinking && window._pushDroppedThinking();"
                         "window.syncAllThinkStates && setTimeout(window.syncAllThinkStates, 0);")
     except Exception:
-        import logging; logging.exception("1072 thinking-state seed failed")
+        try:
+            from craftwerk.ui_qt.shared import global_logs
+            import traceback
+            global_logs.append("System Log", "[REPLAY] 1072b thinking-state seed FAILED: " + traceback.format_exc(limit=2))
+        except Exception:
+            import logging; logging.exception("1072b seed failed (log leg too)")
     return calls

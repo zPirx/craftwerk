@@ -173,15 +173,20 @@ def set_thinking_state(event_id, state):  # 1072
         c.close()
 
 
-def thinking_states(session_id):  # 1072
-    """{event_id: 0|1} for all turns with a non-NULL thinking_state."""
+def thinking_states(session_id=None):  # 1072, 1072b: None = all sessions
+    """{event_id: 0|1} for turns with a non-NULL thinking_state."""
     c = connect()
     try:
-        rows = c.execute(
-            "SELECT t.event_id, t.thinking_state FROM chat_turns t "
-            "JOIN events e ON e.id=t.event_id "
-            "WHERE e.session_id=? AND t.thinking_state IS NOT NULL",
-            (session_id,)).fetchall()
+        if session_id is None:
+            rows = c.execute(
+                "SELECT event_id, thinking_state FROM chat_turns "
+                "WHERE thinking_state IS NOT NULL").fetchall()
+        else:
+            rows = c.execute(
+                "SELECT t.event_id, t.thinking_state FROM chat_turns t "
+                "JOIN events e ON e.id=t.event_id "
+                "WHERE e.session_id=? AND t.thinking_state IS NOT NULL",
+                (session_id,)).fetchall()
         return {r[0]: r[1] for r in rows}
     finally:
         c.close()
