@@ -192,6 +192,16 @@ class LLMProcessManager(QObject):
 
         with open(yaml_path) as f:
             data = yaml.safe_load(f)
+        # 1041: layer tmp override over base defaults
+        try:
+            from craftwerk.ui_qt.shared import model_overrides as _mo
+            _m = _mo.merged_params(model_name, data)
+            sp = data.setdefault('server_parameters', {})
+            for _k, _v in _m.items():
+                sp[_k] = {'default': _v}
+        except Exception as _e:
+            import logging; logging.getLogger(__name__).warning('override merge failed: %s', _e)
+
 
         cmd = data.get("server_command_template", "")
         params = data.get("server_parameters", {})

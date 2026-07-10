@@ -1913,6 +1913,16 @@ class SettingsPanel(QWidget):
         btn_open.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_open.clicked.connect(self._open_model_yaml)
 
+        btn_save1041 = QPushButton("save")
+        btn_save1041.clicked.connect(self._save_preset_1041)
+        row.addWidget(btn_save1041)
+        btn_load1041 = QPushButton("load")
+        btn_load1041.setToolTip("restore preset defaults (discard edits)")
+        btn_load1041.clicked.connect(self._restore_preset_1041)
+        row.addWidget(btn_load1041)
+        btn_del1041 = QPushButton("delete")
+        btn_del1041.clicked.connect(self._delete_preset_1041)
+        row.addWidget(btn_del1041)
         btn_save_as = QPushButton("save as")
         btn_save_as.setStyleSheet("background: transparent; color: #79c0ff; font-weight: bold; border: none; font-size: 11px;")
         btn_save_as.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1958,10 +1968,47 @@ class SettingsPanel(QWidget):
         sec.addLayout(btn_row)
 
         sec.addWidget(QLabel("Command Preview:"))
+
+        # --- 1041: launch parameters (grouped controls, live preview) ---
+        from PySide6.QtWidgets import QDoubleSpinBox, QSlider, QGridLayout
+        from PySide6.QtCore import Qt as _Qt
+        from craftwerk.ui_qt.shared import model_overrides as _mo
+        self._p1041 = {}
+        params_box = QGroupBox("Launch parameters")
+        params_v = QVBoxLayout(params_box)
+        _groups = {}
+        for _grp, _key, _wt, _cfg in _mo.PARAM_SPECS:
+            if _grp not in _groups:
+                _gb = QGroupBox(_grp); _gl = QGridLayout(_gb)
+                _groups[_grp] = (_gl, [0]); params_v.addWidget(_gb)
+            _gl, _cnt = _groups[_grp]
+            _r, _c = divmod(_cnt[0], 3); _cnt[0] += 1
+            _cell = QHBoxLayout(); _cell.addWidget(QLabel(_key))
+            if _wt == "flag":
+                _w = QCheckBox(); _w.stateChanged.connect(lambda *_: self._on_param_edit_1041())
+            elif _wt == "spin":
+                _w = QSpinBox(); _w.setRange(_cfg[0], _cfg[1]); _w.setSingleStep(_cfg[2])
+                _w.valueChanged.connect(lambda *_: self._on_param_edit_1041())
+            elif _wt == "dspin":
+                _w = QDoubleSpinBox(); _w.setRange(_cfg[0], _cfg[1]); _w.setSingleStep(_cfg[2]); _w.setDecimals(2)
+                _w.valueChanged.connect(lambda *_: self._on_param_edit_1041())
+            elif _wt == "combo":
+                _w = QComboBox(); _w.addItems(_cfg)
+                _w.currentTextChanged.connect(lambda *_: self._on_param_edit_1041())
+            else:  # slider
+                _w = QSlider(_Qt.Orientation.Horizontal)
+                _w.setRange(_cfg[0], _cfg[1]); _w.setSingleStep(_cfg[2]); _w.setMinimumWidth(120)
+                _lbl = QLabel("0"); _cell.addWidget(_lbl)
+                _w.valueChanged.connect(lambda v, l=_lbl: l.setText(str(v)))
+                _w.valueChanged.connect(lambda *_: self._on_param_edit_1041())
+            _cell.addWidget(_w)
+            _gl.addLayout(_cell, _r, _c)
+            self._p1041[_key] = (_wt, _w)
+        sec.addWidget(params_box)
         self.cmd_preview = QPlainTextEdit()
         self.cmd_preview.setReadOnly(True)
         self.cmd_preview.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
-        self.cmd_preview.setMinimumHeight(60)
+        self.cmd_preview.setMinimumHeight(120)
         self.cmd_preview.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; background-color: #0d1117; color: #a5d6ff; border: 1px solid #2d2d2d;")
         sec.addWidget(self.cmd_preview)
         # patch434: drag handle to resize the preview vertically
@@ -1996,6 +2043,7 @@ class SettingsPanel(QWidget):
             _grip.raise_()
         self.cmd_preview.resizeEvent = _place_grip
         _place_grip()
+        self._load_params_1041(self._combo_base_name_1041())
         self.on_model_changed(self.model_combo.currentText())
 
     def _get_active_yaml_path(self):
@@ -2808,3 +2856,74 @@ class SettingsPanel(QWidget):
             self.gpu_state_lbl.setStyleSheet("color: #f85149; font-size: 11px; padding: 4px 0;")
         self.gpu_apply_btn.setEnabled(True)
         QTimer.singleShot(1200, self._refresh_gpu_state)
+
+    # --- 1041: params <-> override plumbing (live/last block only) ---
+    def _param_values_1041(self):
+        out = {}
+        for k, (wt, w) in getattr(self, "_p1041", {}).items():
+            if wt == "flag": out[k] = "on" if w.isChecked() else "off"
+            elif wt == "combo": out[k] = w.currentText()
+            elif wt == "dspin": out[k] = round(w.value(), 4)
+            else: out[k] = w.value()
+        return out
+
+    def _load_params_1041(self, model_name):
+        from craftwerk.ui_qt.shared import model_overrides as _mo
+        vals = _mo.merged_params(model_name)
+        self._p1041_loading = True
+        try:
+            for k, (wt, w) in getattr(self, "_p1041", {}).items():
+                v = vals.get(k)
+                if v is None: continue
+                try:
+                    if wt == "flag": w.setChecked(str(v).lower() in ("on", "1", "true"))
+                    elif wt == "combo": w.setCurrentText(str(v))
+                    elif wt == "dspin": w.setValue(float(v))
+                    else: w.setValue(int(float(v)))
+                except Exception: pass
+        finally:
+            self._p1041_loading = False
+        self._mark_edited_1041(_mo.has_override(model_name))
+
+    def _on_param_edit_1041(self):
+        if getattr(self, "_p1041_loading", False): return
+        from craftwerk.ui_qt.shared import model_overrides as _mo
+        name = self._combo_base_name_1041()
+        edited = _mo.save_override(name, self._param_values_1041())
+        self._mark_edited_1041(edited)   # matrix mechanic: back-at-base -> marker gone
+        self.update_command_preview()
+
+    def _combo_base_name_1041(self):
+        return self.model_combo.currentText().removesuffix(" *")
+
+    def _mark_edited_1041(self, edited):
+        i = self.model_combo.currentIndex()
+        base = self._combo_base_name_1041()
+        want = base + " *" if edited else base
+        if self.model_combo.itemText(i) != want:
+            self.model_combo.blockSignals(True)
+            self.model_combo.setItemText(i, want)
+            self.model_combo.blockSignals(False)
+
+    def _save_preset_1041(self):
+        from craftwerk.ui_qt.shared import model_overrides as _mo
+        self._mark_edited_1041(_mo.save_override(
+            self._combo_base_name_1041(), self._param_values_1041()))
+
+    def _restore_preset_1041(self):
+        from craftwerk.ui_qt.shared import model_overrides as _mo
+        name = self._combo_base_name_1041()
+        _mo.clear_override(name)
+        self._load_params_1041(name)     # marker auto-clears (has_override False)
+        self.update_command_preview()
+
+    def _delete_preset_1041(self):
+        from PySide6.QtWidgets import QMessageBox
+        from craftwerk.ui_qt.shared import model_overrides as _mo
+        name = self._combo_base_name_1041()
+        if QMessageBox.question(self, "Delete preset",
+                f"Delete preset '{name}'? This removes the YAML file.") != QMessageBox.StandardButton.Yes:
+            return
+        _mo.delete_preset(name)
+        self.model_combo.removeItem(self.model_combo.currentIndex())
+
