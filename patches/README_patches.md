@@ -7326,3 +7326,47 @@ LESSON: a pushed state map with no load-time/replay-time consumer renders nothin
 - drop/restore-all thinking toolbar -> baton FRONTIER
 - act-hide/act-show legacy handlers (1705/1717) still in JS for old DOM - dead-code sweep on next chat_render touch -> ROADMAP s8.8
 - thinking drop-state not persisted across restart (JS sets are session-local) -> ROADMAP s8.5
+## 2026-07-10 - patches 1067..1073d (thinking-token honesty + seq chain + persistence)
+
+### 1067 - token count follows the thinking send-filter
+ROOT:   count_message billed thinking unconditionally; strip/drop settings changed the prompt but never the count
+FIX:    thinking_survives() = THE send predicate (mirrors ai_client 236-237); count_message(include_thinking=), estimate_tokens(m, options), threaded through find_cut_point/compact_messages
+ANCHOR: def count_message / think = getattr / def estimate_tokens / find_cut_point(
+SMOKE:  full=502 stripped=2 kept=502 (dropped==stripped, kept overrides strip)
+
+### 1068a/b/c - seq visible on turns (menu leg + live push)
+ROOT:   data-seq written only at replay from _seqMap807; stampLastAssistant never read the map; 1068b's message_end push ran PRE-persist (seq lookup always None)
+FIX:    a: stamper reads the map; b: seq_for_event accessor (superseded); c: back-fill in the finish-tail GUI callback (post-persist, ordering-proof - fills ANY stamped bubble missing data-seq) + recent_id_seq_pairs
+SMOKE:  newest event seq asserted; live-verified in menu
+LESSON: an event-site push assumes persistence ordering - a tail back-fill that fills whatever is missing is ordering-proof
+
+### 1069/1069b - think-tok dropped-suffix
+ROOT:   1069 added a SECOND writer to .think-tok (instrTokens already owns it) - duplicate racing counters
+FIX:    1069b: syncThinkHeader only appends/strips ' dropped' on the existing value
+GOTCHA: a patch adding a UI-visible writer to an existing slot is a UX decision - ASK first (READ_FIRST rule added)
+
+### 1070 - drop-all/restore-all thinking toolbar
+FIX:    setAllThinking(dropped) loops _setThinkDropped (sets/bridge/header inherited); two row1b buttons
+SMOKE:  ast fn walk + single-def counts
+
+### 1071 - chat clear button removed
+ROOT:   naked bulk-destructive toolbar link duplicating snapshot-panel territory; user never used it
+FIX:    button removed; clear_requested signal + main_window.clear_chat stay wired for the snapshot-panel design pass
+
+### 1072/1072b - thinking drop/keep persists (schema 34)
+ROOT:   JS sets session-local - every per-block choice lost on restart, invisible to snapshots
+FIX:    chat_turns.thinking_state (tri-state NULL/0/1, additive _migrate column, user_version 34); handlers persist deltas; replay seeds JS sets scoped by history ids. 1072b: seed referenced out-of-scope session_id (NameError swallowed to logging - the 489 class); scope via _map807 ids + SysLog error leg
+SMOKE:  schema 34 + round-trip + NULL-restore
+LESSON: a heredoc-local name in injected code needs the TARGET's scope grepped (403b/1062a class, closure edition)
+
+### 1073/b/c/d - counter honest + toggle-live (4-round hunt)
+ROOT:   three stacked bugs: (1) 1073 ran the manifest sum synchronously on the GUI thread (s6 violation, 180ms blocks); (2) 1073b's off-thread fix connected scanned to a LAMBDA - Qt runs a lambda receiver in the WORKER thread, GUI mutation silently no-oped; (3) options passed were _context_opts() = {"agent_mode"} ONLY - the thinking keys live in the LOOP-options builder; grep hit in the wrong function's dict
+FIX:    1073: options threaded attr->manifest->counter + toggle triggers; 1073b: debounce (300ms singleShot) + _StoreScanThread + setAllThinking single bridge push; 1073c: bound-method slot (payload carries seq) + set_thinking_states_bulk (one connection); 1073d: _thinking_opts() builder merged at worker + inspector
+SMOKE:  bare=7381 stripped=4641; live payload moved per toggle (15343->13280->12544)
+GOTCHA: --revert of the probe restored the PRE-probe backup and silently destroyed applied 1073d (chained-revert scar, live) - re-applied + committed
+LESSON: cross-thread Signal.connect(lambda) executes in the EMITTER's thread - GUI marshaling needs a bound method; verify the BODY of any fn whose RETURN you pass as an argument; after one wrong-value round, breadcrumb-probe the WHOLE chain in one patch
+
+### NOT done (deliberate)
+- lambda-affinity twins (agent_controller:885, panel_base:228) -> ROADMAP s9 (latent, same class)
+- ai_client:541 post-fold total blind to thinking opts -> s9 note (conservative overestimate, internal only)
+- baton items 4/5 (debug titlebar, cosmetics) -> baton 079
