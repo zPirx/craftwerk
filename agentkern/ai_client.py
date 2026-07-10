@@ -228,7 +228,9 @@ def convert_to_llm(messages: list[AgentMessage], options=None) -> list[dict]:
         elif isinstance(m, AssistantMessage):
             msg_dict = {"role": "assistant", "content": m.content or ""}
             # 1043: strip-thinking-from-history - prior CoT never re-sent
-            if getattr(m, 'thinking', None) and not (options or {}).get('strip_thinking_from_history', False):
+            # 1059: per-block drop - id in dropped_thinking_ids skips this turn's CoT
+            _dropped1059 = (options or {}).get('dropped_thinking_ids') or ()
+            if getattr(m, 'thinking', None) and m.id not in _dropped1059 and not (options or {}).get('strip_thinking_from_history', False):
                 msg_dict['reasoning_content'] = m.thinking
 
             if m.tool_calls:
