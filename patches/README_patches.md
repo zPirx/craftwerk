@@ -7142,3 +7142,78 @@ SMOKE:  distilled bars show real counts
 - B3 Activity panel (frontier) / F11 -> baton
 - K1 fold-boundary hook + clean-up button -> roadmap K1
 - qtflex pip pin + in-tree removal -> baton
+## 2026-07-10 - patches 1041-1047 (llm-server params UI + preset overrides + strip-thinking)
+
+### 1041 - server params UI + tmp-override presets + merged launch
+ROOT:   launch params only editable via raw YAML; no per-preset edit persistence
+FIX:    model_overrides.py (PARAM_SPECS, merge/save/clear/delete, render_command); grouped
+        sliders/spins/combos above preview; save/load/delete buttons; edited-* marker
+        (auto-clears when values return to base, matrix _detect_preset mechanic);
+        processes.py launches the merged view
+ANCHOR: cmd_preview = QPlainTextEdit / btn_save_as / data = yaml.safe_load(f)
+SMOKE:  override write/merge/clear round-trip on a real model YAML
+GOTCHA: settings.py fully dup-shadowed (dead 683 / live 1883 defs) - every anchor
+        count-checked, rfind targets the LIVE block
+
+### 1042 - fix 1041 preview call + marker leak
+ROOT:   guessed method name update_command_preview (real renderer = on_model_changed);
+        the ' *' marker reached the YAML lookup via currentTextChanged
+FIX:    call swap x2; marker-strip at on_model_changed entry (live def)
+SMOKE:  bogus-call residual grep == 0
+LESSON: s4a - method names are greps, not guesses; a combo-text suffix reaches every
+        slot wired to currentTextChanged
+
+### 1043 - foldable containers + live merged preview + Reasoning group + agent 2x2 sliders
+ROOT:   preview rendered from raw YAML (ignored overrides = live update dead); flags/labels
+        cramped; agent limits spinboxes not sliders
+FIX:    render via model_overrides.render_command + auto-height; groups renamed (Qt eats
+        '&' as mnemonic); fit+flash_attn own row; Reasoning group + template dropdown
+        (models/templates/*.jinja -> chat_template_file override) + strip-thinking cb;
+        agent 2x2 slider grid, units beside values
+GOTCHA: dead/live blocks DIVERGE (779/843c edits live-only) - fixed expect-2 anchors to
+        count-derived; 0-match still aborts
+LESSON: in a dup-shadowed file, anchor expect-counts are per-anchor facts, not a constant
+
+### 1044 - house fold style + grip persistence + colored buttons
+ROOT:   1043 used checkable QGroupBoxes (checkbox-as-fold, framed) vs the house
+        create_section ▶/▼ pattern; grip height unsaved
+FIX:    _mini_fold_1044 (settings_collapsed home); frameless groups; orphan label removed;
+        cmd_preview_height persisted (manual beats auto-height); save mint/load blue/
+        delete red/save-as teal/open-in-editor amber; server-log hint own row
+GOTCHA: multi-line block anchors drift - single-line surgical edits, each count-gated
+
+### 1045 - flags_off override + reasoning-preserve checkbox
+ROOT:   --reasoning-preserve is LITERAL template text (no placeholder) - the param UI
+        could not touch it; strip-thinking requires preserve OFF (NOTES strategy 1)
+FIX:    flags_off list in the override strips literal flags from render AND launch;
+        reasoning_preserve checkbox in Reasoning group; strip-thinking hint dialog
+SMOKE:  rendered command loses --reasoning-preserve with the flag in flags_off
+
+### 1046 - strip-thinking via the options seam
+ROOT:   _strip_thinking_enabled() guessed ~/.config/craftwerk/settings.json; the checkbox
+        saves to PROJECT .craftwerk/craftwerk_settings.json - key never seen (975 stub kin)
+FIX:    convert_to_llm(messages, options=None) reads options['strip_thinking_from_history'];
+        helper deleted; agent_controller bridge beside enable_thinking; probe tool added
+        (tools/probe_strip_thinking.py: settings key / gate / live payload / server flags)
+LESSON: engine code never guesses host settings paths - the options seam is the contract
+        (rldeck inherits for free; its convert_to_llm hits are its OWN codec, unaffected)
+
+### 1047 - fix 1046 kwarg placement
+ROOT:   caller-fix injected options= before the FIRST ')' - landed inside the nested
+        load_active_context() call; live loop crashed on send
+FIX:    regex relocates the kwarg to the outer convert_to_llm at all 3 sites
+SMOKE:  live store->convert path with strip ON: 0 thinking leaks; nested-call kwarg grep 0
+LESSON: arg-injection must respect paren nesting; the smoke must exercise the branch the
+        edit touched (404 class - the synthetic-message smoke was blind to nested-call sites)
+
+### VERIFIED (live, 2026-07-10)
+Strip-from-history end-to-end: strip ON + preserve off + restart -> verbatim-recall test
+produced a CONFABULATED trace (invented content, zero overlap with the real one) = thinking
+provably absent from the prompt. NOTES strategy 1 CONFIRMED live; the sim_best/pp cost
+probe (does the template drop thinking without reprocess) still owed.
+
+### NOT done (deliberate)
+- agent-visible server params (user, this checkout) -> baton + ROADMAP s8.5
+- strip-thinking pp/sim_best cost probe -> baton DO-NOT/next
+- 'open in editor' color skips if constructed inline (regex-gated) -> cosmetic, next touch
+- compaction-limit %-of-n_ctx slider + n_ctx->label coupling (patch-2 remainder) -> s8.5
