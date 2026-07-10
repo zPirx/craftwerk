@@ -4,7 +4,19 @@ harness. Pure: takes messages + session_id + options; emits via callback."""
 
 
 EPHEMERAL_TOOLS = {"context_manifest", "list_summaries"}  # 1055: get_context_status EXEMPT - tiny result, sweep cost >> reclaim (prefix-economics)
-RESULT_CAP_TOKENS = 8000
+RESULT_CAP_TOKENS = 8000  # 1056: LAST-RESORT default only - resolve_whale_cap() is the live source
+
+def resolve_whale_cap(options=None, model_config=None):
+    """1056: whale threshold as a window fraction (context-safeguards s7.1 debt).
+    Never an absolute on a resolvable window; 8000 only when nothing resolves."""
+    try:
+        from agentkern.compaction import resolve_window, window_derived_defaults
+        hard = resolve_window(options or {}, model_config or {})
+        if hard and int(hard) > 0:
+            return window_derived_defaults(int(hard))["whale_cap_tokens"]
+    except Exception:
+        pass
+    return RESULT_CAP_TOKENS
 CAP_PRESSURE = 0.60
 
 
