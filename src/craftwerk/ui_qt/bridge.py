@@ -59,7 +59,7 @@ class _CompactionBridge(_QObject41b):
         try:
             s = self._c.window.app_config.settings
             s["ui_pref_" + str(key)] = str(value)
-            self.controller.window.app_config.save()
+            self._c.window.app_config.save()
         except Exception:
             import logging, traceback
             logging.warning("set_ui_pref failed:\n%s", traceback.format_exc())
