@@ -12,7 +12,7 @@ import pytest
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("CRAFTWERK_PROJECT_ROOT", str(tmp_path))
     from agentkern import session_store as s
     # fresh connect creates schema under tmp_path/.craftwerk
     c = s.connect(); c.close()

@@ -15,7 +15,7 @@ import pytest
 @pytest.fixture()
 def store(monkeypatch):
     d = tempfile.mkdtemp()
-    monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", d)
+    monkeypatch.setenv("CRAFTWERK_PROJECT_ROOT", d)
     from agentkern import session_store as s
     importlib.reload(s)
     return s

@@ -6,7 +6,7 @@ msg.id, the per-turn status overlay (active|hidden|dropped) controls what
 load_turns returns, and turns land on the spine as stream='chat'.
 
 session_store is pure logic (no Qt) → no qapp/qtbot. Isolated temp project
-via DEV_CENTER_PROJECT_ROOT.
+via CRAFTWERK_PROJECT_ROOT.
 """
 import importlib
 
@@ -21,7 +21,7 @@ from agentkern.agent_types import (
 
 @pytest.fixture
 def proj(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("CRAFTWERK_PROJECT_ROOT", str(tmp_path))
     importlib.reload(S)
     return tmp_path
 

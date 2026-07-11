@@ -25,7 +25,7 @@ from agentkern.agent_types import UserMessage, AssistantMessage
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("CRAFTWERK_PROJECT_ROOT", str(tmp_path))
     from agentkern import session_store as s
     importlib.reload(s)
     return s

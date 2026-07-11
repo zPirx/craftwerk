@@ -112,7 +112,7 @@ def test_estimate_tokens_falls_back_when_counter_unimportable(monkeypatch):
 
 # ── session_store migration ──────────────────────────────────────────
 def test_token_count_column_added_idempotently(tmp_path, monkeypatch):
-    monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("CRAFTWERK_PROJECT_ROOT", str(tmp_path))
     from agentkern import session_store as store
     importlib.reload(store)
     c = store.connect()

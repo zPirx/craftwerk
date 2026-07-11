@@ -11,7 +11,7 @@ Covers the two pieces with real logic (the UI/JS is not unit-tested here):
      summary_tokens, diagnostics).
 
 These use a temp project root so the real session_store DB is created in a
-throwaway dir (DEV_CENTER_PROJECT_ROOT), never touching a live project.
+throwaway dir (CRAFTWERK_PROJECT_ROOT), never touching a live project.
 """
 
 import os
@@ -26,7 +26,7 @@ def temp_store(monkeypatch):
     """Point the store at a throwaway project root and give a fresh module."""
     d = tempfile.mkdtemp(prefix="dc_test_41b_")
     os.makedirs(os.path.join(d, ".craftwerk"), exist_ok=True)
-    monkeypatch.setenv("DEV_CENTER_PROJECT_ROOT", d)
+    monkeypatch.setenv("CRAFTWERK_PROJECT_ROOT", d)
     from agentkern import session_store as store
     importlib.reload(store)  # re-resolve db_path() against the new env
     return store, d
@@ -140,7 +140,7 @@ def test_compaction_end_event_enriched(temp_store, monkeypatch):
     loop.messages = msgs
     loop.options = {"context_window": 80000}
     import agentkern.compaction as _c
-    monkeypatch.setattr(_c, "find_cut_point", lambda m, k: max(1, len(m)//2))
+    monkeypatch.setattr(_c, "find_cut_point", lambda m, k, **kw: max(1, len(m)//2))
     # Persist them so the store-backed fold has rows to flag.
     store.save_turns(msgs, "qt_session")
 
@@ -188,7 +188,7 @@ def test_compaction_start_event_has_folded_count(temp_store, monkeypatch):
     loop.messages = msgs
     loop.options = {"context_window": 80000}
     import agentkern.compaction as _c
-    monkeypatch.setattr(_c, "find_cut_point", lambda m, k: max(1, len(m)//2))
+    monkeypatch.setattr(_c, "find_cut_point", lambda m, k, **kw: max(1, len(m)//2))
     store.save_turns(msgs, "qt_session")
     loop.compact_history()
 
