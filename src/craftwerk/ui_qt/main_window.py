@@ -229,7 +229,12 @@ class CraftwerkWindow(QMainWindow):
         if _dp:
             from PySide6.QtWidgets import QLabel as _QL
             _dbg = _QL("debug")
-            _dbg.setToolTip("Debug mode - CDP port " + _dp + " (tools/jseval.py)")
+            _dbg.setToolTip(
+                "Debug mode active\n"
+                "CDP (Chrome DevTools Protocol) on http://127.0.0.1:" + _dp + "\n"
+                "JS eval into any web view: python tools/jseval.py '<expr>'\n"
+                "List targets: python tools/jseval.py --list\n"
+                "Set by run.sh --debug / cw launcher; fresh launch required to change")
             _dbg.setStyleSheet("color: #d29922; font-size: 10px; margin-right: 8px;")
             corner_lay.addWidget(_dbg)
         self.central_tabs.setCornerWidget(corner, Qt.Corner.TopRightCorner)
