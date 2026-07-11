@@ -494,3 +494,6 @@ Suggested slots:]
 - **Live seam:** the REPL/socket/devtools bridge and how to reach it (s2.1).
 - **Environment gotchas:** anything about this machine that surprised you once (a shell that
   doesn't source rc, a port collision, a restart that's always cold).
+
+- A guessed-module import inside try/except-pass is invisible to every downstream smoke - grep the callee's `def` line in the target module INSIDE delivery, pre-ship.
+- A rename/refactor sweep's scope includes the TEST tree (fixture env setters, stub signatures, assert literals); an inert guard is worse than none. Worklists without DONE stamps resurrect - stamp at land-time.

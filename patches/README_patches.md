@@ -7453,3 +7453,60 @@ LESSON: (HARD) an inline edit inserting a method after an anchor INSIDE a class 
 - K6 matrix panel: verify proc_stdin row appears (spec dict at settings.py:2544) -> next session grep
 - real-tty terminal emulator: REJECTED (parity trap; proc.py is the only basis it would need) -> s8.5 note
 - main.py:16 unconditional --remote-debugging-port=9222 -> s8.5 (carried)
+## 2026-07-12 - patches 1093..1105c (K9 close + suite resurrection)
+
+### 1093 - read-time type-alias at timeline()
+ROOT:   60 legacy event-type rows (kb_note/kb_distillate/kb_digest/restore:*) leaked old vocabulary through the lens
+FIX:    alias_event_type + _alias_rows_1093 map col 4 at READ; history untouched
+ANCHOR: timeline() body (both SELECT branches, verbatim)
+SMOKE:  3680 rows, legacy-visible=0, mapped-visible=63
+LESSON: read-time alias >> history rewrite; one chokepoint confirmed by FROM-events census first
+
+### 1094-1097 - doc sweep (NOTES decisions a-d distributed)
+ROOT:   eval-session decisions were CLAIMS in NOTES only
+FIX:    timeline s3.1 alias BUILT + decision b; procedural-memory a/d + rung-0 descope + NEW s7.7; memory c/d + alias stamps; ROADMAP ledger bump + model-target recalibration
+ANCHOR: per-doc short substrings
+SMOKE:  effect-verify greps per file
+
+### 1098/1098b - head_tokens instrumentation (F1)
+ROOT:   F1 recalibrated to instrumentation-only; no head measurement existed
+FIX:    loop stamps options['_head_tokens'] at the 800 hash site (same string, count_text); context_status surfaces it
+ANCHOR: self._prefix_hash800 line; context_status out-dict
+SMOKE:  read-side branch + tokenizer.count_text invoke
+GOTCHA: 1098 imported count_text from compaction (wrong module) - try/except ate it, stamp DEAD, read-side smoke green anyway; 1098b fixed (tokenizer)
+LESSON: callee-def grep runs INSIDE delivery, pre-ship - a swallowed wrong import passes every downstream smoke
+
+### 1099/1100/1101/1101b/1102/1102b - K9/kb rename CLOSED
+ROOT:   NOTES census was STALE - live emits were already 'distillate'/'finding'; identifier renames (_findings_index_block etc.) already on disk; docs kept claiming the work owed, resurrecting it 3 sessions running
+FIX:    distill_to_kb -> distill_span + shim + 2 callers (1099); 5 concept docs synced (1100); rename-table DONE stamps + ROADMAP block closed (1101); core.md dev_center/core/skills path (1101b); final word sweep comments/JS label/log line (1102); active-files column label + docstrings (1102b)
+ANCHOR: per-site verbatim
+SMOKE:  distill_span empty-branch verdict + shim identity; contract suite 6/6; node --check; residual greps
+LESSON: a rename table without DONE stamps re-derives as owed every cold session - stamp at land-time; rule-vs-groundtruth (the code says what's true)
+
+### 1103 - dead whale_frac dup removed
+ROOT:   window_derived_defaults carried whale_frac TWICE (0.20/8000 dead + 0.08/1000 live, last-key-wins)
+FIX:    dead line deleted
+SMOKE:  w(96000)==7680, w(4000)==1000, single key
+LESSON: dict-literal dup keys = the 777/779 anchor-hazard class in data form
+
+### 1104 - settings.py dead-block excision
+ROOT:   lines 158-1352 were a SHADOWED duplicate class-body copy (31 dup defs, last-def-wins) - every anchor in the file a count hazard since 1041
+FIX:    deleted 158-666 + 683-1352, preserving the _restore/_save_scroll_pos sliver (single defs); 3058->1879 lines
+ANCHOR: line-range with per-boundary content-asserts + def-count conservation
+SMOKE:  ast + import + name conservation; cold-restart Settings verify OWED
+GOTCHA: delivered block chained commit after pytest ungated -> committed on a red suite; then a conditional revert was mis-applied (parent was RED too, 50-vs-42 was flake) and un-reverted
+LESSON: never sequence commit after a suite run in one paste - the human reads the verdict between blocks
+
+### 1105/1105b/1105c - test-suite repair pass 1
+ROOT:   fixtures set DEV_CENTER_PROJECT_ROOT (dead since 977) - store-test redirect silently inert, tests wrote the REAL store; plus stale spelling asserts + 1067-class stub signature drift
+FIX:    env var swept 16 files/21 sites; dev-center branch/prefix asserts; find_cut_point stubs **kw
+SMOKE:  suite 50 -> 29 red (21 recovered); remainder classified in NOTES
+LESSON: a rename sweep's scope includes the TEST tree's setters/stubs/asserts; an inert guard is worse than none
+
+### NOT done (deliberate)
+- suite-rot pass 2 (~29 red: stale doubles + save_turns 4-vs-5 behavioral drift - check patch log before "fixing" the test) -> ROADMAP s8/NOTES
+- live-store pollution audit (test rows written since 977) -> NOTES
+- capability_tier (blocked on preset-apply UX decision) -> NOTES
+- max_read_tokens config default (a/b user call open) -> s8.3
+- settings cold-restart verify (1104) + head_tokens live-turn verify (1098) -> next session step zero
+- 22 stale craftwerk/session-* shadow branches parked on 2566ca0 -> cleanup line someday
