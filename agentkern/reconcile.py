@@ -11,7 +11,8 @@ from agentkern.store_db import connect
 
 
 def _sources_of(path):
-    # documents.path shape: 'kb/distillate?sources=<eid>[,<eid>...]'
+    # documents.path shape: 'distillate?sources=<eid>[,...]' (new writes);
+    # legacy rows persist 'kb/distillate?sources=' - urlparse handles both (1099).
     if not path or "sources=" not in path:
         return frozenset()
     q = parse_qs(urlparse(path).query)
@@ -102,7 +103,7 @@ def reconcile_dossier(session_id="qt_session"):
 
 # --- K1 rung 2: reversible supersede overlay (append-only, newest-wins by seq) ---
 # Distillates ARE in search_index as of K2(995, store_compaction.reindex_distillates
-# + distill_to_kb FTS insert). "Reap a redistill" = append a
+# + distill_span FTS insert). "Reap a redistill" = append a
 # `distillate_dropped` overlay the read-side dedup (969) + future K2 search honor;
 # reversible by a later `distillate_restored`. NEVER a DELETE, never a row mutation.
 

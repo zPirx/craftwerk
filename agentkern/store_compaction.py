@@ -655,7 +655,7 @@ def reindex_distillates(session_id="qt_session"):
     return added
 
 
-def distill_to_kb(event_ids, model_config, session_id, on_delta=None, on_pp=None):
+def distill_span(event_ids, model_config, session_id, on_delta=None, on_pp=None):
     """955: distill-from-raw. For each selected summary, load its RAW folded
     turns (load_folded_range) and distill THOSE into one KB entry
     (documents kind='distillate'; entries coexist, nothing superseded except
@@ -731,6 +731,9 @@ def distill_to_kb(event_ids, model_config, session_id, on_delta=None, on_pp=None
                    "digest_title": _title,
                    "digest_body": _rest or body})
     return result
+
+
+distill_to_kb = distill_span  # 1099 shim: K9 rename; remove at repo split
 
 
 DIGEST_PROMPT = (

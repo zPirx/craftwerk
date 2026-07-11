@@ -2147,7 +2147,7 @@ class AgentSessionController(QObject):
 
     def distill_selected(self, ranges_json):
         """949: resolve checked bars' seq ranges (any level) to summary
-        event_ids, distill via _DistillThread -> documents kind='digest'."""
+        event_ids, distill via _DistillThread -> documents kind='distillate'."""
         from craftwerk.ui_qt.shared import global_logs
         import json as _json
         try:
