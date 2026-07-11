@@ -223,7 +223,9 @@ class CraftwerkWindow(QMainWindow):
         corner_lay.addWidget(self.services_btn)
         corner_lay.addWidget(self.status_leds)
         import os as _os  # 1077: debug-port badge, rightmost with corner gap
-        _dp = _os.environ.get("CW_DEBUG_PORT")
+        import re as _re  # 1078: flags carry the truth on every launch path (cw, run.sh)
+        _m = _re.search(r"--remote-debugging-port=(\d+)", _os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", ""))
+        _dp = _m.group(1) if _m else _os.environ.get("CW_DEBUG_PORT")
         if _dp:
             from PySide6.QtWidgets import QLabel as _QL
             _dbg = _QL("dbg:" + _dp)
