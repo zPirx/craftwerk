@@ -234,10 +234,9 @@ class TerminalPanel(QWidget):
     def restart_shell(self, env_cmd=None):
         if self.process:
             try:
-                self.process.readyReadStandardOutput.disconnect()
-            except: pass
-            self.process.kill()
-            self.process.deleteLater()
+                self.process.close()
+            except Exception:
+                pass
             self.process = None
         
         if env_cmd is None or isinstance(env_cmd, int):
@@ -246,17 +245,22 @@ class TerminalPanel(QWidget):
         self.app_config.settings["last_env"] = env_cmd
         self.app_config.save()
         
-        self.process = QProcess(self)
-        self.process.setWorkingDirectory(str(self.project_path))
-        self.process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
-        self.process.readyReadStandardOutput.connect(self.on_output)
+        # 1088: pty transport via agentkern.proc - children see a tty, so
+        # read -p / interactive prompts DISPLAY. --norc+PS1= kills decoration
+        # (probed: TERM=dumb, no ANSI noise). Pump timer replaces readyRead.
+        import os as _os1088
+        from agentkern import proc as _kproc
+        _env = dict(_os1088.environ, PS1="", PS2="", TERM="dumb", PROMPT_COMMAND="")
+        self.process = _kproc.ProcSession(
+            ["/bin/bash", "--norc", "--noprofile"],
+            cwd=str(self.project_path), env=_env)
+        if not hasattr(self, "_pump1088"):
+            from PySide6.QtCore import QTimer as _QT1088
+            self._pump1088 = _QT1088(self)
+            self._pump1088.setInterval(50)
+            self._pump1088.timeout.connect(self.on_output)
+        self._pump1088.start()
         
-        # Use standard non-interactive bash. It doesn't echo and has no prompt!
-        from PySide6.QtCore import QProcess as _QP928  # 928: no CDP fd leak
-        _upp928 = _QP928.UnixProcessParameters()
-        _upp928.flags = _QP928.UnixProcessFlag.CloseFileDescriptors
-        self.process.setUnixProcessParameters(_upp928)
-        self.process.start("/bin/bash", [])
         # patch595: a respawn MUST reset the state machine - busy stuck True
         # made the escape hatch itself look dead (the lockup-behind-the-lockup).
         self._cur = None
@@ -271,7 +275,7 @@ class TerminalPanel(QWidget):
             if not (cmd.startswith("source ") or cmd.startswith("conda ") or "/" in cmd):
                 # WHY: bare conda env name is not a shell command (rldeck_gpu scar)
                 cmd = "source /opt/miniconda3/etc/profile.d/conda.sh && conda activate " + cmd
-            self.process.write((cmd + "\n").encode("utf-8"))
+            self.process.write(cmd + "\n")
 
     @Slot()
     def _set_busy(self, v):
@@ -362,10 +366,18 @@ class TerminalPanel(QWidget):
             pass
 
     def on_output(self):
-        data = self.process.readAllStandardOutput().data().decode("utf-8", errors="replace")
+        if self.process is None:
+            return
+        try:
+            data = self.process.read(65536)
+        except Exception:
+            return
+        if not data:
+            return
+        data = data.replace("\r\n", "\n").replace("\r", "\n")
         # patch591: strip + act on the completion sentinel BEFORE display
         # patch595: consume EVERY sentinel in the chunk (search took only one)
-        ms = list(re.finditer(r"@@DC_DONE:(\d+)@@\n?", data))
+        ms = list(re.finditer(r"##CW_DONE:(\d+)##\n?", data))
         if ms:
             rc = int(ms[-1].group(1))
             for m in ms:
@@ -391,10 +403,8 @@ class TerminalPanel(QWidget):
         # (y/N prompts, read, REPLs). NO sentinel wrap here: the child's read
         # would consume the sentinel line and desync the state machine.
         if getattr(self, "busy", False):
-            from PySide6.QtCore import QProcess as _QP1085
-            if self.process is not None and \
-                    self.process.state() == _QP1085.ProcessState.Running:
-                if self.process.write((cmd + "\n").encode("utf-8")) != -1:
+            if self.process is not None and self.process.alive:
+                if self.process.write(cmd + "\n") > 0:
                     # 1087: stdin visibly distinct from command echo/output
                     global_logs.append("Execution Output",
                                        f"\n--- stdin \u00bb {cmd} ---\n")
@@ -405,14 +415,11 @@ class TerminalPanel(QWidget):
             return
         # patch162: never write into a dead/restarting shell — that race
         # surfaced pasted text in the input box (autosend off) intermittently.
-        from PySide6.QtCore import QProcess as _QProc
-        if self.process is None or \
-                self.process.state() != _QProc.ProcessState.Running:
+        if self.process is None or not self.process.alive:
             global_logs.append("System Log",
                 "[TERMINAL] shell not ready — respawning and retrying once (591).")
             self.restart_shell(self.env_combo.currentText())
-            if self.process is None or \
-                    self.process.state() != _QProc.ProcessState.Running:
+            if self.process is None or not self.process.alive:
                 global_logs.append("System Log", "[TERMINAL] respawn FAILED — command not sent.")
                 return
         global_logs.append("Execution Output", "\fSTART_EXECUTION\f")
@@ -427,14 +434,21 @@ class TerminalPanel(QWidget):
         # of eating the sentinel echo. Multi-line keeps the legacy 2-line wrap
         # (multi-line interactive = known limit; trailing & would background
         # the group, so those also keep legacy).
+        # 1088: ##CW_DONE## sentinel (line-leading @@ is pty-eaten on this
+        # system - cat probe). Group-wrap so a read waits on the NEXT line.
         _one_line = "\n" not in cmd
         if _one_line and not cmd.rstrip().endswith("&"):
-            wrapped = "{ " + cmd + "\n} ; echo \"@@DC_DONE:$?@@\"\n"
+            wrapped = "{ " + cmd + "\n} ; echo \"##CW_DONE:$?##\"\n"
         else:
-            wrapped = cmd + "\necho \"@@DC_DONE:$?@@\"\n"
+            wrapped = cmd + "\necho \"##CW_DONE:$?##\"\n"
         self._cur = {"cmd": cmd, "output": ""}
         self._set_busy(True)
-        if self.process.write(wrapped.encode("utf-8")) != -1:
+        # 1089: entering busy = the input box becomes the STDIN box - clear it
+        # so a typed answer is only the answer (the $xy glue bug; the command
+        # is preserved in _cur/history).
+        self._sent_text = None
+        self.input_view.clear()
+        if self.process.write(wrapped) > 0:
             # patch595: keep the input visible until the command SEALS
             self._sent_text = self.input_view.toPlainText()
         else:

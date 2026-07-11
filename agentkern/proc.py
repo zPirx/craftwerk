@@ -18,6 +18,15 @@ class ProcSession:
         self.cmd = cmd
         self.started = time.time()
         master, slave = pty.openpty()
+        # 1089: disable ECHO on the slave - consumers get output only, never
+        # their own input reflected (retires the terminal echo-strip).
+        try:
+            import termios
+            attrs = termios.tcgetattr(slave)
+            attrs[3] = attrs[3] & ~termios.ECHO
+            termios.tcsetattr(slave, termios.TCSANOW, attrs)
+        except Exception:
+            pass  # non-POSIX termios: echo stays, cosmetic only
         self._master = master
         os.set_blocking(master, False)
         self._p = subprocess.Popen(
