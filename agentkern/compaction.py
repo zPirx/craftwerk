@@ -234,7 +234,7 @@ def serialize_conversation(messages: list[AgentMessage]) -> str:
 
 def split_summary_title(body):
     """952: ONE parser for the TITLE: first-line convention (fold summaries
-    AND KB digests; both hosts inherit). Returns (title_or_empty, rest)."""
+    AND distillates; both hosts inherit). Returns (title_or_empty, rest)."""
     b = (body or "").lstrip()
     if b.upper().startswith("TITLE:"):
         line, _, rest = b.partition(chr(10))

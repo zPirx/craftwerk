@@ -134,7 +134,7 @@ class _L2RollupThread(_QThread78):
 
 
 class _DistillThread(_QThread78):
-    """949: distill selected summaries -> KB digest off the GUI thread.
+    """949: distill selected summaries -> distillate off the GUI thread.
     Clone of _L2RollupThread; calls store_compaction.distill_span (947; renamed 1099)."""
     event_emitted = _Signal78(object)
     done = _Signal78(object)

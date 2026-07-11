@@ -2401,7 +2401,7 @@ class EvictContextTool(Tool):
             logging.warning("[EVICT] rating=important but evict requested for "
                             "%s — evicting anyway; verify this was intended.",
                             args.path)
-        # Transient CAR store (this session only; panel reads it; never to kb).
+        # Transient CAR store (this session only; panel reads it; never persisted).
         try:
             car = context.setdefault("car_ratings", {})
             car[args.path] = {"rating": args.rating, "reason": args.reason,

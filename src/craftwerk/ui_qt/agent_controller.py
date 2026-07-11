@@ -2199,7 +2199,7 @@ class AgentSessionController(QObject):
             _js950 = self.window.chat_panel.web_view.page().runJavaScript
             _js950(f"if(window.distillStart) window.distillStart({_j950.dumps([list(p[:2]) for p in pairs])});")
             global_logs.append("System Log",
-                f"[DISTILL] distilling {len(ids)} summaries to KB digest.")
+                f"[DISTILL] distilling {len(ids)} summaries to findings.")
         except Exception as _e:
             global_logs.append("System Log", f"[DISTILL] failed: {_e}")
 

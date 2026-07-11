@@ -615,7 +615,7 @@ def supersede_summaries(event_ids, session_id):
         c.close()
 
 
-# --- patch947: B5 distill-to-KB (L2 absorber; supersede into digest) ---
+# --- patch947: B5 distill-span (L2 absorber; supersede into digest) ---
 DISTILL_PROMPT = (
     "You are distilling a retired conversation segment into ONE durable "
     "knowledge-base entry. Below are the RAW turns of that segment. Produce "
@@ -657,7 +657,7 @@ def reindex_distillates(session_id="qt_session"):
 
 def distill_span(event_ids, model_config, session_id, on_delta=None, on_pp=None):
     """955: distill-from-raw. For each selected summary, load its RAW folded
-    turns (load_folded_range) and distill THOSE into one KB entry
+    turns (load_folded_range) and distill THOSE into one distillate entry
     (documents kind='distillate'; entries coexist, nothing superseded except
     the input summaries' in_context flag). Ranges chunked to a window-derived
     budget (s16: no baked constants)."""

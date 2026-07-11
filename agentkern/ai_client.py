@@ -636,7 +636,7 @@ class AgentLoop:
         self.context = context
         try:
             # 940: freeze PER SESSION at module level - the options dict is
-            # rebuilt per turn, so a dict-keyed freeze re-froze fresh KB bytes
+            # rebuilt per turn, so a dict-keyed freeze re-froze fresh index bytes
             # into the HEAD every turn (903b scar; byte-diff proof 2026-07-07).
             _sid940 = (context or {}).get("chat_session_id") or "qt_session"
             _g940 = globals().setdefault("_FINDINGS_FROZEN_BY_SESSION", {})

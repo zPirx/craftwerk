@@ -367,7 +367,7 @@
     if (bars.length >= 2)
       mkBtn('roll up ' + bars.length + ' Lvl 1', _doL2Rollup, '#1f6feb');
     const _anyD = all.some(function (b) { const p = b.querySelector('.l2-pick'); return p && p.getAttribute('data-distilled') === '1'; });
-    mkBtn((_anyD ? 'redistill ' : 'distill ') + all.length + ' to KB' + _tkTxt, _doDistill, '#a371f7');
+    mkBtn((_anyD ? 'redistill ' : 'distill ') + all.length + ' to findings' + _tkTxt, _doDistill, '#a371f7');
   }
   function _doL2Rollup() {
     const bars = _checkedL1Bars();

@@ -130,7 +130,7 @@ CREATE TABLE IF NOT EXISTS summaries(
 CREATE INDEX IF NOT EXISTS idx_summaries_cover
     ON summaries(stream, covers_from_seq, covers_to_seq);
 
--- KB notes. relates_to_paths is the invalidation link; status supports
+-- findings (was KB notes). relates_to_paths is the invalidation link; status supports
 -- append-only supersession.
 CREATE TABLE IF NOT EXISTS findings(
     event_id        TEXT PRIMARY KEY REFERENCES events(id),
