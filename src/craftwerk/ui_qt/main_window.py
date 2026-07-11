@@ -228,13 +228,24 @@ class CraftwerkWindow(QMainWindow):
         _dp = _m.group(1) if _m else _os.environ.get("CW_DEBUG_PORT")
         if _dp:
             from PySide6.QtWidgets import QLabel as _QL
-            _dbg = _QL("debug")
+            class _DbgLabel(_QL):  # 1079: click = copy tooltip to clipboard
+                def mousePressEvent(self, ev):
+                    from PySide6.QtWidgets import QApplication as _QA
+                    from PySide6.QtCore import QTimer as _QT
+                    _QA.clipboard().setText(self.toolTip())
+                    self.setText("copied")
+                    _QT.singleShot(1200, lambda: self.setText("debug"))
+            _dbg = _DbgLabel("debug")
+            _dbg.setCursor(Qt.CursorShape.PointingHandCursor)
             _dbg.setToolTip(
                 "Debug mode active\n"
                 "CDP (Chrome DevTools Protocol) on http://127.0.0.1:" + _dp + "\n"
                 "JS eval into any web view: python tools/jseval.py '<expr>'\n"
                 "List targets: python tools/jseval.py --list\n"
-                "Set by run.sh --debug / cw launcher; fresh launch required to change")
+                "App PID: " + str(_os.getpid()) + "   (py-spy dump --pid <pid>)\n"
+                "Run log: .craftwerk/logs/last_run.log\n"
+                "Set by run.sh --debug / cw launcher; fresh launch required to change\n"
+                "Click badge = copy this info")
             _dbg.setStyleSheet("color: #d29922; font-size: 10px; margin-right: 8px;")
             corner_lay.addWidget(_dbg)
         self.central_tabs.setCornerWidget(corner, Qt.Corner.TopRightCorner)
