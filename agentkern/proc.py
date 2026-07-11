@@ -98,9 +98,30 @@ class ProcSession:
 
 # --- registry (module-level; one process, one table) ---
 _SESSIONS = {}
+MAX_SESSIONS = 8  # 1082: hard cap - whale discipline for processes
+
+
+class SessionCapError(RuntimeError):
+    pass
+
+
+def reap_dead():
+    """Auto-reap sessions that exited AND were fully read (nothing lost)."""
+    dead = [pid for pid, s in _SESSIONS.items()
+            if not s.alive and s.pending_bytes() == 0]
+    for pid in dead:
+        _SESSIONS.pop(pid).close()
+    return len(dead)
 
 
 def start(cmd, cwd=None, env=None):
+    reap_dead()
+    if len(_SESSIONS) >= MAX_SESSIONS:
+        raise SessionCapError(
+            f"session cap {MAX_SESSIONS} reached - proc_kill or proc_read "
+            f"an existing session first: "
+            + ", ".join(f"{s.proc_id}({'live' if s.alive else 'exited'})"
+                        for s in _SESSIONS.values()))
     s = ProcSession(cmd, cwd=cwd, env=env)
     _SESSIONS[s.proc_id] = s
     return s
@@ -111,6 +132,12 @@ def get(proc_id):
 
 
 def reap(proc_id):
+    if proc_id == "all":  # 1082: bulk cleanup verb
+        n = len(_SESSIONS)
+        for s in list(_SESSIONS.values()):
+            s.close()
+        _SESSIONS.clear()
+        return n > 0
     s = _SESSIONS.pop(proc_id, None)
     if s is not None:
         s.close()
@@ -118,6 +145,7 @@ def reap(proc_id):
 
 
 def list_sessions():
+    reap_dead()
     return [
         {"proc_id": s.proc_id, "cmd": s.cmd if isinstance(s.cmd, str) else " ".join(s.cmd),
          "alive": s.alive, "exit_code": s.exit_code, "pending": s.pending_bytes(),

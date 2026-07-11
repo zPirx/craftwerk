@@ -54,6 +54,25 @@ def test_ring_cap():
     proc.reap(s.proc_id)
 
 
+def test_session_cap_and_reap():
+    import pytest
+    started = [proc.start("sleep 30") for _ in range(proc.MAX_SESSIONS)]
+    with pytest.raises(proc.SessionCapError):
+        proc.start("sleep 1")
+    proc.reap("all")
+    assert proc.list_sessions() == []
+
+
+def test_dead_autoreap():
+    s = proc.start("echo bye")
+    deadline = time.time() + 5
+    while s.alive and time.time() < deadline:
+        time.sleep(0.05)
+    s.read()  # drain
+    proc.reap_dead()
+    assert proc.get(s.proc_id) is None
+
+
 def test_registry():
     s = proc.start("sleep 5")
     assert proc.get(s.proc_id) is s
