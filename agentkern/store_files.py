@@ -418,7 +418,7 @@ def reindex_findings():
                 continue
             c.execute(
                 "INSERT INTO search_index(event_id, kind, title, body) "
-                "VALUES (?, 'kb', ?, ?)", (eid, title, body))
+                "VALUES (?, 'finding', ?, ?)", (eid, title, body))
             n += 1
         c.commit()
         return n
