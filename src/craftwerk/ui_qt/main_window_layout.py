@@ -94,6 +94,14 @@ def make_agent_titlebar(window):
     title = QLabel("✨ agent")
     title.setStyleSheet("color: #8b949e; font-weight: bold; font-size: 11px;")
     lay.addWidget(title)
+    dbg = None  # 1076: debug-port badge
+    import os as _os
+    _dp = _os.environ.get("CW_DEBUG_PORT")
+    if _dp:
+        dbg = QLabel("dbg:" + _dp)
+        dbg.setToolTip("QtWebEngine CDP debug port (jseval)")
+        dbg.setStyleSheet("color: #d29922; font-size: 10px; padding-left: 2px;")
+        lay.addWidget(dbg)
 
     lay.addStretch()
 
@@ -101,6 +109,7 @@ def make_agent_titlebar(window):
         is_tabbed = len(window.tabifiedDockWidgets(window.dock_chat)) > 0
         if title.isVisible() == is_tabbed:
             title.setVisible(not is_tabbed)
+            if dbg is not None: dbg.setVisible(not is_tabbed)  # 1076
             if is_tabbed:
                 lay.setContentsMargins(0, 0, 4, 0)
             else:
