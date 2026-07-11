@@ -250,7 +250,8 @@ class TerminalPanel(QWidget):
         # (probed: TERM=dumb, no ANSI noise). Pump timer replaces readyRead.
         import os as _os1088
         from agentkern import proc as _kproc
-        _env = dict(_os1088.environ, PS1="", PS2="", TERM="dumb", PROMPT_COMMAND="")
+        _env = dict(_os1088.environ, PS1="", PS2="", TERM="dumb",
+                    PROMPT_COMMAND="", VIRTUAL_ENV_DISABLE_PROMPT="1")
         self.process = _kproc.ProcSession(
             ["/bin/bash", "--norc", "--noprofile"],
             cwd=str(self.project_path), env=_env)
@@ -276,6 +277,9 @@ class TerminalPanel(QWidget):
                 # WHY: bare conda env name is not a shell command (rldeck_gpu scar)
                 cmd = "source /opt/miniconda3/etc/profile.d/conda.sh && conda activate " + cmd
             self.process.write(cmd + "\n")
+            # 1090: activation scripts (venv/conda) redefine PS1 - on a pty the
+            # prompt then prints after every command. Re-silence it.
+            self.process.write("PS1='' ; PS2=''\n")
 
     @Slot()
     def _set_busy(self, v):
