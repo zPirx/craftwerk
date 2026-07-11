@@ -7370,3 +7370,40 @@ LESSON: cross-thread Signal.connect(lambda) executes in the EMITTER's thread - G
 - lambda-affinity twins (agent_controller:885, panel_base:228) -> ROADMAP s9 (latent, same class)
 - ai_client:541 post-fold total blind to thinking opts -> s9 note (conservative overestimate, internal only)
 - baton items 4/5 (debug titlebar, cosmetics) -> baton 079
+## 2026-07-11 - patches 1074..1080 (lambda-affinity sweep + debug badge + act-hide/show sweep)
+
+### 1074 - lambda-affinity fix (scanned signals)
+ROOT:   cross-thread scanned.connect(lambda) executed in the worker thread (1073c class); panel_base:228 + agent_controller:885 worked by accident
+FIX:    seq stamped on thread obj (_cw_seq); bound slots _on_watcher_scanned/_on_af_scanned marshal queued to GUI thread, read seq via sender()
+ANCHOR: th.scanned.connect(lambda ...) both files; def _apply_* headers
+SMOKE:  ast + slot-presence assert; test_agent_review 2 passed
+
+### 1075 - act-hide/show dead-code sweep
+ROOT:   legacy .act-hide/.act-show msg-menu pair dead since 1062b (act-turnstate is the live path); guards + handlers survived
+FIX:    removed guard lines (1699/1713) + whole .act-show handler; .act-drop handler standalone (verb ternary + grey branch removed), 2113->2091 lines
+ANCHOR: whole-block JS replacement (s14 rule); node --check in dry-run gate
+SMOKE:  node --check clean; residual grep = only the patch's own comment (689 read-the-hit class)
+
+### 1076/1077/1078 - debug badge (3 homes to the right one)
+ROOT:   1076 put the badge in the chat-dock titlebar (bad UX, user); CW_DEBUG_PORT was set unexported in run.sh AND absent entirely on the cw launcher path
+FIX:    1076 reverted; 1077a run.sh export; 1077 badge in top-right tab corner (existing LED row - never a new slot); 1078 badge parses --remote-debugging-port from QTWEBENGINE_CHROMIUM_FLAGS (present on ALL launch paths)
+ANCHOR: corner_lay.addWidget pair; _os.environ.get line
+SMOKE:  env-var regex assert; live-verified after cold cw restart
+GOTCHA: a second launcher (cw) that does not source run.sh makes any run.sh-only env var a dead read - key off the artifact both paths must produce (the chromium flag)
+LESSON: probe /proc/<pid>/environ before blaming the widget code; jseval answering proves the FLAG arrived, not the env var
+
+### 1078b/1078c/1079 - badge polish (inline + patch)
+ROOT:   port number is diagnostic detail, not headline (user)
+FIX:    label 'debug'; rich tooltip (CDP url, jseval usage, App PID + py-spy hint, run-log path, launch note); click copies tooltip to clipboard, 'copied' flash 1.2s
+SMOKE:  live-verified (screenshot); user-approved
+
+### 1080 - lambda-affinity sweep complete
+ROOT:   threads.py:14 self.finished.connect(lambda) - finished emits from the worker; the sweep's own home file carried the pattern
+FIX:    bound _unregister_1080 slot; audit of all remaining .connect(lambda = same-thread GUI signals only
+SMOKE:  test_agent_review 2 passed
+LESSON: an affinity sweep greps ALL .connect(lambda then classifies by EMITTER thread - only cross-thread emitters are targets
+
+### NOT done (deliberate)
+- main.py:16 unconditionally appends --remote-debugging-port=9222 (llama-server's squat port) -> ROADMAP s8.5 debt
+- tabs/hygiene cosmetics (baton item 1 tail, unspecced) -> next session, needs user list
+- checkout-ritual design pass (item 3) -> next session's sole frontier
