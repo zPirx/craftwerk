@@ -371,7 +371,7 @@ Detailed instructions for the agent.
 
 **Skill resolution:**
 - Project-local skills (`<project>/.craftwerk/skills/`) override
-  same-named defaults from `dev_center/core/skills/`.
+  same-named defaults from `agentkern/skills/`.
 - Pick the most specific matching skill. If two match, prefer the
   project-local one.
 - Skill descriptions are the only thing you see by default. To act on
