@@ -1107,6 +1107,13 @@ class AgentLoop:
                     if _prev800 is not None and _prev800 != _head800:
                         self.emit(AgentEvent(type='prefix_break', data={'prev': _prev800, 'now': _head800}))
                     self._prefix_hash800 = _head800
+                    # 1098: head_tokens (F1 - instrumentation only, no cap)
+                    try:
+                        from agentkern.tokenizer import count_text as _ct1098
+                        if isinstance(self.options, dict):
+                            self.options['_head_tokens'] = int(_ct1098(system_prompt + _j800.dumps(tool_schemas or [], sort_keys=True)))
+                    except Exception:
+                        pass
                 except Exception as _e800:
                     import logging; logging.warning('[prefix-guard] %s', _e800)
                 for etype, edata in stream_llama(self.model_config, system_prompt, llm_messages, tool_schemas, self.options):

@@ -2180,12 +2180,17 @@ def context_status(session_id, messages=None, options=None, server_exact=None): 
         sp = None  # 1049 server_params: host-frozen merged launch params (options seam)
         if options:
             sp = options.get("server_params") if isinstance(options, dict) else getattr(options, "server_params", None)
+        ht = None  # 1098 head_tokens (stamped by the loop at the 800 hash site)
+        if options:
+            ht = options.get("_head_tokens") if isinstance(options, dict) else getattr(options, "_head_tokens", None)
         out = {"used_tokens": used, "window": window, "pct": pct,
                "headroom": (window - used) if window else None,
                "evictable_results": evictable, "whales_gt4k": whales,
                "stale_candidates": stale}
         if sp:
             out["server_params"] = sp
+        if ht:
+            out["head_tokens"] = int(ht)  # 1098
         return out
     except Exception as e:
         return {"error": str(e)}
