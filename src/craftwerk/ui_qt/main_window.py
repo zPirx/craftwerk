@@ -228,8 +228,8 @@ class CraftwerkWindow(QMainWindow):
         _dp = _m.group(1) if _m else _os.environ.get("CW_DEBUG_PORT")
         if _dp:
             from PySide6.QtWidgets import QLabel as _QL
-            _dbg = _QL("dbg:" + _dp)
-            _dbg.setToolTip("QtWebEngine CDP debug port (jseval)")
+            _dbg = _QL("debug")
+            _dbg.setToolTip("Debug mode - CDP port " + _dp + " (tools/jseval.py)")
             _dbg.setStyleSheet("color: #d29922; font-size: 10px; margin-right: 8px;")
             corner_lay.addWidget(_dbg)
         self.central_tabs.setCornerWidget(corner, Qt.Corner.TopRightCorner)
