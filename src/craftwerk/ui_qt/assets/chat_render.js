@@ -1696,7 +1696,6 @@
           _pi.textContent = _pinned ? 'Unpin turn' : 'Pin turn';
           _pi.classList.toggle('disabled', !_thostEl);
         }
-        const _h = menu.querySelector('.act-hide');
         try {
           const _host = menu.closest('[data-turn-id]');
           const _si = menu.querySelector('.seqinfo');
@@ -1710,9 +1709,6 @@
             } : null;
           }
         } catch (e) {}
-        const _s = menu.querySelector('.act-show');  /* 1062b: legacy pair absent from template; guards keep old DOM safe */
-        if (_h) _h.classList.toggle('disabled', _dropped);
-        if (_s) _s.classList.toggle('disabled', !_dropped);
         try {  /* 1062b: seq via parent turn for think/tool hosts */
           const _si2 = menu.querySelector('.seqinfo');
           if (_si2 && _thostEl && !_si2.textContent) {
@@ -1770,36 +1766,18 @@
       e.stopPropagation();
       return;
     }
-    if (e.target.matches('.msg-menu .act-show')) {
-      if (e.target.classList.contains('disabled')) {
-        _closeMenus(); e.stopPropagation(); return; }
-      const id = _turnIdOf(e.target);
-      _closeMenus();
-      if (id) {
-        _ungreyTurn(id);
-        window.location.href = 'craftwerk://show/' + encodeURIComponent(id);
-      }
-      e.stopPropagation();
-      return;
-    }
-    if (e.target.matches('.msg-menu .act-hide') || e.target.matches('.msg-menu .act-drop')) {
-      // patch219: no hiding inside an unfolded compaction (those turns are
-      // already in_context=0; hiding would desync coverage). §3.6 guard.
+    if (e.target.matches('.msg-menu .act-drop')) {  /* 1075: act-hide leg dead since 1062b (act-turnstate is live path) */
+      // patch219: no dropping inside an unfolded compaction (those turns are
+      // already in_context=0; would desync coverage). §3.6 guard.
       if (e.target.closest('.folded-area')) { _closeMenus(); e.stopPropagation(); return; }
-      // patch224: greyed 'hide' on an already-dropped turn is a no-op.
       if (e.target.classList.contains('disabled')) {
         _closeMenus(); e.stopPropagation(); return; }
       const id = _turnIdOf(e.target);
-      const verb = e.target.classList.contains('act-drop') ? 'drop' : 'hide';
       _closeMenus();
       if (id) {
-        if (verb === 'drop') {
-          const bubble = e.target.closest('.msg');
-          if (bubble) bubble.remove();
-        } else {
-          _greyTurn(id);  // B1: overlay-not-destroy (§0) — grey, don't remove
-        }
-        window.location.href = 'craftwerk://' + verb + '/' + encodeURIComponent(id);
+        const bubble = e.target.closest('.msg');
+        if (bubble) bubble.remove();
+        window.location.href = 'craftwerk://drop/' + encodeURIComponent(id);
       }
       e.stopPropagation();
       return;
