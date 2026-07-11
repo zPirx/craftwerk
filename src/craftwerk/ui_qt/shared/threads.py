@@ -11,7 +11,11 @@ _live_scan_threads = []  # patch547: keep-alive (QThread destroyed-while-running
 class _StoreScanThread(_QThread78):
     def start(self, *a, **kw):  # patch547
         _live_scan_threads.append(self)
-        self.finished.connect(lambda: _live_scan_threads.remove(self) if self in _live_scan_threads else None)
+        self.finished.connect(self._unregister_1080)  # 1080: bound slot (1073c class; finished emits off-thread)
+
+    def _unregister_1080(self):
+        if self in _live_scan_threads:
+            _live_scan_threads.remove(self)
         super().start(*a, **kw)
 
     """patch300: THE generic off-GUI-thread seam. Runs a pure-read scan_fn on a
