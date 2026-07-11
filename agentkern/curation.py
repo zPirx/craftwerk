@@ -5,6 +5,8 @@ The gate at ToolRegistry.execute consults this; N tools, one resolver."""
 # s8.2 defaults - today's behavior expressed as data. Unlisted kind = autonomous
 # (the implicit default before K6), so unregistered tools are unaffected.
 DEFAULTS = {
+    "proc_stdin": "confirm",   # 1084: F11 stdin injection
+
     "save_finding": "autonomous",
     "distill":      "autonomous",
     "evict":        "confirm",
@@ -24,7 +26,9 @@ def decision_for(kind, options=None):
     if not kind:
         return "autonomous"
     matrix = (opts.get("curation_matrix") or {})
-    verdict = matrix.get(kind, DEFAULTS.get(kind, "autonomous"))
+    # 1084: fail-CLOSED - a tool that DECLARES a kind with no row gets
+    # confirm, never autonomous (gate-not-prompt; the DEFAULTS-gap hole).
+    verdict = matrix.get(kind, DEFAULTS.get(kind, "confirm"))
     if verdict not in VERDICTS:
         verdict = "autonomous"
     granted = bool(opts.get("autonomy_grant"))
