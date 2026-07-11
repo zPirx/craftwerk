@@ -17,7 +17,7 @@ if [[ -z "$VIRTUAL_ENV" ]]; then
 fi
 for _a in "$@"; do
   if [[ "$_a" == "--debug" ]]; then
-    CW_DEBUG_PORT=9223
+    export CW_DEBUG_PORT=9223  # 1077: exported so the app process can show the dbg badge
     echo ">> remote debugging on http://127.0.0.1:9223 (tools/jseval.py)"
   fi
 done
