@@ -66,12 +66,12 @@ def ensure_session(session_id: str):
 def timeline(conn: sqlite3.Connection, limit: int = 200, stream: str | None = None):
     """Unified activity timeline: spine rows newest-first, optionally one stream."""
     if stream:
-        return conn.execute(
+        return _alias_rows_1093(conn.execute(
             "SELECT id, ts, seq, stream, type, session_id FROM events "
-            "WHERE stream = ? ORDER BY seq DESC LIMIT ?", (stream, limit)).fetchall()
-    return conn.execute(
+            "WHERE stream = ? ORDER BY seq DESC LIMIT ?", (stream, limit)).fetchall())
+    return _alias_rows_1093(conn.execute(
         "SELECT id, ts, seq, stream, type, session_id FROM events "
-        "ORDER BY seq DESC LIMIT ?", (limit,)).fetchall()
+        "ORDER BY seq DESC LIMIT ?", (limit,)).fetchall())
 
 
 # --- patch308: git layer extracted to core/git_tools.py (D3). Re-export shims
@@ -561,3 +561,24 @@ def coverage_diagnostics(session_id):
         return {"error": str(_e)}
     finally:
         c.close()
+
+
+# 1093 type-alias (timeline s3.1 HARD rule): legacy persisted type strings map to
+# current vocabulary at READ time - never a history rewrite. 'restore:<uuid>'
+# payload wart collapses to 'restore'.
+_TYPE_ALIAS_1093 = {
+    "kb_note": "finding",
+    "kb_distillate": "distillate",
+    "kb_digest": "overview",
+}
+
+def alias_event_type(t):
+    if not t:
+        return t
+    if t.startswith("restore:"):
+        return "restore"
+    return _TYPE_ALIAS_1093.get(t, t)
+
+def _alias_rows_1093(rows):
+    # rows: (id, ts, seq, stream, type, session_id) tuples; map col 4.
+    return [r[:4] + (alias_event_type(r[4]),) + r[5:] for r in rows]
