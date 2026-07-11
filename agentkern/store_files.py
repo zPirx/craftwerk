@@ -211,8 +211,8 @@ def evict_turns(turn_ids, session_id, stub=None, finding_event_id=None,
     `stub` is the text shown in context (default a generic marker). The
     finding_event_id / skill / tags params are accepted for step-3 finding-capture
     (they let a stub point at the durable finding that holds the analysis); the
-    backend stores only the rendered stub here, so callers that don't have a kb
-    note yet pass stub= and leave the rest None. No-op for ids not present.
+    backend stores only the rendered stub here, so callers that don't have a
+    finding yet pass stub= and leave the rest None. No-op for ids not present.
     Returns rows changed."""
     if not turn_ids:
         return 0
@@ -673,7 +673,7 @@ def _loaded_files_in_context_compute(session_id):
     Each row: {path, tokens, reads, has_finding, evicted}. `tokens` is the
     summed len//4 heuristic over the file's in-context result bodies; `reads`
     is how many results reference the path; `evicted` is True if ANY of its
-    results are currently in_context=2; `has_finding` reflects an active KB
+    results are currently in_context=2; `has_finding` reflects an active
     finding for the path. Status='active' turns only (user hide/drop excluded).
     """
     import json as _j

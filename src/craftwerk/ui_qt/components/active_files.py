@@ -62,7 +62,7 @@ class ActiveFilesPanel(QWidget):
         lay.addLayout(top)
 
         self._cols = ["file", "status", "tokens", "reads", "rating",
-                      "kb finding", "re-read", "evict"]  # patch486: dedicated action cols (541b: remove -> evict)
+                      "finding", "re-read", "evict"]  # patch486: dedicated action cols (541b: remove -> evict)
         self._tree = QTreeWidget()
         self._tree.setColumnCount(len(self._cols))
         self._tree.setHeaderLabels(self._cols)
@@ -86,7 +86,7 @@ class ActiveFilesPanel(QWidget):
             self._sort_desc = bool((self._cfg or {}).get("ctxfiles_sort_desc", False))
         except Exception:
             self._sort_col, self._sort_desc = 1, False
-        self._optional_cols = {2: "tokens", 3: "reads", 4: "rating", 5: "kb finding", 6: "re-read"}  # patch492
+        self._optional_cols = {2: "tokens", 3: "reads", 4: "rating", 5: "finding", 6: "re-read"}  # patch492
         try:
             _hidden = set((self._cfg or {}).get("ctxfiles_hidden_cols", []))
         except Exception:
