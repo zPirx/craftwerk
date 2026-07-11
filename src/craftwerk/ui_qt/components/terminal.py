@@ -271,6 +271,14 @@ class TerminalPanel(QWidget):
     @Slot()
     def _set_busy(self, v):
         self.busy = bool(v)
+        # 1085: placeholder shows the stdin-passthrough mode while busy
+        try:
+            self.input_view.setPlaceholderText(
+                "process running - Enter sends to its stdin (y/N answers)..."
+                if self.busy else
+                "Enter command (Shift+Enter for newline, Enter to run)...")
+        except Exception:
+            pass
         # patch595: busy watchdog - long-running is FINE, but say so (orange)
         try:
             from PySide6.QtCore import QTimer as _QT
@@ -374,6 +382,20 @@ class TerminalPanel(QWidget):
         cmd = self.input_view.toPlainText().strip()
         if not cmd:
             return
+        # 1085: BUSY = a command is running - route input to its STDIN raw
+        # (y/N prompts, read, REPLs). NO sentinel wrap here: the child's read
+        # would consume the sentinel line and desync the state machine.
+        if getattr(self, "busy", False):
+            from PySide6.QtCore import QProcess as _QP1085
+            if self.process is not None and \
+                    self.process.state() == _QP1085.ProcessState.Running:
+                if self.process.write((cmd + "\n").encode("utf-8")) != -1:
+                    global_logs.append("Execution Output", f"\u00bb {cmd}\n")
+                    self.input_view.clear()
+                else:
+                    global_logs.append("System Log",
+                        "[TERMINAL] stdin write failed - input kept (1085).")
+            return
         # patch162: never write into a dead/restarting shell — that race
         # surfaced pasted text in the input box (autosend off) intermittently.
         from PySide6.QtCore import QProcess as _QProc
@@ -393,7 +415,16 @@ class TerminalPanel(QWidget):
         # text in place rather than silently vanishing.
         # patch591: dead shell -> respawn + retry ONCE (the permanent-lockup fix)
         # 591c: PURE-ASCII sentinel via echo (4 escaping layers killed the BEL)
-        wrapped = cmd + "\necho \"@@DC_DONE:$?@@\"\n"
+        # 1086: single-line commands wrap as ONE parse unit - a read inside
+        # cmd then waits on the NEXT stdin line (the 1085 passthrough), instead
+        # of eating the sentinel echo. Multi-line keeps the legacy 2-line wrap
+        # (multi-line interactive = known limit; trailing & would background
+        # the group, so those also keep legacy).
+        _one_line = "\n" not in cmd
+        if _one_line and not cmd.rstrip().endswith("&"):
+            wrapped = "{ " + cmd + "\n} ; echo \"@@DC_DONE:$?@@\"\n"
+        else:
+            wrapped = cmd + "\necho \"@@DC_DONE:$?@@\"\n"
         self._cur = {"cmd": cmd, "output": ""}
         self._set_busy(True)
         if self.process.write(wrapped.encode("utf-8")) != -1:
