@@ -882,7 +882,8 @@ class AgentSessionController(QObject):
             self._af_seq = getattr(self, "_af_seq", 0) + 1
             _my = self._af_seq
             th = _StoreScanThread(self.active_files_rows)
-            th.scanned.connect(lambda rows, _s=_my: self._apply_af_rows(rows, _s))
+            th._cw_seq = _my  # 1074
+            th.scanned.connect(self._on_af_scanned)
             th.start()
         except Exception:
             try:
@@ -890,6 +891,11 @@ class AgentSessionController(QObject):
                 self._rebuild_ctx_watch_set()
             except Exception:
                 pass
+
+    def _on_af_scanned(self, rows):
+        # 1074: bound slot = queued to GUI thread; seq rides sender
+        _s = getattr(self.sender(), "_cw_seq", None)
+        self._apply_af_rows(rows, _s)
 
     def _apply_af_rows(self, rows, seq=None):
         if seq is not None and seq != getattr(self, "_af_seq", None):

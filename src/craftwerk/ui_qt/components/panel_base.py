@@ -225,9 +225,15 @@ class FileTreePanelBase(BaseTreePanel):
         self._wp_seq = getattr(self, "_wp_seq", 0) + 1
         _my = self._wp_seq
         th = _StoreScanThread(_walk)
-        th.scanned.connect(lambda paths, _s=_my: self._apply_watcher_paths(paths, _s))
+        th._cw_seq = _my  # 1074
+        th.scanned.connect(self._on_watcher_scanned)
         self._wp_thread = th  # keep ref so it isn't GC'd mid-run
         th.start()
+
+    def _on_watcher_scanned(self, paths):
+        # 1074: bound slot = queued to GUI thread; seq rides sender
+        _s = getattr(self.sender(), "_cw_seq", None)
+        self._apply_watcher_paths(paths, _s)
 
     def _apply_watcher_paths(self, paths, seq=None):
         # patch303: main-thread watcher registration. Drops a stale walk result.
