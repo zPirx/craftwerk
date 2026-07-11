@@ -94,6 +94,7 @@ class ToolRegistry:
         "save_context", "add_files_to_context", "load_context",
         "open_in_workspace",
         "cleanup_duplicates",
+        "proc_start", "proc_write", "proc_kill",  # 1083 F11 (proc_read stays read-class)
     }
 
     def execute(self, name: str, args_dict: dict[str, Any], context: dict[str, Any]) -> ToolResult:
@@ -1585,6 +1586,124 @@ class AddFilesToContextTool(Tool):
 # =========================================================================
 # EXECUTION SANDBOX TOOL
 # =========================================================================
+
+# --- 1083: F11 interactive process tools (agentkern/proc.py layer) ---
+def _proc_pressure():
+    from agentkern import proc as _proc
+    return f"[sessions {len(_proc.list_sessions())}/{_proc.MAX_SESSIONS}]"
+
+
+class ProcStartArgs(BaseModel):
+    command: str = Field(..., description="Shell command to start interactively (pty). For quick run-to-completion commands use execute_bash instead.")
+
+
+@registry.register
+class ProcStartTool(Tool):
+    name = "proc_start"
+    description = ("Start a long-running or INTERACTIVE command in a pty. Returns "
+                   "proc_id + first output. Poll with proc_read; answer prompts "
+                   "(y/N etc) with proc_write; stop with proc_kill. Hard cap on "
+                   "concurrent sessions - kill finished ones.")
+    args_schema = ProcStartArgs
+    execution_mode = "sequential"
+
+    def execute(self, args, context):
+        from agentkern import proc as _proc
+        import time as _t
+        root = context.get("project_root") or "."
+        try:
+            s = _proc.start(args.command, cwd=root)
+        except _proc.SessionCapError as e:
+            return ToolResult(content=str(e), is_error=True)
+        except Exception as e:
+            return ToolResult(content=f"proc_start failed: {e}", is_error=True)
+        _t.sleep(0.3)
+        out = s.read(4096)
+        return ToolResult(content=f"proc_id={s.proc_id} alive={s.alive} {_proc_pressure()}\n{out}")
+
+
+class ProcReadArgs(BaseModel):
+    proc_id: str = Field(..., description="Session id from proc_start")
+
+
+@registry.register
+class ProcReadTool(Tool):
+    name = "proc_read"
+    description = ("Read pending output from a proc session (budgeted; pending_bytes "
+                   "in the tail tells you if another read is needed). Reports alive/exit.")
+    args_schema = ProcReadArgs
+
+    def execute(self, args, context):
+        from agentkern import proc as _proc
+        s = _proc.get(args.proc_id)
+        if s is None:
+            return ToolResult(content=f"no session {args.proc_id} {_proc_pressure()}", is_error=True)
+        _opts = context.get("options", {}) or {}
+        _win = int(_opts.get("n_ctx") or _opts.get("context_limit") or 32768)
+        _cap_tok = max(1000, int(_win * 0.04))  # 828-837b: fraction, never baked
+        out = s.read(_cap_tok * 4)
+        tail = (f"\n[alive={s.alive} exit={s.exit_code} "
+                f"pending_bytes={s.pending_bytes()}] {_proc_pressure()}")
+        return ToolResult(content=(out or "(no output)") + tail)
+
+
+class ProcWriteArgs(BaseModel):
+    proc_id: str = Field(..., description="Session id from proc_start")
+    text: str = Field(..., description="Text for the process stdin; include \\n to submit a line")
+
+
+@registry.register
+class ProcWriteTool(Tool):
+    name = "proc_write"
+    description = ("Write to a proc session's stdin - answer a y/N prompt, feed a "
+                   "REPL. CONSEQUENTIAL: matrix-gated (proc_stdin).")
+    args_schema = ProcWriteArgs
+    execution_mode = "sequential"
+    decision_kind = "proc_stdin"  # K6: confirm-tier default
+
+    def confirmation_message(self, args):
+        return f"Send {args.get('text', '')!r} to process {args.get('proc_id', '?')}?"
+
+    def execute(self, args, context):
+        from agentkern import proc as _proc
+        import time as _t
+        s = _proc.get(args.proc_id)
+        if s is None:
+            return ToolResult(content=f"no session {args.proc_id}", is_error=True)
+        if not s.alive:
+            return ToolResult(content=f"session {args.proc_id} exited ({s.exit_code}) - stdin closed", is_error=True)
+        try:
+            n = s.write(args.text)
+        except OSError as e:
+            return ToolResult(content=f"write failed: {e}", is_error=True)
+        _t.sleep(0.3)
+        out = s.read(4096)
+        return ToolResult(content=f"wrote {n} bytes\n{out}")
+
+
+class ProcKillArgs(BaseModel):
+    proc_id: str = Field(..., description="Session id, or 'all' to kill every session")
+
+
+@registry.register
+class ProcKillTool(Tool):
+    name = "proc_kill"
+    description = "Terminate a proc session (SIGTERM->SIGKILL) and free its slot. proc_id='all' kills everything."
+    args_schema = ProcKillArgs
+    execution_mode = "sequential"
+
+    def execute(self, args, context):
+        from agentkern import proc as _proc
+        if args.proc_id == "all":
+            ok = _proc.reap("all")
+            return ToolResult(content=f"{'killed all sessions' if ok else 'no sessions'} {_proc_pressure()}")
+        s = _proc.get(args.proc_id)
+        if s is None:
+            return ToolResult(content=f"no session {args.proc_id} {_proc_pressure()}", is_error=True)
+        code = s.kill()
+        _proc.reap(args.proc_id)
+        return ToolResult(content=f"killed {args.proc_id} (exit={code}) {_proc_pressure()}")
+
 
 class ExecuteBashArgs(BaseModel):
     command: str = Field(
