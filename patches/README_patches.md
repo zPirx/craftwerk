@@ -7407,3 +7407,49 @@ LESSON: an affinity sweep greps ALL .connect(lambda then classifies by EMITTER t
 - main.py:16 unconditionally appends --remote-debugging-port=9222 (llama-server's squat port) -> ROADMAP s8.5 debt
 - tabs/hygiene cosmetics (baton item 1 tail, unspecced) -> next session, needs user list
 - checkout-ritual design pass (item 3) -> next session's sole frontier
+## 2026-07-11 - patches 1081..1091 (F11 interactive process: agent tools + terminal pty transport)
+
+### 1081/1081b - agentkern/proc.py pure pty layer
+ROOT:   F11 needed pty machinery; the roadmap's "591/595 pty" claim was baton-lore - disk had NONE (QProcess+sentinel only)
+FIX:    new pure module: ProcSession (openpty+Popen, 256k ring, non-blocking read, write, SIGTERM->SIGKILL ladder) + registry; headless pytest same patch (s16 rule)
+SMOKE:  7 pytest green
+GOTCHA: 1081's ring test asserted total-read bounded - wrong invariant (pty CRLF + live producer); pending-cap is the contract. AND the red test was committed before the fix ran
+LESSON: a smoke asserts what the feature PROMISES, not what feels bounded; commit only after the smoke line, never in the same paste
+
+### 1082 - proc layer hardening (orphan defense structural)
+FIX:    MAX_SESSIONS=8 cap (SessionCapError names live sessions), reap_dead() auto-reap (exited+drained), reap('all'); tests extended
+
+### 1083 - proc_start/read/write/kill through the one gate
+ROOT:   registration was a DECORATOR (@registry.register returns cls) - grep for call sites found nothing until inspect.getsource
+FIX:    4 tools; proc_write decision_kind='proc_stdin'; read cap = max(1000, n_ctx*0.04) (828-837b fraction rule); [sessions N/8] pressure in every result; kill-all
+SMOKE:  registry.execute round-trip (998 rule); rldeck crossing grep clean
+GOTCHA: smoke's proc_write did NOT pause - exposed the 1084 hole
+
+### 1084 - gate fail-closed (the DEFAULTS-gap hole)
+ROOT:   decision_for: DEFAULTS.get(kind, "autonomous") - any DECLARED kind without a matrix row sailed through autonomous
+FIX:    declared-but-unrowed -> confirm; proc_stdin DEFAULTS row; tests/test_curation_gate.py locks the contract (unknown=confirm, undeclared=autonomous, grant relaxes, matrix overrides)
+LESSON: a mechanism gate with a permissive fallback is prose-gating in disguise - fail closed, test the fallback
+
+### 1085/1086/1087 - terminal stdin passthrough on the pipe (superseded by 1088)
+ROOT:   busy+Enter should answer y/N prompts; then: the SENTINEL protocol was hostile to interactive commands - bash's read ate the 2-line wrapper's sentinel from shared stdin (latent since 591)
+FIX:    1085 busy-branch stdin + placeholder hint; 1086 single-line group-wrap; 1087 '--- stdin >> x ---' separator + autosend-paste-while-busy guard (live-hit: pasted command became a read's answer)
+LESSON: three protocol patches deep = the transport is wrong, not the patches (user called it; -> 1088)
+
+### 1088/1089/1090 - terminal transport -> pty (proc.py), the right home
+ROOT:   pipe transport can never show prompts (read -p writes tty-only) and stdin-shares with the sentinel
+FIX:    ProcSession(["/bin/bash","--norc","--noprofile"], PS1/PS2/TERM=dumb) + 50ms pump replaces readyRead; ##CW_DONE:rc## sentinel; termios ECHO off on the slave (1089 - retires echo-strip-by-match, which had a chunk-boundary hole); input clears on entering busy (the $xy glue: kept-input + typed answer sent as one stdin line); VIRTUAL_ENV_DISABLE_PROMPT + PS1 re-clear after env activation (1090)
+SMOKE:  headless suite (plain/interactive/rc/respawn) + live acceptance: prompt visible, --- stdin >> y ---, sealed
+GOTCHA: this system's pty EATS line-leading '@@' (cat probe: '@@DC_DONE:0@@' -> empty line; 'A@@B' survives) - mechanism unidentified, sentinel renamed rather than fought
+LESSON: probe the transport's byte behavior BEFORE designing a protocol on it; display-side filtering (echo-strip) is the assembled-view trap - fix at the source (termios)
+
+### 1091 - FIX 1080 regression (empty explorer)
+ROOT:   1080's inline edit split _StoreScanThread.start() - super().start() displaced into the new _unregister method; valid AST, greens on test_agent_review, and EVERY scan thread silently never started (explorer/file trees empty; panel_base sync fallbacks masked part of it)
+FIX:    super().start() restored; invoke-assert added (thread runs, emits, unregisters)
+LESSON: (HARD) an inline edit inserting a method after an anchor INSIDE a class must invoke-assert the ORIGINAL method still performs its tail statements - ast.parse cannot see displaced-but-valid lines. The exact 335/336 class, self-inflicted
+
+### NOT done (deliberate)
+- proc_* Timeline events + System-Log leg -> s8.5 (output visible via tool results; events are enrichment)
+- rldeck SSE leg for proc output -> rides rldeck's next adoption pass
+- K6 matrix panel: verify proc_stdin row appears (spec dict at settings.py:2544) -> next session grep
+- real-tty terminal emulator: REJECTED (parity trap; proc.py is the only basis it would need) -> s8.5 note
+- main.py:16 unconditional --remote-debugging-port=9222 -> s8.5 (carried)
