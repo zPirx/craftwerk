@@ -222,6 +222,14 @@ class CraftwerkWindow(QMainWindow):
         corner_lay.setSpacing(6)
         corner_lay.addWidget(self.services_btn)
         corner_lay.addWidget(self.status_leds)
+        import os as _os  # 1077: debug-port badge, rightmost with corner gap
+        _dp = _os.environ.get("CW_DEBUG_PORT")
+        if _dp:
+            from PySide6.QtWidgets import QLabel as _QL
+            _dbg = _QL("dbg:" + _dp)
+            _dbg.setToolTip("QtWebEngine CDP debug port (jseval)")
+            _dbg.setStyleSheet("color: #d29922; font-size: 10px; margin-right: 8px;")
+            corner_lay.addWidget(_dbg)
         self.central_tabs.setCornerWidget(corner, Qt.Corner.TopRightCorner)
         # WHY: children's minimumSizeHint (638px) hard-floored window shrink (PROBE737);
         # Ignored h-policy lets edge-resize compress central; content clips instead of blocking.
