@@ -27,6 +27,11 @@ class PasteRunEdit(QPlainTextEdit):
     def insertFromMimeData(self, source):
         super().insertFromMimeData(source)
         try:
+            # 1087: autosend NEVER auto-fires into a BUSY terminal - a pasted
+            # COMMAND would become a waiting read's answer (live-hit). Paste
+            # stays in the box; explicit Enter is the only stdin trigger.
+            if getattr(self._panel, "busy", False):
+                return
             if self._panel.cb_autosend.isChecked():
                 self._panel.run_command()
         except Exception:
@@ -390,7 +395,9 @@ class TerminalPanel(QWidget):
             if self.process is not None and \
                     self.process.state() == _QP1085.ProcessState.Running:
                 if self.process.write((cmd + "\n").encode("utf-8")) != -1:
-                    global_logs.append("Execution Output", f"\u00bb {cmd}\n")
+                    # 1087: stdin visibly distinct from command echo/output
+                    global_logs.append("Execution Output",
+                                       f"\n--- stdin \u00bb {cmd} ---\n")
                     self.input_view.clear()
                 else:
                     global_logs.append("System Log",
