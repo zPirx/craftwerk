@@ -7510,3 +7510,43 @@ LESSON: a rename sweep's scope includes the TEST tree's setters/stubs/asserts; a
 - max_read_tokens config default (a/b user call open) -> s8.3
 - settings cold-restart verify (1104) + head_tokens live-turn verify (1098) -> next session step zero
 - 22 stale craftwerk/session-* shadow branches parked on 2566ca0 -> cleanup line someday
+## 2026-07-12 - patches 1106..1110 (K-PROC design pass 2 - doc session, no code)
+
+### 1106 - procedural-memory.md design pass 2
+ROOT:   pass-1 doc lacked enforcement model, scan economics, detector strategy, feedback loop
+FIX:    enforcement axis (mechanism=nature, enforcement=earned advisory->blocking), s4.5 scan tiers + graceful stop, s5.9 rank-and-fold salience, s6.8 shadow detector A/B, s6.9 feedback/valuation (resolves s7.1), s6.10 training-substrate rule, s7.8 finetune economics, s8.9 MCP
+ANCHOR: maturity row / gate_fired line / section tails (s5.8, s6.7, s7.7)
+SMOKE:  grep -n "### 4.5|### 6.8|enforcement" + read-back
+GOTCHA: status insertion duplicated its own anchor text - anchor-count x1 proved the MATCH, not the spliced result; fixed inline same turn
+LESSON: the consume-splice scar recurred WHILE formalizing the consume-splice gate (bootstrap paradox) -> s5.10 rule: discipline-building patches manually inline their own top gates in dry-run
+
+### 1107 - ROADMAP K-PROC stamps
+ROOT:   roadmap lagged the pass-2 decisions
+FIX:    K-PROC step-1 status + build order; embeddings consumer #6; K5 Store-tab lens architecture; ledger row -> 1106
+ANCHOR: short tails (K2 recall + dup rung-2) etc; first delivery DROPPED by terminal (blank-line paste split) - redelivered blank-line-free with ls-proof on dry-run line
+SMOKE:  grep -c "1106/1107" == 4
+
+### 1108 - timeline.md events + memory.md pointer
+ROOT:   4 discipline event types missing from the s3.1 taxonomy; feedback home ambiguous vs memory.md verdict table
+FIX:    gate_outcome/gate_shadow/sweep_progress/discipline_seeded (levels + render-leg rule, decision-b conformant); memory.md s4.3 points at procedural-memory s6.9 (two-homes guard)
+ANCHOR: full gate_fired line / promote-to-trap verdict list
+SMOKE:  grep -n "1108" both docs == 5 hits
+
+### 1109 - session-gap close
+ROOT:   chat-only decisions: F4 thinning, F5 K8-wait, A2 research verdict
+FIX:    s7.9 evidence-gated s14 thinning; s4.2 index-waits-for-K8; s6.8 shadow-A/B-supersedes-literature-pass
+SMOKE:  grep -n "1109" == 3
+
+### 1110 - reflection round
+ROOT:   confidence audit found: two scan surfaces unstated, bootstrap paradox unstated, provenance-replay feature + checklist-render Q undocumented
+FIX:    s4.5 two-surface note; s5.10 bootstrap rule; s7.10 discipline provenance replay (self-auditing rules, rides timeline s9.3); s7.11 checklist-render open Q
+SMOKE:  grep -n "1110" == 4
+
+### (inline, unnumbered)
+- concepts/README.md index bump; NOTES.md 2 appends (MCP/finetune/judge/cosmetic-owed); 1106 dup-status fix
+- docs/KPROC_SEED_CLASSIFICATION.md WRITTEN - the step-1 deliverable: 24 gates + 9 checklist-class + 14 habit + 22 insight + 3 scaffold; 17 firm patch-surface = Tier-0 wave 1; F3c provenance shape in header
+
+### NOT done (deliberate)
+- prefix-economics + eval-harness stamp-bumps -> NOTES (next touch)
+- external-judge cross-ref in eval-harness -> NOTES (next touch)
+- discipline table/scan/seed code -> next-next session (suite-rot first)
