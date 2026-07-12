@@ -245,6 +245,29 @@ def _gpu_apply_on_startup_enabled() -> bool:
     return False
 
 
+
+# 1121: single-instance guard - one app per project. Two instances share the
+# sqlite store, the git tree, and the CDP port; a restore from either
+# stash-clobbers the other's uncommitted work (2026-07-12 session).
+def _acquire_instance_lock(project_root):
+    import os
+    lock = Path(project_root) / ".craftwerk" / "app.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    if lock.exists():
+        try:
+            pid = int(lock.read_text().strip())
+            os.kill(pid, 0)  # raises if dead
+            print(f"[GUARD] craftwerk already running for this project "
+                  f"(PID {pid}) - refusing second instance.")
+            return None
+        except (ValueError, ProcessLookupError, PermissionError):
+            pass  # stale/garbled lock - take over
+    lock.write_text(str(os.getpid()))
+    import atexit
+    atexit.register(lambda: lock.unlink(missing_ok=True))
+    return lock
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("-gpulimit", action="store_true",
@@ -319,6 +342,9 @@ def main():
             selected_path = picker.selected_path
 
     if selected_path:
+        _lock1121 = _acquire_instance_lock(selected_path)
+        if _lock1121 is None:
+            sys.exit(1)
         initial_prompt = getattr(picker, "initial_prompt", "") if "picker" in dir() else ""  # [onboard-main-v1]
         initial_agent_mode = getattr(picker, "initial_agent_mode", "") if "picker" in dir() else ""  # [onboard-main-v1]
         initial_enable_thinking = getattr(picker, "initial_enable_thinking", None) if "picker" in dir() else None  # [onboard-main-v1]
@@ -334,6 +360,10 @@ def main():
         import logging
         logging.shutdown()
         import os
+        try:
+            _lock1121.unlink(missing_ok=True)  # 1121: atexit skipped by _exit
+        except Exception:
+            pass
         os._exit(0)
 
 if __name__ == "__main__":
