@@ -1832,7 +1832,7 @@ class AgentSessionController(QObject):
             except Exception:
                 pass
             global_logs.append("System Log",
-                f"[CHAT] turn {turn_id[:8]} -> {status} ({n} rows).")
+                f"[CHAT] turn {turn_id[:8]} -> {status} (1 turn, {n} rows).")
         except Exception as _e:
             global_logs.append("System Log",
                 f"[CHAT] set status failed: {_e}")
