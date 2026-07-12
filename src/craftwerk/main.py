@@ -256,6 +256,8 @@ def _acquire_instance_lock(project_root):
     if lock.exists():
         try:
             pid = int(lock.read_text().strip())
+            if pid == os.getpid():
+                raise ProcessLookupError  # 1121b: own PID (execv restart keeps PID, skips atexit) - take over
             os.kill(pid, 0)  # raises if dead
             print(f"[GUARD] craftwerk already running for this project "
                   f"(PID {pid}) - refusing second instance.")
