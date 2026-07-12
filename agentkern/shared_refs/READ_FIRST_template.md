@@ -505,3 +505,6 @@ Suggested slots:]
   snapshot restore path detached HEAD + doubled bars, caught only by live use
   (1120/1125). New user-facing verb -> an H5 scenario in the same phase, exercising
   verb->continue->verb.
+- SIDE-QUESTIONS NEVER STOP THE MAIN LINE (HARD): answer briefly AND continue the frontier work in the same reply.
+- Never mix git homes in one add line - commit blocks name main-repo files only; secondary-repo content rides its own add.
+- Grep a cross-module callee's def line INCLUDING ITS RETURN SHAPE before delivery - a prose "signature guessed" warning gates nothing.

@@ -7644,3 +7644,66 @@ SMOKE:  throwaway-repo assert: HEAD on branch, content restored, added-later fil
 - restore stash lifecycle + stranded-turn semantics -> rides the lines design
 - K-PROC step 2 (discipline table) -> displaced by field findings; next session frontier
 - startup watchdog blocks (402ms main.py:359, store_db connect 169ms) -> s8.5
+
+## 2026-07-12 - patches 1127-1133b (K-PROC steps 2+3 + chat-menu redact/delete)
+
+### 1127 - discipline table + wave-1 seed (migration half)
+ROOT:   K-PROC step 2 frontier - no substrate for dispatchable discipline rows
+FIX:    discipline table DDL (s3.1 schema incl enforcement/trigger_semantic, scope no-CHECK, "check" quoted - SQL kw); user_version 34->35
+ANCHOR: CREATE TABLE IF NOT EXISTS skill_spans( ; \ndef next_seq(
+SMOKE:  get_user_version==35; table present
+GOTCHA: first delivery asserted a hand-planned marker count (dead MIG const never inserted) - measure counts from the ACTUAL insertions
+LESSON: an assert comparing to a plan is the 1007 class; count what the code does, not what it intends
+
+### 1127b - wave-1 seed (15 gates)
+ROOT:   1127 seed half crashed - append_event returns (eid, seq) tuple, bound whole tuple as event_id
+FIX:    seed-only rerun, tuple unpacked; 15 firm patch/both gates born advisory + ONE discipline_seeded event; rowcount==0 guard
+SMOKE:  (15,15,15) advisory/gate counts; 15 discipline_row + 1 discipline_seeded events; test literal 34->35 (977/1105 class)
+GOTCHA: artifact TALLY claims 17 firm patch-surface; enumeration yields 15 (13 patch + 2 both) - TALLY fixed at archive
+LESSON: a "signature guessed" prose warning gates NOTHING (1062a) - the callee-def grep incl. RETURN SHAPE runs before delivery
+
+### 1128 - Tier-0 scan seam
+ROOT:   step 3 - seeded gates had no dispatch path
+FIX:    agentkern/discipline.py (active_entries/scan_draft/record_fires) + hook in ToolRegistry.execute (WRITE_TOOLS, advisory annotate, fail-open) + gate_fired events + tests/test_discipline.py (5 tests)
+ANCHOR: "# Read-only enforcement. The mode is set per-session via the"
+SMOKE:  5 tests green; consume-splice gate fires against real store (s9.2)
+
+### 1129 - shell surface + wave-2 seed
+ROOT:   1128 hardcoded surface="patch"; execute_bash IS in WRITE_TOOLS but shell-only gates never fired
+FIX:    surface routed by tool name; 7 shell gates seeded (6 artifact firm + git-homes rule w/ NOTES provenance) + ONE discipline_seeded; rowcount==15 gate
+SMOKE:  shell gates fire on shell, silent on patch; 6 tests; store 22 rows
+GOTCHA: apply echo printed arithmetic garbage ("store total 30") - second echo line held truth
+LESSON: shipping a two-surface schema then hardcoding one surface is the conflation the column exists to prevent
+
+### 1130 - discipline render leg
+ROOT:   s5.7 no-silent-discipline debt - 1128 fired via print() only (489 swallowed-signal class)
+FIX:    discipline_report AgentEvent after registry.execute (notes consume-and-clear) + System-Log leg in controller (mirrors 889 hygiene_report)
+ANCHOR: result = registry.execute(tc.name, tc.args, self.context) ; if t == "hygiene_report":
+SMOKE:  emit leg in AgentLoop source; review suite + 203 green
+
+### 1131a - copy seq prefix
+FIX:    _blockCopyText415 build loop prepends [seq N] per block (data-seq host resolve); node --check in-gate
+SMOKE:  live-verified by user
+
+### 1131b - drop-log wording (inline)
+FIX:    "[CHAT] turn X -> dropped (1 turn, N rows)" - rows are store rows of ONE turn, not messages
+
+### 1132 - Redact secret menu verb
+ROOT:   menu "Delete" label rode the L1 drop path - no UI path to the s0.2 redaction machinery
+FIX:    act-redact -> prompt(>=8) -> craftwerk://redact/<secret> -> confirm dialog (sha1-8 tag) -> scrub_secret -> [REDACT] log + _replay_chat_into_view (latch re-armed)
+ANCHOR: act-drop menu line ; act-drop handler ; status = {"hide"... map line
+SMOKE:  203 green, node green; in-gate assert caught guessed replay_chat_history -> real verb _replay_chat_into_view
+GOTCHA: scheme handler (chat.py acceptNavigationRequest) is fully generic - zero changes needed there
+LESSON: the in-gate symbol assert is the 1062a defense working - abort beat shipping a dead refresh call
+
+### 1133 + 1133b - Delete turn menu verb + alert teach
+ROOT:   redact is string-scoped; a compromising WHOLE TURN had no destroy path; short secrets refused without pointing at the alternative
+FIX:    act-delturn -> craftwerk://delete/<id> -> confirm -> delete_turns_with_log (refusal surfaced verbatim); redact prompt reworded; short-secret alert points at Delete turn
+SMOKE:  203 green, node green
+LESSON: delete resolves the WHOLE turn group (user->next-user) - the dialog says so
+
+### NOT done (deliberate)
+- REDACT V2 (field-scoped short secrets + preview-before-destroy) -> baton frontier + NOTES spec
+- H5 scenarios for redact/delete verbs -> baton DO-NOT (1120 lurk class)
+- rldeck SSE leg for discipline_report -> s8.7
+- K-PROC step 4 (promotion) + K5 discipline lens -> ROADMAP s7.2
