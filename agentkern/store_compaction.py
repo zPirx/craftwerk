@@ -870,6 +870,24 @@ def active_restore_ceiling(session_id):
     finally:
         c.close()
 
+def active_restore_snapshot_id(session_id):
+    """1122: event_id of the snapshot the latest restore points at, or None.
+    Twin of active_restore_ceiling (same event query), returning the ID."""
+    from agentkern import store_db as _db
+    c = _db.connect()
+    try:
+        r = c.execute(
+            "SELECT e.type FROM events e "
+            "WHERE e.session_id = ? AND e.stream = 'session' "
+            "  AND (e.type LIKE 'restore:%' OR e.type = 'restore_clear') "
+            "ORDER BY e.seq DESC LIMIT 1", (session_id,)).fetchone()
+        if not r or r[0] == 'restore_clear':
+            return None
+        return r[0][8:]
+    finally:
+        c.close()
+
+
 def restore_snapshot(session_id, snapshot_event_id):
     """Append a `restore` event targeting a snapshot. Does NOT touch git or rewind
     the log (§0.1) — the caller drives git via restore_to_sha; this records the

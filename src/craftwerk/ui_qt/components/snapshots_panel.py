@@ -2,7 +2,7 @@
 Thin grey-blue handle, persisted split sizes. Restore routes through confirm()
 (checkbox + Learn-more link). app_config passed in from main_window."""
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem,
+    QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem, QComboBox,
     QPushButton, QLabel, QInputDialog, QMessageBox, QSizePolicy, QSplitter)
 from PySide6.QtCore import Qt
 
@@ -35,6 +35,17 @@ class _SnapshotSection(QWidget):
             "QPushButton:disabled { color:#5c6370; border-color:#21262d; background:#161b22; }")
         bar.addWidget(self.btn_create); bar.addWidget(self.btn_restore)
         bar.addStretch(1)
+        # 1122: sort + active marker
+        self.sort_box = QComboBox()
+        self.sort_box.addItems(["created", "name"])
+        self.sort_box.setStyleSheet(
+            "QComboBox { background:#161b22; color:#8b949e; border:1px solid #21262d; "
+            "  border-radius:5px; padding:4px 8px; }")
+        _saved = (self._cfg.settings.get("snapshot_sort") if self._cfg else None)
+        if _saved in ("created", "name"):
+            self.sort_box.setCurrentText(_saved)
+        self.sort_box.currentTextChanged.connect(self._on_sort_changed)
+        bar.addWidget(self.sort_box)
         root.addLayout(bar)
 
         self.split = QSplitter(Qt.Horizontal)
@@ -76,6 +87,12 @@ class _SnapshotSection(QWidget):
         sizes = (self._cfg.settings.get("snapshot_split_sizes") if self._cfg else None)
         self.split.setSizes(sizes if sizes else [260, 460])
 
+    def _on_sort_changed(self, _txt):
+        if self._cfg is not None:
+            self._cfg.settings.update({"snapshot_sort": self.sort_box.currentText()})
+            self._cfg.save()
+        self.refresh()
+
     def refresh(self):
         from agentkern import session_store as _store
         self.list.clear()
@@ -86,9 +103,26 @@ class _SnapshotSection(QWidget):
             snaps = _store.list_snapshots(sid) or []
         except Exception as _e:
             self.detail.setText("Could not load snapshots: " + str(_e)); return
-        for s in snaps:
+        if self.sort_box.currentText() == "name":
+            snaps = sorted(snaps, key=lambda s: (s["name"] or "").lower())
+        # else: store order = newest-created first (e.seq DESC)
+        from agentkern import store_compaction as _sc1122
+        try:
+            _active = _sc1122.active_restore_snapshot_id(sid)
+        except Exception:
+            _active = None
+        from PySide6.QtGui import QColor, QFont
+        _sel_row = None
+        for i, s in enumerate(snaps):
             it = QListWidgetItem(s["name"]); it.setData(Qt.UserRole, s)
+            if _active and s["event_id"] == _active:
+                it.setForeground(QColor("#3fb950"))
+                f = QFont(); f.setBold(True); it.setFont(f)
+                it.setToolTip("active - the chat view is restored to this snapshot")
+                _sel_row = i
             self.list.addItem(it)
+        if _sel_row is not None:
+            self.list.setCurrentRow(_sel_row)
         if not snaps:
             self.detail.setText(
                 "No snapshots yet.<br><br>"
