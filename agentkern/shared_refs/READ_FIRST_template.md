@@ -497,3 +497,11 @@ Suggested slots:]
 
 - A guessed-module import inside try/except-pass is invisible to every downstream smoke - grep the callee's `def` line in the target module INSIDE delivery, pre-ship.
 - A rename/refactor sweep's scope includes the TEST tree (fixture env setters, stub signatures, assert literals); an inert guard is worse than none. Worklists without DONE stamps resurrect - stamp at land-time.
+- A data scrub scoped by OBSERVED INSTANCES misses generations - fixture pollution
+  recurs per test run; census-first by PATTERN over the whole table (the rename
+  spellings rule, scrub edition), then eligibility-check per hit (1119/1123/1124:
+  three generations survived an instance-list scrub).
+- A user-facing verb shipped without a harness scenario is the lurk-space - the
+  snapshot restore path detached HEAD + doubled bars, caught only by live use
+  (1120/1125). New user-facing verb -> an H5 scenario in the same phase, exercising
+  verb->continue->verb.

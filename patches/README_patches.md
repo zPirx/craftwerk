@@ -7600,3 +7600,47 @@ LESSON: mechanize the scar - a guard that turns silent pollution into a red test
 - residual short-fixture scrub (Fixed./Looking into it/x/u2/... + 5 fixture summaries seq 5046-5077) -> baton 085 step 0
 - K-PROC step 2 (discipline table 34->35) -> baton 085 frontier
 - 1104 settings + 1098 head_tokens live verifies -> carried again
+
+## 2026-07-12 - patches 1119-1125 (store scrub + snapshot/restore field hardening)
+
+### 1119 - residual fixture scrub (+1119rev skip-guard)
+ROOT:   suite pollution pre-1118: 5 fixture summaries + ~190 crumb turns
+FIX:    fold-out summaries then delete turns; coverage-eligibility per row; empty-content excluded
+SMOKE:  0 residual post-5000; 643 tool-call assistants untouched
+GOTCHA: 25 turns covered by REAL summaries -> skip not abort (rev in-session)
+
+### 1119b - confirm.py PySide6 enum fix
+ROOT:   setTextFormat(1) rejected by PySide6 (int vs Qt.TextFormat) + Qt not imported
+FIX:    Qt.TextFormat.RichText + QtCore import
+GOTCHA: fix applied TWICE - first copy eaten by a restore stash (detached-HEAD era)
+LESSON: commit-per-patch is not optional around git-mutating features
+
+### 1120 - restore clears DOM before replay
+ROOT:   _replay_chat_into_view APPENDS; do_restore_snapshot replayed into a dirty #chat -> doubled bars
+FIX:    clearChat() JS + replay-guard decrement (clear_chat's 186 pattern) before restore replay
+SMOKE:  marker grep + ast; live restore = single bar set
+
+### 1121/1121b - single-instance guard
+ROOT:   two instances share store+git+CDP; restore from either stash-clobbers the other
+FIX:    PID lockfile .craftwerk/app.lock, stale-aware; own-PID takeover (execv keeps PID, skips atexit); explicit unlink before os._exit
+SMOKE:  acquire/refuse/stale/own-PID all asserted headless
+
+### 1122 - snapshot panel UX
+FIX:    active_restore_snapshot_id store helper; active row green+bold+tooltip+auto-select; created/name sort persisted (467 rule)
+
+### 1123/1124 - fixture-summary generations scrub
+ROOT:   3 whole test-run GENERATIONS of fixture summaries (S/old/A/B/first/second) survived 1119
+FIX:    1123 block-delete seq 5041-5084; 1124 body-pattern census over WHOLE table (24 summaries + 24 turns)
+SMOKE:  standing summaries == exactly 3 real (3276/3560/3579); dup groups empty
+LESSON: scrub = census-first by PATTERN, never by observed instances (the rename spellings rule, scrub edition)
+
+### 1125 - restore_to_sha never detaches
+ROOT:   bare `checkout <sha>` detached HEAD; two session commits orphaned (recovered via cherry-pick)
+FIX:    content-restore onto CURRENT branch (checkout <sha> -- . + remove later-added files + reset); refuses if already detached
+SMOKE:  throwaway-repo assert: HEAD on branch, content restored, added-later file gone
+
+### NOT done (deliberate)
+- LINES-ON-THE-SPINE design session -> ROADMAP s8.1 DECISION-OWED (NOTES)
+- restore stash lifecycle + stranded-turn semantics -> rides the lines design
+- K-PROC step 2 (discipline table) -> displaced by field findings; next session frontier
+- startup watchdog blocks (402ms main.py:359, store_db connect 169ms) -> s8.5
