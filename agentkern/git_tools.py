@@ -109,6 +109,7 @@ def _git_commit_file_plumbing(root: "Path", rel_path: str, branch: str, message:
             parent = head.stdout.strip() if head.returncode == 0 else None
         fd, idx = tempfile.mkstemp(prefix="dc_shadow_idx_")
         os.close(fd)
+        os.unlink(idx)  # 1112: git refuses a pre-existing 0-byte index
         env = dict(os.environ, GIT_INDEX_FILE=idx)
         def _g(args):
             import subprocess
