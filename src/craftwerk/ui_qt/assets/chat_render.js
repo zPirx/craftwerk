@@ -273,7 +273,7 @@
         '<div class="item act-copy menu-sep">Copy</div>' +
         '<div class="item act-copyturn">Copy turn</div>' +
         '<div class="item act-copymode">Mode: visible</div>' +
-        '<div class="item danger act-drop menu-sep">Delete</div>' +
+        '<div class="item danger act-redact menu-sep">Redact secret</div>' +  /* 1132 redact */
         '<div class="item seqinfo act-seqjump" style="opacity:.7;font-size:11px"></div>' +  /* 1054 */
       '</span></span>';
   }
@@ -1768,6 +1768,17 @@
           }
           if (_mr.bottom > _limit - 4) menu.classList.add('flip-up');
         } catch (_e) {}
+      }
+      e.stopPropagation();
+      return;
+    }
+    if (e.target.matches('.msg-menu .act-redact')) {  /* 1132 redact */
+      _closeMenus();
+      var _sec = window.prompt('Redact a leaked secret from ALL stored turns.\nPaste the literal secret (min 8 chars):');
+      if (_sec && _sec.length >= 8) {
+        window.location.href = 'craftwerk://redact/' + encodeURIComponent(_sec);
+      } else if (_sec !== null) {
+        alert('Secret too short (min 8 chars) - nothing done.');
       }
       e.stopPropagation();
       return;

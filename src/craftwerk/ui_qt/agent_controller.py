@@ -1799,6 +1799,41 @@ class AgentSessionController(QObject):
         Both remove the turn from context; the raw turn stays on the spine."""
         from craftwerk.ui_qt.shared import global_logs
         # patch220: 'show' restores (status=active); was mis-mapping to dropped.
+        # 1132: redact verb (s0.2 carve-out): the payload is the SECRET, not a
+        # turn_id. Confirm-gated; sha1-8 only ever logged (scrub's contract).
+        if verb == "redact":
+            try:
+                import hashlib as _h1132
+                from PySide6.QtWidgets import QMessageBox as _QMB1132
+                _tag = _h1132.sha1(turn_id.encode("utf-8", "replace")).hexdigest()[:8]
+                _btn = _QMB1132.question(
+                    self.window, "Redact secret",
+                    "Hard-delete every stored occurrence of this secret\n"
+                    f"(tag [REDACTED:{_tag}]) and insert redacted copies?\n\n"
+                    "This is the ONE destructive operation - not undoable.\n"
+                    "(SSD note: not a secure-erase.)",
+                    _QMB1132.StandardButton.Yes | _QMB1132.StandardButton.No,
+                    _QMB1132.StandardButton.No)
+                if _btn != _QMB1132.StandardButton.Yes:
+                    global_logs.append("System Log", "[REDACT] cancelled.")
+                    return
+                from agentkern.store_cleanup import scrub_secret as _scrub1132
+                _res = _scrub1132(turn_id, self.chat_session_id)
+                _ns, _nk = len(_res.get("scrubbed", [])), len(_res.get("skipped", []))
+                global_logs.append("System Log",
+                    f"[REDACT:{_tag}] {_ns} turn(s) scrubbed, {_nk} skipped.")
+                if _ns:
+                    from agentkern import session_store as _st1132
+                    self.chat_history = _st1132.load_active_context(self.chat_session_id) or []
+                    if getattr(self, "service", None) is not None:
+                        self.service.messages = list(self.chat_history)
+                    self._refresh_token_counter(use_server_exact=False)
+                    self.refresh_token_inspector()
+                    self._replay_done = False           # re-arm the latch (1234/1461 pattern)
+                    self._replay_chat_into_view()       # store-resolved re-render (bounded-DOM)
+            except Exception as _e1132:
+                global_logs.append("System Log", f"[REDACT] failed: {_e1132}")
+            return
         status = {"hide": "dropped", "show": "active"}.get(verb, "dropped")
         try:
             from agentkern import session_store as _store
