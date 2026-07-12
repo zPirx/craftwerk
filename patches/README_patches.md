@@ -7550,3 +7550,53 @@ SMOKE:  grep -n "1110" == 4
 - prefix-economics + eval-harness stamp-bumps -> NOTES (next touch)
 - external-judge cross-ref in eval-harness -> NOTES (next touch)
 - discipline table/scan/seed code -> next-next session (suite-rot first)
+
+## 2026-07-12 - patches 1112..1118 (suite-rot pass 2 + store cleanup + leak guard)
+
+### 1112 - shadow-commit index fix
+ROOT:   mkstemp leaves a 0-byte GIT_INDEX_FILE; git rejects a pre-existing empty index ("smaller than expected") when no parent read-tree populates it - every fresh-session shadow commit dead.
+FIX:    os.unlink(idx) after close; name stays reserved, git creates fresh.
+ANCHOR: os.close(fd)
+SMOKE:  test_commit_on_edit 3 red -> green
+GOTCHA: the fix UNMASKED test_commit_failure_never_blocks_save - it only passed because every commit failed at the empty index.
+
+### 1113 - suite repairs pass 2a (14 edits, 6 files)
+ROOT:   stale literals (schema 27 vs 34, kb_notes vs findings), sanctioned save_turns compaction-skip (5 msgs = 4 rows, summaries table owns compaction), 1084 fail-closed curation default, 1067 find_cut_point stub signature, propose_skill fixture missing _FTS_SCHEMA, commit-failure stub at wrong seam (inner _g uses subprocess.run directly).
+FIX:    test-only edits to match disk truth.
+SMOKE:  29 -> 16 red
+LESSON: a monkeypatch on a module fn is blind to a closure calling subprocess.run directly - stub the seam the code USES.
+
+### 1114 - suite repairs pass 2b (11 edits, 6 files)
+ROOT:   hidden->dropped vocab, kb_notes table + kb# stub format (K7), 824 TCP pre-flight probe unstubbed in headless folds, export_compaction slot grew from_seq/to_seq mid-signature, loaded_files asserted len//4 not tokenizer counts.
+FIX:    test-only; socket.create_connection stub in fold fixtures; tokenizer-honest asserts (value>0 + internal consistency, never a hardcoded count).
+SMOKE:  16 -> 10 red
+GOTCHA: the 824 probe was masked by the 1067 TypeError crashing earlier - fixing one rot layer exposes the next.
+
+### 1115 - reinstate @registry.register on EvictContextTool
+ROOT:   EvictContextTool class UNDECORATED - get_tool('evict_context') None; the tool invisible to the agent since it landed (context accretes, no agent eviction).
+FIX:    one-line decorator reinstate.
+ANCHOR: class EvictContextTool(Tool):
+SMOKE:  registry.get_tool through the registry + test_evict_context_tool 6 green
+LESSON: a tool test asserting registration is the only thing that catches a dropped decorator - the class imports and instantiates fine.
+
+### 1116 - suite repairs pass 2c (3 files)
+ROOT:   dropped-test targeted conv[1] (assistant w/ tool_call) - loader drops the orphaned pair-mate too (sanctioned pair integrity); summarize_with_llm stubs lacked on_delta/on_pp (941/943); nondestructive fixture never stubbed the LLM seam at all.
+FIX:    test-only; drop conv[0] instead; widen stubs; add LLM stub beside the 1114 socket stub.
+SMOKE:  10 -> 2 red
+
+### 1117 - suite close (2 edits)
+ROOT:   load_turns(include_hidden=True) reads chat_turns ONLY by design - the fold summary is a summaries-table row, never woven into load_turns.
+FIX:    assert 6 raw + COUNT(summaries)==1 directly.
+SMOKE:  197 passed, 0 red
+GOTCHA: first delivery aborted on guessed 8-space indent - cat -A before anchoring (490 scar, again).
+
+### 1118 - conftest real-store leak guard
+ROOT:   977-class leaks are INVISIBLE - an inert tmp-redirect writes the real store silently for months.
+FIX:    session-scoped autouse fixture snapshots real-store rowcounts (ro connect) before suite, asserts zero delta after.
+SMOKE:  197 passed with guard active
+LESSON: mechanize the scar - a guard that turns silent pollution into a red test is the K-PROC gate pattern hand-rolled.
+
+### NOT done (deliberate)
+- residual short-fixture scrub (Fixed./Looking into it/x/u2/... + 5 fixture summaries seq 5046-5077) -> baton 085 step 0
+- K-PROC step 2 (discipline table 34->35) -> baton 085 frontier
+- 1104 settings + 1098 head_tokens live verifies -> carried again
