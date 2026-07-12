@@ -1221,6 +1221,15 @@ class AgentSessionController(QObject):
                         "[RESTORE] dirty tree stashed before checkout")
             _store.restore_snapshot(self.chat_session_id, snapshot_event_id)
             self.chat_history = _store.load_active_context(self.chat_session_id) or []
+            # 1120: clear stale DOM before restore replay (clear_chat's 186
+            # pattern) - replay APPENDS; a dirty #chat doubles every bar.
+            try:
+                self.window.chat_panel.web_view.page().runJavaScript(
+                    "if(window.clearChat) clearChat();")
+                type(self)._REPLAY_INVOCATIONS = max(
+                    0, type(self)._REPLAY_INVOCATIONS - 1)
+            except Exception:
+                pass
             try:
                 self._replay_chat_into_view()
             except Exception:

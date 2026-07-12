@@ -3,6 +3,7 @@ confirm site. Honors app_config['suppressed_dialogs'][key]; offers a 'don\'t ask
 again' checkbox; renders rich text so a help link can ride along.
 The link target is opened by a callback the host wires (Library tab, patch354)."""
 from PySide6.QtWidgets import QMessageBox, QCheckBox
+from PySide6.QtCore import Qt
 
 
 # host wires this: fn(anchor:str) -> None  (opens Library at the help topic)
@@ -29,7 +30,7 @@ def confirm(parent, app_config, key, title, body, help_anchor=None):
     if help_anchor:
         text += f'<br><br><a href="help:{help_anchor}">Learn more &rarr;</a>'
     box.setText(text)
-    box.setTextFormat(1)  # Qt.RichText
+    box.setTextFormat(Qt.TextFormat.RichText)
     box.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
     box.setDefaultButton(QMessageBox.No)
 
