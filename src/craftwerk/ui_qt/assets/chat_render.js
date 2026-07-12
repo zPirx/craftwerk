@@ -1786,7 +1786,7 @@
       if (_sec && _sec.length >= 8) {
         window.location.href = 'craftwerk://redact/' + encodeURIComponent(_sec);
       } else if (_sec !== null) {
-        alert('Secret too short (min 8 chars) - nothing done.');
+        alert('Too short (min 8 chars) - a global sweep for a short string would hit unrelated content.\nFor a short value like a PIN, use Delete turn on the message instead.');
       }
       e.stopPropagation();
       return;
