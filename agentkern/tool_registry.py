@@ -112,6 +112,25 @@ class ToolRegistry:
                         f"child run (depth guard - no grandchildren).",
                 is_error=True,
             )
+        # 1128: tier-0 discipline scan (advisory annotate; procedural-memory s4.5 Tier-0).
+        # Scans WRITE-tool text args pre-dispatch; a hit emits gate_fired and
+        # rides context for the host's System-Log leg. Fail-open: an advisory
+        # scan error must never block dispatch.
+        if name in self.WRITE_TOOLS:
+            try:
+                from agentkern import discipline as _disc1128
+                _draft = " ".join(str(v) for v in (args_dict or {}).values()
+                                  if isinstance(v, str))
+                _hits = _disc1128.scan_draft(_draft, "patch")
+                if _hits:
+                    _note = _disc1128.record_fires(
+                        _hits, context.get("session_id", "qt_session"))
+                    context.setdefault("discipline_notes", []).append(_note)
+                    print("[DISCIPLINE] " + str(len(_hits))
+                          + " advisory gate(s) fired on '" + name + "'")
+            except Exception as _e1128:
+                print("[DISCIPLINE] scan error (fail-open): " + repr(_e1128))
+
         # Read-only enforcement. The mode is set per-session via the
         # dropdown in the chat panel and flows through opts → context.
         mode = (context.get("options", {}) or {}).get("agent_mode", "agent")
