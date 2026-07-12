@@ -2362,6 +2362,7 @@ class CleanupDuplicatesTool(Tool):
             details=f"{n} duplicate turn(s) evicted (reversible)")
 
 
+@registry.register  # 1115: was undecorated - tool invisible
 class EvictContextTool(Tool):
     name = "evict_context"
     description = (
