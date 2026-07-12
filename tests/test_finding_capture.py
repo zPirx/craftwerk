@@ -72,9 +72,9 @@ def test_finding_supersession_append_only(store):
     c = store.connect()
     try:
         rows = {r[0]: (r[1], r[2]) for r in c.execute(
-            "SELECT event_id, status, supersedes FROM kb_notes").fetchall()}
+            "SELECT event_id, status, supersedes FROM findings").fetchall()}  # 1114
         active = c.execute(
-            "SELECT COUNT(*) FROM kb_notes WHERE status='active'").fetchone()[0]
+            "SELECT COUNT(*) FROM findings WHERE status='active'").fetchone()[0]  # 1114
     finally:
         c.close()
 
@@ -98,5 +98,5 @@ def test_render_eviction_stub(store):
         finding_event_id="a3f2c1d4e5", finding_peek="owns compaction trigger")
     assert "src/ai_client.py" in s
     assert "9k tok" in s
-    assert "kb#a3f2c1d4" in s
+    assert "(#a3f2c1d4)" in s  # 1114: kb vocabulary retired
     assert s.startswith("[evicted") and s.endswith("]")

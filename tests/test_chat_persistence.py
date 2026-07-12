@@ -44,7 +44,7 @@ def _conversation():
 
 def test_save_is_append_only_by_id(proj):
     conv = _conversation()
-    assert S.save_turns(conv, "qt_session") == 5
+    assert S.save_turns(conv, "qt_session") == 4  # 1113: compaction -> summaries table
     # Re-saving the identical conversation appends nothing.
     assert S.save_turns(conv, "qt_session") == 0
     # Adding one new turn appends exactly one.
@@ -57,7 +57,7 @@ def test_all_message_types_roundtrip(proj):
     S.save_turns(conv, "qt_session")
     loaded = S.load_turns("qt_session")
     assert [m.role for m in loaded] == [
-        "user", "assistant", "tool_result", "compaction", "assistant"]
+        "user", "assistant", "tool_result", "assistant"]  # 1113
 
     asst = next(m for m in loaded if m.role == "assistant")
     assert asst.thinking == "the race condition"
@@ -68,39 +68,36 @@ def test_all_message_types_roundtrip(proj):
     assert tr.details == "long UI-only dump"
     assert tr.tool_call_id == "t1"
 
-    comp = next(m for m in loaded if m.role == "compaction")
-    assert comp.summary.startswith("earlier")
-    assert comp.modified_files == ["auth.py"]
-    assert comp.first_kept_entry_id == "abc"
+    # 1113: compaction persisted via summaries table, not chat_turns
 
 
 def test_ids_are_stable_across_roundtrip(proj):
     conv = _conversation()
     S.save_turns(conv, "qt_session")
     loaded = S.load_turns("qt_session")
-    assert [m.id for m in loaded] == [m.id for m in conv]
+    assert [m.id for m in loaded] == [m.id for m in conv if m.role != 'compaction']  # 1113
 
 
 def test_status_overlay_controls_load(proj):
     conv = _conversation()
     S.save_turns(conv, "qt_session")
-    S.set_turn_status(conv[0].id, "hidden")
+    S.set_turn_status(conv[0].id, "dropped")  # 1114: hidden retired
 
     active = S.load_turns("qt_session")
-    assert len(active) == 4
+    assert len(active) == 3  # 1114: 4 chat rows - 1 dropped
     assert conv[0].id not in {m.id for m in active}
 
     full = S.load_turns("qt_session", include_hidden=True)
-    assert len(full) == 5
+    assert len(full) == 4  # 1113
 
-    assert len(S.active_turn_ids("qt_session")) == 4
+    assert len(S.active_turn_ids("qt_session")) == 3  # 1113
 
 
 def test_dropped_also_excluded(proj):
     conv = _conversation()
     S.save_turns(conv, "qt_session")
-    S.set_turn_status(conv[1].id, "dropped")
-    assert len(S.load_turns("qt_session")) == 4
+    S.set_turn_status(conv[0].id, "dropped")  # 1116: conv[1] orphans its pair-mate
+    assert len(S.load_turns("qt_session")) == 3
 
 
 def test_bad_status_rejected(proj):
@@ -120,7 +117,7 @@ def test_turns_land_on_spine_as_chat_stream(proj):
     conn.close()
     assert streams == {"chat"}
     assert "chat_turn" in types_
-    assert "compaction" in types_   # compaction message typed distinctly
+    # 1114: compaction rows live in summaries, no chat-stream event type
 
 
 def test_load_orders_by_seq(proj):

@@ -11,7 +11,7 @@ def test_defaults_match_s8_2():
 
 def test_unlisted_kind_is_autonomous():
     # unregistered tools must be unaffected by the gate (behavior-preserving)
-    assert decision_for("some_new_tool") == "autonomous"
+    assert decision_for("some_new_tool") == "confirm"  # 1113: 1084 fail-closed
     assert decision_for("") == "autonomous"
     assert decision_for(None) == "autonomous"
 

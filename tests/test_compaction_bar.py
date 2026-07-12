@@ -27,6 +27,11 @@ def temp_store(monkeypatch):
     d = tempfile.mkdtemp(prefix="dc_test_41b_")
     os.makedirs(os.path.join(d, ".craftwerk"), exist_ok=True)
     monkeypatch.setenv("CRAFTWERK_PROJECT_ROOT", d)
+    import socket as _sk  # 1114: stub the 824 pre-flight TCP probe (headless)
+    class _FakeSock:
+        def close(self): pass
+    monkeypatch.setattr(_sk, "create_connection", lambda *a, **k: _FakeSock())
+
     from agentkern import session_store as store
     importlib.reload(store)  # re-resolve db_path() against the new env
     return store, d
@@ -109,8 +114,8 @@ def test_compaction_end_event_enriched(temp_store, monkeypatch):
     )
 
     # Avoid a real summarizer network call.
-    import agentkern.compaction as _comp; monkeypatch.setattr(_comp, "summarize_with_llm",
-                        lambda mc, text: "SUMMARY BODY")
+    import agentkern.compaction as _comp; monkeypatch.setattr(_comp, "summarize_with_llm",  # 1116
+                        lambda mc, text, on_delta=None, on_pp=None, **kw: "SUMMARY BODY")
 
     captured = []
 
@@ -163,8 +168,8 @@ def test_compaction_start_event_has_folded_count(temp_store, monkeypatch):
     store, _ = temp_store
     from agentkern import ai_client
     from agentkern.agent_types import UserMessage, AssistantMessage
-    import agentkern.compaction as _comp; monkeypatch.setattr(_comp, "summarize_with_llm",
-                        lambda mc, text: "S")
+    import agentkern.compaction as _comp; monkeypatch.setattr(_comp, "summarize_with_llm",  # 1116
+                        lambda mc, text, on_delta=None, on_pp=None, **kw: "S")
 
     captured = []
 

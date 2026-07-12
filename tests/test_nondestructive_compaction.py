@@ -26,6 +26,14 @@ from agentkern.agent_types import UserMessage, AssistantMessage
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     monkeypatch.setenv("CRAFTWERK_PROJECT_ROOT", str(tmp_path))
+    import socket as _sk  # 1114: stub the 824 pre-flight TCP probe (headless)
+    class _FakeSock:
+        def close(self): pass
+    monkeypatch.setattr(_sk, "create_connection", lambda *a, **k: _FakeSock())
+    import agentkern.compaction as _cmp  # 1116: headless - stub the LLM seam
+    monkeypatch.setattr(_cmp, "summarize_with_llm",
+        lambda mc, text, on_delta=None, on_pp=None, **kw: "stub summary")
+
     from agentkern import session_store as s
     importlib.reload(s)
     return s
@@ -49,7 +57,7 @@ def _compact(store, msgs, sid, cut_at):
     loop = AgentLoop({"host": "h", "port": "1"}, {}, {"chat_session_id": sid})
     loop.messages = list(msgs)
     orig = comp.find_cut_point
-    comp.find_cut_point = lambda m, k: cut_at
+    comp.find_cut_point = lambda m, k, options=None, keep_head=0: cut_at  # 1113
     try:
         loop.compact_history()
     finally:
@@ -78,7 +86,13 @@ def test_compaction_preserves_raw_turns(store):
     _compact(store, msgs, sid, cut_at=4)
     # 6 raw + 1 summary, all on the spine
     everything = store.load_turns(sid, include_hidden=True)
-    assert len(everything) == 7
+    assert len(everything) == 6  # 1117: raw only; summary lives in summaries table
+    conn = store.connect()
+    try:
+        n_sum = conn.execute("SELECT COUNT(*) FROM summaries").fetchone()[0]
+    finally:
+        conn.close()
+    assert n_sum == 1  # the fold wrote exactly one summary row
     # the 6 originals are all still there
     raw_roles = [m.role for m in everything if m.role != "compaction"]
     assert raw_roles == ["user", "assistant", "user", "assistant",
@@ -123,7 +137,7 @@ def test_diagnostics_counts(store):
     _compact(store, msgs, sid, cut_at=4)
     total, in_ctx, folded = store.context_diagnostics(sid)
     assert folded == 4
-    assert total == 7          # 6 raw + 1 summary, all active
+    assert total == 6  # 1117: diagnostics counts chat rows; summary in own table
     assert in_ctx == total - folded
 
 

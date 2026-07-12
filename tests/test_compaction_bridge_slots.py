@@ -105,7 +105,7 @@ def test_export_compaction_disk_writes_file(store, monkeypatch, tmp_path):
     # No project_root -> falls back to ~/.config; force project base instead.
     ctrl.window.project_context = types.SimpleNamespace(
         project_root=str(tmp_path))
-    ctrl.export_compaction("cmp-test", "disk", "hello compaction")
+    ctrl.export_compaction("cmp-test", "disk", -1, -1, "hello compaction")  # 1114
     logs = list((tmp_path / ".craftwerk" / "logs").glob("compaction_*.md"))
     assert logs, "expected a compaction_*.md to be written"
     assert "hello compaction" in logs[0].read_text(encoding="utf-8")

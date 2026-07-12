@@ -38,7 +38,7 @@ def test_db_created_under_dev_center(proj):
     conn = S.connect()
     assert S.db_path() == proj / ".craftwerk" / "session_store.db"
     assert S.db_path().exists()
-    assert S.get_user_version(conn) == 27
+    assert S.get_user_version(conn) == 34  # 1113
     conn.close()
 
 
@@ -74,7 +74,7 @@ def test_full_table_set_and_fts_present(proj):
     ).fetchall()}
     expected = {
         "seq_counter", "events", "sessions", "fs_commits", "chat_turns",
-        "summaries", "kb_notes", "snapshots", "pending_diffs",
+        "summaries", "findings", "snapshots", "pending_diffs",  # 1113
         "pending_tasks", "documents",
     }
     assert expected.issubset(names)

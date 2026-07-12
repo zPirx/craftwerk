@@ -22,6 +22,7 @@ def _proj(tmp_path):
 def _conn():
     c = sqlite3.connect(":memory:")
     c.executescript(db._SCHEMA)
+    c.executescript(db._FTS_SCHEMA)  # 1113
     db._migrate(c)
     return c
 

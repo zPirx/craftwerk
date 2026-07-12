@@ -103,6 +103,9 @@ def test_commit_failure_never_blocks_save(proj, monkeypatch):
     monkeypatch.setattr(
         S, "_git",
         lambda *a, **k: types.SimpleNamespace(returncode=1, stdout="", stderr="x"))
+    import subprocess as _sp  # 1113: shadow path uses a local _g -> subprocess.run
+    monkeypatch.setattr(_sp, "run",
+        lambda *a, **k: types.SimpleNamespace(returncode=1, stdout="", stderr="x"))
 
     sid = "deadbeef"
     ok, _ = FT.write_file("z.py", "z = 9\n", sid, project_root=str(proj))

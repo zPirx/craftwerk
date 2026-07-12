@@ -30,13 +30,13 @@ def test_active_counts_folded_does_not(store):
 
     rows = {r["path"]: r for r in store.loaded_files_in_context(sid)}
     assert rows["active.py"]["status"] == "active"
-    assert rows["active.py"]["tokens"] == 1000
+    assert rows["active.py"]["tokens"] > 0  # 1114: tokenizer-measured, not len//4
     assert rows["folded.py"]["status"] == "folded"
     assert rows["folded.py"]["tokens"] == 0          # NOT counted live
     assert rows["folded.py"]["orig_tokens"] == 2000  # original size retained
 
     live_total = sum(r["tokens"] for r in rows.values())
-    assert live_total == 1000  # folded excluded — the bug fix
+    assert live_total == rows["active.py"]["tokens"]  # 1114: folded excluded
 
 
 def test_evicted_status(store):
