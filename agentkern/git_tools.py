@@ -244,9 +244,22 @@ def restore_to_sha(sha: str):
             st = _git(["stash", "push", "-u", "-m",
                        f"craftwerk pre-restore {sha}"], root)
             out["stashed"] = st.returncode == 0
-        co = _git(["checkout", sha], root)
+        # 1125: content-restore, never detach - HEAD stays on the branch;
+        # continued work commits normally (a detached restore orphaned a
+        # commit + let a stash eat live fixes, 2026-07-12).
+        br = _git(["rev-parse", "--abbrev-ref", "HEAD"], root)
+        if br.returncode == 0 and br.stdout.strip() == "HEAD":
+            out["error"] = "already detached - reattach to a branch first"; return out
+        # remove files that exist now but not at <sha> (checkout -- . only overwrites)
+        gone = _git(["diff", "--name-only", "--diff-filter=A", sha, "HEAD"], root)
+        co = _git(["checkout", sha, "--", "."], root)
         if co.returncode != 0:
             out["error"] = co.stderr.strip() or "checkout failed"; return out
+        if gone.returncode == 0:
+            for f in gone.stdout.strip().splitlines():
+                if f.strip():
+                    _git(["rm", "-f", "--ignore-unmatch", "-q", f.strip()], root)
+        _git(["reset", "-q"], root)  # unstage - leave the restore as working-tree state
         out["ok"] = True
         return out
     except Exception as e:
