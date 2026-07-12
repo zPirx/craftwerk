@@ -121,7 +121,8 @@ class ToolRegistry:
                 from agentkern import discipline as _disc1128
                 _draft = " ".join(str(v) for v in (args_dict or {}).values()
                                   if isinstance(v, str))
-                _hits = _disc1128.scan_draft(_draft, "patch")
+                _surface = "shell" if name == "execute_bash" else "patch"  # 1129: shell surface
+                _hits = _disc1128.scan_draft(_draft, _surface)
                 if _hits:
                     _note = _disc1128.record_fires(
                         _hits, context.get("session_id", "qt_session"))

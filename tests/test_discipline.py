@@ -51,3 +51,17 @@ def test_gates_well_formed(conn):
     for g in discipline.active_entries(conn):
         if g["mechanism"] == "gate":
             assert g["trigger_pattern"] and g["check"]
+
+
+def test_shell_surface_routing_1129(conn):
+    """A shell-only gate fires via scan_draft(surface='shell'), silent on 'patch'."""
+    eid, _ = store_db.append_event(conn, "session", "discipline_row", "t")
+    conn.execute('INSERT INTO discipline(event_id, rule, mechanism, phase, scope,'
+                 ' surface, trigger_op, trigger_pattern, "check", maturity,'
+                 " enforcement, source_refs) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                 (eid, "no add -A nested", "gate", "git", "universal", "shell",
+                  "git_add", r"git .*add -A", "named files", "promoted",
+                  "advisory", "{}"))
+    conn.commit()
+    assert len(discipline.scan_draft("cd qtflex && git add -A", "shell", conn)) >= 1
+    assert discipline.scan_draft("cd qtflex && git add -A", "patch", conn) == []
