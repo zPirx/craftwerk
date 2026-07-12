@@ -274,6 +274,7 @@
         '<div class="item act-copyturn">Copy turn</div>' +
         '<div class="item act-copymode">Mode: visible</div>' +
         '<div class="item danger act-redact menu-sep">Redact secret</div>' +  /* 1132 redact */
+        '<div class="item danger act-delturn">Delete turn</div>' +  /* 1133 delete-turn */
         '<div class="item seqinfo act-seqjump" style="opacity:.7;font-size:11px"></div>' +  /* 1054 */
       '</span></span>';
   }
@@ -1772,9 +1773,16 @@
       e.stopPropagation();
       return;
     }
+    if (e.target.matches('.msg-menu .act-delturn')) {  /* 1133 delete-turn */
+      const _did = _turnIdOf(e.target);
+      _closeMenus();
+      if (_did) window.location.href = 'craftwerk://delete/' + encodeURIComponent(_did);
+      e.stopPropagation();
+      return;
+    }
     if (e.target.matches('.msg-menu .act-redact')) {  /* 1132 redact */
       _closeMenus();
-      var _sec = window.prompt('Redact a leaked secret from ALL stored turns.\nPaste the literal secret (min 8 chars):');
+      var _sec = window.prompt('Paste the exact text to redact (e.g. a leaked key).\nEvery occurrence in the whole history is permanently replaced.\nMin 8 chars:');
       if (_sec && _sec.length >= 8) {
         window.location.href = 'craftwerk://redact/' + encodeURIComponent(_sec);
       } else if (_sec !== null) {

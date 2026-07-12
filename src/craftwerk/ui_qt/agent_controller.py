@@ -1799,6 +1799,41 @@ class AgentSessionController(QObject):
         Both remove the turn from context; the raw turn stays on the spine."""
         from craftwerk.ui_qt.shared import global_logs
         # patch220: 'show' restores (status=active); was mis-mapping to dropped.
+        # 1133: delete verb (L3 carve-out): hard-delete the WHOLE turn group.
+        # Eligibility-gated in store_cleanup; refusal surfaced verbatim.
+        if verb == "delete":
+            try:
+                from PySide6.QtWidgets import QMessageBox as _QMB1133
+                _btn = _QMB1133.question(
+                    self.window, "Delete turn",
+                    "Permanently destroy this turn's stored content\n"
+                    "(the whole exchange: prompt + replies + tool results).\n\n"
+                    "Not undoable. Refused if a summary or snapshot\n"
+                    "still references it. (SSD note: not secure-erase.)",
+                    _QMB1133.StandardButton.Yes | _QMB1133.StandardButton.No,
+                    _QMB1133.StandardButton.No)
+                if _btn != _QMB1133.StandardButton.Yes:
+                    global_logs.append("System Log", "[DELETE] cancelled.")
+                    return
+                from agentkern.store_cleanup import delete_turns_with_log as _del1133
+                _n, _why = _del1133(turn_id, self.chat_session_id,
+                                    "user: compromising content (bubble menu)")
+                if _why:
+                    global_logs.append("System Log", f"[DELETE] refused: {_why}")
+                    return
+                global_logs.append("System Log",
+                    f"[DELETE] turn {turn_id[:8]} destroyed ({_n} rows).")
+                from agentkern import session_store as _st1133
+                self.chat_history = _st1133.load_active_context(self.chat_session_id) or []
+                if getattr(self, "service", None) is not None:
+                    self.service.messages = list(self.chat_history)
+                self._refresh_token_counter(use_server_exact=False)
+                self.refresh_token_inspector()
+                self._replay_done = False
+                self._replay_chat_into_view()
+            except Exception as _e1133:
+                global_logs.append("System Log", f"[DELETE] failed: {_e1133}")
+            return
         # 1132: redact verb (s0.2 carve-out): the payload is the SECRET, not a
         # turn_id. Confirm-gated; sha1-8 only ever logged (scrub's contract).
         if verb == "redact":
