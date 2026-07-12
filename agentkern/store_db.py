@@ -189,6 +189,25 @@ CREATE TABLE IF NOT EXISTS skill_spans(
     write_authority TEXT,
     relative_path   TEXT
 );
+
+CREATE TABLE IF NOT EXISTS discipline(
+    event_id TEXT PRIMARY KEY,
+    rule TEXT NOT NULL,
+    mechanism TEXT NOT NULL,        -- gate|habit|insight|skill-scaffold
+    phase TEXT,
+    scope TEXT,                     -- plain TEXT, NO CHECK (s3.1: tool:<name> later)
+    surface TEXT,                   -- patch|shell|both (s4.5 two-surface)
+    trigger_op TEXT,
+    trigger_pattern TEXT,
+    "check" TEXT,
+    maturity TEXT DEFAULT 'raw',
+    enforcement TEXT DEFAULT 'advisory',  -- born advisory (s3.1)
+    trigger_semantic TEXT,
+    source_refs TEXT,
+    status TEXT DEFAULT 'active',
+    supersedes TEXT
+);
+
 """
 
 _FTS_SCHEMA = """
@@ -294,6 +313,14 @@ def _migrate(conn: sqlite3.Connection) -> None:
     # visible after the vocabulary rename.
     conn.execute("UPDATE search_index SET kind='finding' WHERE kind='kb'")
 
+
+
+    # 1127: discipline table - version 35 gated on ROWCOUNT never existence (#983):
+    # the DDL executescript pre-creates an empty discipline on every
+    # connect; existence proves nothing. Version bump is unconditional
+    # (new table, additive); the SEED patch checks rowcount==0 itself.
+    if get_user_version(conn) < 35:
+        _set_user_version(conn, 35)
 
 def next_seq(conn: sqlite3.Connection) -> int:
     """Allocate the next monotonic seq. MUST be called in the same txn as the
