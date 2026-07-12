@@ -1581,6 +1581,12 @@
       const parts = [];
       els.forEach(function (el) {
         if (!el.classList) { return; }
+        /* 1131a seq prefix */
+        try {
+          var _sqEl = (el.closest && (el.closest('[data-seq]') || el.querySelector('[data-seq]')));
+          var _sq = _sqEl && _sqEl.getAttribute('data-seq');
+          if (_sq) parts.push('[seq ' + _sq + ']');
+        } catch (e) {}
         // The wrapper flatten splits batch-container into its TWO halves
         // (jseval probe, patch419) - handle them, not the container.
         if (el.classList.contains('batch-header')) {
