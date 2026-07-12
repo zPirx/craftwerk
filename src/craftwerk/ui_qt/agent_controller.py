@@ -2648,6 +2648,17 @@ class AgentSessionController(QObject):
             except Exception as e:
                 global_logs.append("System Log", f"[CHAT JS] {e}")
 
+        if t == "discipline_report":
+            # 1130: discipline render leg (s5.7; mirrors 889 hygiene_report shape)
+            try:
+                _n = d.get("count") or 0
+                _first = (d.get("notes") or [""])[0].split("\n")[1:2]
+                _head = _first[0].lstrip("- ") if _first else ""
+                global_logs.append("System Log",
+                    f"[DISCIPLINE] {_n} advisory gate batch on '{d.get('tool','?')}'"
+                    + (f" — {_head}" if _head else ""))
+            except Exception as _e:
+                global_logs.append("System Log", f"[DISCIPLINE] render failed: {_e}")
         if t == "hygiene_report":
             # 889 A4.5: surface the metabolism decision in the System Log (was
             # silent - only container-greying happened). Feeds the activity feed.

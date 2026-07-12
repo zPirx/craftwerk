@@ -821,6 +821,14 @@ class AgentLoop:
             else:
                 # 2. Execute
                 result = registry.execute(tc.name, tc.args, self.context)
+                # 1130: discipline_report emit (s5.7 - the scan annotates context; surface it)
+                _dn1130 = self.context.pop("discipline_notes", None)
+                if _dn1130:
+                    self.emit(AgentEvent(type="discipline_report",
+                                         data={"count": len(_dn1130),
+                                               "notes": _dn1130,
+                                               "tool": tc.name}))
+
 
             _dur1035 = int((_t1035.monotonic() - _t0_1035) * 1000)
             self.emit(AgentEvent(type="tool_execution_end", data={
