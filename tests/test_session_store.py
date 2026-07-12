@@ -38,7 +38,7 @@ def test_db_created_under_dev_center(proj):
     conn = S.connect()
     assert S.db_path() == proj / ".craftwerk" / "session_store.db"
     assert S.db_path().exists()
-    assert S.get_user_version(conn) == 34  # 1113
+    assert S.get_user_version(conn) == 35  # 1113; 35: 1127 discipline
     conn.close()
 
 
