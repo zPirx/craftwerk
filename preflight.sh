@@ -9,7 +9,7 @@ if [[ -z "$VIRTUAL_ENV" ]]; then
         echo "!! venv/ not found - python calls may use system interpreter"
     fi
 fi
-# session_start.sh (V10) — checkout hygiene, three gated phases:
+# preflight.sh (V10) — checkout hygiene, three gated phases:
 #   1) GIT  2) CLEAN .bak  3) VERIFY (paths + ROADMAP_V12 §11 reconcile)
 # §11 imports the moved store_* families (322-329) so shims are tested, not
 # file-local greps; then INVOKE-asserts the keystones (337: import-resolves !=
@@ -28,7 +28,7 @@ ARG_MSG="${1:-}"
 pause() { read -rp "$1 [y/N] " a; [ "$a" = "y" ] || [ "$a" = "Y" ]; }
 
 # --- FULL-RUN LOG (all phases) -> docs/, overwrites each run (paste-once) ---
-S11LOG="docs/session_start.log"
+S11LOG="docs/preflight.log"
 exec > >(tee "$S11LOG") 2>&1
 
 echo "############ PHASE 1 — GIT ############"
