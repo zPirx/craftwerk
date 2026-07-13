@@ -250,7 +250,7 @@ class TerminalPanel(QWidget):
         # (probed: TERM=dumb, no ANSI noise). Pump timer replaces readyRead.
         import os as _os1088
         from agentkern import proc as _kproc
-        _env = dict(_os1088.environ, PS1="", PS2="", TERM="dumb",
+        _env = dict(_os1088.environ, PS1="", PS2="", TERM="dumb", PAGER="cat", GIT_PAGER="cat",
                     PROMPT_COMMAND="", VIRTUAL_ENV_DISABLE_PROMPT="1")
         self.process = _kproc.ProcSession(
             ["/bin/bash", "--norc", "--noprofile"],
