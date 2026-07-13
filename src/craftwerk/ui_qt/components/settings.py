@@ -231,7 +231,7 @@ class SettingsPanel(QWidget):
 
         self.cb_dim_term = QCheckBox("Dim terminal font")
         self.cb_term_echo = QCheckBox("Show input in terminal output")
-        self.cb_term_echo.setChecked(self.app_config.settings.get("echo_terminal_commands", True))
+        self.cb_term_echo.setChecked(self.app_config.settings.get("echo_terminal_commands", False))
         self.cb_term_echo.toggled.connect(lambda v: (self.app_config.settings.__setitem__("echo_terminal_commands", v), self.app_config.save()))
         self.cb_dim_term.setChecked(self.app_config.settings.get("dim_terminal_font", False))
         self.cb_dim_term.toggled.connect(self._on_dim_terminal_toggled)

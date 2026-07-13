@@ -37,6 +37,17 @@ class ProcSession:
         os.close(slave)
         self._ring = bytearray()
 
+    def disable_echo(self):
+        """Re-assert ECHO-off on the pty; a prior tty program (less/vi) may
+        have re-enabled it, which corrupts the next command's sentinel."""
+        try:
+            import termios
+            attrs = termios.tcgetattr(self._master)
+            attrs[3] = attrs[3] & ~termios.ECHO
+            termios.tcsetattr(self._master, termios.TCSANOW, attrs)
+        except Exception:
+            pass
+
     # --- io ---
     def _drain(self):
         while True:

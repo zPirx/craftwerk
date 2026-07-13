@@ -304,7 +304,7 @@ class DynamicLogPane(QWidget):
                 app_cfg = self._app_config
                 act2 = menu.addAction("Echo input commands")
                 act2.setCheckable(True)
-                act2.setChecked(app_cfg.settings.get("echo_terminal_commands", True))
+                act2.setChecked(app_cfg.settings.get("echo_terminal_commands", False))
                 act2.toggled.connect(lambda v: [app_cfg.settings.update({"echo_terminal_commands": v}), app_cfg.save()])
             except Exception:
                 pass

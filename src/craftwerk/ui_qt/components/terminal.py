@@ -427,7 +427,7 @@ class TerminalPanel(QWidget):
                 global_logs.append("System Log", "[TERMINAL] respawn FAILED — command not sent.")
                 return
         global_logs.append("Execution Output", "\fSTART_EXECUTION\f")
-        if self.app_config.settings.get("echo_terminal_commands", True):
+        if self.app_config.settings.get("echo_terminal_commands", False):
             global_logs.append("Execution Output", f"\n$ {cmd}\n")
         # clear only after a successful write so a failed send leaves the
         # text in place rather than silently vanishing.
@@ -452,6 +452,10 @@ class TerminalPanel(QWidget):
         # is preserved in _cur/history).
         self._sent_text = None
         self.input_view.clear()
+        try:
+            self.process.disable_echo()  # re-assert ECHO-off before each send
+        except Exception:
+            pass
         if self.process.write(wrapped) > 0:
             # patch595: keep the input visible until the command SEALS
             self._sent_text = self.input_view.toPlainText()

@@ -7707,3 +7707,36 @@ LESSON: delete resolves the WHOLE turn group (user->next-user) - the dialog says
 - H5 scenarios for redact/delete verbs -> baton DO-NOT (1120 lurk class)
 - rldeck SSE leg for discipline_report -> s8.7
 - K-PROC step 4 (promotion) + K5 discipline lens -> ROADMAP s7.2
+
+## 2026-07-13 - patches 1134-1136 (terminal pager/echo + UI audit)
+
+### 1134 - terminal pager blocks new-project git commands
+ROOT:   pty grants children a real tty (1088) + TERM=dumb -> git spawns less -> "terminal not fully functional / Press RETURN" blocks every git log/diff
+FIX:    PAGER="cat" GIT_PAGER="cat" in the pty env dict (terminal.py restart_shell)
+ANCHOR: TERM="dumb",
+SMOKE:  cold restart -> git log --oneline -20 streams, no RETURN prompt; shell shows PAGER=[cat] GIT_PAGER=[cat]
+GOTCHA: direct `less` still warns on TERM=dumb - CORRECT (PAGER only affects programs that shell OUT to a pager); not a bug, my test was wrong
+LESSON: a pty that grants a real tty invites every pager; set PAGER/GIT_PAGER=cat in the pty env, not just TERM
+
+### 1135 - pty ECHO-off not sticky across tty-grabbers
+ROOT:   proc.py sets termios ECHO off once at spawn; a full-screen tty program (less/vi) re-enables ECHO on exit -> input echoed + ##CW_DONE## sentinel doubled -> seal fails (no green state)
+FIX:    ProcSession.disable_echo() re-asserts ECHO-off on self._master; called before each write in run_command
+ANCHOR: self._ring = bytearray()  (proc); if self.process.write(wrapped) > 0:  (terminal)
+SMOKE:  seq|less then a normal command still seals green; hasattr(ProcSession,'disable_echo')
+LESSON: termios ECHO-off at spawn is not durable - a tty-grabbing child re-enables it; re-assert before every send
+
+### 1136 - echo_terminal_commands default True -> False
+ROOT:   command echoed into the output pane by default (3 inline .get(...,True) sites); user wants off
+FIX:    True->False at settings.py:234, terminal.py:430, logs.py:307
+ANCHOR: echo_terminal_commands", True
+SMOKE:  [OWED live] new project shows no `$ cmd` line in output
+GOTCHA: never tty ECHO (that reads -echo on disk) - the `$ cmd` line is this app-level setting; chased the pty layer first, wrongly
+LESSON: "input visible in output" has TWO sources - pty ECHO (termios) vs echo_terminal_commands (app-level); check `stty` -echo before blaming the pty
+
+### docs
+- docs/concepts/layout.md WRITTEN (204 lines): UI-unification audit - settings-key registry, palette (~60 hexes/~900 raw uses vs theme.py's 10 named consts), button groups, 17-key font fragmentation (= the row-resize bug), 7-step build order. Roadmap Phase L + concept-ledger row added.
+
+### NOT done (deliberate)
+- REDACT V2, K-PROC step 4, lines-on-the-spine, summary-body redaction probe -> still owed from baton 087 (this session was a terminal-bug + UI-audit detour) -> baton 088
+- 1136 echo-default live-confirm -> baton 088 frontier(0)
+- 1135 pty-ECHO scar TEMPLATE SYNC (universal) -> owed, template not in context

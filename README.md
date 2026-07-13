@@ -97,6 +97,7 @@ src/craftwerk/ui_qt/  PySide6 host: panels are thin projections of the core
 Render is a dumb projection behind a `window.*` bridge; no store or compute on
 the GUI thread; every tool call passes one gate.
 
+
 ## License
 
 Apache-2.0, see [LICENSE](LICENSE).
