@@ -36,6 +36,9 @@ BG_RAISED     = "#21262d"   # raised control background
 ACCENT_BLUE   = "#1f6feb"   # read-authority / info accent
 ACCENT_PURPLE = "#a371f7"   # L2/roll-up badge accent
 SELECT_BG     = "#094771"   # list-item selection background
+GOOD_DIM      = "#2d4a32"   # success disabled/dim
+BAD_DIM       = "#4a2d2d"   # danger disabled/dim
+LINK_PRESSED  = "#56aef7"   # link pressed
 WARN_HOVER    = "#f0b429"   # warning hover
 FG_DIM        = "#484f58"   # dim control text (near-dup audit: step 5)
 # --- 1147 fill tokens --- (workspace sweep; filled hover backgrounds)
