@@ -7,9 +7,10 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 
 from craftwerk.ui_qt.components.workshop import WorkshopPanel
+from craftwerk.ui_qt.shared import theme
 
-_HANDLE = "QSplitter::handle { background:#2a3140; } QSplitter::handle:hover { background:#3d5a80; }"
-_SELECT = "background:#26314a; color:#e6edf3;"
+_HANDLE = "QSplitter::handle { background:" + theme.HAIRLINE + "; } QSplitter::handle:hover { background:" + theme.ACCENT_BLUE + "; }"
+_SELECT = "background:" + theme.SELECT_BG + "; color:" + theme.FG + ";"
 
 
 class _SnapshotSection(QWidget):
@@ -26,20 +27,20 @@ class _SnapshotSection(QWidget):
         self.btn_restore = QPushButton(">  Restore")
         self.btn_restore.setEnabled(False)
         self.btn_create.setStyleSheet(
-            "QPushButton { background:#1b2230; color:#c9d1d9; border:1px solid #2d3343; "
-            "  border-radius:5px; padding:6px 14px; } QPushButton:hover { border-color:#3d5a80; }")
+            "QPushButton { background:" + theme.BG_HEADER + "; color:" + theme.FG + "; border:1px solid " + theme.HAIRLINE + "; "
+            "  border-radius:5px; padding:6px 14px; } QPushButton:hover { border-color:" + theme.ACCENT_BLUE + "; }")
         self.btn_restore.setStyleSheet(
-            "QPushButton { background:#10301a; color:#3fb950; border:1px solid #21472b; "
+            "QPushButton { background:" + theme.GOOD_DIM + "; color:" + theme.GOOD + "; border:1px solid " + theme.GOOD + "; "
             "  border-radius:5px; padding:6px 16px; font-weight:600; } "
-            "QPushButton:hover:enabled { border-color:#3fb950; } "
-            "QPushButton:disabled { color:#5c6370; border-color:#21262d; background:#161b22; }")
+            "QPushButton:hover:enabled { border-color:" + theme.GOOD + "; } "
+            "QPushButton:disabled { color:" + theme.FG_FAINT + "; border-color:" + theme.BG_RAISED + "; background:" + theme.BG_HEADER + "; }")
         bar.addWidget(self.btn_create); bar.addWidget(self.btn_restore)
         bar.addStretch(1)
         # 1122: sort + active marker
         self.sort_box = QComboBox()
         self.sort_box.addItems(["created", "name"])
         self.sort_box.setStyleSheet(
-            "QComboBox { background:#161b22; color:#8b949e; border:1px solid #21262d; "
+            "QComboBox { background:" + theme.BG_HEADER + "; color:" + theme.FG_MUTE + "; border:1px solid " + theme.BG_RAISED + "; "
             "  border-radius:5px; padding:4px 8px; }")
         _saved = (self._cfg.settings.get("snapshot_sort") if self._cfg else None)
         if _saved in ("created", "name"):
@@ -56,7 +57,7 @@ class _SnapshotSection(QWidget):
         self.list = QListWidget()
         self.list.setMinimumWidth(120)
         self.list.setStyleSheet(
-            "QListWidget { background:#0d1117; color:#c9d1d9; border:1px solid #1b2230; "
+            "QListWidget { background:" + theme.BG + "; color:" + theme.FG + "; border:1px solid " + theme.BG_HEADER + "; "
             "  border-radius:5px; padding:4px; outline:none; } "
             "QListWidget::item { padding:7px 8px; border-radius:4px; } "
             "QListWidget::item:selected { " + _SELECT + " }")
@@ -65,7 +66,7 @@ class _SnapshotSection(QWidget):
         self.detail.setAlignment(Qt.AlignTop | Qt.AlignLeft); self.detail.setWordWrap(True)
         self.detail.setTextFormat(Qt.RichText); self.detail.setMinimumWidth(180)
         self.detail.setStyleSheet(
-            "QLabel { color:#c9d1d9; background:#0d1117; border:1px solid #1b2230; "
+            "QLabel { color:" + theme.FG + "; background:" + theme.BG + "; border:1px solid " + theme.BG_HEADER + "; "
             "  border-radius:5px; padding:12px 16px; }")
 
         self.split.addWidget(self.list); self.split.addWidget(self.detail)
@@ -116,7 +117,7 @@ class _SnapshotSection(QWidget):
         for i, s in enumerate(snaps):
             it = QListWidgetItem(s["name"]); it.setData(Qt.UserRole, s)
             if _active and s["event_id"] == _active:
-                it.setForeground(QColor("#3fb950"))
+                it.setForeground(QColor("" + theme.GOOD + ""))
                 f = QFont(); f.setBold(True); it.setFont(f)
                 it.setToolTip("active - the chat view is restored to this snapshot")
                 _sel_row = i
@@ -126,7 +127,7 @@ class _SnapshotSection(QWidget):
         if not snaps:
             self.detail.setText(
                 "No snapshots yet.<br><br>"
-                "<span style='color:#8b949e'>Create one to capture this instant of "
+                "<span style='color:" + theme.FG_MUTE + "'>Create one to capture this instant of "
                 "your project &mdash; code and conversation together.</span>")
 
     def _on_select(self, cur, _prev):
@@ -135,10 +136,10 @@ class _SnapshotSection(QWidget):
             self.detail.setText("Select a snapshot to see its details."); return
         s = cur.data(Qt.UserRole); self.btn_restore.setEnabled(True)
         sha = (s.get("fs_sha") or "")[:8] or "(none)"
-        mono = "font-family:Consolas,Menlo,monospace; color:#79c0ff;"
-        dim = "color:#8b949e;"
+        mono = "font-family:Consolas,Menlo,monospace; color:" + theme.LINK_ALT + ";"
+        dim = "color:" + theme.FG_MUTE + ";"
         self.detail.setText(
-            "<div style='font-size:14px; color:#ffffff; margin-bottom:10px;'>" + s["name"] + "</div>"
+            "<div style='font-size:14px; color:" + theme.FG_BRIGHT + "; margin-bottom:10px;'>" + s["name"] + "</div>"
             "<div style='" + dim + "'>chat ceiling</div>"
             "<div style='" + mono + " margin-bottom:8px;'>seq &le; " + str(s["chat_until_seq"]) + "</div>"
             "<div style='" + dim + "'>git sha</div>"
