@@ -63,7 +63,7 @@ class ScriptsPanel(FileTreePanelBase):
     def show_item_menu(self, pos):
         index = self.tree_view.indexAt(pos)
         menu = QMenu(self)
-        menu.setStyleSheet("background-color: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + ";")
+        menu.setStyleSheet(f'background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};')
         if index.isValid() and self.proxy_model.data(index, Qt.UserRole + 1) != "dir":
             full = self.project_path / self.proxy_model.data(index, Qt.UserRole)
             act_open = QAction("Open in Editor", self)

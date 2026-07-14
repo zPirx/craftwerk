@@ -9,8 +9,8 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 from craftwerk.ui_qt.shared import theme
 
-_HANDLE = "QSplitter::handle { background:" + theme.SCROLL + "; } QSplitter::handle:hover { background:" + theme.SCROLL_HOVER + "; }"
-_SELECT = "background:" + theme.SELECT_BG + "; color:" + theme.FG_BRIGHT + ";"
+_HANDLE = f'QSplitter::handle {{ background:{theme.SCROLL}; }} QSplitter::handle:hover {{ background:{theme.SCROLL_HOVER}; }}'
+_SELECT = f'background:{theme.SELECT_BG}; color:{theme.FG_BRIGHT};'
 
 
 def _help_dir():
@@ -47,16 +47,12 @@ class LibraryPanel(QWidget):
         self.nav.setHeaderHidden(True); self.nav.setIndentation(14)
         self.nav.setMinimumWidth(140)
         self.nav.setStyleSheet(
-            "QTreeWidget { background:" + theme.BG + "; color:" + theme.FG + "; border:1px solid " + theme.HAIRLINE + "; "
-            "  border-radius:4px; outline:none; padding:4px; } "
-            "QTreeWidget::item { padding:3px 2px; } "
-            "QTreeWidget::item:selected { " + _SELECT + " }")
+            f'QTreeWidget {{ background:{theme.BG}; color:{theme.FG}; border:1px solid {theme.HAIRLINE};   border-radius:4px; outline:none; padding:4px; }} QTreeWidget::item {{ padding:3px 2px; }} QTreeWidget::item:selected {{ ' + _SELECT + " }")
 
         self.view = QTextBrowser()
         self.view.setOpenExternalLinks(False); self.view.setMinimumWidth(240)
         self.view.setStyleSheet(
-            "QTextBrowser { background:" + theme.BG + "; color:" + theme.FG + "; border:1px solid " + theme.HAIRLINE + "; "
-            "  border-radius:4px; padding:10px 14px; }")
+            f'QTextBrowser {{ background:{theme.BG}; color:{theme.FG}; border:1px solid {theme.HAIRLINE};   border-radius:4px; padding:10px 14px; }}')
 
         self.split.addWidget(self.nav); self.split.addWidget(self.view)
         self.split.setStretchFactor(0, 1); self.split.setStretchFactor(1, 3)

@@ -93,7 +93,7 @@ def make_agent_titlebar(window):
     lay.setSpacing(4)
 
     title = QLabel("✨ agent")
-    title.setStyleSheet("color: " + theme.FG_MUTE + "; font-weight: bold; font-size: 11px;")
+    title.setStyleSheet(f'color: {theme.FG_MUTE}; font-weight: bold; font-size: 11px;')
     lay.addWidget(title)
 
     lay.addStretch()
@@ -178,19 +178,19 @@ class SlimDockTitleBar(QWidget):
         title_text = dock.windowTitle()
         self.title_lbl = QLabel(title_text)
         self.title_lbl.setStyleSheet(
-            "color: " + theme.FG_MUTE + "; font-size: 11px; font-weight: bold;")
+            f'color: {theme.FG_MUTE}; font-size: 11px; font-weight: bold;')
         self.lay.addWidget(self.title_lbl)
         self.lay.addStretch()
 
         f_btn = QPushButton("⤢")
         f_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        f_btn.setStyleSheet("QPushButton { color: " + theme.FG_MUTE + "; font-size: 11px; padding: 0px; border: none; } QPushButton:hover { color: " + theme.EDITOR_FG + "; }")
+        f_btn.setStyleSheet(f'QPushButton {{ color: {theme.FG_MUTE}; font-size: 11px; padding: 0px; border: none; }} QPushButton:hover {{ color: {theme.EDITOR_FG}; }}')
         f_btn.setFixedSize(16, 16)
         f_btn.clicked.connect(lambda: dock.setFloating(not dock.isFloating()))
 
         c_btn = QPushButton("✕")
         c_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        c_btn.setStyleSheet("QPushButton { color: " + theme.FG_MUTE + "; font-size: 11px; padding: 0px; border: none; } QPushButton:hover { color: " + theme.BAD + "; }")
+        c_btn.setStyleSheet(f'QPushButton {{ color: {theme.FG_MUTE}; font-size: 11px; padding: 0px; border: none; }} QPushButton:hover {{ color: {theme.BAD}; }}')
         c_btn.setFixedSize(16, 16)
         c_btn.clicked.connect(dock.close)
 

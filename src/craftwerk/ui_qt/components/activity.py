@@ -19,7 +19,7 @@ class ActivityPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0,0,0,0)
         self.list = QListWidget()
-        self.list.setStyleSheet("background: " + theme.EDITOR_BG + "; border: none;")
+        self.list.setStyleSheet(f'background: {theme.EDITOR_BG}; border: none;')
         self.list.itemDoubleClicked.connect(lambda i: QDesktopServices.openUrl(QUrl.fromLocalFile(i.data(Qt.UserRole))))
         layout.addWidget(self.list)
 

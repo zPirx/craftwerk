@@ -26,7 +26,7 @@ class ExportPanel(QWidget):
         # hotfix52: top row merges counter + first checkbox so the
         # previously empty top row disappears.
         self.lbl_tokens = QLabel("0 files (~ 0 tok)")
-        self.lbl_tokens.setStyleSheet("color: " + theme.FG_FAINT + "; font-size: 11px;")
+        self.lbl_tokens.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 11px;')
 
         self.window.explorer_panel.file_model.selectionChanged.connect(self.update_token_count)
 
@@ -57,13 +57,12 @@ class ExportPanel(QWidget):
         self.btn_select_folder = QPushButton("select export folder")
         self.btn_select_folder.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
         self.btn_select_folder.setStyleSheet(
-            "background: transparent; border: none; color: " + theme.FG_FAINT + "; "
-            "font-weight: normal; text-align: left;")
+            f'background: transparent; border: none; color: {theme.FG_FAINT}; font-weight: normal; text-align: left;')
         self.btn_select_folder.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_select_folder.clicked.connect(self.browse)
         self.btn_open_excludes = QPushButton("open excludes")
         self.btn_open_excludes.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
-        self.btn_open_excludes.setStyleSheet("background: transparent; border: none; color: " + theme.FG_MUTE + "; font-weight: normal; text-align: left; ")
+        self.btn_open_excludes.setStyleSheet(f'background: transparent; border: none; color: {theme.FG_MUTE}; font-weight: normal; text-align: left; ')
         self.btn_open_excludes.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_open_excludes.clicked.connect(lambda: [Path(self.window.project_path / ".craftwerk" / "excludes.txt").touch(exist_ok=True), self.window.workspace.load_script(self.window.project_path / ".craftwerk" / "excludes.txt"), self.window.central_tabs.setCurrentWidget(self.window.workspace)])
 
@@ -97,8 +96,7 @@ class ExportPanel(QWidget):
         self.btn_export_toggle.setCheckable(True)
         self.btn_export_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_export_toggle.setStyleSheet(
-            "QToolButton { color: " + theme.FG_MUTE + "; font-size: 11px; border: none; padding: 0 2px; }"
-            "QToolButton:hover { color: " + theme.LINK_ALT + "; }")
+            f'QToolButton {{ color: {theme.FG_MUTE}; font-size: 11px; border: none; padding: 0 2px; }}QToolButton:hover {{ color: {theme.LINK_ALT}; }}')
         self.btn_export_toggle.setToolTip("Show/hide export options")
         _open = bool(self.window.app_config.settings.get("export_container_open", False))
         self.btn_export_toggle.setChecked(_open)
@@ -113,7 +111,7 @@ class ExportPanel(QWidget):
         self._container_layout.setSpacing(0)
         # faint hint INSIDE the container so the right-click menu is discoverable
         self.lbl_export_hint = QLabel("\u22ef right-click for options")
-        self.lbl_export_hint.setStyleSheet("color: " + theme.FG_DIM + "; font-size: 10px;")
+        self.lbl_export_hint.setStyleSheet(f'color: {theme.FG_DIM}; font-size: 10px;')
         self._container_layout.addWidget(self.lbl_export_hint)
         layout.addWidget(self._export_container)
         self._export_container.setVisible(_open)
@@ -132,7 +130,7 @@ class ExportPanel(QWidget):
 
         for b in [btn_txt, btn_struct, btn_folder, btn_zip]:
             b.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
-            b.setStyleSheet("background: transparent; color: " + theme.GOOD + "; font-weight: bold; border: none; padding: 2px 5px;")
+            b.setStyleSheet(f'background: transparent; color: {theme.GOOD}; font-weight: bold; border: none; padding: 2px 5px;')
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_row.addWidget(b)
         btn_row.addStretch()
@@ -185,7 +183,7 @@ class ExportPanel(QWidget):
     def _show_export_groups_menu(self, pos):
         outside = self._groups_outside()
         m = QMenu(self)
-        m.setStyleSheet("background-color: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + ";")
+        m.setStyleSheet(f'background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};')
         m.addAction("show outside the panel:").setEnabled(False)
         for key, label in self._EXPORT_GROUP_LABELS:
             a = m.addAction(label)

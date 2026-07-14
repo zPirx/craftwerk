@@ -349,7 +349,7 @@ class ActiveFilesPanel(QWidget):
     def _col_menu(self, pos):
         from PySide6.QtWidgets import QMenu
         m = QMenu(self)
-        m.setStyleSheet("background-color: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; "
+        m.setStyleSheet(f'background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}' + "; "
                         "border: 1px solid %s;" % theme.HAIRLINE)
         for ci, cn in self._optional_cols.items():
             a = m.addAction(cn)

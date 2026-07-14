@@ -22,16 +22,16 @@ class ExplorerPanel(FileTreePanelBase):
         self._ftr_bar = ResponsiveBar(min_spacing=1, max_spacing=6, margins=(0, 0, 0, 0), spill=False, compact_counts=True)
         _cp = "{theme.LINK_ALT}"; _cph = "{theme.HIGHLIGHT}"
         self.btn_copy = self._ftr_bar.add_button(["copy ({n})", "c{n}"],
-            style="QPushButton { background: transparent; color: " + theme.LINK_ALT + "; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: " + theme.HIGHLIGHT + "; }")
+            style=f'QPushButton {{ background: transparent; color: {theme.LINK_ALT}; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}')
         self.btn_dup = self._ftr_bar.add_button(["duplicate ({n})", "dupl ({n})", "d{n}"],
             tooltip="Duplicate selected",
-            style="QPushButton { background: transparent; color: " + theme.LINK_ALT + "; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: " + theme.HIGHLIGHT + "; }")
+            style=f'QPushButton {{ background: transparent; color: {theme.LINK_ALT}; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}')
         self.lbl_del_count = self._ftr_bar.add_button(["delete ({n})", "del ({n})", "x{n}"],
             tooltip="Delete selected",
-            style="QPushButton { background: transparent; color: " + theme.BAD + "; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: " + theme.BAD_HOVER + "; }")
+            style=f'QPushButton {{ background: transparent; color: {theme.BAD}; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {theme.BAD_HOVER}; }}')
         self.btn_new_ctx = self._ftr_bar.add_button(["add context ({n})", "add cont ({n})", "+ cont ({n})", "+{n}"],
             tooltip="Save selection as a new context",
-            style="QPushButton { background: transparent; color: " + theme.WARN + "; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: " + theme.WARN_HOVER + "; }")
+            style=f'QPushButton {{ background: transparent; color: {theme.WARN}; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {theme.WARN_HOVER}; }}')
         self._ftr_bar.add_stretch()
         self.f_ftr_layout.addWidget(self._ftr_bar)
         self._concert_bars.append(self._ftr_bar)  # patch653: footer joins concert
@@ -63,7 +63,7 @@ class ExplorerPanel(FileTreePanelBase):
         index = self.tree_view.indexAt(pos)
         path_str = (self.proxy_model.data(index, Qt.UserRole) if index.isValid() else "") or ""
         menu = QMenu(self)
-        menu.setStyleSheet("background-color: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + ";")
+        menu.setStyleSheet(f'background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};')
 
         act_new_file = QAction("New File Here", self)
         act_new_dir = QAction("New Folder Here", self)

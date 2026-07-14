@@ -104,7 +104,7 @@ class StatusLedRow(QWidget):
             led.setToolTip(f"{label}: checking… ({display_url})")
 
             txt = QLabel(label)
-            txt.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 10px;")
+            txt.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 10px;')
             txt.setCursor(Qt.CursorShape.PointingHandCursor)
 
             wl.addWidget(led)
@@ -330,17 +330,12 @@ class ServicesButton(QToolButton):
         self.setText("services ▾")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setStyleSheet(
-            "QToolButton { background: transparent; color: " + theme.FG_MUTE + "; "
-            "font-size: 10px; border: none; padding: 2px 6px; } "
-            "QToolButton:hover { color: " + theme.LINK_ALT + "; } "
-            "QToolButton::menu-indicator { image: none; width: 0; }"
+            f'QToolButton {{ background: transparent; color: {theme.FG_MUTE}; font-size: 10px; border: none; padding: 2px 6px; }} QToolButton:hover {{ color: {theme.LINK_ALT}; }} QToolButton::menu-indicator {{ image: none; width: 0; }}'
         )
         self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self._menu = QMenu(self)
         self._menu.setStyleSheet(
-            "QMenu { background: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + "; }"
-            "QMenu::item { padding: 4px 18px; }"
-            "QMenu::item:selected { background: " + theme.HAIRLINE + "; }"
+            f'QMenu {{ background: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE}; }}QMenu::item {{ padding: 4px 18px; }}QMenu::item:selected {{ background: {theme.HAIRLINE}; }}'
         )
         self.setMenu(self._menu)
         self._menu.aboutToShow.connect(self._rebuild_menu)
