@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
 )
 
 from craftwerk.ui_qt.shared import global_logs
+from craftwerk.ui_qt.shared import theme
 
 LOG_BUCKETS = [
     # (key, label, regex matched against line; first match wins)
@@ -51,17 +52,17 @@ class DynamicLogPane(QWidget):
         self.filter_btn.setToolTip("Filter visible buckets (System Log only)")
         self.filter_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.filter_btn.setStyleSheet(
-            "QToolButton { background: transparent; color: #8b949e; "
+            "QToolButton { background: transparent; color: " + theme.FG_MUTE + "; "
             "font-size: 11px; border: none; padding: 2px 6px; } "
-            "QToolButton:hover { color: #79c0ff; } "
+            "QToolButton:hover { color: " + theme.LINK_ALT + "; } "
             "QToolButton::menu-indicator { image: none; width: 0; }"
         )
         self.filter_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self._filter_menu = QMenu(self.filter_btn)
         self._filter_menu.setStyleSheet(
-            "QMenu { background: #1e1e1e; color: #d4d4d4; border: 1px solid #2d2d2d; }"
+            "QMenu { background: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + "; }"
             "QMenu::item { padding: 4px 18px 4px 8px; }"
-            "QMenu::item:selected { background: #2d2d2d; }"
+            "QMenu::item:selected { background: " + theme.HAIRLINE + "; }"
         )
         self._filter_actions = {}
         for key, label, _ in LOG_BUCKETS:
@@ -78,13 +79,13 @@ class DynamicLogPane(QWidget):
         self.copy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.copy_btn.setStyleSheet(
             "QPushButton { background: transparent; border: none; "
-            "color: #79c0ff; font-weight: bold; font-size: 11px; padding: 2px 6px; } "
-            "QPushButton:hover { color: #a5d6ff; }"
+            "color: " + theme.LINK_ALT + "; font-weight: bold; font-size: 11px; padding: 2px 6px; } "
+            "QPushButton:hover { color: " + theme.HIGHLIGHT + "; }"
         )
         self.copy_btn.clicked.connect(self._copy_to_clipboard)
         self.autocopy_cb = QCheckBox("auto copy")
         self.autocopy_cb.setToolTip("Auto-copy each execution's output to the clipboard.")
-        self.autocopy_cb.setStyleSheet("QCheckBox { color: #8b949e; font-size: 11px; spacing: 4px; } QCheckBox:hover { color: #79c0ff; }")
+        self.autocopy_cb.setStyleSheet("QCheckBox { color: " + theme.FG_MUTE + "; font-size: 11px; spacing: 4px; } QCheckBox:hover { color: " + theme.LINK_ALT + "; }")
         self._auto_copy_enabled = bool(self._app_config.settings.get("exec_auto_copy", False)) if self._app_config else False
         self.autocopy_cb.setChecked(self._auto_copy_enabled)
         self.autocopy_cb.setVisible(False)
@@ -101,8 +102,8 @@ class DynamicLogPane(QWidget):
         self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.close_btn.setStyleSheet(
             "QPushButton { background: transparent; border: none; "
-            "color: #8b949e; font-size: 13px; padding: 2px 6px; } "
-            "QPushButton:hover { color: #f85149; }"
+            "color: " + theme.FG_MUTE + "; font-size: 13px; padding: 2px 6px; } "
+            "QPushButton:hover { color: " + theme.BAD + "; }"
         )
         self.close_btn.clicked.connect(lambda: self.close_requested.emit(self))
 
@@ -132,7 +133,7 @@ class DynamicLogPane(QWidget):
                 _st = "none"
             _txt = {"live": "live stream", "file": "streaming from log file",
                     "none": "no log source yet"}[_st]
-            _col = {"live": "#3fb950", "file": "#79c0ff", "none": "#6e7681"}[_st]
+            _col = {"live": "{theme.GOOD}", "file": "{theme.LINK_ALT}", "none": "{theme.FG_FAINT}"}[_st]
             self.src_lbl.setText(_txt)
             self.src_lbl.setStyleSheet(f"color: {_col}; font-size: 9px; padding: 0 4px;")
         self._update_src_lbl = _update_src_lbl
@@ -142,14 +143,14 @@ class DynamicLogPane(QWidget):
         # --- patch594: Execution Output pager + terminal LED (591 withdrawn redo) ---
         self.term_led = QLabel("\u25cf")
         self.term_led.setToolTip("terminal: green = idle, red = running")
-        self.term_led.setStyleSheet("color: #3fb950; font-size: 12px; padding: 0 4px;")
+        self.term_led.setStyleSheet("color: " + theme.GOOD + "; font-size: 12px; padding: 0 4px;")
         self.pager_prev = QPushButton("\u2039")
         self.pager_next = QPushButton("\u203a")
         self.pager_lbl = QLabel("live")
-        self.pager_lbl.setStyleSheet("color: #8b949e; font-size: 10px; padding: 0 2px;")
+        self.pager_lbl.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 10px; padding: 0 2px;")
         for _b in (self.pager_prev, self.pager_next):
             _b.setFixedSize(20, 18)  # patch599
-            _b.setStyleSheet("QPushButton { background: #21262d; color: #8b949e; border: none; padding: 0px; } QPushButton:hover { color: #79c0ff; }")
+            _b.setStyleSheet("QPushButton { background: " + theme.BG_RAISED + "; color: " + theme.FG_MUTE + "; border: none; padding: 0px; } QPushButton:hover { color: " + theme.LINK_ALT + "; }")
         self._pager_idx = None  # None = live tail; int = history position
         self.pager_prev.clicked.connect(lambda: self._pager_nav(-1))
         self.pager_next.clicked.connect(lambda: self._pager_nav(+1))
@@ -180,7 +181,7 @@ class DynamicLogPane(QWidget):
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)
         self.text.setProperty("no_wheel_delay", True)  # [polish-r3-wheel-marks]
-        self.text.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; background: #0d1117;")
+        self.text.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; background: " + theme.BG + ";")
         self.text.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.text.customContextMenuRequested.connect(self._show_text_menu)
         self._auto_clear_enabled = True
@@ -230,7 +231,7 @@ class DynamicLogPane(QWidget):
                 n = len(getattr(t, "_hist", []) or []) if t else 0
                 self.pager_lbl.setText(f"live ({n})" if n else "live")
             return
-        col = {"busy": "#f85149", "long": "#d29922"}.get(state, "#3fb950")
+        col = {"busy": "" + theme.BAD + "", "long": "" + theme.WARN + ""}.get(state, "" + theme.GOOD + "")
         self.term_led.setStyleSheet(f"color: {col}; font-size: 12px; padding: 0 4px;")
         if state == "busy" and self._pager_idx is not None:
             self._pager_idx = None      # new command -> snap back to live
