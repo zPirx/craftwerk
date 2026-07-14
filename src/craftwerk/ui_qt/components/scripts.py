@@ -27,9 +27,9 @@ class ScriptsPanel(FileTreePanelBase):
         scripts_root.mkdir(parents=True, exist_ok=True)
         super().__init__(scripts_root, app_config, "scripts", apply_excludes=False)
 
-        self.btn_run = self.create_action_btn("run (0)", "" + theme.GOOD + "", "" + theme.GOOD_HOVER + "")
+        self.btn_run = self.create_action_btn("run (0)", theme.GOOD, theme.GOOD_HOVER)
         self.btn_dup = self.create_action_btn("duplicate (0)", "{theme.LINK_ALT}", "{theme.HIGHLIGHT}")
-        self.btn_del = self.create_action_btn("delete (0)", "" + theme.BAD + "", "" + theme.BAD_HOVER + "")
+        self.btn_del = self.create_action_btn("delete (0)", theme.BAD, theme.BAD_HOVER)
         self.btn_fav = self.create_action_btn("favorite (0)", "{theme.LINK_ALT}", "{theme.HIGHLIGHT}")
         self.f_ftr_layout.addStretch()
 

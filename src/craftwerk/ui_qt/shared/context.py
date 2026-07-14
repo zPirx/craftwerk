@@ -193,7 +193,7 @@ class SimpleProjectContext:
                 item.setCheckState(new_state)
                 base_name = item.data(_Qt.UserRole).split("/")[-1] if item.data(_Qt.UserRole) else item.text()
                 base_name = _re.sub(r' \(\d+\)$', '', base_name)
-                base_color = "" + theme.FG_FAINT + "" if base_name.startswith('.') else "" + theme.EDITOR_FG + ""
+                base_color = theme.FG_FAINT if base_name.startswith('.') else theme.EDITOR_FG
                 if new_state == _Qt.CheckState.Checked:
                     item.setForeground(_QColor("{theme.LINK_ALT}"))
                 else:
@@ -274,13 +274,13 @@ class SimpleProjectContext:
                         partial += 1
                 base_name = parent.data(_Qt.UserRole).split("/")[-1] if parent.data(_Qt.UserRole) else parent.text()
                 base_name = _re.sub(r' \(\d+\)$', '', base_name)
-                base_color = "" + theme.FG_FAINT + "" if base_name.startswith('.') else "" + theme.EDITOR_FG + ""
+                base_color = theme.FG_FAINT if base_name.startswith('.') else theme.EDITOR_FG
                 if checked == total and total > 0:
                     state = _Qt.CheckState.Checked
                     color = _QColor("{theme.LINK_ALT}")
                 elif checked > 0 or partial > 0:
                     state = _Qt.CheckState.PartiallyChecked
-                    color = _QColor("" + theme.WARN + "")
+                    color = _QColor(theme.WARN)
                 else:
                     state = _Qt.CheckState.Unchecked
                     color = _QColor(base_color)

@@ -103,7 +103,7 @@ class FavoritesPanel(QWidget):
                 continue
             hdr_item = QListWidgetItem(header)
             hdr_item.setFlags(Qt.ItemFlag.NoItemFlags)
-            hdr_item.setForeground(QColor("" + theme.FG_FAINT + ""))
+            hdr_item.setForeground(QColor(theme.FG_FAINT))
             f = hdr_item.font(); f.setBold(True); hdr_item.setFont(f)
             self.list.addItem(hdr_item)
             for display_path, raw_entry in sorted(entries, key=lambda x: x[0].lower()):

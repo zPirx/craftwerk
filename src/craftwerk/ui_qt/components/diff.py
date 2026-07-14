@@ -94,7 +94,7 @@ class DiffPanel(QWidget):
         right_lay.setContentsMargins(0, 0, 0, 0)
 
         self.editor = MonacoWebView()
-        self.editor.page().setBackgroundColor(QColor("" + theme.BG + ""))
+        self.editor.page().setBackgroundColor(QColor(theme.BG))
         self.editor.setProperty("no_wheel_delay", True)
         right_lay.addWidget(self.editor, 1)
 

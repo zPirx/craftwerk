@@ -275,7 +275,7 @@ class FileTreeModel(QStandardItemModel):
                     d_item.setData("dir", Qt.UserRole + 1)
                     if self.show_icons:
                         d_item.setIcon(_icon_for_path(self.project_path / new_path))
-                    base_color = "" + theme.FG_FAINT + "" if part.startswith('.') else "" + theme.EDITOR_FG + ""
+                    base_color = theme.FG_FAINT if part.startswith('.') else theme.EDITOR_FG
                     d_item.setForeground(QColor(base_color))
                     fnt = d_item.font(); fnt.setBold(True); d_item.setFont(fnt)
                     d_date = ""
@@ -293,7 +293,7 @@ class FileTreeModel(QStandardItemModel):
             f_item.setData("file", Qt.UserRole + 1)
             if self.show_icons:
                 f_item.setIcon(_icon_for_path(self.project_path / f))
-            base_color = "" + theme.FG_FAINT + "" if parts[-1].startswith('.') else "" + theme.EDITOR_FG + ""
+            base_color = theme.FG_FAINT if parts[-1].startswith('.') else theme.EDITOR_FG
             f_item.setForeground(QColor(base_color))
 
             full_path = self.project_path / f
@@ -346,7 +346,7 @@ class FileTreeModel(QStandardItemModel):
 
         base_name = item.data(Qt.UserRole).split("/")[-1] if item.data(Qt.UserRole) else item.text()
         base_name = re.sub(r' \(\d+\)$', '', base_name)
-        base_color = "" + theme.FG_FAINT + "" if base_name.startswith('.') else "" + theme.EDITOR_FG + ""
+        base_color = theme.FG_FAINT if base_name.startswith('.') else theme.EDITOR_FG
 
         if item.data(Qt.UserRole + 1) == "file":
             color = "{theme.LINK_ALT}" if state == Qt.CheckState.Checked else base_color
@@ -371,11 +371,11 @@ class FileTreeModel(QStandardItemModel):
                 if child.data(Qt.UserRole + 1) == "file":
                     self._sync_checked(child, state)  # patch313/D1b
                 if state == Qt.CheckState.Checked: child.setForeground(QColor("{theme.LINK_ALT}"))
-                elif state == Qt.CheckState.PartiallyChecked: child.setForeground(QColor("" + theme.WARN + ""))
+                elif state == Qt.CheckState.PartiallyChecked: child.setForeground(QColor(theme.WARN))
                 else:
                     base_name = child.data(Qt.UserRole).split("/")[-1] if child.data(Qt.UserRole) else child.text()
                     base_name = re.sub(r' \(\d+\)$', '', base_name)
-                    base_color = "" + theme.FG_FAINT + "" if base_name.startswith('.') else "" + theme.EDITOR_FG + ""
+                    base_color = theme.FG_FAINT if base_name.startswith('.') else theme.EDITOR_FG
                     child.setForeground(QColor(base_color))
                 if child.data(Qt.UserRole + 1) == "dir":
                     self._set_children_state(child, state)
@@ -395,10 +395,10 @@ class FileTreeModel(QStandardItemModel):
 
         base_name = parent.data(Qt.UserRole).split("/")[-1] if parent.data(Qt.UserRole) else parent.text()
         base_name = re.sub(r' \(\d+\)$', '', base_name)
-        base_color = "" + theme.FG_FAINT + "" if base_name.startswith('.') else "" + theme.EDITOR_FG + ""
+        base_color = theme.FG_FAINT if base_name.startswith('.') else theme.EDITOR_FG
 
         if checked == total and total > 0: state = Qt.CheckState.Checked; color = QColor("{theme.LINK_ALT}")
-        elif checked > 0 or partial > 0: state = Qt.CheckState.PartiallyChecked; color = QColor("" + theme.WARN + "")
+        elif checked > 0 or partial > 0: state = Qt.CheckState.PartiallyChecked; color = QColor(theme.WARN)
         else: state = Qt.CheckState.Unchecked; color = QColor(base_color)
 
         parent.setCheckState(state)
@@ -460,7 +460,7 @@ class FileTreeModel(QStandardItemModel):
                     base_name = (child.data(Qt.UserRole).split("/")[-1]
                                  if child.data(Qt.UserRole) else child.text())
                     base_name = re.sub(r' \(\d+\)$', '', base_name)
-                    base_color = "" + theme.FG_FAINT + "" if base_name.startswith('.') else "" + theme.EDITOR_FG + ""
+                    base_color = theme.FG_FAINT if base_name.startswith('.') else theme.EDITOR_FG
                     child.setForeground(
                         QColor("{theme.LINK_ALT}") if is_on else QColor(base_color))
                 elif kind == "dir":

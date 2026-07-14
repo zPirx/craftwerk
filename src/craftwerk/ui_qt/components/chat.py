@@ -94,7 +94,7 @@ class ChatPanel(QWidget):
             global_logs.append("System Log",
                 f"[CHAT] QtWebChannel unavailable: {_e}")
         self.web_view.setStyleSheet("background: " + theme.BG + ";")
-        self.web_view.page().setBackgroundColor(QColor("" + theme.BG + ""))
+        self.web_view.page().setBackgroundColor(QColor(theme.BG))
         # Inject a dark placeholder so the WebEngine never paints white
         # before the real index.html finishes parsing.
         self.web_view.setHtml(
@@ -361,7 +361,7 @@ class ChatPanel(QWidget):
         self.compaction_bar.setMaximumWidth(100)
         self.compaction_bar.setToolTip("Context fill toward the next compaction.")
         self.compaction_bar.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self._style_compaction_bar("" + theme.GOOD + "")
+        self._style_compaction_bar(theme.GOOD)
 
         btn_row.addWidget(self.lbl_tokens)
         btn_row.addWidget(self.lbl_tps)
@@ -474,9 +474,9 @@ class ChatPanel(QWidget):
             hard = int(getattr(self, "_hard_limit_946", 0) or 0)
             soft = int(hard * 0.85) if hard else 0
             proj = cur + n
-            color = "" + theme.FG_FAINT + ""
-            if hard and proj >= hard: color = "" + theme.BAD + ""
-            elif soft and proj >= soft: color = "" + theme.WARN + ""
+            color = theme.FG_FAINT
+            if hard and proj >= hard: color = theme.BAD
+            elif soft and proj >= soft: color = theme.WARN
             txt = f"~{n/1000:.1f}k tok" if n >= 1000 else f"~{n} tok"
             self.lbl_input_tok.setStyleSheet(
                 f"color: {color}; font-size: 10px;")
@@ -546,13 +546,13 @@ class ChatPanel(QWidget):
             frac = max(0.0, min(cur / denom, 1.0)) if denom else 0.0
             self.compaction_bar.setValue(int(frac * 1000))
             if suspended:
-                color = "" + theme.ACCENT_PURPLE + ""
+                color = theme.ACCENT_PURPLE
             elif over:
-                color = "" + theme.BAD + ""
+                color = theme.BAD
             elif frac >= 0.85:
-                color = "" + theme.WARN + ""
+                color = theme.WARN
             else:
-                color = "" + theme.GOOD + ""
+                color = theme.GOOD
             self._style_compaction_bar(color)
             pct = int(frac * 100)
             if hard:

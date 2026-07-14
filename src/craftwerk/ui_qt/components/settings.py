@@ -1182,10 +1182,10 @@ class SettingsPanel(QWidget):
             b.setStyleSheet(f"QPushButton {{ background: transparent; color: {c1}; font-size: 11px; border: none; padding: 4px 8px; }} QPushButton:hover {{ color: {c2}; }}")
             return b
 
-        self._docker_start_btn = _btn("▶ Start Daemon", "" + theme.GOOD + "", "" + theme.GOOD_HOVER + "")
-        self._docker_stop_btn = _btn("⏹ Stop Daemon", "" + theme.BAD + "", "" + theme.BAD_HOVER + "")
-        self._docker_build_btn = _btn("🔨 Build Image", "" + theme.WARN + "", "" + theme.WARN_HOVER + "")
-        self._docker_remove_btn = _btn("🗑 Remove Image", "" + theme.BAD + "", "" + theme.BAD_HOVER + "")
+        self._docker_start_btn = _btn("▶ Start Daemon", theme.GOOD, theme.GOOD_HOVER)
+        self._docker_stop_btn = _btn("⏹ Stop Daemon", theme.BAD, theme.BAD_HOVER)
+        self._docker_build_btn = _btn("🔨 Build Image", theme.WARN, theme.WARN_HOVER)
+        self._docker_remove_btn = _btn("🗑 Remove Image", theme.BAD, theme.BAD_HOVER)
 
         self._docker_build_btn.setToolTip("Builds the 'craftwerk-sandbox' docker image required for execution.\nRebuild this if project requirements change or you need fresh dependencies.")
         self._docker_remove_btn.setToolTip("Removes the 'craftwerk-sandbox' docker image.")

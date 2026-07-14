@@ -35,13 +35,13 @@ class _StatusLedDot(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         if self._state == "up":
-            color = QColor("" + theme.GOOD + "")
+            color = QColor(theme.GOOD)
         elif self._state == "down":
-            color = QColor("" + theme.BAD + "")
+            color = QColor(theme.BAD)
         elif self._state == "checking":
-            color = QColor("" + theme.WARN + "")
+            color = QColor(theme.WARN)
         else:
-            color = QColor("" + theme.FG_FAINT + "")
+            color = QColor(theme.FG_FAINT)
 
         painter.setBrush(QBrush(color))
         painter.setPen(Qt.PenStyle.NoPen)

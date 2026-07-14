@@ -16,7 +16,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
 from craftwerk.ui_qt.shared import theme
 
-_AUTH_COLOR = {"read": "" + theme.ACCENT_BLUE + "", "write": "" + theme.WARN + "", "shell": "" + theme.BAD + ""}
+_AUTH_COLOR = {"read": theme.ACCENT_BLUE, "write": theme.WARN, "shell": theme.BAD}
 
 
 class SkillSpanPanel(QWidget):
@@ -139,8 +139,8 @@ class SkillSpanPanel(QWidget):
                 " · active" if g_active else "")])
             grp.setData(0, Qt.ItemDataRole.UserRole, "grp:" + gname)
             if g_active:
-                grp.setForeground(0, QColor("" + theme.GOOD + ""))
-                grp.setForeground(1, QColor("" + theme.GOOD + ""))
+                grp.setForeground(0, QColor(theme.GOOD))
+                grp.setForeground(1, QColor(theme.GOOD))
 
             for sp in sorted(g, key=lambda s: (
                     0 if s.get("active") else 1, -(s.get("from_seq") or 0))):
@@ -153,11 +153,11 @@ class SkillSpanPanel(QWidget):
                     active_n += 1
                 rng = f"seq {frm}\u2192{to}" if to is not None else f"seq {frm}\u2192(open)"
                 head = QTreeWidgetItem([rng, "active" if is_active else ""])
-                head.setForeground(0, QColor(_AUTH_COLOR.get(auth, "" + theme.FG + "")))
+                head.setForeground(0, QColor(_AUTH_COLOR.get(auth, theme.FG)))
                 head.setData(0, Qt.ItemDataRole.UserRole, sp.get("event_id"))
 
                 auth_item = QTreeWidgetItem(["write_authority", auth])
-                auth_item.setForeground(1, QColor(_AUTH_COLOR.get(auth, "" + theme.FG_MUTE + "")))
+                auth_item.setForeground(1, QColor(_AUTH_COLOR.get(auth, theme.FG_MUTE)))
                 head.addChild(auth_item)
 
                 files = sp.get("files") or []
@@ -184,16 +184,16 @@ class SkillSpanPanel(QWidget):
                 _warns = meta.get("warnings") or []
                 if _warns:
                     w_parent = QTreeWidgetItem([f"\u26a0 warnings ({len(_warns)})", ""])
-                    w_parent.setForeground(0, QColor("" + theme.BAD + ""))
+                    w_parent.setForeground(0, QColor(theme.BAD))
                     for _w in _warns:
                         wi = QTreeWidgetItem([_w, ""])
-                        wi.setForeground(0, QColor("" + theme.BAD + ""))
+                        wi.setForeground(0, QColor(theme.BAD))
                         w_parent.addChild(wi)
                     head.addChild(w_parent)
 
                 if is_active:
-                    head.setForeground(0, QColor("" + theme.GOOD + ""))
-                    head.setForeground(1, QColor("" + theme.GOOD + ""))
+                    head.setForeground(0, QColor(theme.GOOD))
+                    head.setForeground(1, QColor(theme.GOOD))
 
                 act_row = QTreeWidgetItem(["", ""])
                 head.insertChild(0, act_row)

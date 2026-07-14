@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from craftwerk.ui_qt.shared import theme
 
-_AUTH_COLOR = {"read": "" + theme.ACCENT_BLUE + "", "write": "" + theme.WARN + "", "shell": "" + theme.BAD + ""}
+_AUTH_COLOR = {"read": theme.ACCENT_BLUE, "write": theme.WARN, "shell": theme.BAD}
 _LINK = ("QPushButton { background: transparent; font-size: 11px; border: none;"
          " padding: 2px 6px; } QPushButton:hover { text-decoration: underline; }")
 
@@ -121,8 +121,8 @@ class SkillStorePanel(QWidget):
         self._b_open = _mk("Open in editor", self._act_open)
         self._b_start = _mk("Start", self._act_start)
         self._b_expl = _mk("Explain", self._act_explain)
-        self._b_tog = _mk("Deactivate", self._act_toggle, "" + theme.WARN + "")
-        self._b_del = _mk("Delete", self._act_delete, "" + theme.BAD + "")
+        self._b_tog = _mk("Deactivate", self._act_toggle, theme.WARN)
+        self._b_del = _mk("Delete", self._act_delete, theme.BAD)
         _h.addStretch()
         for w in (self._d_name, _sep(), self._d_desc,
                   self._d_grid_w, _sep(), _row):
@@ -160,7 +160,7 @@ class SkillStorePanel(QWidget):
         self._summary.setText(
             f"{len(skills)} installed \u00b7 {len(pending)} pending approval")
         pend = QTreeWidgetItem([f"Pending installs ({len(pending)})", ""])
-        pend.setForeground(0, QColor("" + theme.WARN + ""))
+        pend.setForeground(0, QColor(theme.WARN))
         self._tree.addTopLevelItem(pend)
         if not pending:
             pend.addChild(QTreeWidgetItem(["(none)", ""]))
@@ -198,12 +198,12 @@ class SkillStorePanel(QWidget):
             it = QTreeWidgetItem([s.name + (" [A]" if agent_flag else "")])
             it.setIcon(0, self._icon_lock() if grp == "system" else self._icon_led(s.enabled))
             if s.name in _act_names:  # patch500: same-column grey marker
-                _auth = _AUTH_COLOR.get(s.write_authority, "" + theme.FG + "")
+                _auth = _AUTH_COLOR.get(s.write_authority, theme.FG)
                 it.setData(0, self._html_role,
                            '<span style="color:%s;">%s</span>'
                            ' <span style="color:" + theme.FG_MUTE + "; font-size:11px;">[active]</span>'
                            % (_auth, s.name + (" [A]" if agent_flag else "")))
-            it.setForeground(0, QColor(_AUTH_COLOR.get(s.write_authority, "" + theme.FG + "")))
+            it.setForeground(0, QColor(_AUTH_COLOR.get(s.write_authority, theme.FG)))
             it.setData(0, Qt.ItemDataRole.UserRole, {
                 "name": s.name, "grp": grp, "agent": agent_flag, "enabled": s.enabled,
                 "desc": s.description, "wa": s.write_authority, "think": s.thinking,
@@ -230,7 +230,7 @@ class SkillStorePanel(QWidget):
         pm = QPixmap(14, 14); pm.fill(Qt.GlobalColor.transparent)
         p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QBrush(QColor("" + theme.GOOD + "" if on else "" + theme.BAD + "")))
+        p.setBrush(QBrush(QColor(theme.GOOD if on else theme.BAD)))
         p.drawEllipse(3, 3, 7, 7)
         p.end()
         return QIcon(pm)
@@ -239,7 +239,7 @@ class SkillStorePanel(QWidget):
         from PySide6.QtGui import QPixmap, QPainter, QIcon, QPen
         pm = QPixmap(14, 14); pm.fill(Qt.GlobalColor.transparent)
         p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        pen = QPen(QColor("" + theme.FG_MUTE + "")); pen.setWidthF(1.4); p.setPen(pen)
+        pen = QPen(QColor(theme.FG_MUTE)); pen.setWidthF(1.4); p.setPen(pen)
         p.drawRect(3, 7, 8, 5)
         p.drawArc(4, 2, 6, 8, 0, 180 * 16)
         p.end()
@@ -259,14 +259,14 @@ class SkillStorePanel(QWidget):
         if d["agent"]:
             badges.append('<span style="color:" + theme.WARN + ";">[agent-authored]</span>')
         badges.append('<span style="color:%s;">[%s]</span>' % (
-            "" + theme.GOOD + "" if d["enabled"] else "" + theme.BAD + "",
+            theme.GOOD if d["enabled"] else theme.BAD,
             "enabled" if d["enabled"] else "disabled"))  # patch499: rename
         if d.get("span_active"):
             badges.append('<span style="color:" + theme.FG_MUTE + ";">[active]</span>')
         self._d_name.setText(
             '<span style="color:%s;">%s</span>'
             '<span style="font-weight:normal; font-size:11px;"> &nbsp; %s</span>'
-            % (_AUTH_COLOR.get(d["wa"], "" + theme.FG + ""), d["name"], " ".join(badges)))
+            % (_AUTH_COLOR.get(d["wa"], theme.FG), d["name"], " ".join(badges)))
         self._d_desc.setText(d["desc"])
         n_spans, last = 0, None  # patch480: live usage from spans, no new storage
         _open_sp = None  # patch501
@@ -296,16 +296,16 @@ class SkillStorePanel(QWidget):
                     "" if len(_open_sp.get("files") or []) == 1 else "s")
                 + (" / %d evicted" % len(_open_sp.get("files_evicted") or [])
                    if _open_sp.get("files_evicted") else ""),
-                "" + theme.FG_MUTE + "",
+                theme.FG_MUTE,
                 ("evicted:\n" + "\n".join(_open_sp.get("files_evicted")))
                 if _open_sp.get("files_evicted") else ""))
         self._set_meta([
-            ("source", d["grp"], "" + theme.FG + ""),
-            ("authority", d["wa"], _AUTH_COLOR.get(d["wa"], "" + theme.FG + "")),
-            ("thinking", str(d["think"]), "" + theme.FG + ""),
-            ("used", used, "" + theme.FG + ""),
+            ("source", d["grp"], theme.FG),
+            ("authority", d["wa"], _AUTH_COLOR.get(d["wa"], theme.FG)),
+            ("thinking", str(d["think"]), theme.FG),
+            ("used", used, theme.FG),
         ] + _meta + [
-            ("folder", d["rel"], "" + theme.FG_FAINT + ""),
+            ("folder", d["rel"], theme.FG_FAINT),
         ])
         self._b_tog.setText("Deactivate" if d["enabled"] else "Activate")
         try:

@@ -132,8 +132,8 @@ def make_agent_titlebar(window):
                 "[CHAT] No active model selected — pick one in Settings → LLM Server.")
             return
         llm_manager.start_server(model)
-    btn_start = rbar.add_button(["start", "st"], tooltip="Start the LLM server using the active model", on_click=_do_start, style=link_qss("" + theme.GOOD + "", "" + theme.GOOD_HOVER + ""), cursor=Qt.CursorShape.PointingHandCursor)
-    btn_stop = rbar.add_button(["stop", "sp"], tooltip="Stop the LLM server", on_click=llm_manager.stop_server, style=link_qss("" + theme.BAD + "", "" + theme.BAD_HOVER + ""), cursor=Qt.CursorShape.PointingHandCursor)
+    btn_start = rbar.add_button(["start", "st"], tooltip="Start the LLM server using the active model", on_click=_do_start, style=link_qss(theme.GOOD, theme.GOOD_HOVER), cursor=Qt.CursorShape.PointingHandCursor)
+    btn_stop = rbar.add_button(["stop", "sp"], tooltip="Stop the LLM server", on_click=llm_manager.stop_server, style=link_qss(theme.BAD, theme.BAD_HOVER), cursor=Qt.CursorShape.PointingHandCursor)
     def _do_restart():
         llm_manager.stop_server()
         QTimer.singleShot(500, _do_start)
@@ -142,14 +142,14 @@ def make_agent_titlebar(window):
     btn_float = QPushButton("⤢")
     btn_float.setCursor(Qt.CursorShape.PointingHandCursor)
     btn_float.setToolTip("Float / dock")
-    btn_float.setStyleSheet(link_qss("" + theme.FG_MUTE + "", "" + theme.EDITOR_FG + ""))
+    btn_float.setStyleSheet(link_qss(theme.FG_MUTE, theme.EDITOR_FG))
     btn_float.clicked.connect(
         lambda: window.dock_chat.setFloating(not window.dock_chat.isFloating()))
 
     btn_close = QPushButton("✕")
     btn_close.setCursor(Qt.CursorShape.PointingHandCursor)
     btn_close.setToolTip("Hide panel (re-show from the toolbar)")
-    btn_close.setStyleSheet(link_qss("" + theme.FG_MUTE + "", "" + theme.BAD + ""))
+    btn_close.setStyleSheet(link_qss(theme.FG_MUTE, theme.BAD))
     btn_close.clicked.connect(window.dock_chat.close)
 
     rbar.add_stretch()          # 896: qtflex INNER stretch (the working chat-bar pattern)

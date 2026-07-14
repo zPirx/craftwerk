@@ -117,7 +117,7 @@ class _SnapshotSection(QWidget):
         for i, s in enumerate(snaps):
             it = QListWidgetItem(s["name"]); it.setData(Qt.UserRole, s)
             if _active and s["event_id"] == _active:
-                it.setForeground(QColor("" + theme.GOOD + ""))
+                it.setForeground(QColor(theme.GOOD))
                 f = QFont(); f.setBold(True); it.setFont(f)
                 it.setToolTip("active - the chat view is restored to this snapshot")
                 _sel_row = i

@@ -132,7 +132,7 @@ class WorkspaceEditor(QWidget):
 
         self.editor_monaco = MonacoWebView()
         self.editor_monaco.setStyleSheet("border: none; outline: none;")
-        self.editor_monaco.page().setBackgroundColor(QColor("" + theme.BG + ""))
+        self.editor_monaco.page().setBackgroundColor(QColor(theme.BG))
         self.editor_monaco.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.editor_monaco.loadFinished.connect(self._on_monaco_loaded)
         self.stack.addWidget(self.editor_monaco)

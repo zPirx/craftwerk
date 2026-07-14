@@ -312,7 +312,7 @@ class TerminalPanel(QWidget):
         except Exception:
             pass
         try:
-            self.led.setStyleSheet("color: %s; font-size: 12px; padding: 0 4px;" % ("" + theme.BAD + "" if v else "" + theme.GOOD + ""))
+            self.led.setStyleSheet("color: %s; font-size: 12px; padding: 0 4px;" % (theme.BAD if v else theme.GOOD))
         except Exception:
             pass
 

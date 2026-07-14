@@ -103,7 +103,7 @@ class ContextPanel(BaseTreePanel):
         self.btn_new_group = self.create_action_btn("new group", "{theme.LINK_ALT}", "{theme.HIGHLIGHT}")
         self.btn_new_group.clicked.connect(self._create_new_group)
 
-        self.ctx_btn_del = self.create_action_btn("delete (0)", "" + theme.BAD + "", "" + theme.BAD_HOVER + "")
+        self.ctx_btn_del = self.create_action_btn("delete (0)", theme.BAD, theme.BAD_HOVER)
         self.ctx_btn_del.clicked.connect(self._delete_selected)
 
         self.lbl_summary = QLabel("0 presets · 0 files")

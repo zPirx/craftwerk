@@ -23,9 +23,9 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
 from craftwerk.ui_qt.shared import theme
 
-_LEVEL_COLOR = {1: "" + theme.GOOD + "", 2: "" + theme.ACCENT_PURPLE + "", 3: "" + theme.WARN + ""}
-_MUTE = "" + theme.FG_MUTE + ""
-_DIM = "" + theme.FG_FAINT + ""
+_LEVEL_COLOR = {1: theme.GOOD, 2: theme.ACCENT_PURPLE, 3: theme.WARN}
+_MUTE = theme.FG_MUTE
+_DIM = theme.FG_FAINT
 _PATH_ROLE = Qt.ItemDataRole.UserRole + 1
 _SEQ_ROLE = _PATH_ROLE + 1  # patch808
 _HTML_ROLE = Qt.ItemDataRole.UserRole + 2
@@ -208,7 +208,7 @@ class TokenInspectorPanel(QWidget):
         pct = (f"{100.0 * tokens / total:.1f}%" if total else "")
         label = f"{title}  {note}".rstrip()
         sec = QTreeWidgetItem([label, _fmt(tokens), pct])
-        sec.setForeground(0, QColor(head_color or "" + theme.FG + ""))
+        sec.setForeground(0, QColor(head_color or theme.FG))
         self._tree.addTopLevelItem(sec)
         return sec
 
@@ -460,12 +460,12 @@ class TokenInspectorPanel(QWidget):
                 flags.append("finding")
             suffix = (f"  [{', '.join(flags)}]" if flags else "")
             _r = self._row(sec_files, Path(p).name + suffix, tok, total, path=p,
-                           color=("" + theme.GOOD + "" if is_active else None),
+                           color=(theme.GOOD if is_active else None),
                            dim=(not is_active))
             if is_active:
                 from PySide6.QtGui import QColor as _QC
                 for _ci in range(3):
-                    _r.setForeground(_ci, _QC("" + theme.GOOD + ""))
+                    _r.setForeground(_ci, _QC(theme.GOOD))
 
         # Skills — live skill-span turns grouped by span name (the bloat source;
         # evict-on-end_skill is patch239).
@@ -484,7 +484,7 @@ class TokenInspectorPanel(QWidget):
             _act = " · ACTIVE" if any(i.get("skill_span_active") for i in grp) else ""
             _lbl = f"{_name}  seq {_sid}→{_last} ({len(grp)} turns){_act}"
             self._row(sec_sk, _lbl, gtok, total,
-                      color="" + theme.WARN + "")
+                      color=theme.WARN)
 
         # Chat — remaining conversation turns.
         sec_chat = self._section("Chat", conv_tok, total)

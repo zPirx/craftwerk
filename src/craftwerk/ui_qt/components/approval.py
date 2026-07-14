@@ -127,6 +127,6 @@ class ApprovalQueuePanel(QWidget):
     def _update_header(self):
         self.hdr.setText(f"PENDING APPROVALS ({self._pending})")
         # Amber when non-zero, dim grey when empty.
-        color = "" + theme.WARN + "" if self._pending > 0 else "" + theme.FG_FAINT + ""
+        color = theme.WARN if self._pending > 0 else theme.FG_FAINT
         self.hdr.setStyleSheet(f"color: {color}; font-size: 11px; font-weight: bold;")
         self.count_changed.emit(self._pending)

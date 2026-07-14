@@ -231,7 +231,7 @@ class DynamicLogPane(QWidget):
                 n = len(getattr(t, "_hist", []) or []) if t else 0
                 self.pager_lbl.setText(f"live ({n})" if n else "live")
             return
-        col = {"busy": "" + theme.BAD + "", "long": "" + theme.WARN + ""}.get(state, "" + theme.GOOD + "")
+        col = {"busy": theme.BAD, "long": theme.WARN}.get(state, theme.GOOD)
         self.term_led.setStyleSheet(f"color: {col}; font-size: 12px; padding: 0 4px;")
         if state == "busy" and self._pager_idx is not None:
             self._pager_idx = None      # new command -> snap back to live

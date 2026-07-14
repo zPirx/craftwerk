@@ -524,7 +524,7 @@ class WelcomeWindow(QDialog):
         self.btn_refresh_metrics = QPushButton("↻ refresh metrics")
         self.btn_refresh_metrics.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_refresh_metrics.setStyleSheet(
-            _link_qss("" + theme.FG_MUTE + "", "" + theme.EDITOR_FG + "", size=11))
+            _link_qss(theme.FG_MUTE, theme.EDITOR_FG, size=11))
         self.btn_refresh_metrics.clicked.connect(self._refresh_current_metrics)
         refresh_row.addWidget(self.btn_refresh_metrics)
         refresh_row.addSpacing(10)
@@ -543,7 +543,7 @@ class WelcomeWindow(QDialog):
 
         self.btn_open = QPushButton("▶ Open Project")
         self.btn_open.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_open.setStyleSheet(_link_qss("" + theme.GOOD + "", "" + theme.GOOD_HOVER + "", size=13))
+        self.btn_open.setStyleSheet(_link_qss(theme.GOOD, theme.GOOD_HOVER, size=13))
         self.btn_open.clicked.connect(self.open_selected_project)
         actions.addWidget(self.btn_open)
         # patch604: per-project start flag ('cw' -> launch via --p-cw)
@@ -555,13 +555,13 @@ class WelcomeWindow(QDialog):
 
         self.btn_rename = QPushButton("✎ Rename")
         self.btn_rename.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_rename.setStyleSheet(_link_qss("" + theme.FG_MUTE + "", "" + theme.EDITOR_FG + ""))
+        self.btn_rename.setStyleSheet(_link_qss(theme.FG_MUTE, theme.EDITOR_FG))
         self.btn_rename.clicked.connect(self.rename_project)
         actions.addWidget(self.btn_rename)
 
         self.btn_remove = QPushButton("✕ Remove from list")
         self.btn_remove.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_remove.setStyleSheet(_link_qss("" + theme.BAD + "", "" + theme.BAD_HOVER + ""))
+        self.btn_remove.setStyleSheet(_link_qss(theme.BAD, theme.BAD_HOVER))
         self.btn_remove.clicked.connect(self.remove_project)
         actions.addWidget(self.btn_remove)
 
@@ -614,11 +614,11 @@ class WelcomeWindow(QDialog):
 
         self.btn_llm_start = QPushButton("▶ Start")
         self.btn_llm_start.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_llm_start.setStyleSheet(_link_qss("" + theme.GOOD + "", "" + theme.GOOD_HOVER + "", size=11))
+        self.btn_llm_start.setStyleSheet(_link_qss(theme.GOOD, theme.GOOD_HOVER, size=11))
 
         self.btn_llm_stop = QPushButton("⏹ Stop")
         self.btn_llm_stop.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_llm_stop.setStyleSheet(_link_qss("" + theme.BAD + "", "" + theme.BAD_HOVER + "", size=11))
+        self.btn_llm_stop.setStyleSheet(_link_qss(theme.BAD, theme.BAD_HOVER, size=11))
 
         self.lbl_llm_status = QLabel("● off")
         self.lbl_llm_status.setStyleSheet("color: " + theme.FG_FAINT + "; font-size: 11px; padding: 0;")
@@ -829,26 +829,26 @@ class WelcomeWindow(QDialog):
 
         self.btn_docker_start = QPushButton("▶ Start Daemon")
         self.btn_docker_start.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_docker_start.setStyleSheet(_link_qss("" + theme.GOOD + "", "" + theme.GOOD_HOVER + "", size=11))
+        self.btn_docker_start.setStyleSheet(_link_qss(theme.GOOD, theme.GOOD_HOVER, size=11))
         self.btn_docker_start.setVisible(False)
         env_row1.addWidget(self.btn_docker_start)
 
         self.btn_docker_stop = QPushButton("⏹ Stop Daemon")
         self.btn_docker_stop.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_docker_stop.setStyleSheet(_link_qss("" + theme.BAD + "", "" + theme.BAD_HOVER + "", size=11))
+        self.btn_docker_stop.setStyleSheet(_link_qss(theme.BAD, theme.BAD_HOVER, size=11))
         self.btn_docker_stop.setVisible(False)
         env_row1.addWidget(self.btn_docker_stop)
 
         self.btn_docker_build = QPushButton("🔨 Build Image")
         self.btn_docker_build.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_docker_build.setStyleSheet(_link_qss("" + theme.WARN + "", "" + theme.WARN_HOVER + "", size=11))
+        self.btn_docker_build.setStyleSheet(_link_qss(theme.WARN, theme.WARN_HOVER, size=11))
         self.btn_docker_build.setToolTip("Builds the 'craftwerk-sandbox' docker image required for execution.\nRebuild this if project requirements change or you need fresh dependencies.")
         self.btn_docker_build.setVisible(False)
         env_row1.addWidget(self.btn_docker_build)
 
         self.btn_docker_remove = QPushButton("🗑 Remove Image")
         self.btn_docker_remove.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_docker_remove.setStyleSheet(_link_qss("" + theme.BAD + "", "" + theme.BAD_HOVER + "", size=11))
+        self.btn_docker_remove.setStyleSheet(_link_qss(theme.BAD, theme.BAD_HOVER, size=11))
         self.btn_docker_remove.setToolTip("Removes the 'craftwerk-sandbox' docker image.")
         self.btn_docker_remove.setVisible(False)
         env_row1.addWidget(self.btn_docker_remove)
@@ -862,7 +862,7 @@ class WelcomeWindow(QDialog):
 
         self.btn_picker_gpu_now = QPushButton("⚡ Apply GPU")
         self.btn_picker_gpu_now.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_picker_gpu_now.setStyleSheet(_link_qss("" + theme.WARN + "", "" + theme.WARN_HOVER + "", size=11))
+        self.btn_picker_gpu_now.setStyleSheet(_link_qss(theme.WARN, theme.WARN_HOVER, size=11))
 
         self.lbl_gpu_status = QLabel("● GPU: checking...")
         self.lbl_gpu_status.setStyleSheet("color: " + theme.FG_FAINT + "; font-size: 11px;")
@@ -881,14 +881,14 @@ class WelcomeWindow(QDialog):
                 def _update_ui():
                     if ok:
                         self.btn_picker_gpu_now.setText("✓ Applied")
-                        self.btn_picker_gpu_now.setStyleSheet(_link_qss("" + theme.GOOD + "", "" + theme.GOOD_HOVER + "", size=11))
+                        self.btn_picker_gpu_now.setStyleSheet(_link_qss(theme.GOOD, theme.GOOD_HOVER, size=11))
                     else:
                         self.btn_picker_gpu_now.setText("✗ Failed")
-                        self.btn_picker_gpu_now.setStyleSheet(_link_qss("" + theme.BAD + "", "" + theme.BAD_HOVER + "", size=11))
+                        self.btn_picker_gpu_now.setStyleSheet(_link_qss(theme.BAD, theme.BAD_HOVER, size=11))
 
                     QTimer.singleShot(2000, lambda: [
                         self.btn_picker_gpu_now.setText("⚡ Apply GPU"),
-                        self.btn_picker_gpu_now.setStyleSheet(_link_qss("" + theme.WARN + "", "" + theme.WARN_HOVER + "", size=11)),
+                        self.btn_picker_gpu_now.setStyleSheet(_link_qss(theme.WARN, theme.WARN_HOVER, size=11)),
                         self.btn_picker_gpu_now.setEnabled(True)
                     ])
                 QTimer.singleShot(0, self, _update_ui)
@@ -932,7 +932,7 @@ class WelcomeWindow(QDialog):
                 parts.append("fan ?")
 
             self.lbl_gpu_status.setText(f"● GPU: {' · '.join(parts)}")
-            self.lbl_gpu_status.setStyleSheet(f"color: {'" + theme.GOOD + "' if color_ok else '" + theme.WARN + "'}; font-size: 11px;")
+            self.lbl_gpu_status.setStyleSheet(f"color: {theme.GOOD if color_ok else theme.WARN}; font-size: 11px;")
 
         self.btn_picker_gpu_now.clicked.connect(_apply_gpu_from_picker)
         env_row2.addWidget(self.btn_picker_gpu_now)
@@ -1178,7 +1178,7 @@ class WelcomeWindow(QDialog):
         arrow_m = "▲" if self._sort_dir == "asc" else "▼"
 
         active_qss = _link_qss("{theme.LINK_ALT}", "{theme.HIGHLIGHT}", size=11)
-        muted_qss  = _link_qss("" + theme.FG_FAINT + "", "" + theme.EDITOR_FG + "", size=11, weight="normal")
+        muted_qss  = _link_qss(theme.FG_FAINT, theme.EDITOR_FG, size=11, weight="normal")
 
         self.btn_sort_name.setText(f"by name {arrow_n}")
         self.btn_sort_name.setStyleSheet(

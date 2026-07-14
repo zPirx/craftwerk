@@ -10,7 +10,7 @@ from craftwerk.ui_qt.shared import theme  # patch485: ONE theming home
 
 _RATING_COLOR = {
     "important": theme.GOOD,
-    "keep_if_low": "" + theme.WARN + "",
+    "keep_if_low": theme.WARN,
     "discard": theme.FG_MUTE,
 }
 _STATUS_COLOR = {
@@ -41,8 +41,8 @@ class ActiveFilesPanel(QWidget):
         self._cfg = self._cfg_store()
         self._cb_fullpath = QCheckBox("full path")
         self._cb_fullpath.setStyleSheet(
-            "QCheckBox { color: %s; font-size: 11px; spacing: 4px; }"
-            " QCheckBox:hover { color: " + theme.EDITOR_FG + "; }" % theme.FG_MUTE)
+            f"QCheckBox {{ color: {theme.FG_MUTE}; font-size: 11px; spacing: 4px; }}"
+            f" QCheckBox:hover {{ color: {theme.EDITOR_FG}; }}")
         self._cb_fullpath.setChecked(bool(self._cfg.get(
             "ctxfiles_full_path", False)) if self._cfg else False)
         self._cb_fullpath.toggled.connect(self._on_fullpath_toggled)
@@ -241,7 +241,7 @@ class ActiveFilesPanel(QWidget):
         path = rec.get("path", "")
         evicted = (rec.get("status") == "evicted")
         btn = theme.link_button("\u21ba" if evicted else "\u00d7",
-                                color=("" + theme.GOOD + "" if evicted else "" + theme.BAD + ""), px=11)  # 543b
+                                color=(theme.GOOD if evicted else theme.BAD), px=11)  # 543b
         if evicted:
             btn.setToolTip("Restore this file's evicted bytes into context.")
             btn.clicked.connect(lambda _=False, p=path: self._reload(p))
