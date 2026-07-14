@@ -14,8 +14,9 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
+from craftwerk.ui_qt.shared import theme
 
-_AUTH_COLOR = {"read": "#1f6feb", "write": "#d29922", "shell": "#f85149"}
+_AUTH_COLOR = {"read": "" + theme.ACCENT_BLUE + "", "write": "" + theme.WARN + "", "shell": "" + theme.BAD + ""}
 
 
 class SkillSpanPanel(QWidget):
@@ -32,10 +33,10 @@ class SkillSpanPanel(QWidget):
 
         top = QHBoxLayout()
         self._summary = QLabel("0 skill spans")
-        self._summary.setStyleSheet("color: #8b949e; font-size: 11px;")
-        link = ("QPushButton { background: transparent; color: #79c0ff; "
+        self._summary.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 11px;")
+        link = ("QPushButton { background: transparent; color: " + theme.LINK_ALT + "; "
                 "font-size: 11px; border: none; padding: 2px 6px; } "
-                "QPushButton:hover { color: #a5d6ff; }")
+                "QPushButton:hover { color: " + theme.HIGHLIGHT + "; }")
         top.addWidget(self._summary)
         top.addStretch()
         # patch479: header-click sorting (replaces the 478 button)
@@ -53,9 +54,9 @@ class SkillSpanPanel(QWidget):
         self._tree.setColumnCount(2)
         self._tree.setHeaderLabels(["skill", "spans"])
         self._tree.setStyleSheet(
-            "QTreeWidget { background: #0d1117; color: #c9d1d9; "
-            "border: 1px solid #2d2d2d; font-size: 12px; }"
-            "QHeaderView::section { background: #161b22; color: #8b949e; "
+            "QTreeWidget { background: " + theme.BG + "; color: " + theme.FG + "; "
+            "border: 1px solid " + theme.HAIRLINE + "; font-size: 12px; }"
+            "QHeaderView::section { background: " + theme.BG_HEADER + "; color: " + theme.FG_MUTE + "; "
             "border: none; padding: 4px; font-size: 11px; }")
         self._tree.setColumnWidth(0, 320)
         hdr = self._tree.header()  # patch481: text-glyph arrows (467 convention)
@@ -138,8 +139,8 @@ class SkillSpanPanel(QWidget):
                 " · active" if g_active else "")])
             grp.setData(0, Qt.ItemDataRole.UserRole, "grp:" + gname)
             if g_active:
-                grp.setForeground(0, QColor("#3fb950"))
-                grp.setForeground(1, QColor("#3fb950"))
+                grp.setForeground(0, QColor("" + theme.GOOD + ""))
+                grp.setForeground(1, QColor("" + theme.GOOD + ""))
 
             for sp in sorted(g, key=lambda s: (
                     0 if s.get("active") else 1, -(s.get("from_seq") or 0))):
@@ -152,11 +153,11 @@ class SkillSpanPanel(QWidget):
                     active_n += 1
                 rng = f"seq {frm}\u2192{to}" if to is not None else f"seq {frm}\u2192(open)"
                 head = QTreeWidgetItem([rng, "active" if is_active else ""])
-                head.setForeground(0, QColor(_AUTH_COLOR.get(auth, "#c9d1d9")))
+                head.setForeground(0, QColor(_AUTH_COLOR.get(auth, "" + theme.FG + "")))
                 head.setData(0, Qt.ItemDataRole.UserRole, sp.get("event_id"))
 
                 auth_item = QTreeWidgetItem(["write_authority", auth])
-                auth_item.setForeground(1, QColor(_AUTH_COLOR.get(auth, "#8b949e")))
+                auth_item.setForeground(1, QColor(_AUTH_COLOR.get(auth, "" + theme.FG_MUTE + "")))
                 head.addChild(auth_item)
 
                 files = sp.get("files") or []
@@ -183,16 +184,16 @@ class SkillSpanPanel(QWidget):
                 _warns = meta.get("warnings") or []
                 if _warns:
                     w_parent = QTreeWidgetItem([f"\u26a0 warnings ({len(_warns)})", ""])
-                    w_parent.setForeground(0, QColor("#f85149"))
+                    w_parent.setForeground(0, QColor("" + theme.BAD + ""))
                     for _w in _warns:
                         wi = QTreeWidgetItem([_w, ""])
-                        wi.setForeground(0, QColor("#f85149"))
+                        wi.setForeground(0, QColor("" + theme.BAD + ""))
                         w_parent.addChild(wi)
                     head.addChild(w_parent)
 
                 if is_active:
-                    head.setForeground(0, QColor("#3fb950"))
-                    head.setForeground(1, QColor("#3fb950"))
+                    head.setForeground(0, QColor("" + theme.GOOD + ""))
+                    head.setForeground(1, QColor("" + theme.GOOD + ""))
 
                 act_row = QTreeWidgetItem(["", ""])
                 head.insertChild(0, act_row)
@@ -200,9 +201,9 @@ class SkillSpanPanel(QWidget):
                 ah = QHBoxLayout(act_holder)
                 ah.setContentsMargins(0, 0, 0, 0)
                 ah.setSpacing(12)
-                _link = ("QPushButton { background: transparent; color: #58a6ff; "
+                _link = ("QPushButton { background: transparent; color: " + theme.LINK + "; "
                          "border: none; padding: 0; font-size: 11px; } "
-                         "QPushButton:hover { color: #a5d6ff; }")
+                         "QPushButton:hover { color: " + theme.HIGHLIGHT + "; }")
                 b_inspect = QPushButton("inspect")
                 b_inspect.setStyleSheet(_link)
                 b_inspect.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -218,16 +219,16 @@ class SkillSpanPanel(QWidget):
                 b_end = QPushButton("end")
                 if is_active:
                     b_end.setStyleSheet(
-                        "QPushButton { background: transparent; color: #d29922; "
+                        "QPushButton { background: transparent; color: " + theme.WARN + "; "
                         "border: none; padding: 0; font-size: 11px; "
-                        "font-weight: bold; } QPushButton:hover { color: #f0b429; }")
+                        "font-weight: bold; } QPushButton:hover { color: " + theme.WARN_HOVER + "; }")
                     b_end.setCursor(Qt.CursorShape.PointingHandCursor)
                     b_end.setToolTip("Force-fold (end) this active skill,\n"
                                      "releasing its write_authority lock.")
                     b_end.clicked.connect(self._force_fold)
                 else:
                     b_end.setStyleSheet(
-                        "QPushButton { background: transparent; color: #484f58; "
+                        "QPushButton { background: transparent; color: " + theme.FG_DIM + "; "
                         "border: none; padding: 0; font-size: 11px; }")
                     b_end.setEnabled(False)
                     b_end.setToolTip("No active skill to end.\n"

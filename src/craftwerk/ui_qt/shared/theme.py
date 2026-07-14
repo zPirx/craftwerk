@@ -31,7 +31,11 @@ SCROLL_HOVER  = "#3f4754"   # scrollbar handle hover
 # --- 1144 hover/raised tokens --- (terminal sweep; hover variants are a ROLE, not near-dups)
 GOOD_HOVER    = "#56d364"   # success hover
 BAD_HOVER     = "#ff7b72"   # danger hover
-BG_RAISED     = "#21262d"   # raised control background   # raised border              (7)
+BG_RAISED     = "#21262d"   # raised control background
+# --- 1145 tokens --- (skill_panel sweep)
+ACCENT_BLUE   = "#1f6feb"   # read-authority / info accent
+WARN_HOVER    = "#f0b429"   # warning hover
+FG_DIM        = "#484f58"   # dim control text (near-dup audit: step 5)   # raised border              (7)
 LINK_ALT    = "#79c0ff"
 GOOD        = "#3fb950"
 BAD         = "#f85149"
