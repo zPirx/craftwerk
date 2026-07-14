@@ -10,10 +10,11 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QLabel, QScrollArea, QFrame, QSizePolicy, QSplitter,
 )
 from PySide6.QtCore import Qt, QTimer
+from craftwerk.ui_qt.shared import theme
 
 _HANDLE_QSS = (
     "QSplitter::handle { background: transparent; }"
-    "QSplitter::handle:hover { background: #2d2d2d; }"
+    "QSplitter::handle:hover { background: " + theme.HAIRLINE + "; }"
     "QSplitter::handle:pressed { background: #3d444d; }"
 )
 
@@ -25,18 +26,18 @@ class _Section(QFrame):
         super().__init__(parent)
         self.setObjectName("WorkshopSection")
         self.setStyleSheet(
-            "QFrame#WorkshopSection { border: 1px solid #2d2d2d; "
-            "border-radius: 6px; background: #0f1115; margin: 0; }")
+            "QFrame#WorkshopSection { border: 1px solid " + theme.HAIRLINE + "; "
+            "border-radius: 6px; background: " + theme.BG + "; margin: 0; }")
         self.setMinimumHeight(90)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
         hdr = QLabel(title)
         hdr.setStyleSheet(
-            "QLabel { color: #8b949e; font-size: 11px; font-weight: bold; "
-            "padding: 6px 10px; background: #161b22; "
+            "QLabel { color: " + theme.FG_MUTE + "; font-size: 11px; font-weight: bold; "
+            "padding: 6px 10px; background: " + theme.BG_HEADER + "; "
             "border-top-left-radius: 6px; border-top-right-radius: 6px; "
-            "border-bottom: 1px solid #2d2d2d; }")
+            "border-bottom: 1px solid " + theme.HAIRLINE + "; }")
         lay.addWidget(hdr)
         widget.setParent(self)
         lay.addWidget(widget, 1)
@@ -58,10 +59,10 @@ class WorkshopPanel(QWidget):
         self._scroll.setWidgetResizable(True)
         self._scroll.setFrameShape(QFrame.NoFrame)
         self._scroll.setStyleSheet(
-            "QScrollArea { background: #0d1117; border: none; }")
+            "QScrollArea { background: " + theme.BG + "; border: none; }")
 
         self._body = QWidget()
-        self._body.setStyleSheet("background: #0d1117;")
+        self._body.setStyleSheet("background: " + theme.BG + ";")
         vbox = QVBoxLayout(self._body)
         vbox.setContentsMargins(8, 8, 8, 8)
         vbox.setSpacing(0)
