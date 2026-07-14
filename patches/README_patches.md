@@ -7775,3 +7775,43 @@ SMOKE:  3 markers; picker imports.
 - hex sweep files 17-28 -> ROADMAP s7.6 (baton 089 frontier)
 - font scale (s7 step 3), QSS template (step 4), Theme Manager panel (step 6) -> ROADMAP s7.6
 - #bcc4cc / #a0a8b0 one-offs -> layout s2.4 (step 5 semantics)
+
+## 2026-07-14 - patches (Phase L step 2: hex sweep COMPLETE)
+
+Sweep of raw hex color literals -> theme.py named tokens, file by file via
+tools/hexsweep.py (whole-file census, dry-run first, one commit per file).
+Completes layout s7 step 2. Continues the 1137-1153 sweep block (16/28 -> all
+live tokenizable hexes done).
+
+### diff / panel_base / approval / main_window_layout / workshop / status / export / main_window / explorer / context / shared_context / scripts / favorites - straight token sweeps
+ROOT:   raw hexes bypassed theme.py (the layout s0 bypass: 900 literals vs 10 named consts)
+FIX:    each file's hexes mapped to theme tokens; theme import added; 0-hex smoke + import verify per file
+ANCHOR: hexsweep --map (whole-file census, aborts on unmapped hex)
+SMOKE:  grep -c hex == 0 (or == allowed count); PYTHONPATH=src import of the module
+GOTCHA: panel_base footer #1a1a1a snapped to BG_DEEP (real shift, verify cold); several hovers snapped to canonical (s2.3)
+LESSON: census by PATTERN then READ each hit - #NNN patch-number comments (workspace #975) and docstring text match a naive hex grep; not all matches are colors
+
+### workshop - #3d444d allowed
+FIX:    5 hexes swept; #3d444d (splitter-handle-pressed) --allow'd as a step-5 one-off
+LESSON: a hex with no canonical token + distinct role is --allow'd, not force-snapped (s2.4)
+
+### active_files - #e0af68 allowed
+FIX:    5 hexes swept (--resweep, theme already imported); #e0af68 (stale-state) allowed
+LESSON: consistent single-meaning shade distinct from the nearest token = deliberate one-off, defer to step 5
+
+### agent_controller - sweep + import relocate
+ROOT:   hexsweep fresh-add appends after the file's LAST column-0 import
+FIX:    3 hexes swept; theme import landed at line 3014 (among late cycle-breaker shims), relocated by hand to the top block
+GOTCHA: anchor 'from ...shared import global_logs' was NON-unique (56 usage hits) - re-anchored on the agent_thread import line; ALWAYS print anchor count before a rfind/replace
+LESSON: after a fresh-add sweep, grep where the import landed - don't trust top-of-block placement
+
+### library - SLATE palette unified
+FIX:    the hand-built blue-slate family (s2.5) mapped to standard tokens BY ROLE (handle->SCROLL, handle-hover->SCROLL_HOVER, selection->SELECT_BG, selection-text->FG_BRIGHT, border->HAIRLINE, bg->BG, fg->FG)
+GOTCHA: VISIBLE change - Library panel recolors slate -> standard dark; slate preserved verbatim in layout s2.5 for the future outline-variant/theme
+LESSON: read the ROLE not the shade - every slate hex had a clean standard-token equivalent by function
+
+### NOT done (deliberate)
+- STEP-5 ONE-OFF REGISTER: #bcc4cc, #a0a8b0, #e0af68, #3d444d -> logged NOTES + layout s2.4, decided at the semantic-token layer
+- chat_replay_manager.py #8b949e -> NOT swept: Qt-free render module, theme.py imports PySide6, tokenizing breaks the test-isolation seam; belongs to step-4 render-seam migration -> ROADMAP s7.6
+- main_window_styles.py, skill_store.py -> no patch: only allowed one-offs remain
+- hexsweep.py IMPORT-ANCHOR HARDENING (two failures: 3014-append, empty-max crash) -> ROADMAP s8
