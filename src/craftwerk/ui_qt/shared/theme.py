@@ -11,6 +11,18 @@ FG_MUTE     = "#8b949e"
 FG_FAINT    = "#6e7681"
 HAIRLINE    = "#2d2d2d"
 LINK        = "#58a6ff"
+
+# --- 1137 palette step 1 --- (layout s2.2: name the heavy unnamed hexes)
+# DECISION 2026-07-14: FG (#c9d1d9, UI body) and EDITOR_FG kept SPLIT -
+# #d4d4d4/#1e1e1e are the editor/terminal color family, not near-dups of the
+# GitHub-dark UI family. Near-dup greens (#3ddc97/#56d364/#7fe0c3) snap to GOOD
+# at sweep time (step 2).
+WARN          = "#d29922"   # warning/amber            (37 uses at census)
+EDITOR_FG     = "#d4d4d4"   # editor/terminal body text (68)
+EDITOR_BG     = "#1e1e1e"   # editor background         (31)
+HIGHLIGHT     = "#a5d6ff"   # string/highlight          (24)
+BG_DEEP       = "#141414"   # deep background           (11)
+BORDER_RAISED = "#3d3d3d"   # raised border              (7)
 LINK_ALT    = "#79c0ff"
 GOOD        = "#3fb950"
 BAD         = "#f85149"
