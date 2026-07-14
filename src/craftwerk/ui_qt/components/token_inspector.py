@@ -21,10 +21,11 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
+from craftwerk.ui_qt.shared import theme
 
-_LEVEL_COLOR = {1: "#3fb950", 2: "#a371f7", 3: "#d29922"}
-_MUTE = "#8b949e"
-_DIM = "#6e7681"
+_LEVEL_COLOR = {1: "" + theme.GOOD + "", 2: "" + theme.ACCENT_PURPLE + "", 3: "" + theme.WARN + ""}
+_MUTE = "" + theme.FG_MUTE + ""
+_DIM = "" + theme.FG_FAINT + ""
 _PATH_ROLE = Qt.ItemDataRole.UserRole + 1
 _SEQ_ROLE = _PATH_ROLE + 1  # patch808
 _HTML_ROLE = Qt.ItemDataRole.UserRole + 2
@@ -46,8 +47,8 @@ class _HtmlCol0Delegate(QStyledItemDelegate):
         doc = QTextDocument()
         doc.setDocumentMargin(0)
         doc.setDefaultFont(opt.font)
-        doc.setDefaultStyleSheet("body, * { color: #c9d1d9; }")
-        doc.setHtml(f"<span style='color:#c9d1d9'>{html}</span>")
+        doc.setDefaultStyleSheet("body, * { color: " + theme.FG + "; }")
+        doc.setHtml(f"<span style='color:{theme.FG}'>{html}</span>")
         from PySide6.QtWidgets import QStyle
         _m = opt.widget.style().pixelMetric(
             QStyle.PixelMetric.PM_FocusFrameHMargin, opt, opt.widget) + 1
@@ -85,15 +86,15 @@ class TokenInspectorPanel(QWidget):
 
         top = QHBoxLayout()
         self._total = QLabel("0 tokens")
-        self._total.setStyleSheet("color: #c9d1d9; font-size: 13px; font-weight: 600;")
+        self._total.setStyleSheet("color: " + theme.FG + "; font-size: 13px; font-weight: 600;")
         self._split = QLabel("")
         self._split.setStyleSheet(f"color: {_MUTE}; font-size: 11px;")
         self._restore_total = QLabel("")
         self._restore_total.setStyleSheet(
-            "color: #ffffff; font-size: 11px; font-weight: 700;")
-        link = ("QPushButton { background: transparent; color: #79c0ff; "
+            "color: " + theme.FG_BRIGHT + "; font-size: 11px; font-weight: 700;")
+        link = ("QPushButton { background: transparent; color: " + theme.LINK_ALT + "; "
                 "font-size: 11px; border: none; padding: 2px 6px; } "
-                "QPushButton:hover { color: #a5d6ff; }")
+                "QPushButton:hover { color: " + theme.HIGHLIGHT + "; }")
         btn_refresh = QPushButton("refresh")
         btn_refresh.setStyleSheet(link)
         btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -113,9 +114,9 @@ class TokenInspectorPanel(QWidget):
         self._tree.setColumnCount(3)
         self._tree.setHeaderLabels(["source", "tokens", "%"])
         self._tree.setStyleSheet(
-            "QTreeWidget { background: #0d1117; color: #c9d1d9; "
-            "border: 1px solid #2d2d2d; font-size: 12px; }"
-            "QHeaderView::section { background: #161b22; color: #8b949e; "
+            "QTreeWidget { background: " + theme.BG + "; color: " + theme.FG + "; "
+            "border: 1px solid " + theme.HAIRLINE + "; font-size: 12px; }"
+            "QHeaderView::section { background: " + theme.BG_HEADER + "; color: " + theme.FG_MUTE + "; "
             "border: none; padding: 4px; font-size: 11px; }"
             "QTreeWidget::item { margin: 1px 0; }")  # patch468: row breathing (456b pattern)
         self._tree.setColumnWidth(0, 300)
@@ -207,7 +208,7 @@ class TokenInspectorPanel(QWidget):
         pct = (f"{100.0 * tokens / total:.1f}%" if total else "")
         label = f"{title}  {note}".rstrip()
         sec = QTreeWidgetItem([label, _fmt(tokens), pct])
-        sec.setForeground(0, QColor(head_color or "#c9d1d9"))
+        sec.setForeground(0, QColor(head_color or "" + theme.FG + ""))
         self._tree.addTopLevelItem(sec)
         return sec
 
@@ -440,10 +441,10 @@ class TokenInspectorPanel(QWidget):
         sec_files = self._section("Files", file_tok, total)
         # patch244: header with the active count in green (HTML, col-0 delegate).
         sec_files.setData(0, _HTML_ROLE,
-                          f"Files  (<span style='color:#3fb950'>{active_n}</span>"
+                          f"Files  (<span style='color:{theme.GOOD}'>{active_n}</span>"
                           f" / <span style='color:{_DIM}'>{len(files) - active_n}</span>)"
                           f"  <span style='font-size:11px;'>"
-                          f"<span style='color:#3fb950'>active</span>"
+                          f"<span style='color:{theme.GOOD}'>active</span>"
                           f" / <span style='color:{_DIM}'>folded</span></span>")
         _files_default = sorted(files, key=lambda x: (
             _state.get(x.get("path")) != "active", x.get("path") or ""))
@@ -459,12 +460,12 @@ class TokenInspectorPanel(QWidget):
                 flags.append("finding")
             suffix = (f"  [{', '.join(flags)}]" if flags else "")
             _r = self._row(sec_files, Path(p).name + suffix, tok, total, path=p,
-                           color=("#3fb950" if is_active else None),
+                           color=("" + theme.GOOD + "" if is_active else None),
                            dim=(not is_active))
             if is_active:
                 from PySide6.QtGui import QColor as _QC
                 for _ci in range(3):
-                    _r.setForeground(_ci, _QC("#3fb950"))
+                    _r.setForeground(_ci, _QC("" + theme.GOOD + ""))
 
         # Skills — live skill-span turns grouped by span name (the bloat source;
         # evict-on-end_skill is patch239).
@@ -483,7 +484,7 @@ class TokenInspectorPanel(QWidget):
             _act = " · ACTIVE" if any(i.get("skill_span_active") for i in grp) else ""
             _lbl = f"{_name}  seq {_sid}→{_last} ({len(grp)} turns){_act}"
             self._row(sec_sk, _lbl, gtok, total,
-                      color="#d29922")
+                      color="" + theme.WARN + "")
 
         # Chat — remaining conversation turns.
         sec_chat = self._section("Chat", conv_tok, total)
