@@ -27,7 +27,11 @@ BORDER_RAISED = "#3d3d3d"   # raised border              (7)
 FG_BRIGHT     = "#ffffff"   # hover-bright text
 FG_DISABLED   = "#4a4a4a"   # disabled controls
 SCROLL        = "#30363d"   # scrollbar handle
-SCROLL_HOVER  = "#3f4754"   # scrollbar handle hover   # raised border              (7)
+SCROLL_HOVER  = "#3f4754"   # scrollbar handle hover
+# --- 1144 hover/raised tokens --- (terminal sweep; hover variants are a ROLE, not near-dups)
+GOOD_HOVER    = "#56d364"   # success hover
+BAD_HOVER     = "#ff7b72"   # danger hover
+BG_RAISED     = "#21262d"   # raised control background   # raised border              (7)
 LINK_ALT    = "#79c0ff"
 GOOD        = "#3fb950"
 BAD         = "#f85149"
