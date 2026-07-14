@@ -47,9 +47,7 @@ class FavoritesPanel(QWidget):
 
         self.list = QListWidget()
         self.list.setStyleSheet(
-            "QListWidget { background: " + theme.EDITOR_BG + "; border: none; font-size: 11px; } "
-            "QListWidget::item { padding: 2px 4px; } "
-            "QListWidget::item:selected { background: " + theme.HAIRLINE + "; }"
+            f'QListWidget {{ background: {theme.EDITOR_BG}; border: none; font-size: 11px; }} QListWidget::item {{ padding: 2px 4px; }} QListWidget::item:selected {{ background: {theme.HAIRLINE}; }}'
         )
         self.list.itemDoubleClicked.connect(self._on_double_click)
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -141,8 +139,7 @@ class FavoritesPanel(QWidget):
         raw = item.data(Qt.UserRole)
         menu = QMenu(self)
         menu.setStyleSheet(
-            "background-color: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; "
-            "border: 1px solid " + theme.HAIRLINE + ";")
+            f'background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};')
 
         # "Open in Editor" override — works for every type, including
         # presets (opens the JSON) and preset folders (no-op for now).
