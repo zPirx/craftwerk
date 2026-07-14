@@ -26,7 +26,7 @@ def main():
 
     # internal census: every hex in the file must be mapped or allowed
     census = {}
-    for h in re.findall(r'#[0-9a-fA-F]{6}', src):
+    for h in re.findall(r'#[0-9a-fA-F]{3,6}\b', src):
         census[h] = census.get(h, 0) + 1
     unmapped = set(census) - set(mapping) - allow
     if unmapped:
@@ -59,15 +59,17 @@ def main():
             break
     import re as _re
     already = _re.search(r'^from craftwerk\.ui_qt\.shared import [^\n]*\btheme\b', new, _re.M)
+    _import_inserted = False
     if not already:
         lines.insert(idx + 1, IMPORT_ADD)
         new = "".join(lines)
+        _import_inserted = True
 
     try:
         ast.parse(new)
     except SyntaxError as e:
         print(f"❌ ABORT (nothing written): syntax broke at line {e.lineno}: {lines[e.lineno-1].strip()[:70]}"); sys.exit(1)
-    left = set(re.findall(r'#[0-9a-fA-F]{6}', new)) - allow
+    left = set(re.findall(r'#[0-9a-fA-F]{3,6}\b', new)) - allow
     # comment-line hexes survive deliberately
     left = {h for h in left if any(h in l and not l.lstrip().startswith("#") for l in new.splitlines())}
     if left:
@@ -77,7 +79,8 @@ def main():
     bak.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(target, bak)
     target.write_text(new)
-    print(f"✅ APPLIED ({total} replacements in {target.name}; theme import added)")
+    _imp = "; theme import added" if _import_inserted else ""
+    print(f"✅ APPLIED ({total} replacements in {target.name}{_imp})")
 
 if __name__ == "__main__":
     main()
