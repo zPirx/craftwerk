@@ -34,6 +34,7 @@ BAD_HOVER     = "#ff7b72"   # danger hover
 BG_RAISED     = "#21262d"   # raised control background
 # --- 1145 tokens --- (skill_panel sweep)
 ACCENT_BLUE   = "#1f6feb"   # read-authority / info accent
+ACCENT_PURPLE = "#a371f7"   # L2/roll-up badge accent
 WARN_HOVER    = "#f0b429"   # warning hover
 FG_DIM        = "#484f58"   # dim control text (near-dup audit: step 5)
 # --- 1147 fill tokens --- (workspace sweep; filled hover backgrounds)
