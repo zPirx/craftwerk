@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem, QAbstractItemView, QMenu,
     QInputDialog, QMessageBox, QLabel,
 )
+from craftwerk.ui_qt.shared import theme
 
 from .panel_base import BaseTreePanel
 from .file_tree import ShiftClickTreeWidget, _icon_for_kind, _icon_for_path
@@ -88,7 +89,7 @@ class ContextPanel(BaseTreePanel):
         self.tree_view.setHeaderLabels(["Name", "Size", "Date Modified"])
         self.tree_view.setSortingEnabled(True)
         self.tree_view.sortItems(0, Qt.SortOrder.AscendingOrder)
-        self.tree_view.setStyleSheet("QTreeWidget { background-color: #1e1e1e; border: none; color: #d4d4d4; } QTreeWidget::item { padding: 2px; } QTreeWidget::item:hover { background-color: #2d2d2d; } QHeaderView::section { background-color: #141414; color: #8b949e; border: none; border-right: 1px solid #2d2d2d; border-bottom: 1px solid #2d2d2d; padding: 4px; }")
+        self.tree_view.setStyleSheet("QTreeWidget { background-color: " + theme.EDITOR_BG + "; border: none; color: " + theme.EDITOR_FG + "; } QTreeWidget::item { padding: 2px; } QTreeWidget::item:hover { background-color: " + theme.HAIRLINE + "; } QHeaderView::section { background-color: " + theme.BG_DEEP + "; color: " + theme.FG_MUTE + "; border: none; border-right: 1px solid " + theme.HAIRLINE + "; border-bottom: 1px solid " + theme.HAIRLINE + "; padding: 4px; }")
 
         self.tree_view.setEditTriggers(QAbstractItemView.EditTrigger.SelectedClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
         self.set_tree_widget(self.tree_view)
@@ -99,14 +100,14 @@ class ContextPanel(BaseTreePanel):
         self.btn_collapse.clicked.connect(self.tree_view.collapseAll)
         self.btn_exp_sel.clicked.connect(self._expand_selected)
 
-        self.btn_new_group = self.create_action_btn("new group", "#79c0ff", "#a5d6ff")
+        self.btn_new_group = self.create_action_btn("new group", "{theme.LINK_ALT}", "{theme.HIGHLIGHT}")
         self.btn_new_group.clicked.connect(self._create_new_group)
 
-        self.ctx_btn_del = self.create_action_btn("delete (0)", "#f85149", "#ff7b72")
+        self.ctx_btn_del = self.create_action_btn("delete (0)", "" + theme.BAD + "", "" + theme.BAD_HOVER + "")
         self.ctx_btn_del.clicked.connect(self._delete_selected)
 
         self.lbl_summary = QLabel("0 presets · 0 files")
-        self.lbl_summary.setStyleSheet("color: #6e7681; font-size: 10px; font-weight: normal;")
+        self.lbl_summary.setStyleSheet("color: " + theme.FG_FAINT + "; font-size: 10px; font-weight: normal;")
         self.f_ftr_layout.addWidget(self.lbl_summary)
         self.f_ftr_layout.addStretch()
 
@@ -129,7 +130,7 @@ class ContextPanel(BaseTreePanel):
         from PySide6.QtGui import QAction
         import shutil
         menu = QMenu(self)
-        menu.setStyleSheet("background-color: #1e1e1e; color: #d4d4d4; border: 1px solid #2d2d2d;")
+        menu.setStyleSheet("background-color: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + ";")
 
         act_new_group = QAction("New Group", self)
         act_new_group.triggered.connect(self._create_new_group)
@@ -466,7 +467,7 @@ class ContextPanel(BaseTreePanel):
 
     def _show_header_menu(self, pos):
         menu = QMenu(self)
-        menu.setStyleSheet("background-color: #1e1e1e; color: #d4d4d4; border: 1px solid #2d2d2d;")
+        menu.setStyleSheet("background-color: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + ";")
         for col, name in [(1, "Size"), (2, "Date Modified")]:
             act = QAction(name, self); act.setCheckable(True); act.setChecked(not self.tree_view.isColumnHidden(col))
             act.toggled.connect(lambda checked, c=col: [self.tree_view.setColumnHidden(c, not checked), self._persist_header()])
