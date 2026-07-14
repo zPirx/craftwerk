@@ -47,7 +47,7 @@ class FavoritesPanel(QWidget):
 
         self.list = QListWidget()
         self.list.setStyleSheet(
-            "QListWidget { background: " + theme.EDITOR_BG + "; border: none; font-size: 11px; } "
+            f'QListWidget {{ background: {theme.EDITOR_BG}' + "; border: none; font-size: 11px; } "
             "QListWidget::item { padding: 2px 4px; } "
             "QListWidget::item:selected { background: " + theme.HAIRLINE + "; }"
         )
@@ -141,7 +141,7 @@ class FavoritesPanel(QWidget):
         raw = item.data(Qt.UserRole)
         menu = QMenu(self)
         menu.setStyleSheet(
-            "background-color: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; "
+            f'background-color: {theme.EDITOR_BG}' + "; color: " + theme.EDITOR_FG + "; "
             "border: 1px solid " + theme.HAIRLINE + ";")
 
         # "Open in Editor" override — works for every type, including
