@@ -7740,3 +7740,38 @@ LESSON: "input visible in output" has TWO sources - pty ECHO (termios) vs echo_t
 - REDACT V2, K-PROC step 4, lines-on-the-spine, summary-body redaction probe -> still owed from baton 087 (this session was a terminal-bug + UI-audit detour) -> baton 088
 - 1136 echo-default live-confirm -> baton 088 frontier(0)
 - 1135 pty-ECHO scar TEMPLATE SYNC (universal) -> owed, template not in context
+
+## 2026-07-14 - patches 1137-1153 + tools (Phase L UI unification: palette + hex sweep + variant factories)
+
+### 1137 - name s2.2 palette tokens
+FIX:    theme.py + WARN/EDITOR_FG/EDITOR_BG/HIGHLIGHT/BG_DEEP/BORDER_RAISED. FG/EDITOR_FG kept SPLIT (editor family != UI family).
+ANCHOR: LINK const line.
+SMOKE:  6 tokens resolve.
+LESSON: FG #c9d1d9 (UI) and EDITOR_FG #d4d4d4 (editor/terminal) are NOT near-dups - the census reconcile question resolves as split.
+
+### 1138-1146,1149 - hex sweep files 1-10 (+ tail resweeps 11-14)
+FIX:    project_picker/settings/skill_store/chat/main_window_styles/terminal/skill_panel/logs/workspace/token_inspector raw hex -> theme tokens. Near-dup hovers snapped to canonical (s2.3). New tokens added per file: chrome (SCROLL/FG_BRIGHT/FG_DISABLED), hovers (GOOD_HOVER/BAD_HOVER/WARN_HOVER), fills (GOOD_FILL/BAD_FILL/BG_HOVER), ACCENT_BLUE/ACCENT_PURPLE, states (GOOD_DIM/BAD_DIM/LINK_PRESSED), SELECT_BG.
+SMOKE:  0 hexes remain per file (3-6 digit); module imports.
+GOTCHA: filtered-grep census undercounts (1143, 2 rounds); import anchor per-file not per-pattern (1145); global_logs double-import needs column-0 anchor (1142).
+LESSON: sweep census must be WHOLE-FILE by pattern, never a heavy-hex filtered subset.
+
+### 1146/1150/1151/1152 - tools/hexsweep.py (the ONE sweep engine)
+FIX:    promoted the per-file patch to a reusable tool: internal whole-file census (aborts on unmapped hex), per-line plain-splice vs f-string {theme.X} detection, column-0 import (multi-import aware), 3-6 digit hex, zero-remainder dry-run assert, --resweep for tails, import-print gated on actual insert.
+SMOKE:  tool parses; each swept file 0-hex.
+LESSON: a repeated mechanical patch is one-algorithm debt - build the tool once (ROADMAP s6).
+
+### 1147/1148/1149/1153 - variant factories + tokens
+FIX:    theme.btn_qss(role,px) filled-rounded button factory (link/good/bad; muted-style variant) adopted on workspace save/run/stop; theme.tab_qss(style,px) tab variant (flat|rounded, rounded gets centered text + blue top-marker) read from settings['tab_style']; supporting fill/purple tokens.
+ANCHOR: below GOOD/BAD palette (the 1148 NameError: module-level dict read names defined LOWER; exec-gate the staged theme, not just ast.parse).
+SMOKE:  factories execute both variants; live rounded tabs confirmed.
+GOTCHA: ast.parse passes a module-level NameError - dry-run must EXEC the staged theme module (335-class, dry-run edition).
+LESSON: module-level code referencing constants must anchor BELOW every name it reads; exec the staged module in the gate.
+
+### 1139 - project picker startup UX
+FIX:    auto-select most-recently-opened project (max last_opened), setFocus on the list (arrow keys browse immediately), itemActivated wired (Enter opens).
+SMOKE:  3 markers; picker imports.
+
+### NOT done (deliberate)
+- hex sweep files 17-28 -> ROADMAP s7.6 (baton 089 frontier)
+- font scale (s7 step 3), QSS template (step 4), Theme Manager panel (step 6) -> ROADMAP s7.6
+- #bcc4cc / #a0a8b0 one-offs -> layout s2.4 (step 5 semantics)
