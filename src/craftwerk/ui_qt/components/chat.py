@@ -98,7 +98,7 @@ class ChatPanel(QWidget):
         # Inject a dark placeholder so the WebEngine never paints white
         # before the real index.html finishes parsing.
         self.web_view.setHtml(
-            '<html><body style="background:" + theme.BG + ";margin:0"></body></html>'
+            f'<html><body style="background:{theme.BG};margin:0"></body></html>'
         )
         html_path = Path(__file__).parent.parent / "assets" / "index.html"
         if html_path.exists():
@@ -218,7 +218,7 @@ class ChatPanel(QWidget):
         # row3: thinking, suspend (fixed), expand/collapse (tiered), jump right
         self._row1b.add_widget(self.cb_thinking)
         self._row1b.add_widget(self.cb_suspend)
-        _grey_btn = 'QPushButton { background: transparent; color: " + theme.FG_MUTE + "; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: " + theme.EDITOR_FG + "; }'
+        _grey_btn = f'QPushButton {{ background: transparent; color: {theme.FG_MUTE}; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {theme.EDITOR_FG}; }}'
         self.btn_exp_all = self._row1b.add_button(["expand", "exp", "e"], tooltip="Expand all containers now.", on_click=lambda: self._fire_toggle(None, True), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)
         self.btn_coll_all = self._row1b.add_button(["collapse", "coll", "c"], tooltip="Collapse all containers now.", on_click=lambda: self._fire_toggle(None, False), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)
         self.btn_think_drop = self._row1b.add_button(["drop thinking", "drop thk", "dt"], tooltip="Drop ALL thinking blocks from context (reversible).", on_click=lambda: self._fire_all_thinking(True), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)  # 1070

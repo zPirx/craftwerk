@@ -2925,8 +2925,8 @@ class AgentSessionController(QObject):
             if _err826:  # patch826: server-down abort -> visible in chat
                 global_logs.append("System Log",
                     f"[COMPACT] fold skipped: {_err826}")
-                _h826 = ('<div style="color:" + theme.WARN + ";margin-top:6px;'
-                         'border-left:2px solid " + theme.WARN + ";padding-left:8px">'
+                _h826 = (f'<div style="color:{theme.WARN};margin-top:6px;'
+                         f'border-left:2px solid {theme.WARN};padding-left:8px">'
                          '<b>Compaction skipped:</b> LLM server unreachable. '
                          'Start the server, then Compact now again.</div>')
                 js(f"appendSystem({json.dumps(_h826)});")
@@ -2994,8 +2994,8 @@ class AgentSessionController(QObject):
             if "Connection refused" in error_msg:
                 error_msg += ("<br><br><i>Tip: is the LLM server running? "
                               "Settings → LLM Server → Start Server.</i>")
-            html = ('<div style="color:" + theme.BAD + ";margin-top:8px;'
-                    'border-left:2px solid " + theme.BAD + ";padding-left:8px">'
+            html = (f'<div style="color:{theme.BAD};margin-top:8px;'
+                    f'border-left:2px solid {theme.BAD};padding-left:8px">'
                     '<b>Agent Error:</b><br>' + error_msg + '</div>')
             js(f"appendSystem({json.dumps(html)});")
 

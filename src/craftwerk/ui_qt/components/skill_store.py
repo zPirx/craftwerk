@@ -257,12 +257,12 @@ class SkillStorePanel(QWidget):
             return
         badges = []
         if d["agent"]:
-            badges.append('<span style="color:" + theme.WARN + ";">[agent-authored]</span>')
+            badges.append(f'<span style="color:{theme.WARN};">[agent-authored]</span>')
         badges.append('<span style="color:%s;">[%s]</span>' % (
             theme.GOOD if d["enabled"] else theme.BAD,
             "enabled" if d["enabled"] else "disabled"))  # patch499: rename
         if d.get("span_active"):
-            badges.append('<span style="color:" + theme.FG_MUTE + ";">[active]</span>')
+            badges.append(f'<span style="color:{theme.FG_MUTE};">[active]</span>')
         self._d_name.setText(
             '<span style="color:%s;">%s</span>'
             '<span style="font-weight:normal; font-size:11px;"> &nbsp; %s</span>'
