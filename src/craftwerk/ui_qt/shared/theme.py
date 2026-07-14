@@ -23,6 +23,11 @@ EDITOR_BG     = "#1e1e1e"   # editor background         (31)
 HIGHLIGHT     = "#a5d6ff"   # string/highlight          (24)
 BG_DEEP       = "#141414"   # deep background           (11)
 BORDER_RAISED = "#3d3d3d"   # raised border              (7)
+# --- 1143 chrome tokens --- (main_window_styles sweep additions)
+FG_BRIGHT     = "#ffffff"   # hover-bright text
+FG_DISABLED   = "#4a4a4a"   # disabled controls
+SCROLL        = "#30363d"   # scrollbar handle
+SCROLL_HOVER  = "#3f4754"   # scrollbar handle hover   # raised border              (7)
 LINK_ALT    = "#79c0ff"
 GOOD        = "#3fb950"
 BAD         = "#f85149"
