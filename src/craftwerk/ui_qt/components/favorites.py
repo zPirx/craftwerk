@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QListWidget, QListWidgetItem, QMenu,
     QSizePolicy,
 )
+from craftwerk.ui_qt.shared import theme
 
 class FavoritesPanel(QWidget):
     """Grouped favorites with type-aware double-click (hotfix50).
@@ -46,9 +47,9 @@ class FavoritesPanel(QWidget):
 
         self.list = QListWidget()
         self.list.setStyleSheet(
-            "QListWidget { background: #1e1e1e; border: none; font-size: 11px; } "
+            "QListWidget { background: " + theme.EDITOR_BG + "; border: none; font-size: 11px; } "
             "QListWidget::item { padding: 2px 4px; } "
-            "QListWidget::item:selected { background: #2d2d2d; }"
+            "QListWidget::item:selected { background: " + theme.HAIRLINE + "; }"
         )
         self.list.itemDoubleClicked.connect(self._on_double_click)
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -102,7 +103,7 @@ class FavoritesPanel(QWidget):
                 continue
             hdr_item = QListWidgetItem(header)
             hdr_item.setFlags(Qt.ItemFlag.NoItemFlags)
-            hdr_item.setForeground(QColor("#6e7681"))
+            hdr_item.setForeground(QColor("" + theme.FG_FAINT + ""))
             f = hdr_item.font(); f.setBold(True); hdr_item.setFont(f)
             self.list.addItem(hdr_item)
             for display_path, raw_entry in sorted(entries, key=lambda x: x[0].lower()):
@@ -140,8 +141,8 @@ class FavoritesPanel(QWidget):
         raw = item.data(Qt.UserRole)
         menu = QMenu(self)
         menu.setStyleSheet(
-            "background-color: #1e1e1e; color: #d4d4d4; "
-            "border: 1px solid #2d2d2d;")
+            "background-color: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; "
+            "border: 1px solid " + theme.HAIRLINE + ";")
 
         # "Open in Editor" override — works for every type, including
         # presets (opens the JSON) and preset folders (no-op for now).
