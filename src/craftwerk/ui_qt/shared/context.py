@@ -5,6 +5,7 @@ Extracted from shared.py in patch 13b.
 
 import threading
 from pathlib import Path
+from craftwerk.ui_qt.shared import theme
 
 from .patterns import _match_glob_or_regex
 
@@ -192,9 +193,9 @@ class SimpleProjectContext:
                 item.setCheckState(new_state)
                 base_name = item.data(_Qt.UserRole).split("/")[-1] if item.data(_Qt.UserRole) else item.text()
                 base_name = _re.sub(r' \(\d+\)$', '', base_name)
-                base_color = "#6e7681" if base_name.startswith('.') else "#d4d4d4"
+                base_color = "" + theme.FG_FAINT + "" if base_name.startswith('.') else "" + theme.EDITOR_FG + ""
                 if new_state == _Qt.CheckState.Checked:
-                    item.setForeground(_QColor("#79c0ff"))
+                    item.setForeground(_QColor("{theme.LINK_ALT}"))
                 else:
                     item.setForeground(_QColor(base_color))
                 p = item.parent()
@@ -273,13 +274,13 @@ class SimpleProjectContext:
                         partial += 1
                 base_name = parent.data(_Qt.UserRole).split("/")[-1] if parent.data(_Qt.UserRole) else parent.text()
                 base_name = _re.sub(r' \(\d+\)$', '', base_name)
-                base_color = "#6e7681" if base_name.startswith('.') else "#d4d4d4"
+                base_color = "" + theme.FG_FAINT + "" if base_name.startswith('.') else "" + theme.EDITOR_FG + ""
                 if checked == total and total > 0:
                     state = _Qt.CheckState.Checked
-                    color = _QColor("#79c0ff")
+                    color = _QColor("{theme.LINK_ALT}")
                 elif checked > 0 or partial > 0:
                     state = _Qt.CheckState.PartiallyChecked
-                    color = _QColor("#d29922")
+                    color = _QColor("" + theme.WARN + "")
                 else:
                     state = _Qt.CheckState.Unchecked
                     color = _QColor(base_color)
