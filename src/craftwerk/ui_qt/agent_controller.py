@@ -1739,7 +1739,7 @@ class AgentSessionController(QObject):
         if _omitted > 0:
             import json as _j285
             _marker = _j285.dumps(
-                "<span style='color:#8b949e'>\u2014 %d earlier turn(s) not "
+                "<span style='color:" + theme.FG_MUTE + "'>\u2014 %d earlier turn(s) not "
                 "rendered (in store; restart or expand to view) \u2014</span>"
                 % _omitted)
             calls = [f"appendSystem({_marker});"] + calls
@@ -2924,8 +2924,8 @@ class AgentSessionController(QObject):
             if _err826:  # patch826: server-down abort -> visible in chat
                 global_logs.append("System Log",
                     f"[COMPACT] fold skipped: {_err826}")
-                _h826 = ('<div style="color:#d29922;margin-top:6px;'
-                         'border-left:2px solid #d29922;padding-left:8px">'
+                _h826 = ('<div style="color:" + theme.WARN + ";margin-top:6px;'
+                         'border-left:2px solid " + theme.WARN + ";padding-left:8px">'
                          '<b>Compaction skipped:</b> LLM server unreachable. '
                          'Start the server, then Compact now again.</div>')
                 js(f"appendSystem({json.dumps(_h826)});")
@@ -2993,8 +2993,8 @@ class AgentSessionController(QObject):
             if "Connection refused" in error_msg:
                 error_msg += ("<br><br><i>Tip: is the LLM server running? "
                               "Settings → LLM Server → Start Server.</i>")
-            html = ('<div style="color:#f85149;margin-top:8px;'
-                    'border-left:2px solid #f85149;padding-left:8px">'
+            html = ('<div style="color:" + theme.BAD + ";margin-top:8px;'
+                    'border-left:2px solid " + theme.BAD + ";padding-left:8px">'
                     '<b>Agent Error:</b><br>' + error_msg + '</div>')
             js(f"appendSystem({json.dumps(html)});")
 
@@ -3011,4 +3011,5 @@ from craftwerk.ui_qt.shared.threads import _StoreScanThread  # patch309/D2a
 # --- patch327: thread classes moved to ui_qt/shared/threads.py ---
 from craftwerk.ui_qt.shared.threads import (
     _IdleCompactionThread, _L2RollupThread, _TokenCountThread)
+from craftwerk.ui_qt.shared import theme
 
