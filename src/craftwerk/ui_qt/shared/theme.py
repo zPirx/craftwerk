@@ -67,7 +67,7 @@ def tab_qss(style="flat", px=11):
             f"  padding: 6px 14px; margin-right: 2px; border: 1px solid {HAIRLINE}; "
             f"  border-bottom: none; border-top-left-radius: 6px; "
             f"  border-top-right-radius: 6px; font-weight: bold; font-size: {px}px; }}"
-            f"QTabBar::tab:selected {{ background: {BG_RAISED}; color: {LINK_ALT}; }}"
+            f"QTabBar::tab:selected {{ background: {BG_RAISED}; color: {LINK_ALT}; border-top: 2px solid {LINK_ALT}; }}"
             f"QTabBar::tab:hover {{ color: {FG}; }}"
         )
     # flat (default) - the current look, verbatim
