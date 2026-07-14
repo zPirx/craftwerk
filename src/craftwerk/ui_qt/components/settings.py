@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from craftwerk.ui_qt.shared import global_logs
+from craftwerk.ui_qt.shared import theme
 from .monaco import MONACO_EDITOR_TEMPLATE, WheelDelayFilter
 
 class SettingsPanel(QWidget):
@@ -68,11 +69,11 @@ class SettingsPanel(QWidget):
 
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
-        self.scroll_area.setStyleSheet("QScrollArea { border: none; background: #1e1e1e; }")
+        self.scroll_area.setStyleSheet("QScrollArea { border: none; background: " + theme.EDITOR_BG + "; }")
 
         self.container = QWidget()
         self.container.setObjectName("settingsContainer")
-        self.container.setStyleSheet("#settingsContainer { background: #1e1e1e; }")
+        self.container.setStyleSheet("#settingsContainer { background: " + theme.EDITOR_BG + "; }")
         self.layout = QVBoxLayout(self.container)
         self.layout.setSpacing(15)
         self.layout.setContentsMargins(20, 20, 20, 20)
@@ -150,7 +151,7 @@ class SettingsPanel(QWidget):
         _on_toggle(_open)   # apply restored state to widget + arrow
         self.layout.addWidget(box)
 
-        line = QWidget(); line.setFixedHeight(1); line.setStyleSheet("background-color: #2d2d2d;")
+        line = QWidget(); line.setFixedHeight(1); line.setStyleSheet("background-color: " + theme.HAIRLINE + ";")
         self.layout.addWidget(line)
 
         return content_layout
@@ -314,7 +315,7 @@ class SettingsPanel(QWidget):
         sec.addLayout(grid)
 
         self.btn_update_monaco = QPushButton("⬇ Download Offline Monaco")
-        self.btn_update_monaco.setStyleSheet("background: transparent; border: none; color: #3fb950; font-weight: bold; font-size: 11px; padding: 4px 8px;")
+        self.btn_update_monaco.setStyleSheet("background: transparent; border: none; color: " + theme.GOOD + "; font-weight: bold; font-size: 11px; padding: 4px 8px;")
         self.btn_update_monaco.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_update_monaco.clicked.connect(self.download_monaco)
         sec.addWidget(self._row_live_cap)
@@ -322,7 +323,7 @@ class SettingsPanel(QWidget):
         sec.addWidget(self.btn_reset_dlg)
 
         self.monaco_status = QLabel("")
-        self.monaco_status.setStyleSheet("color: #8b949e; font-size: 11px;")
+        self.monaco_status.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 11px;")
         sec.addWidget(self.monaco_status)
 
         # [polish-r2] collapsible help + reset buttons under Download Monaco
@@ -330,9 +331,9 @@ class SettingsPanel(QWidget):
         _help_toggle.setCheckable(True)
         _help_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
         _help_toggle.setStyleSheet(
-            "QPushButton { text-align: left; color: #8b949e; font-size: 10px; "
+            "QPushButton { text-align: left; color: " + theme.FG_MUTE + "; font-size: 10px; "
             "background: transparent; border: none; padding: 4px 0; } "
-            "QPushButton:hover { color: #d4d4d4; }"
+            "QPushButton:hover { color: " + theme.EDITOR_FG + "; }"
         )
         _help_body = QLabel(
             "The offline Monaco bundle is cached on disk and won't pick up new "
@@ -351,7 +352,7 @@ class SettingsPanel(QWidget):
         _help_body.setWordWrap(True)
         _help_body.setStyleSheet(
             "color: #6e7681; font-size: 10px; padding: 4px 12px 8px 12px; "
-            "background: #161b22; border-left: 2px solid #2d2d2d;"
+            "background: #161b22; border-left: 2px solid " + theme.HAIRLINE + ";"
         )
         _help_body.setVisible(False)
         def _on_help_toggled(checked, btn=_help_toggle, body=_help_body):
@@ -388,7 +389,7 @@ class SettingsPanel(QWidget):
             "Fast - the offline bundle itself is kept."
         )
         btn_reset_cache.setStyleSheet(
-            "QPushButton { background: transparent; border: none; color: #d4d4d4; "
+            "QPushButton { background: transparent; border: none; color: " + theme.EDITOR_FG + "; "
             "font-size: 11px; padding: 4px 8px; } "
             "QPushButton:hover { color: #79c0ff; }"
         )
@@ -421,7 +422,7 @@ class SettingsPanel(QWidget):
 
         font_btn = QPushButton("▼ Fonts")
         font_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        font_btn.setStyleSheet("text-align: left; font-weight: normal; color: #8b949e; border: none; font-size: 13px; padding-top: 10px;")
+        font_btn.setStyleSheet("text-align: left; font-weight: normal; color: " + theme.FG_MUTE + "; border: none; font-size: 13px; padding-top: 10px;")
         font_btn.setCheckable(True)
         font_btn.setChecked(True)
         # patch439: persist Fonts state in settings_collapsed. Restore is
@@ -706,7 +707,7 @@ class SettingsPanel(QWidget):
         _hint = QLabel("All settings auto-save the moment you change them - no save button needed. "
                        "\n\nThe server log follows ~/.config/craftwerk/logs/llama-server.log, "
                        "so a server left running survives app restarts WITH its log view.")
-        _hint.setStyleSheet("color: #8b949e; font-size: 10px;")
+        _hint.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 10px;")
         _hint.setWordWrap(True)
         sec.addWidget(_hint)
         row = QHBoxLayout()
@@ -745,7 +746,7 @@ class SettingsPanel(QWidget):
         btn_load1041.clicked.connect(self._restore_preset_1041)
         row.addWidget(btn_load1041)
         btn_del1041 = QPushButton("delete")
-        btn_del1041.setStyleSheet("background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: #f85149;")
+        btn_del1041.setStyleSheet("background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: " + theme.BAD + ";")
         btn_del1041.clicked.connect(self._delete_preset_1041)
         row.addWidget(btn_del1041)
         btn_save_as = QPushButton("save as")
@@ -766,7 +767,7 @@ class SettingsPanel(QWidget):
         start_qss = (
             "QPushButton { background: transparent; border: none; "
             "                font-weight: bold; padding: 4px 8px; "
-            "                font-size: 12px; color: #3fb950; } "
+            "                font-size: 12px; color: " + theme.GOOD + "; } "
             "QPushButton:hover   { color: #7ee787; } "
             "QPushButton:pressed { color: #56d364; } "
             "QPushButton:disabled { color: #2d4a32; }"
@@ -774,7 +775,7 @@ class SettingsPanel(QWidget):
         stop_qss = (
             "QPushButton { background: transparent; border: none; "
             "                font-weight: bold; padding: 4px 8px; "
-            "                font-size: 12px; color: #f85149; } "
+            "                font-size: 12px; color: " + theme.BAD + "; } "
             "QPushButton:hover   { color: #ffa198; } "
             "QPushButton:pressed { color: #ff7b72; } "
             "QPushButton:disabled { color: #4a2d2d; }"
@@ -809,7 +810,7 @@ class SettingsPanel(QWidget):
         for _grp, _key, _wt, _cfg in _mo.PARAM_SPECS:
             if _grp not in _groups:
                 _gb = QGroupBox(_grp); _gl = QGridLayout(_gb)
-                _gb.setStyleSheet("QGroupBox{border:none; margin-top:14px; color:#8b949e; font-size:12px;} QGroupBox::title{subcontrol-origin: margin; left:0;}")  # 1044 frameless
+                _gb.setStyleSheet("QGroupBox{border:none; margin-top:14px; color:" + theme.FG_MUTE + "; font-size:12px;} QGroupBox::title{subcontrol-origin: margin; left:0;}")  # 1044 frameless
                 _groups[_grp] = (_gl, [0]); params_v.addWidget(_gb)
             _gl, _cnt = _groups[_grp]
             _r, _c = divmod(_cnt[0], 3); _cnt[0] += 1
@@ -903,7 +904,7 @@ class SettingsPanel(QWidget):
         self.cmd_preview.setReadOnly(True)
         self.cmd_preview.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.cmd_preview.setMinimumHeight(120)
-        self.cmd_preview.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; background-color: #0d1117; color: #a5d6ff; border: 1px solid #2d2d2d;")
+        self.cmd_preview.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; background-color: #0d1117; color: #a5d6ff; border: 1px solid " + theme.HAIRLINE + ";")
         prev_v.addWidget(self.cmd_preview)
         sec.addWidget(self._mini_fold_1044("Command preview", "cmd_preview", prev_box))
         sec.addWidget(prev_box)
@@ -912,7 +913,7 @@ class SettingsPanel(QWidget):
         _grip = QFrame(self.cmd_preview)   # patch436: lives ON the bottom border
         _grip.setFixedSize(64, 5)
         _grip.setCursor(Qt.CursorShape.SizeVerCursor)
-        _grip.setStyleSheet("QFrame { background: #2d2d2d; border-radius: 2px; }"
+        _grip.setStyleSheet("QFrame { background: " + theme.HAIRLINE + "; border-radius: 2px; }"
                             "QFrame:hover { background: #79c0ff; }")
         _state = {"y": None, "h": None}
 
@@ -1167,12 +1168,12 @@ class SettingsPanel(QWidget):
         # Live Docker daemon status — polled when the section first opens
         # and after the user clicks 'Start daemon'.
         docker_row = QWidget()
-        docker_row.setStyleSheet("background: #161b22; border: 1px solid #2d2d2d; border-radius: 3px;")
+        docker_row.setStyleSheet("background: #161b22; border: 1px solid " + theme.HAIRLINE + "; border-radius: 3px;")
         dr_layout = QHBoxLayout(docker_row)
         dr_layout.setContentsMargins(4, 4, 4, 4)
         dr_layout.setSpacing(8)
         self._docker_status_lbl = QLabel("● Checking Docker…")
-        self._docker_status_lbl.setStyleSheet("color: #8b949e; font-size: 11px; padding: 4px 6px;")
+        self._docker_status_lbl.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 11px; padding: 4px 6px;")
         dr_layout.addWidget(self._docker_status_lbl, 1)
 
         def _btn(text, c1, c2):
@@ -1181,10 +1182,10 @@ class SettingsPanel(QWidget):
             b.setStyleSheet(f"QPushButton {{ background: transparent; color: {c1}; font-size: 11px; border: none; padding: 4px 8px; }} QPushButton:hover {{ color: {c2}; }}")
             return b
 
-        self._docker_start_btn = _btn("▶ Start Daemon", "#3fb950", "#7ee787")
-        self._docker_stop_btn = _btn("⏹ Stop Daemon", "#f85149", "#ffa198")
-        self._docker_build_btn = _btn("🔨 Build Image", "#d29922", "#f0a93b")
-        self._docker_remove_btn = _btn("🗑 Remove Image", "#f85149", "#ffa198")
+        self._docker_start_btn = _btn("▶ Start Daemon", "" + theme.GOOD + "", "#7ee787")
+        self._docker_stop_btn = _btn("⏹ Stop Daemon", "" + theme.BAD + "", "#ffa198")
+        self._docker_build_btn = _btn("🔨 Build Image", "" + theme.WARN + "", "#f0a93b")
+        self._docker_remove_btn = _btn("🗑 Remove Image", "" + theme.BAD + "", "#ffa198")
 
         self._docker_build_btn.setToolTip("Builds the 'craftwerk-sandbox' docker image required for execution.\nRebuild this if project requirements change or you need fresh dependencies.")
         self._docker_remove_btn.setToolTip("Removes the 'craftwerk-sandbox' docker image.")
@@ -1242,7 +1243,7 @@ class SettingsPanel(QWidget):
         # -- fold toggle --
         cur_btn = QPushButton("▼ Curation matrix")
         cur_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        cur_btn.setStyleSheet("text-align: left; font-weight: normal; color: #8b949e; border: none; font-size: 13px; padding-top: 10px;")
+        cur_btn.setStyleSheet("text-align: left; font-weight: normal; color: " + theme.FG_MUTE + "; border: none; font-size: 13px; padding-top: 10px;")
         cur_btn.setCheckable(True); cur_btn.setChecked(True)
         _ck = "curation_matrix_subsection"
         if self.app_config and not self.app_config.settings.get("settings_collapsed", {}).get(_ck, True):
@@ -1266,7 +1267,7 @@ class SettingsPanel(QWidget):
         _pr_row.addWidget(self._cur_preset_dd, 1)
         def _txt_btn(t):
             b = QPushButton(t); b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setStyleSheet("QPushButton { background: transparent; border: none; color: #d4d4d4; font-size: 11px; padding: 4px 8px; } QPushButton:hover { color: #79c0ff; }")
+            b.setStyleSheet("QPushButton { background: transparent; border: none; color: " + theme.EDITOR_FG + "; font-size: 11px; padding: 4px 8px; } QPushButton:hover { color: #79c0ff; }")
             return b
         _btn_save = _txt_btn("save"); _btn_remove = _txt_btn("remove")
         _pr_row.addWidget(_btn_save); _pr_row.addWidget(_btn_remove)
@@ -1320,7 +1321,7 @@ class SettingsPanel(QWidget):
         # -- legend (foldable, small font) --
         _leg_btn = QPushButton("▶ What these mean")
         _leg_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        _leg_btn.setStyleSheet("text-align: left; font-weight: normal; color: #8b949e; border: none; font-size: 11px; padding-top: 6px;")
+        _leg_btn.setStyleSheet("text-align: left; font-weight: normal; color: " + theme.FG_MUTE + "; border: none; font-size: 11px; padding-top: 6px;")
         _leg_btn.setCheckable(True); _leg_btn.setChecked(False)
         _lk = "curation_legend_subsection"
         if self.app_config and self.app_config.settings.get("settings_collapsed", {}).get(_lk, False):
@@ -1333,7 +1334,7 @@ class SettingsPanel(QWidget):
         _leg_btn.toggled.connect(_save_leg_fold)
         cur_v.addWidget(_leg_btn)
         _legend = QLabel("<br>".join(f"<b>{_lb}</b> - {_ds}" for _k, _lb, _ds in _KIND_ROWS))
-        _legend.setWordWrap(True); _legend.setStyleSheet("color: #8b949e; font-size: 10px; margin-top: 2px;")
+        _legend.setWordWrap(True); _legend.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 10px; margin-top: 2px;")
         _leg_box = QWidget(); _leg_vv = QVBoxLayout(_leg_box); _leg_vv.setContentsMargins(10, 2, 0, 0); _leg_vv.addWidget(_legend)
         _leg_box.setVisible(False)
         cur_v.addWidget(_leg_box)
@@ -1410,7 +1411,7 @@ class SettingsPanel(QWidget):
         sec = self.create_section("App Shutdown Behavior")
 
         lbl = QLabel("When closing Craftwerk (via Quit or the X button):")
-        lbl.setStyleSheet("color: #8b949e; margin-bottom: 5px;")
+        lbl.setStyleSheet("color: " + theme.FG_MUTE + "; margin-bottom: 5px;")
         sec.addWidget(lbl)
 
         self.cb_kill_llm = QCheckBox("Shut down LLM Server on exit")
@@ -1444,7 +1445,7 @@ class SettingsPanel(QWidget):
         btn_reset = QPushButton("↺ Reset Warning Flags")
         btn_reset.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_reset.setStyleSheet(
-            "QPushButton { background: #2d2d2d; color: #d4d4d4; padding: 5px 10px; "
+            "QPushButton { background: " + theme.HAIRLINE + "; color: " + theme.EDITOR_FG + "; padding: 5px 10px; "
             "border-radius: 4px; font-size: 11px; } "
             "QPushButton:hover  { background: #3d3d3d; color: #ffffff; } "
             "QPushButton:pressed{ background: #1d1d1d; padding-top: 6px; padding-bottom: 4px; }"
@@ -1476,21 +1477,21 @@ class SettingsPanel(QWidget):
         state = self._check_docker_state()
         if state == "running":
             self._docker_status_lbl.setText("● Docker daemon is running")
-            self._docker_status_lbl.setStyleSheet("color: #3fb950; font-size: 11px; padding: 4px 6px;")
+            self._docker_status_lbl.setStyleSheet("color: " + theme.GOOD + "; font-size: 11px; padding: 4px 6px;")
             self._docker_start_btn.setVisible(False)
             self._docker_stop_btn.setVisible(True)
             self._docker_build_btn.setVisible(True)
             self._docker_remove_btn.setVisible(True)
         elif state == "down":
             self._docker_status_lbl.setText("● Docker is installed but the daemon is not running")
-            self._docker_status_lbl.setStyleSheet("color: #d29922; font-size: 11px; padding: 4px 6px;")
+            self._docker_status_lbl.setStyleSheet("color: " + theme.WARN + "; font-size: 11px; padding: 4px 6px;")
             self._docker_start_btn.setVisible(True)
             self._docker_stop_btn.setVisible(False)
             self._docker_build_btn.setVisible(False)
             self._docker_remove_btn.setVisible(False)
         else:
             self._docker_status_lbl.setText("● Docker is not installed — agent will run on the host")
-            self._docker_status_lbl.setStyleSheet("color: #f85149; font-size: 11px; padding: 4px 6px;")
+            self._docker_status_lbl.setStyleSheet("color: " + theme.BAD + "; font-size: 11px; padding: 4px 6px;")
             self._docker_start_btn.setVisible(False)
             self._docker_stop_btn.setVisible(False)
             self._docker_build_btn.setVisible(False)
@@ -1514,7 +1515,7 @@ class SettingsPanel(QWidget):
                 err = (r.stderr or r.stdout or "(no output)").strip()[:200]
                 self._docker_status_lbl.setText(f"● Failed to start daemon: {err}")
                 self._docker_status_lbl.setStyleSheet(
-                    "color: #f85149; font-size: 11px; padding: 4px 6px;")
+                    "color: " + theme.BAD + "; font-size: 11px; padding: 4px 6px;")
         except Exception as e:
             self._docker_status_lbl.setText(f"● Could not invoke pkexec: {e}")
 
@@ -1533,7 +1534,7 @@ class SettingsPanel(QWidget):
                 err = (r.stderr or r.stdout or "(no output)").strip()[:200]
                 self._docker_status_lbl.setText(f"● Failed to stop daemon: {err}")
                 self._docker_status_lbl.setStyleSheet(
-                    "color: #f85149; font-size: 11px; padding: 4px 6px;")
+                    "color: " + theme.BAD + "; font-size: 11px; padding: 4px 6px;")
         except Exception as e:
             self._docker_status_lbl.setText(f"● Could not invoke pkexec: {e}")
 
@@ -1672,7 +1673,7 @@ class SettingsPanel(QWidget):
         # Current state readout + Apply button
         state_row = QHBoxLayout()
         self.gpu_state_lbl = QLabel("● Querying…")
-        self.gpu_state_lbl.setStyleSheet("color: #8b949e; font-size: 11px; padding: 4px 0;")
+        self.gpu_state_lbl.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 11px; padding: 4px 0;")
         state_row.addWidget(self.gpu_state_lbl, 1)
 
         self.gpu_apply_btn = QPushButton("Apply now")
@@ -1716,7 +1717,7 @@ class SettingsPanel(QWidget):
 
             if cur_power is None:
                 self.gpu_state_lbl.setText("● nvidia-smi not available")
-                self.gpu_state_lbl.setStyleSheet("color: #f85149; font-size: 11px; padding: 4px 0;")
+                self.gpu_state_lbl.setStyleSheet("color: " + theme.BAD + "; font-size: 11px; padding: 4px 0;")
                 self.gpu_apply_btn.setEnabled(False)
                 return
 
@@ -1743,12 +1744,12 @@ class SettingsPanel(QWidget):
                     parts.append(f"fan {cur_fan}%")
             self.gpu_state_lbl.setText("● " + " · ".join(parts))
             self.gpu_state_lbl.setStyleSheet(
-                f"color: {'#3fb950' if color_ok else '#d29922'}; "
+                f"color: {theme.GOOD if color_ok else theme.WARN}; "
                 "font-size: 11px; padding: 4px 0;")
             self.gpu_apply_btn.setEnabled(True)
         except Exception as e:
             self.gpu_state_lbl.setText(f"● state query failed: {e}")
-            self.gpu_state_lbl.setStyleSheet("color: #f85149; font-size: 11px; padding: 4px 0;")
+            self.gpu_state_lbl.setStyleSheet("color: " + theme.BAD + "; font-size: 11px; padding: 4px 0;")
 
     def _on_gpu_apply_clicked(self):
         """Run the GPU apply in a background thread and emit a Signal when
@@ -1766,7 +1767,7 @@ class SettingsPanel(QWidget):
 
         self.gpu_apply_btn.setEnabled(False)
         self.gpu_state_lbl.setText("● Applying…")
-        self.gpu_state_lbl.setStyleSheet("color: #d29922; font-size: 11px; padding: 4px 0;")
+        self.gpu_state_lbl.setStyleSheet("color: " + theme.WARN + "; font-size: 11px; padding: 4px 0;")
 
         import threading
         def task():
@@ -1780,10 +1781,10 @@ class SettingsPanel(QWidget):
         from PySide6.QtCore import QTimer
         if ok:
             self.gpu_state_lbl.setText(f"● {msg}")
-            self.gpu_state_lbl.setStyleSheet("color: #3fb950; font-size: 11px; padding: 4px 0;")
+            self.gpu_state_lbl.setStyleSheet("color: " + theme.GOOD + "; font-size: 11px; padding: 4px 0;")
         else:
             self.gpu_state_lbl.setText(f"● {msg}")
-            self.gpu_state_lbl.setStyleSheet("color: #f85149; font-size: 11px; padding: 4px 0;")
+            self.gpu_state_lbl.setStyleSheet("color: " + theme.BAD + "; font-size: 11px; padding: 4px 0;")
         self.gpu_apply_btn.setEnabled(True)
         QTimer.singleShot(1200, self._refresh_gpu_state)
 
@@ -1861,7 +1862,7 @@ class SettingsPanel(QWidget):
         """house ▶/▼ fold (create_section style, no frame), state in settings_collapsed."""
         btn = QPushButton()
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn.setStyleSheet("text-align: left; font-weight: normal; color: #8b949e; border: none; font-size: 12px; padding: 4px 0;")
+        btn.setStyleSheet("text-align: left; font-weight: normal; color: " + theme.FG_MUTE + "; border: none; font-size: 12px; padding: 4px 0;")
         btn.setCheckable(True)
         _c = self.app_config.settings.get("settings_collapsed", {}) if self.app_config else {}
         _open = bool(_c.get(key, default)) if isinstance(_c, dict) else default
