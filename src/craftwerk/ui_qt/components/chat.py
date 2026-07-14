@@ -17,6 +17,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWebEngineCore import QWebEnginePage
 
 from craftwerk.ui_qt.shared import global_logs
+from craftwerk.ui_qt.shared import theme
 
 class ChatPage(QWebEnginePage):
     # patch30a: a callback (set by the controller) invoked with
@@ -109,7 +110,7 @@ class ChatPanel(QWidget):
 
         action_bar = QWidget()
         action_bar.setObjectName("chatActionBar")
-        action_bar.setStyleSheet("QWidget#chatActionBar { background: #141414; border-top: 1px solid #2d2d2d; }")
+        action_bar.setStyleSheet("QWidget#chatActionBar { background: #141414; border-top: 1px solid " + theme.HAIRLINE + "; }")
         ab_layout = QVBoxLayout(action_bar)
         ab_layout.setContentsMargins(8, 6, 8, 6)
         ab_layout.setSpacing(6)
@@ -136,7 +137,7 @@ class ChatPanel(QWidget):
         # WHY: btn_compact_now built below - appended there; stretch added then too.
         self._row1 = row1
 
-        cb_style = "QCheckBox { color: #8b949e; font-size: 11px; spacing: 4px; border: none; outline: none; } QCheckBox:hover { color: #d4d4d4; }"
+        cb_style = "QCheckBox { color: " + theme.FG_MUTE + "; font-size: 11px; spacing: 4px; border: none; outline: none; } QCheckBox:hover { color: " + theme.EDITOR_FG + "; }"
         row1b = ResponsiveBar(min_spacing=2, max_spacing=6, margins=(0, 0, 0, 0), spill=False)
         self.cb_suspend = QCheckBox("suspend")
         self.cb_suspend.setToolTip("Suspend automatic compaction until turned off (a computed floor still protects the context).")
@@ -148,7 +149,7 @@ class ChatPanel(QWidget):
         self.btn_jump_compaction.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_jump_compaction.clicked.connect(self._on_jump_compaction)
         # finish row2 (spec): compact now TIERED (a pass-through ate the row at min width, 752)
-        _orange = "QPushButton { background: transparent; color: #d29922; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #e3b341; } QPushButton:disabled { color: #484f58; }"
+        _orange = "QPushButton { background: transparent; color: " + theme.WARN + "; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #e3b341; } QPushButton:disabled { color: #484f58; }"
         self.btn_compact_now = self._row1.add_button(["compact now", "compact", "cmp"], tooltip="Fold the conversation now.", on_click=self._on_compact_now, style=_orange, cursor=Qt.CursorShape.PointingHandCursor)
         self._row1.add_stretch()
         ab_layout.addWidget(self._row1)
@@ -160,7 +161,7 @@ class ChatPanel(QWidget):
         row2.setContentsMargins(0, 0, 0, 0)
         row2.setSpacing(6)
 
-        cb_style = "QCheckBox { color: #8b949e; font-size: 11px; spacing: 4px; border: none; outline: none; } QCheckBox:hover { color: #d4d4d4; }"
+        cb_style = "QCheckBox { color: " + theme.FG_MUTE + "; font-size: 11px; spacing: 4px; border: none; outline: none; } QCheckBox:hover { color: " + theme.EDITOR_FG + "; }"
 
         # patch42: arrow that opens the hidden settings block (row3a/row3b).
         from PySide6.QtWidgets import QToolButton
@@ -168,7 +169,7 @@ class ChatPanel(QWidget):
         self.btn_settings_row.setCheckable(True)
         self.btn_settings_row.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_settings_row.setStyleSheet(
-            "QToolButton { color: #8b949e; font-size: 12px; border: none; padding: 0 2px; }"
+            "QToolButton { color: " + theme.FG_MUTE + "; font-size: 12px; border: none; padding: 0 2px; }"
             "QToolButton:hover { color: #79c0ff; }")
         self.btn_settings_row.setToolTip("More chat settings")
         _row_open = bool(self.app_config.settings.get("chat_settings_row_open", False))
@@ -189,7 +190,7 @@ class ChatPanel(QWidget):
         self.cmb_mode.addItems(["agent", "ask", "plan", "review"])
         current_mode = self.app_config.settings.get("agent_mode", "agent")
         if current_mode in ("agent", "ask", "plan", "review"): self.cmb_mode.setCurrentText(current_mode)
-        self.cmb_mode.setStyleSheet("QComboBox { background: transparent; color: #8b949e; font-size: 11px; border: none; padding: 1px 4px; } QComboBox:hover { color: #79c0ff; } QComboBox::drop-down { border: none; width: 14px; }")
+        self.cmb_mode.setStyleSheet("QComboBox { background: transparent; color: " + theme.FG_MUTE + "; font-size: 11px; border: none; padding: 1px 4px; } QComboBox:hover { color: #79c0ff; } QComboBox::drop-down { border: none; width: 14px; }")
         self.cmb_mode.currentTextChanged.connect(self._on_mode_changed)
         # 890: curation eagerness - how eagerly the agent defers/pins/evicts.
         self.cmb_curation = QComboBox()
@@ -217,7 +218,7 @@ class ChatPanel(QWidget):
         # row3: thinking, suspend (fixed), expand/collapse (tiered), jump right
         self._row1b.add_widget(self.cb_thinking)
         self._row1b.add_widget(self.cb_suspend)
-        _grey_btn = 'QPushButton { background: transparent; color: #8b949e; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: #d4d4d4; }'
+        _grey_btn = 'QPushButton { background: transparent; color: " + theme.FG_MUTE + "; font-size: 11px; border: none; padding: 2px 4px; } QPushButton:hover { color: " + theme.EDITOR_FG + "; }'
         self.btn_exp_all = self._row1b.add_button(["expand", "exp", "e"], tooltip="Expand all containers now.", on_click=lambda: self._fire_toggle(None, True), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)
         self.btn_coll_all = self._row1b.add_button(["collapse", "coll", "c"], tooltip="Collapse all containers now.", on_click=lambda: self._fire_toggle(None, False), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)
         self.btn_think_drop = self._row1b.add_button(["drop thinking", "drop thk", "dt"], tooltip="Drop ALL thinking blocks from context (reversible).", on_click=lambda: self._fire_all_thinking(True), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)  # 1070
@@ -328,7 +329,7 @@ class ChatPanel(QWidget):
         lines = self.app_config.settings.get("chat_input_lines", 3)
         input_font_size = self.app_config.settings.get("input_font_size", 12)
         self.input_box.setFixedHeight(max(30, (lines * (input_font_size + 6)) + 12))
-        self.input_box.setStyleSheet(f"background-color: #1e1e1e; border: 1px solid #2d2d2d; border-radius: 4px; font-size: {input_font_size}px;")
+        self.input_box.setStyleSheet(f"background-color: {theme.EDITOR_BG}; border: 1px solid {theme.HAIRLINE}; border-radius: 4px; font-size: {input_font_size}px;")
 
         outer = self
         class EnterFilter(QObject):
@@ -360,7 +361,7 @@ class ChatPanel(QWidget):
         self.compaction_bar.setMaximumWidth(100)
         self.compaction_bar.setToolTip("Context fill toward the next compaction.")
         self.compaction_bar.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self._style_compaction_bar("#3fb950")
+        self._style_compaction_bar("" + theme.GOOD + "")
 
         btn_row.addWidget(self.lbl_tokens)
         btn_row.addWidget(self.lbl_tps)
@@ -369,7 +370,7 @@ class ChatPanel(QWidget):
 
         self.stop_btn = QPushButton("⏹ stop")
         self.stop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.stop_btn.setStyleSheet("QPushButton { background: transparent; color: #d29922; font-weight: bold; border: none; font-size: 11px; padding: 2px 6px; } QPushButton:hover { color: #f0a93b; } QPushButton:disabled { color: #444; }")
+        self.stop_btn.setStyleSheet("QPushButton { background: transparent; color: " + theme.WARN + "; font-weight: bold; border: none; font-size: 11px; padding: 2px 6px; } QPushButton:hover { color: #f0a93b; } QPushButton:disabled { color: #444; }")
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self.stop_requested.emit)
 
@@ -391,7 +392,7 @@ class ChatPanel(QWidget):
         self.pp_bar.setMinimum(0); self.pp_bar.setMaximum(1000); self.pp_bar.setValue(0)
         self.pp_bar.setTextVisible(False); self.pp_bar.setFixedHeight(4)
         self.pp_bar.setMinimumWidth(80); self.pp_bar.setMaximumWidth(160)
-        self.pp_bar.setStyleSheet(self.compaction_bar.styleSheet().replace("#3fb950", "#58a6ff"))
+        self.pp_bar.setStyleSheet(self.compaction_bar.styleSheet().replace(theme.GOOD, theme.LINK))
         self.pp_bar.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.lbl_eta = QLabel("")
         self.lbl_eta.setStyleSheet("color: #6e7681; font-size: 10px;")
@@ -474,8 +475,8 @@ class ChatPanel(QWidget):
             soft = int(hard * 0.85) if hard else 0
             proj = cur + n
             color = "#6e7681"
-            if hard and proj >= hard: color = "#f85149"
-            elif soft and proj >= soft: color = "#d29922"
+            if hard and proj >= hard: color = "" + theme.BAD + ""
+            elif soft and proj >= soft: color = "" + theme.WARN + ""
             txt = f"~{n/1000:.1f}k tok" if n >= 1000 else f"~{n} tok"
             self.lbl_input_tok.setStyleSheet(
                 f"color: {color}; font-size: 10px;")
@@ -547,11 +548,11 @@ class ChatPanel(QWidget):
             if suspended:
                 color = "#a371f7"
             elif over:
-                color = "#f85149"
+                color = "" + theme.BAD + ""
             elif frac >= 0.85:
-                color = "#d29922"
+                color = "" + theme.WARN + ""
             else:
-                color = "#3fb950"
+                color = "" + theme.GOOD + ""
             self._style_compaction_bar(color)
             pct = int(frac * 100)
             if hard:
