@@ -33,10 +33,8 @@ class SkillSpanPanel(QWidget):
 
         top = QHBoxLayout()
         self._summary = QLabel("0 skill spans")
-        self._summary.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 11px;")
-        link = ("QPushButton { background: transparent; color: " + theme.LINK_ALT + "; "
-                "font-size: 11px; border: none; padding: 2px 6px; } "
-                "QPushButton:hover { color: " + theme.HIGHLIGHT + "; }")
+        self._summary.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px;')
+        link = (f'QPushButton {{ background: transparent; color: {theme.LINK_ALT}; font-size: 11px; border: none; padding: 2px 6px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}')
         top.addWidget(self._summary)
         top.addStretch()
         # patch479: header-click sorting (replaces the 478 button)
@@ -54,10 +52,7 @@ class SkillSpanPanel(QWidget):
         self._tree.setColumnCount(2)
         self._tree.setHeaderLabels(["skill", "spans"])
         self._tree.setStyleSheet(
-            "QTreeWidget { background: " + theme.BG + "; color: " + theme.FG + "; "
-            "border: 1px solid " + theme.HAIRLINE + "; font-size: 12px; }"
-            "QHeaderView::section { background: " + theme.BG_HEADER + "; color: " + theme.FG_MUTE + "; "
-            "border: none; padding: 4px; font-size: 11px; }")
+            f'QTreeWidget {{ background: {theme.BG}; color: {theme.FG}; border: 1px solid {theme.HAIRLINE}; font-size: 12px; }}QHeaderView::section {{ background: {theme.BG_HEADER}; color: {theme.FG_MUTE}; border: none; padding: 4px; font-size: 11px; }}')
         self._tree.setColumnWidth(0, 320)
         hdr = self._tree.header()  # patch481: text-glyph arrows (467 convention)
         hdr.setSectionsClickable(True)
@@ -201,9 +196,7 @@ class SkillSpanPanel(QWidget):
                 ah = QHBoxLayout(act_holder)
                 ah.setContentsMargins(0, 0, 0, 0)
                 ah.setSpacing(12)
-                _link = ("QPushButton { background: transparent; color: " + theme.LINK + "; "
-                         "border: none; padding: 0; font-size: 11px; } "
-                         "QPushButton:hover { color: " + theme.HIGHLIGHT + "; }")
+                _link = (f'QPushButton {{ background: transparent; color: {theme.LINK}; border: none; padding: 0; font-size: 11px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}')
                 b_inspect = QPushButton("inspect")
                 b_inspect.setStyleSheet(_link)
                 b_inspect.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -219,17 +212,14 @@ class SkillSpanPanel(QWidget):
                 b_end = QPushButton("end")
                 if is_active:
                     b_end.setStyleSheet(
-                        "QPushButton { background: transparent; color: " + theme.WARN + "; "
-                        "border: none; padding: 0; font-size: 11px; "
-                        "font-weight: bold; } QPushButton:hover { color: " + theme.WARN_HOVER + "; }")
+                        f'QPushButton {{ background: transparent; color: {theme.WARN}; border: none; padding: 0; font-size: 11px; font-weight: bold; }} QPushButton:hover {{ color: {theme.WARN_HOVER}; }}')
                     b_end.setCursor(Qt.CursorShape.PointingHandCursor)
                     b_end.setToolTip("Force-fold (end) this active skill,\n"
                                      "releasing its write_authority lock.")
                     b_end.clicked.connect(self._force_fold)
                 else:
                     b_end.setStyleSheet(
-                        "QPushButton { background: transparent; color: " + theme.FG_DIM + "; "
-                        "border: none; padding: 0; font-size: 11px; }")
+                        f'QPushButton {{ background: transparent; color: {theme.FG_DIM}; border: none; padding: 0; font-size: 11px; }}')
                     b_end.setEnabled(False)
                     b_end.setToolTip("No active skill to end.\n"
                                      "Active only while a skill span is open.")

@@ -61,7 +61,7 @@ class TerminalPanel(QWidget):
 
         # Toolbar
         toolbar_w = QWidget()
-        toolbar_w.setStyleSheet("background-color: " + theme.BG_HEADER + "; border: none;")
+        toolbar_w.setStyleSheet(f'background-color: {theme.BG_HEADER}; border: none;')
         toolbar = QHBoxLayout(toolbar_w)
         toolbar.setContentsMargins(12, 4, 12, 4)
         toolbar.setSpacing(4)  # patch599
@@ -73,21 +73,21 @@ class TerminalPanel(QWidget):
         self.env_combo.setMinimumWidth(70)
         from PySide6.QtWidgets import QSizePolicy as _SP
         self.env_combo.setSizePolicy(_SP.Policy.Expanding, _SP.Policy.Fixed)
-        self.env_combo.setStyleSheet("background: " + theme.BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + "; padding: 2px; font-size: 11px;")
+        self.env_combo.setStyleSheet(f'background: {theme.BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE}; padding: 2px; font-size: 11px;')
         self._load_envs()
         self.env_combo.currentTextChanged.connect(self.restart_shell)
         toolbar.addWidget(self.env_combo)
         
         btn_add_env = QPushButton("add")  # patch656: text-only, color=meaning
         btn_add_env.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_add_env.setStyleSheet("QPushButton { color: " + theme.GOOD + "; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 3px;} QPushButton:hover { color: " + theme.GOOD_HOVER + "; }")
+        btn_add_env.setStyleSheet(f'QPushButton {{ color: {theme.GOOD}; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 3px;}} QPushButton:hover {{ color: {theme.GOOD_HOVER}; }}')
         btn_add_env.clicked.connect(self._add_env)
         btn_add_env.setToolTip("Add a new environment command")  # patch619
         toolbar.addWidget(btn_add_env)
 
         btn_rem_env = QPushButton("del")  # patch656: text-only
         btn_rem_env.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_rem_env.setStyleSheet("QPushButton { color: " + theme.BAD + "; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 3px;} QPushButton:hover { color: " + theme.BAD_HOVER + "; }")
+        btn_rem_env.setStyleSheet(f'QPushButton {{ color: {theme.BAD}; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 3px;}} QPushButton:hover {{ color: {theme.BAD_HOVER}; }}')
         btn_rem_env.clicked.connect(self._delete_env)
         btn_rem_env.setToolTip("Delete the selected environment")  # patch619
         # patch599b: fullwidth-glyph baseline drift - pin height + VCenter
@@ -107,7 +107,7 @@ class TerminalPanel(QWidget):
         # patch591: busy LED + history pager
         self.led = QLabel("\u25cf")
         self.led.setToolTip("green = shell idle, red = command running")
-        self.led.setStyleSheet("color: " + theme.GOOD + "; font-size: 12px; padding: 0 4px;")
+        self.led.setStyleSheet(f'color: {theme.GOOD}; font-size: 12px; padding: 0 4px;')
         # patch596: LED sits RIGHT of the pager (addWidget moved below)
         # patch595: match the 594 output-panel pager look
         self.btn_hist_prev = QPushButton("\u2039")
@@ -116,8 +116,8 @@ class TerminalPanel(QWidget):
         for b in (self.btn_hist_prev, self.btn_hist_next):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setFixedSize(20, 18)  # patch599
-            b.setStyleSheet("QPushButton { background: " + theme.BG_RAISED + "; color: " + theme.FG_MUTE + "; border: none; padding: 0px; } QPushButton:hover { color: " + theme.LINK_ALT + "; }")
-        self.lbl_hist.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 10px; padding: 0 2px;")
+            b.setStyleSheet(f'QPushButton {{ background: {theme.BG_RAISED}; color: {theme.FG_MUTE}; border: none; padding: 0px; }} QPushButton:hover {{ color: {theme.LINK_ALT}; }}')
+        self.lbl_hist.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 10px; padding: 0 2px;')
         self.btn_hist_prev.clicked.connect(lambda: self._hist_nav(-1))
         self.btn_hist_next.clicked.connect(lambda: self._hist_nav(+1))
         toolbar.addSpacing(2)  # patch597
@@ -132,7 +132,7 @@ class TerminalPanel(QWidget):
         btn_restart = QPushButton("↻")
         btn_restart.setToolTip("Restart background bash session")
         btn_restart.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_restart.setStyleSheet("QPushButton { color: " + theme.FG_MUTE + "; background: transparent; border: none; font-size: 13px; font-weight: bold; padding: 2px 4px; margin-top: 1px;} QPushButton:hover { color: " + theme.EDITOR_FG + "; }")
+        btn_restart.setStyleSheet(f'QPushButton {{ color: {theme.FG_MUTE}; background: transparent; border: none; font-size: 13px; font-weight: bold; padding: 2px 4px; margin-top: 1px;}} QPushButton:hover {{ color: {theme.EDITOR_FG}; }}')
         btn_restart.clicked.connect(lambda: self.restart_shell(self.env_combo.currentText()))
         toolbar.addWidget(btn_restart)
 
@@ -159,19 +159,19 @@ class TerminalPanel(QWidget):
 
         # Input View
         in_wrap = QWidget()
-        in_wrap.setStyleSheet("background: " + theme.EDITOR_BG + ";")
+        in_wrap.setStyleSheet(f'background: {theme.EDITOR_BG};')
         in_lay = QVBoxLayout(in_wrap)
         in_lay.setContentsMargins(5, 5, 5, 5)
         
         self.cb_autosend = QCheckBox("auto-send")
         self.cb_autosend.setToolTip("Auto-run pasted text immediately.")
-        self.cb_autosend.setStyleSheet("QCheckBox { color: " + theme.FG_MUTE + "; font-size: 11px; spacing: 4px; } QCheckBox:hover { color: " + theme.EDITOR_FG + "; }")
+        self.cb_autosend.setStyleSheet(f'QCheckBox {{ color: {theme.FG_MUTE}; font-size: 11px; spacing: 4px; }} QCheckBox:hover {{ color: {theme.EDITOR_FG}; }}')
         self.cb_autosend.setChecked(bool(self.app_config.settings.get("terminal_autosend", False)))
         self.cb_autosend.toggled.connect(self._on_autosend_toggled)
 
         self.input_view = PasteRunEdit(self)
         self.input_view.setMinimumHeight(60)
-        self.input_view.setStyleSheet("background: " + theme.BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + "; border-radius: 3px; font-family: 'DejaVu Sans Mono', monospace; font-size: 13px;")
+        self.input_view.setStyleSheet(f"background: {theme.BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE}; border-radius: 3px; font-family: 'DejaVu Sans Mono', monospace; font-size: 13px;")
         self.input_view.setPlaceholderText("Enter command (Shift+Enter for newline, Enter to run)...")
         
         self.input_filter = TerminalInputFilter()
@@ -186,7 +186,7 @@ class TerminalPanel(QWidget):
         send_row.addStretch()
         self.btn_send = QPushButton("send")
         self.btn_send.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_send.setStyleSheet("QPushButton { background: transparent; color: " + theme.GOOD + "; font-weight: bold; border: none; font-size: 11px; padding: 2px 6px; } QPushButton:hover { color: " + theme.GOOD_HOVER + "; }")
+        self.btn_send.setStyleSheet(f'QPushButton {{ background: transparent; color: {theme.GOOD}; font-weight: bold; border: none; font-size: 11px; padding: 2px 6px; }} QPushButton:hover {{ color: {theme.GOOD_HOVER}; }}')
         self.btn_send.clicked.connect(self.run_command)
         send_row.addWidget(self.btn_send)
         in_lay.addLayout(send_row)
@@ -321,7 +321,7 @@ class TerminalPanel(QWidget):
         # A silently-eaten sentinel (open heredoc/quote in a paste) looks
         # IDENTICAL to a long run - the orange LED + hint is the tell.
         try:
-            self.led.setStyleSheet("color: " + theme.WARN + "; font-size: 12px; padding: 0 4px;")
+            self.led.setStyleSheet(f'color: {theme.WARN}; font-size: 12px; padding: 0 4px;')
             self.led.setToolTip("still running >15s - if stuck (open heredoc?), press \u21bb to respawn")
             from craftwerk.ui_qt.shared import global_logs as _gl596
             _gl596.append("__term_state__", "long")  # patch596: mirror orange

@@ -52,17 +52,12 @@ class DynamicLogPane(QWidget):
         self.filter_btn.setToolTip("Filter visible buckets (System Log only)")
         self.filter_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.filter_btn.setStyleSheet(
-            "QToolButton { background: transparent; color: " + theme.FG_MUTE + "; "
-            "font-size: 11px; border: none; padding: 2px 6px; } "
-            "QToolButton:hover { color: " + theme.LINK_ALT + "; } "
-            "QToolButton::menu-indicator { image: none; width: 0; }"
+            f'QToolButton {{ background: transparent; color: {theme.FG_MUTE}; font-size: 11px; border: none; padding: 2px 6px; }} QToolButton:hover {{ color: {theme.LINK_ALT}; }} QToolButton::menu-indicator {{ image: none; width: 0; }}'
         )
         self.filter_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self._filter_menu = QMenu(self.filter_btn)
         self._filter_menu.setStyleSheet(
-            "QMenu { background: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + "; }"
-            "QMenu::item { padding: 4px 18px 4px 8px; }"
-            "QMenu::item:selected { background: " + theme.HAIRLINE + "; }"
+            f'QMenu {{ background: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE}; }}QMenu::item {{ padding: 4px 18px 4px 8px; }}QMenu::item:selected {{ background: {theme.HAIRLINE}; }}'
         )
         self._filter_actions = {}
         for key, label, _ in LOG_BUCKETS:
@@ -78,14 +73,12 @@ class DynamicLogPane(QWidget):
         self.copy_btn.setToolTip("Copy this terminal's contents to clipboard")
         self.copy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.copy_btn.setStyleSheet(
-            "QPushButton { background: transparent; border: none; "
-            "color: " + theme.LINK_ALT + "; font-weight: bold; font-size: 11px; padding: 2px 6px; } "
-            "QPushButton:hover { color: " + theme.HIGHLIGHT + "; }"
+            f'QPushButton {{ background: transparent; border: none; color: {theme.LINK_ALT}; font-weight: bold; font-size: 11px; padding: 2px 6px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}'
         )
         self.copy_btn.clicked.connect(self._copy_to_clipboard)
         self.autocopy_cb = QCheckBox("auto copy")
         self.autocopy_cb.setToolTip("Auto-copy each execution's output to the clipboard.")
-        self.autocopy_cb.setStyleSheet("QCheckBox { color: " + theme.FG_MUTE + "; font-size: 11px; spacing: 4px; } QCheckBox:hover { color: " + theme.LINK_ALT + "; }")
+        self.autocopy_cb.setStyleSheet(f'QCheckBox {{ color: {theme.FG_MUTE}; font-size: 11px; spacing: 4px; }} QCheckBox:hover {{ color: {theme.LINK_ALT}; }}')
         self._auto_copy_enabled = bool(self._app_config.settings.get("exec_auto_copy", False)) if self._app_config else False
         self.autocopy_cb.setChecked(self._auto_copy_enabled)
         self.autocopy_cb.setVisible(False)
@@ -101,9 +94,7 @@ class DynamicLogPane(QWidget):
         self.close_btn = QPushButton("✕")
         self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.close_btn.setStyleSheet(
-            "QPushButton { background: transparent; border: none; "
-            "color: " + theme.FG_MUTE + "; font-size: 13px; padding: 2px 6px; } "
-            "QPushButton:hover { color: " + theme.BAD + "; }"
+            f'QPushButton {{ background: transparent; border: none; color: {theme.FG_MUTE}; font-size: 13px; padding: 2px 6px; }} QPushButton:hover {{ color: {theme.BAD}; }}'
         )
         self.close_btn.clicked.connect(lambda: self.close_requested.emit(self))
 
@@ -143,14 +134,14 @@ class DynamicLogPane(QWidget):
         # --- patch594: Execution Output pager + terminal LED (591 withdrawn redo) ---
         self.term_led = QLabel("\u25cf")
         self.term_led.setToolTip("terminal: green = idle, red = running")
-        self.term_led.setStyleSheet("color: " + theme.GOOD + "; font-size: 12px; padding: 0 4px;")
+        self.term_led.setStyleSheet(f'color: {theme.GOOD}; font-size: 12px; padding: 0 4px;')
         self.pager_prev = QPushButton("\u2039")
         self.pager_next = QPushButton("\u203a")
         self.pager_lbl = QLabel("live")
-        self.pager_lbl.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 10px; padding: 0 2px;")
+        self.pager_lbl.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 10px; padding: 0 2px;')
         for _b in (self.pager_prev, self.pager_next):
             _b.setFixedSize(20, 18)  # patch599
-            _b.setStyleSheet("QPushButton { background: " + theme.BG_RAISED + "; color: " + theme.FG_MUTE + "; border: none; padding: 0px; } QPushButton:hover { color: " + theme.LINK_ALT + "; }")
+            _b.setStyleSheet(f'QPushButton {{ background: {theme.BG_RAISED}; color: {theme.FG_MUTE}; border: none; padding: 0px; }} QPushButton:hover {{ color: {theme.LINK_ALT}; }}')
         self._pager_idx = None  # None = live tail; int = history position
         self.pager_prev.clicked.connect(lambda: self._pager_nav(-1))
         self.pager_next.clicked.connect(lambda: self._pager_nav(+1))
@@ -181,7 +172,7 @@ class DynamicLogPane(QWidget):
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)
         self.text.setProperty("no_wheel_delay", True)  # [polish-r3-wheel-marks]
-        self.text.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; background: " + theme.BG + ";")
+        self.text.setStyleSheet(f"font-family: 'DejaVu Sans Mono', monospace; background: {theme.BG};")
         self.text.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.text.customContextMenuRequested.connect(self._show_text_menu)
         self._auto_clear_enabled = True

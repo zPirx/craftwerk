@@ -47,7 +47,7 @@ class _HtmlCol0Delegate(QStyledItemDelegate):
         doc = QTextDocument()
         doc.setDocumentMargin(0)
         doc.setDefaultFont(opt.font)
-        doc.setDefaultStyleSheet("body, * { color: " + theme.FG + "; }")
+        doc.setDefaultStyleSheet(f'body, * {{ color: {theme.FG}; }}')
         doc.setHtml(f"<span style='color:{theme.FG}'>{html}</span>")
         from PySide6.QtWidgets import QStyle
         _m = opt.widget.style().pixelMetric(
@@ -86,15 +86,13 @@ class TokenInspectorPanel(QWidget):
 
         top = QHBoxLayout()
         self._total = QLabel("0 tokens")
-        self._total.setStyleSheet("color: " + theme.FG + "; font-size: 13px; font-weight: 600;")
+        self._total.setStyleSheet(f'color: {theme.FG}; font-size: 13px; font-weight: 600;')
         self._split = QLabel("")
         self._split.setStyleSheet(f"color: {_MUTE}; font-size: 11px;")
         self._restore_total = QLabel("")
         self._restore_total.setStyleSheet(
-            "color: " + theme.FG_BRIGHT + "; font-size: 11px; font-weight: 700;")
-        link = ("QPushButton { background: transparent; color: " + theme.LINK_ALT + "; "
-                "font-size: 11px; border: none; padding: 2px 6px; } "
-                "QPushButton:hover { color: " + theme.HIGHLIGHT + "; }")
+            f'color: {theme.FG_BRIGHT}; font-size: 11px; font-weight: 700;')
+        link = (f'QPushButton {{ background: transparent; color: {theme.LINK_ALT}; font-size: 11px; border: none; padding: 2px 6px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}')
         btn_refresh = QPushButton("refresh")
         btn_refresh.setStyleSheet(link)
         btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -114,11 +112,7 @@ class TokenInspectorPanel(QWidget):
         self._tree.setColumnCount(3)
         self._tree.setHeaderLabels(["source", "tokens", "%"])
         self._tree.setStyleSheet(
-            "QTreeWidget { background: " + theme.BG + "; color: " + theme.FG + "; "
-            "border: 1px solid " + theme.HAIRLINE + "; font-size: 12px; }"
-            "QHeaderView::section { background: " + theme.BG_HEADER + "; color: " + theme.FG_MUTE + "; "
-            "border: none; padding: 4px; font-size: 11px; }"
-            "QTreeWidget::item { margin: 1px 0; }")  # patch468: row breathing (456b pattern)
+            f'QTreeWidget {{ background: {theme.BG}; color: {theme.FG}; border: 1px solid {theme.HAIRLINE}; font-size: 12px; }}QHeaderView::section {{ background: {theme.BG_HEADER}; color: {theme.FG_MUTE}; border: none; padding: 4px; font-size: 11px; }}QTreeWidget::item {{ margin: 1px 0; }}')  # patch468: row breathing (456b pattern)
         self._tree.setColumnWidth(0, 300)
         self._tree.setColumnWidth(1, 70)
         self._tree.itemDoubleClicked.connect(self._on_double)
