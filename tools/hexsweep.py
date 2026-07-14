@@ -57,7 +57,9 @@ def main():
         idx += 1
         if lines[idx].lstrip().startswith(")") or lines[idx].rstrip().endswith(")"):
             break
-    if IMPORT_ADD not in new:
+    import re as _re
+    already = _re.search(r'^from craftwerk\.ui_qt\.shared import [^\n]*\btheme\b', new, _re.M)
+    if not already:
         lines.insert(idx + 1, IMPORT_ADD)
         new = "".join(lines)
 
