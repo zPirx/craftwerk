@@ -46,7 +46,7 @@ BAD         = "#f85149"
 
 # --- 1148 button factory probe (step-4 seam; roles -> (fg, hover_bg)) ---
 _BTN_ROLES = {
-    "link":   (LINK, BG_HOVER),
+    "link":   (LINK, ACCENT_BLUE),
     "good":   (GOOD, GOOD_FILL),
     "bad":    (BAD, BAD_FILL),
 }
@@ -59,7 +59,7 @@ def btn_qss(role, px=10):
         f"QPushButton {{ color: {fg}; background: {BG_RAISED}; "
         f"border: 1px solid {HAIRLINE}; border-radius: 6px; "
         f"padding: 3px 10px; font-weight: bold; font-size: {px}px; }} "
-        f"QPushButton:hover {{ background: {hover}; color: {FG_BRIGHT}; }}"
+        f"QPushButton:hover {{ background: {hover}; color: {EDITOR_FG}; }}"
     )
 
 # --- density constants ---
