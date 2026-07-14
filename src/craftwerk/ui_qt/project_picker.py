@@ -62,7 +62,7 @@ def _link_qss(color_idle, color_hover, size=12, weight="bold"):
         f"padding: 4px 8px; color: {color_idle}; }} "
         f"QPushButton:hover  {{ color: {color_hover}; }} "
         f"QPushButton:pressed{{ padding-top: 5px; padding-bottom: 3px; }} "
-        f"QPushButton:disabled {{ color: #4a4a4a; }}"
+        f"QPushButton:disabled {{ color: {theme.FG_DISABLED}; }}"
     )
 
 
@@ -174,7 +174,7 @@ class LLMPreflightDialog(QDialog):
         super().__init__(parent)
         self.app_config = app_config
         self.setWindowTitle("Start LLM Server?")
-        self.setStyleSheet("background-color: #141414; color: " + theme.EDITOR_FG + ";")
+        self.setStyleSheet("background-color: " + theme.BG_DEEP + "; color: " + theme.EDITOR_FG + ";")
         self.resize(440, 210)
         self.user_chose_start = False
 
@@ -199,7 +199,7 @@ class LLMPreflightDialog(QDialog):
         self.cmb = QComboBox()
         self.cmb.setStyleSheet(
             "QComboBox { background: " + theme.HAIRLINE + "; color: " + theme.EDITOR_FG + "; "
-            "border: 1px solid #3d3d3d; padding: 2px 6px; font-size: 11px; }"
+            "border: 1px solid " + theme.BORDER_RAISED + "; padding: 2px 6px; font-size: 11px; }"
         )
         import yaml
         from pathlib import Path as _P
@@ -221,7 +221,7 @@ class LLMPreflightDialog(QDialog):
         layout.addLayout(row)
 
         self.lbl_status = QLabel("")
-        self.lbl_status.setStyleSheet("color: #79c0ff; font-weight: bold; font-size: 12px;")
+        self.lbl_status.setStyleSheet("color: " + theme.LINK_ALT + "; font-weight: bold; font-size: 12px;")
         self.lbl_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_status.setVisible(False)
         layout.addWidget(self.lbl_status)
@@ -242,7 +242,7 @@ class LLMPreflightDialog(QDialog):
         self.btn_yes.setStyleSheet(
             "QPushButton { background: transparent; color: " + theme.GOOD + "; "
             "font-weight: bold; font-size: 11px; border: none; padding: 6px 10px; } "
-            "QPushButton:hover { color: #7ee787; }"
+            "QPushButton:hover { color: " + theme.GOOD_HOVER + "; }"
         )
         self.btn_yes.clicked.connect(self._on_yes)
 
@@ -356,19 +356,19 @@ class WelcomeWindow(QDialog):
         # we explicitly want decorated — no inherited borders or backgrounds
         # leaking onto QLabel.
         self.setStyleSheet(
-            "QDialog { background-color: #141414; color: " + theme.EDITOR_FG + "; }"
+            "QDialog { background-color: " + theme.BG_DEEP + "; color: " + theme.EDITOR_FG + "; }"
             "QLabel { color: " + theme.EDITOR_FG + "; background: transparent; border: none; }"
             "QCheckBox { color: " + theme.EDITOR_FG + "; background: transparent; border: none; }"
-            "QCheckBox:hover { color: #ffffff; }"
+            "QCheckBox:hover { color: " + theme.FG_BRIGHT + "; }"
             "#projectList { background-color: " + theme.EDITOR_BG + "; border: 1px solid " + theme.HAIRLINE + "; "
             "  color: " + theme.EDITOR_FG + "; font-size: 13px; padding: 4px; }"
             "#projectList::item { padding: 3px 8px; }"
             "#projectList::item:hover { background-color: " + theme.HAIRLINE + "; }"
-            "#projectList::item:selected { background-color: #094771; color: #ffffff; }"
+            "#projectList::item:selected { background-color: " + theme.SELECT_BG + "; color: " + theme.FG_BRIGHT + "; }"
             "#detailsPanel { background-color: " + theme.EDITOR_BG + "; border: 1px solid " + theme.HAIRLINE + "; "
             "  border-radius: 6px; }"
             "QSplitter::handle:horizontal { background: " + theme.HAIRLINE + "; width: 4px; }"
-            "QSplitter::handle:horizontal:hover { background: #79c0ff; }"
+            "QSplitter::handle:horizontal:hover { background: " + theme.LINK_ALT + "; }"
         )
         self.selected_path = None
         self.initial_prompt = ""
@@ -396,7 +396,7 @@ class WelcomeWindow(QDialog):
         hdr = QHBoxLayout()
         hdr.setContentsMargins(0, 0, 0, 0)
         title = QLabel("Projects")
-        title.setStyleSheet("color: #79c0ff; font-size: 14px; font-weight: bold;")
+        title.setStyleSheet("color: " + theme.LINK_ALT + "; font-size: 14px; font-weight: bold;")
         hdr.addWidget(title)
         hdr.addStretch()
 
@@ -406,7 +406,7 @@ class WelcomeWindow(QDialog):
         hdr.addWidget(self.btn_sort_name)
 
         sep_lbl = QLabel("·")
-        sep_lbl.setStyleSheet("color: #4a4a4a;")
+        sep_lbl.setStyleSheet("color: " + theme.FG_DISABLED + ";")
         hdr.addWidget(sep_lbl)
 
         self.btn_sort_mod = QPushButton("modified ▼")
@@ -431,13 +431,13 @@ class WelcomeWindow(QDialog):
 
         self.btn_add = QPushButton("➕ Add existing codebase")
         self.btn_add.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_add.setStyleSheet(_link_qss("#79c0ff", "#a5d6ff"))
+        self.btn_add.setStyleSheet(_link_qss("{theme.LINK_ALT}", "{theme.HIGHLIGHT}"))
         self.btn_add.clicked.connect(self.add_existing)
         add_row.addWidget(self.btn_add, alignment=Qt.AlignmentFlag.AlignLeft)
 
         self.btn_create = QPushButton("➕ Create new project")
         self.btn_create.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_create.setStyleSheet(_link_qss("#79c0ff", "#a5d6ff"))
+        self.btn_create.setStyleSheet(_link_qss("{theme.LINK_ALT}", "{theme.HIGHLIGHT}"))
         self.btn_create.clicked.connect(self.create_empty)
         add_row.addWidget(self.btn_create, alignment=Qt.AlignmentFlag.AlignLeft)
         left_lay.addLayout(add_row)
@@ -463,7 +463,7 @@ class WelcomeWindow(QDialog):
 
         self.lbl_det_name = QLabel()
         self.lbl_det_name.setStyleSheet(
-            "color: #79c0ff; font-size: 20px; font-weight: bold;")
+            "color: " + theme.LINK_ALT + "; font-size: 20px; font-weight: bold;")
         dlay.addWidget(self.lbl_det_name)
 
         self.lbl_det_path = QLabel()
@@ -482,7 +482,7 @@ class WelcomeWindow(QDialog):
         def _mk_label(text):
             l = QLabel(text)
             l.setStyleSheet(
-                "color: #6e7681; font-size: 11px; background: transparent; "
+                "color: " + theme.FG_FAINT + "; font-size: 11px; background: transparent; "
                 "border: none; padding: 0;"
             )
             return l
@@ -517,7 +517,7 @@ class WelcomeWindow(QDialog):
         refresh_row.setContentsMargins(0, 0, 0, 0)
         self.lbl_metrics_stamp = QLabel()
         self.lbl_metrics_stamp.setStyleSheet(
-            "color: #6e7681; font-size: 10px; background: transparent; "
+            "color: " + theme.FG_FAINT + "; font-size: 10px; background: transparent; "
             "border: none; padding: 0;"
         )
         refresh_row.addWidget(self.lbl_metrics_stamp)
@@ -543,7 +543,7 @@ class WelcomeWindow(QDialog):
 
         self.btn_open = QPushButton("▶ Open Project")
         self.btn_open.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_open.setStyleSheet(_link_qss("" + theme.GOOD + "", "#7ee787", size=13))
+        self.btn_open.setStyleSheet(_link_qss("" + theme.GOOD + "", "" + theme.GOOD_HOVER + "", size=13))
         self.btn_open.clicked.connect(self.open_selected_project)
         actions.addWidget(self.btn_open)
         # patch604: per-project start flag ('cw' -> launch via --p-cw)
@@ -561,7 +561,7 @@ class WelcomeWindow(QDialog):
 
         self.btn_remove = QPushButton("✕ Remove from list")
         self.btn_remove.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_remove.setStyleSheet(_link_qss("" + theme.BAD + "", "#ffa198"))
+        self.btn_remove.setStyleSheet(_link_qss("" + theme.BAD + "", "" + theme.BAD_HOVER + ""))
         self.btn_remove.clicked.connect(self.remove_project)
         actions.addWidget(self.btn_remove)
 
@@ -583,8 +583,8 @@ class WelcomeWindow(QDialog):
         llm_left_col.setContentsMargins(0, 0, 0, 0)
         llm_left_col.setSpacing(8)
 
-        llm_title = QLabel("LLM Server <span style='color: #6e7681; font-size: 11px; font-weight: normal;'>(start before onboarding)</span>")
-        llm_title.setStyleSheet("color: #79c0ff; font-size: 13px; font-weight: bold; background: transparent; border: none;")
+        llm_title = QLabel("LLM Server <span style='color: " + theme.FG_FAINT + "; font-size: 11px; font-weight: normal;'>(start before onboarding)</span>")
+        llm_title.setStyleSheet("color: " + theme.LINK_ALT + "; font-size: 13px; font-weight: bold; background: transparent; border: none;")
         llm_title.setTextFormat(Qt.TextFormat.RichText)
         llm_left_col.addWidget(llm_title)
 
@@ -593,7 +593,7 @@ class WelcomeWindow(QDialog):
         llm_controls_row.setSpacing(8)
 
         self.cmb_model = QComboBox()
-        self.cmb_model.setStyleSheet("QComboBox { background: " + theme.HAIRLINE + "; color: " + theme.EDITOR_FG + "; font-size: 11px; border: 1px solid #3d3d3d; padding: 2px 4px; }")
+        self.cmb_model.setStyleSheet("QComboBox { background: " + theme.HAIRLINE + "; color: " + theme.EDITOR_FG + "; font-size: 11px; border: 1px solid " + theme.BORDER_RAISED + "; padding: 2px 4px; }")
 
         import yaml
         from agentkern.config import AppConfig
@@ -614,14 +614,14 @@ class WelcomeWindow(QDialog):
 
         self.btn_llm_start = QPushButton("▶ Start")
         self.btn_llm_start.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_llm_start.setStyleSheet(_link_qss("" + theme.GOOD + "", "#7ee787", size=11))
+        self.btn_llm_start.setStyleSheet(_link_qss("" + theme.GOOD + "", "" + theme.GOOD_HOVER + "", size=11))
 
         self.btn_llm_stop = QPushButton("⏹ Stop")
         self.btn_llm_stop.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_llm_stop.setStyleSheet(_link_qss("" + theme.BAD + "", "#ffa198", size=11))
+        self.btn_llm_stop.setStyleSheet(_link_qss("" + theme.BAD + "", "" + theme.BAD_HOVER + "", size=11))
 
         self.lbl_llm_status = QLabel("● off")
-        self.lbl_llm_status.setStyleSheet("color: #6e7681; font-size: 11px; padding: 0;")
+        self.lbl_llm_status.setStyleSheet("color: " + theme.FG_FAINT + "; font-size: 11px; padding: 0;")
 
         llm_controls_row.addWidget(self.btn_llm_start)
         llm_controls_row.addWidget(self.btn_llm_stop)
@@ -651,12 +651,12 @@ class WelcomeWindow(QDialog):
             dlg = QDialog(self)
             dlg.setWindowTitle("LLM Server Logs")
             dlg.resize(800, 600)
-            dlg.setStyleSheet("background-color: #141414; color: " + theme.EDITOR_FG + ";")
+            dlg.setStyleSheet("background-color: " + theme.BG_DEEP + "; color: " + theme.EDITOR_FG + ";")
             lay = QVBoxLayout(dlg)
 
             txt = QPlainTextEdit()
             txt.setReadOnly(True)
-            txt.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; font-size: 12px; background: #0d1117; color: #a5d6ff; border: 1px solid " + theme.HAIRLINE + ";")
+            txt.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; font-size: 12px; background: " + theme.BG + "; color: " + theme.HIGHLIGHT + "; border: 1px solid " + theme.HAIRLINE + ";")
             txt.setPlainText(self.mini_term.toPlainText())
             sb = txt.verticalScrollBar()
             sb.setValue(sb.maximum())
@@ -665,13 +665,13 @@ class WelcomeWindow(QDialog):
             btn_row = QHBoxLayout()
             btn_copy = QPushButton("📋 Copy All")
             btn_copy.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn_copy.setStyleSheet("QPushButton { background: " + theme.HAIRLINE + "; color: " + theme.EDITOR_FG + "; border: 1px solid #3d3d3d; padding: 6px 12px; border-radius: 4px; font-weight: bold;} QPushButton:hover { background: #3d3d3d; }")
+            btn_copy.setStyleSheet("QPushButton { background: " + theme.HAIRLINE + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.BORDER_RAISED + "; padding: 6px 12px; border-radius: 4px; font-weight: bold;} QPushButton:hover { background: " + theme.BORDER_RAISED + "; }")
             btn_copy.clicked.connect(lambda: QApplication.clipboard().setText(txt.toPlainText()))
             btn_row.addWidget(btn_copy)
 
             btn_close = QPushButton("Close")
             btn_close.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn_close.setStyleSheet("QPushButton { background: " + theme.HAIRLINE + "; color: " + theme.EDITOR_FG + "; border: 1px solid #3d3d3d; padding: 6px 12px; border-radius: 4px; font-weight: bold;} QPushButton:hover { background: #3d3d3d; }")
+            btn_close.setStyleSheet("QPushButton { background: " + theme.HAIRLINE + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.BORDER_RAISED + "; padding: 6px 12px; border-radius: 4px; font-weight: bold;} QPushButton:hover { background: " + theme.BORDER_RAISED + "; }")
             btn_close.clicked.connect(dlg.accept)
             btn_row.addStretch()
             btn_row.addWidget(btn_close)
@@ -690,7 +690,7 @@ class WelcomeWindow(QDialog):
         self.btn_enlarge_term.clicked.connect(_pop_out_terminal)
         from PySide6.QtWidgets import QLabel as _QL
         self.lbl_term_src = _QL("")
-        self.lbl_term_src.setStyleSheet("color: #6e7681; font-size: 9px; padding: 0 4px;")
+        self.lbl_term_src.setStyleSheet("color: " + theme.FG_FAINT + "; font-size: 9px; padding: 0 4px;")
         mini_term_hdr.addWidget(self.lbl_term_src)
         mini_term_hdr.addWidget(self.btn_enlarge_term)
 
@@ -699,7 +699,7 @@ class WelcomeWindow(QDialog):
         self.mini_term.setFixedHeight(75)
         self.mini_term.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.mini_term.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.mini_term.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; font-size: 6px; background: #0d1117; color: #a5d6ff; border: 1px solid " + theme.HAIRLINE + "; border-radius: 3px; padding: 2px;")
+        self.mini_term.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; font-size: 6px; background: " + theme.BG + "; color: " + theme.HIGHLIGHT + "; border: 1px solid " + theme.HAIRLINE + "; border-radius: 3px; padding: 2px;")
 
         mini_term_layout.addLayout(mini_term_hdr)
         mini_term_layout.addWidget(self.mini_term)
@@ -732,7 +732,7 @@ class WelcomeWindow(QDialog):
           try:  # patch781 (s16 deleted-widget guard)
               if not running:
                   self.lbl_llm_status.setText("● off")
-                  self.lbl_llm_status.setStyleSheet("color: #6e7681; font-size: 11px; padding: 0;")
+                  self.lbl_llm_status.setStyleSheet("color: " + theme.FG_FAINT + "; font-size: 11px; padding: 0;")
                   self.btn_llm_start.setVisible(True)
                   self.btn_llm_stop.setVisible(False)
                   if hasattr(self, "lbl_ob_llm_status"):
@@ -785,10 +785,10 @@ class WelcomeWindow(QDialog):
                   self.lbl_term_src.setStyleSheet("color: " + theme.GOOD + "; font-size: 9px; padding: 0 4px;")
               elif _st == "file":
                   self.lbl_term_src.setText("streaming from log file")
-                  self.lbl_term_src.setStyleSheet("color: #79c0ff; font-size: 9px; padding: 0 4px;")
+                  self.lbl_term_src.setStyleSheet("color: " + theme.LINK_ALT + "; font-size: 9px; padding: 0 4px;")
               else:
                   self.lbl_term_src.setText("no log source yet")
-                  self.lbl_term_src.setStyleSheet("color: #6e7681; font-size: 9px; padding: 0 4px;")
+                  self.lbl_term_src.setStyleSheet("color: " + theme.FG_FAINT + "; font-size: 9px; padding: 0 4px;")
           except RuntimeError:
             try: llm_manager.status_changed.disconnect(_update_term_src)
             except Exception: pass
@@ -811,7 +811,7 @@ class WelcomeWindow(QDialog):
 
         # ── Environment ──────────────────────────────────────────────
         env_title = QLabel("Environment")
-        env_title.setStyleSheet("color: #79c0ff; font-size: 13px; font-weight: bold; background: transparent; border: none;")
+        env_title.setStyleSheet("color: " + theme.LINK_ALT + "; font-size: 13px; font-weight: bold; background: transparent; border: none;")
         dlay.addWidget(env_title)
 
         env_row1 = QHBoxLayout()
@@ -824,31 +824,31 @@ class WelcomeWindow(QDialog):
         env_row1.addWidget(self.cb_picker_docker)
 
         self.lbl_docker_status = QLabel("● Docker: checking...")
-        self.lbl_docker_status.setStyleSheet("color: #6e7681; font-size: 11px;")
+        self.lbl_docker_status.setStyleSheet("color: " + theme.FG_FAINT + "; font-size: 11px;")
         env_row1.addWidget(self.lbl_docker_status)
 
         self.btn_docker_start = QPushButton("▶ Start Daemon")
         self.btn_docker_start.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_docker_start.setStyleSheet(_link_qss("" + theme.GOOD + "", "#7ee787", size=11))
+        self.btn_docker_start.setStyleSheet(_link_qss("" + theme.GOOD + "", "" + theme.GOOD_HOVER + "", size=11))
         self.btn_docker_start.setVisible(False)
         env_row1.addWidget(self.btn_docker_start)
 
         self.btn_docker_stop = QPushButton("⏹ Stop Daemon")
         self.btn_docker_stop.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_docker_stop.setStyleSheet(_link_qss("" + theme.BAD + "", "#ffa198", size=11))
+        self.btn_docker_stop.setStyleSheet(_link_qss("" + theme.BAD + "", "" + theme.BAD_HOVER + "", size=11))
         self.btn_docker_stop.setVisible(False)
         env_row1.addWidget(self.btn_docker_stop)
 
         self.btn_docker_build = QPushButton("🔨 Build Image")
         self.btn_docker_build.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_docker_build.setStyleSheet(_link_qss("" + theme.WARN + "", "#f0a93b", size=11))
+        self.btn_docker_build.setStyleSheet(_link_qss("" + theme.WARN + "", "" + theme.WARN_HOVER + "", size=11))
         self.btn_docker_build.setToolTip("Builds the 'craftwerk-sandbox' docker image required for execution.\nRebuild this if project requirements change or you need fresh dependencies.")
         self.btn_docker_build.setVisible(False)
         env_row1.addWidget(self.btn_docker_build)
 
         self.btn_docker_remove = QPushButton("🗑 Remove Image")
         self.btn_docker_remove.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_docker_remove.setStyleSheet(_link_qss("" + theme.BAD + "", "#ffa198", size=11))
+        self.btn_docker_remove.setStyleSheet(_link_qss("" + theme.BAD + "", "" + theme.BAD_HOVER + "", size=11))
         self.btn_docker_remove.setToolTip("Removes the 'craftwerk-sandbox' docker image.")
         self.btn_docker_remove.setVisible(False)
         env_row1.addWidget(self.btn_docker_remove)
@@ -862,10 +862,10 @@ class WelcomeWindow(QDialog):
 
         self.btn_picker_gpu_now = QPushButton("⚡ Apply GPU")
         self.btn_picker_gpu_now.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_picker_gpu_now.setStyleSheet(_link_qss("" + theme.WARN + "", "#f0a93b", size=11))
+        self.btn_picker_gpu_now.setStyleSheet(_link_qss("" + theme.WARN + "", "" + theme.WARN_HOVER + "", size=11))
 
         self.lbl_gpu_status = QLabel("● GPU: checking...")
-        self.lbl_gpu_status.setStyleSheet("color: #6e7681; font-size: 11px;")
+        self.lbl_gpu_status.setStyleSheet("color: " + theme.FG_FAINT + "; font-size: 11px;")
         env_row2.addWidget(self.lbl_gpu_status)
 
         def _apply_gpu_from_picker():
@@ -881,14 +881,14 @@ class WelcomeWindow(QDialog):
                 def _update_ui():
                     if ok:
                         self.btn_picker_gpu_now.setText("✓ Applied")
-                        self.btn_picker_gpu_now.setStyleSheet(_link_qss("" + theme.GOOD + "", "#7ee787", size=11))
+                        self.btn_picker_gpu_now.setStyleSheet(_link_qss("" + theme.GOOD + "", "" + theme.GOOD_HOVER + "", size=11))
                     else:
                         self.btn_picker_gpu_now.setText("✗ Failed")
-                        self.btn_picker_gpu_now.setStyleSheet(_link_qss("" + theme.BAD + "", "#ffa198", size=11))
+                        self.btn_picker_gpu_now.setStyleSheet(_link_qss("" + theme.BAD + "", "" + theme.BAD_HOVER + "", size=11))
 
                     QTimer.singleShot(2000, lambda: [
                         self.btn_picker_gpu_now.setText("⚡ Apply GPU"),
-                        self.btn_picker_gpu_now.setStyleSheet(_link_qss("" + theme.WARN + "", "#f0a93b", size=11)),
+                        self.btn_picker_gpu_now.setStyleSheet(_link_qss("" + theme.WARN + "", "" + theme.WARN_HOVER + "", size=11)),
                         self.btn_picker_gpu_now.setEnabled(True)
                     ])
                 QTimer.singleShot(0, self, _update_ui)
@@ -1049,7 +1049,7 @@ class WelcomeWindow(QDialog):
 
         ob_title = QLabel("Onboarding")
         ob_title.setStyleSheet(
-            "color: #79c0ff; font-size: 13px; font-weight: bold; "
+            "color: " + theme.LINK_ALT + "; font-size: 13px; font-weight: bold; "
             "background: transparent; border: none;")
         ob_hdr_row.addWidget(ob_title)
 
@@ -1100,7 +1100,7 @@ class WelcomeWindow(QDialog):
         self.txt_extra_instructions = QPlainTextEdit()
         self.txt_extra_instructions.setPlaceholderText("Additional instructions for the agent (optional)...")
         self.txt_extra_instructions.setMaximumHeight(60)
-        self.txt_extra_instructions.setStyleSheet("background: #141414; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + "; padding: 4px; font-size: 11px;")
+        self.txt_extra_instructions.setStyleSheet("background: " + theme.BG_DEEP + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + "; padding: 4px; font-size: 11px;")
         dlay.addWidget(self.txt_extra_instructions)
 
         # Blue buttons — match the rest of the nav. Color is no longer
@@ -1114,10 +1114,10 @@ class WelcomeWindow(QDialog):
             row.setSpacing(6)
             row.setContentsMargins(0, 0, 0, 0)
             lbl = QLabel(phase_lbl)
-            lbl.setStyleSheet("color: #6e7681; font-size: 11px; font-weight: bold;")
+            lbl.setStyleSheet("color: " + theme.FG_FAINT + "; font-size: 11px; font-weight: bold;")
             btn = QPushButton(btn_text)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setStyleSheet(_link_qss("#79c0ff", "#a5d6ff"))
+            btn.setStyleSheet(_link_qss("{theme.LINK_ALT}", "{theme.HIGHLIGHT}"))
             btn.clicked.connect(lambda: self._open_with_onboard(prompt))
             btn.setEnabled(False)  # Disabled by default until LLM is ready
             row.addWidget(lbl)
@@ -1139,7 +1139,7 @@ class WelcomeWindow(QDialog):
             "The project should contain source files for the agent to analyze."
         )
         prereq.setStyleSheet(
-            "color: #6e7681; font-size: 10px; background: transparent; "
+            "color: " + theme.FG_FAINT + "; font-size: 10px; background: transparent; "
             "border: none; padding-top: 6px;")
         prereq.setWordWrap(True)
         dlay.addWidget(prereq)
@@ -1177,8 +1177,8 @@ class WelcomeWindow(QDialog):
         arrow_n = "▲" if self._sort_dir == "asc" else "▼"
         arrow_m = "▲" if self._sort_dir == "asc" else "▼"
 
-        active_qss = _link_qss("#79c0ff", "#a5d6ff", size=11)
-        muted_qss  = _link_qss("#6e7681", "" + theme.EDITOR_FG + "", size=11, weight="normal")
+        active_qss = _link_qss("{theme.LINK_ALT}", "{theme.HIGHLIGHT}", size=11)
+        muted_qss  = _link_qss("" + theme.FG_FAINT + "", "" + theme.EDITOR_FG + "", size=11, weight="normal")
 
         self.btn_sort_name.setText(f"by name {arrow_n}")
         self.btn_sort_name.setStyleSheet(
