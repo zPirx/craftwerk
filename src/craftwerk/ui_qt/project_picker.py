@@ -421,6 +421,7 @@ class WelcomeWindow(QDialog):
         self.project_list.setObjectName("projectList")
         self.project_list.itemSelectionChanged.connect(self.on_project_selected)
         self.project_list.itemDoubleClicked.connect(self.open_selected_project)
+        self.project_list.itemActivated.connect(self.open_selected_project)  # 1139 Enter opens
         left_lay.addWidget(self.project_list, 1)
 
         # Add / Create row
@@ -1223,12 +1224,18 @@ class WelcomeWindow(QDialog):
         self.lbl_empty.setVisible(False)
 
         target_row = 0
+        # 1139: default = most recently opened project (auto-mark on startup)
+        _lo = [(self.project_list.item(i).data(Qt.UserRole).get("last_opened", ""), i)
+               for i in range(self.project_list.count())]
+        if _lo:
+            target_row = max(_lo)[1]
         if keep_name:
             for i in range(self.project_list.count()):
                 if self.project_list.item(i).data(Qt.UserRole)["name"] == keep_name:
                     target_row = i
                     break
         self.project_list.setCurrentRow(target_row)
+        self.project_list.setFocus()  # 1139 arrow keys browse the list, not the header
 
     @Slot()
     def on_project_selected(self):
