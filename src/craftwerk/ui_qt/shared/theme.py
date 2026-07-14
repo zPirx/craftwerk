@@ -35,7 +35,11 @@ BG_RAISED     = "#21262d"   # raised control background
 # --- 1145 tokens --- (skill_panel sweep)
 ACCENT_BLUE   = "#1f6feb"   # read-authority / info accent
 WARN_HOVER    = "#f0b429"   # warning hover
-FG_DIM        = "#484f58"   # dim control text (near-dup audit: step 5)   # raised border              (7)
+FG_DIM        = "#484f58"   # dim control text (near-dup audit: step 5)
+# --- 1147 fill tokens --- (workspace sweep; filled hover backgrounds)
+GOOD_FILL     = "#238636"   # success filled hover bg
+BAD_FILL      = "#da3633"   # danger filled hover bg
+BG_HOVER      = "#2d333b"   # neutral hover bg   # raised border              (7)
 LINK_ALT    = "#79c0ff"
 GOOD        = "#3fb950"
 BAD         = "#f85149"
