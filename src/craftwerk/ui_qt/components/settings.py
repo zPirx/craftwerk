@@ -112,7 +112,7 @@ class SettingsPanel(QWidget):
 
         toggle_btn = QPushButton(f"▼ {title}")
         toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        toggle_btn.setStyleSheet("text-align: left; font-weight: normal; color: #79c0ff; border: none; font-size: 12px; padding: 5px 0;")
+        toggle_btn.setStyleSheet("text-align: left; font-weight: normal; color: " + theme.LINK_ALT + "; border: none; font-size: 12px; padding: 5px 0;")
         toggle_btn.setCheckable(True)
         # patch436: restore persisted collapse state (keyed by section title)
         _coll = self.app_config.settings.get("settings_collapsed", {}) if self.app_config else {}
@@ -351,8 +351,8 @@ class SettingsPanel(QWidget):
         )
         _help_body.setWordWrap(True)
         _help_body.setStyleSheet(
-            "color: #6e7681; font-size: 10px; padding: 4px 12px 8px 12px; "
-            "background: #161b22; border-left: 2px solid " + theme.HAIRLINE + ";"
+            "color: " + theme.FG_FAINT + "; font-size: 10px; padding: 4px 12px 8px 12px; "
+            "background: " + theme.BG_HEADER + "; border-left: 2px solid " + theme.HAIRLINE + ";"
         )
         _help_body.setVisible(False)
         def _on_help_toggled(checked, btn=_help_toggle, body=_help_body):
@@ -391,7 +391,7 @@ class SettingsPanel(QWidget):
         btn_reset_cache.setStyleSheet(
             "QPushButton { background: transparent; border: none; color: " + theme.EDITOR_FG + "; "
             "font-size: 11px; padding: 4px 8px; } "
-            "QPushButton:hover { color: #79c0ff; }"
+            "QPushButton:hover { color: " + theme.LINK_ALT + "; }"
         )
         btn_reset_cache.clicked.connect(self._reset_monaco_cache)
 
@@ -403,9 +403,9 @@ class SettingsPanel(QWidget):
             "Use only when the cache reset doesn't fix the issue."
         )
         btn_wipe_bundle.setStyleSheet(
-            "QPushButton { background: transparent; border: none; color: #f0a93b; "
+            "QPushButton { background: transparent; border: none; color: " + theme.WARN_HOVER + "; "
             "font-size: 11px; padding: 4px 8px; } "
-            "QPushButton:hover { color: #f8c471; }"
+            "QPushButton:hover { color: " + theme.WARN_HOVER + "; }"
         )
         btn_wipe_bundle.clicked.connect(self._wipe_monaco_bundle)
 
@@ -731,17 +731,17 @@ class SettingsPanel(QWidget):
         _QT777.singleShot(0, self._ensure_models_watcher)  # patch777 (s16: never at import time)
 
         btn_open = QPushButton("open in editor")
-        btn_open.setStyleSheet("background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: #efb85a;")
-        btn_open.setStyleSheet("background: transparent; color: #79c0ff; font-weight: bold; border: none; font-size: 11px;")
+        btn_open.setStyleSheet("background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: " + theme.WARN_HOVER + ";")
+        btn_open.setStyleSheet("background: transparent; color: " + theme.LINK_ALT + "; font-weight: bold; border: none; font-size: 11px;")
         btn_open.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_open.clicked.connect(self._open_model_yaml)
 
         btn_save1041 = QPushButton("save")
-        btn_save1041.setStyleSheet("background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: #7fe0c3;")
+        btn_save1041.setStyleSheet("background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: " + theme.GOOD_HOVER + ";")
         btn_save1041.clicked.connect(self._save_preset_1041)
         row.addWidget(btn_save1041)
         btn_load1041 = QPushButton("load")
-        btn_load1041.setStyleSheet("background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: #79c0ff;")
+        btn_load1041.setStyleSheet("background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: " + theme.LINK_ALT + ";")
         btn_load1041.setToolTip("restore preset defaults (discard edits)")
         btn_load1041.clicked.connect(self._restore_preset_1041)
         row.addWidget(btn_load1041)
@@ -750,8 +750,8 @@ class SettingsPanel(QWidget):
         btn_del1041.clicked.connect(self._delete_preset_1041)
         row.addWidget(btn_del1041)
         btn_save_as = QPushButton("save as")
-        btn_save_as.setStyleSheet("background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: #5dcaa5;")
-        btn_save_as.setStyleSheet("background: transparent; color: #79c0ff; font-weight: bold; border: none; font-size: 11px;")
+        btn_save_as.setStyleSheet("background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: " + theme.GOOD_HOVER + ";")
+        btn_save_as.setStyleSheet("background: transparent; color: " + theme.LINK_ALT + "; font-weight: bold; border: none; font-size: 11px;")
         btn_save_as.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_save_as.clicked.connect(self._save_as_model_yaml)
 
@@ -768,17 +768,17 @@ class SettingsPanel(QWidget):
             "QPushButton { background: transparent; border: none; "
             "                font-weight: bold; padding: 4px 8px; "
             "                font-size: 12px; color: " + theme.GOOD + "; } "
-            "QPushButton:hover   { color: #7ee787; } "
-            "QPushButton:pressed { color: #56d364; } "
-            "QPushButton:disabled { color: #2d4a32; }"
+            "QPushButton:hover   { color: " + theme.GOOD_HOVER + "; } "
+            "QPushButton:pressed { color: " + theme.GOOD_HOVER + "; } "
+            "QPushButton:disabled { color: " + theme.GOOD_DIM + "; }"
         )
         stop_qss = (
             "QPushButton { background: transparent; border: none; "
             "                font-weight: bold; padding: 4px 8px; "
             "                font-size: 12px; color: " + theme.BAD + "; } "
-            "QPushButton:hover   { color: #ffa198; } "
-            "QPushButton:pressed { color: #ff7b72; } "
-            "QPushButton:disabled { color: #4a2d2d; }"
+            "QPushButton:hover   { color: " + theme.BAD_HOVER + "; } "
+            "QPushButton:pressed { color: " + theme.BAD_HOVER + "; } "
+            "QPushButton:disabled { color: " + theme.BAD_DIM + "; }"
         )
         btn_start = QPushButton("▶ start server")
         btn_start.setStyleSheet(start_qss)
@@ -904,7 +904,7 @@ class SettingsPanel(QWidget):
         self.cmd_preview.setReadOnly(True)
         self.cmd_preview.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.cmd_preview.setMinimumHeight(120)
-        self.cmd_preview.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; background-color: #0d1117; color: #a5d6ff; border: 1px solid " + theme.HAIRLINE + ";")
+        self.cmd_preview.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; background-color: " + theme.BG + "; color: " + theme.HIGHLIGHT + "; border: 1px solid " + theme.HAIRLINE + ";")
         prev_v.addWidget(self.cmd_preview)
         sec.addWidget(self._mini_fold_1044("Command preview", "cmd_preview", prev_box))
         sec.addWidget(prev_box)
@@ -914,7 +914,7 @@ class SettingsPanel(QWidget):
         _grip.setFixedSize(64, 5)
         _grip.setCursor(Qt.CursorShape.SizeVerCursor)
         _grip.setStyleSheet("QFrame { background: " + theme.HAIRLINE + "; border-radius: 2px; }"
-                            "QFrame:hover { background: #79c0ff; }")
+                            "QFrame:hover { background: " + theme.LINK_ALT + "; }")
         _state = {"y": None, "h": None}
 
         def _gp(e):
@@ -1067,7 +1067,7 @@ class SettingsPanel(QWidget):
         b_row = QHBoxLayout()
         b_row.addWidget(QLabel("Thinking budget:"))
         self.bgt_lbl = QLabel()
-        self.bgt_lbl.setStyleSheet("color: #79c0ff; font-weight: bold;")
+        self.bgt_lbl.setStyleSheet("color: " + theme.LINK_ALT + "; font-weight: bold;")
         self.bgt_slider = QSlider(Qt.Orientation.Horizontal)
         self.bgt_slider.setRange(0, 16384)
         self.bgt_slider.setSingleStep(1024)
@@ -1084,7 +1084,7 @@ class SettingsPanel(QWidget):
         c_row = QHBoxLayout()  # patch779
         c_row.addWidget(QLabel("Compaction keep-tail:"))
         self.cmp_lbl = QLabel()
-        self.cmp_lbl.setStyleSheet("color: #79c0ff; font-weight: bold;")
+        self.cmp_lbl.setStyleSheet("color: " + theme.LINK_ALT + "; font-weight: bold;")
         self.cmp_slider = QSlider(Qt.Orientation.Horizontal)
         _mctx = 96000  # patch780: scale max with active model n_ctx
         try:
@@ -1115,7 +1115,7 @@ class SettingsPanel(QWidget):
         grid = _agrid1043  # 1043: one grid, 2 cols
         lbl_read = QLabel("Max tokens per file:")
         lbl_read.setToolTip("Maximum characters the agent reads from a single file into context.<br>Larger files are truncated to this cap.<br>Shown in tokens beside the field — your per-file context budget.")
-        self.read_lbl = QLabel(); self.read_lbl.setStyleSheet("color: #79c0ff; font-weight: bold;")
+        self.read_lbl = QLabel(); self.read_lbl.setStyleSheet("color: " + theme.LINK_ALT + "; font-weight: bold;")
         spin_read = QSlider(Qt.Orientation.Horizontal)  # 1043 slider
         spin_read.setRange(1000, 125000); spin_read.setSingleStep(1000)
         spin_read.setValue(int(self.app_config.settings.get("max_read_tokens", self.app_config.settings.get("max_read_chars", 80000) / 4)))  # 843c token-native
@@ -1134,7 +1134,7 @@ class SettingsPanel(QWidget):
         # 1051 tools-spinner row: moved to the backup/docker row below
 
         lbl_conf = QLabel("Confirm Timeout (s):")
-        self.conf_lbl = QLabel(); self.conf_lbl.setStyleSheet("color: #79c0ff; font-weight: bold;")
+        self.conf_lbl = QLabel(); self.conf_lbl.setStyleSheet("color: " + theme.LINK_ALT + "; font-weight: bold;")
         spin_conf = QSlider(Qt.Orientation.Horizontal)  # 1043 slider
         spin_conf.setRange(30, 1200); spin_conf.setSingleStep(30)
         spin_conf.setValue(self.app_config.settings.get("confirmation_timeout", 300))
@@ -1168,7 +1168,7 @@ class SettingsPanel(QWidget):
         # Live Docker daemon status — polled when the section first opens
         # and after the user clicks 'Start daemon'.
         docker_row = QWidget()
-        docker_row.setStyleSheet("background: #161b22; border: 1px solid " + theme.HAIRLINE + "; border-radius: 3px;")
+        docker_row.setStyleSheet("background: " + theme.BG_HEADER + "; border: 1px solid " + theme.HAIRLINE + "; border-radius: 3px;")
         dr_layout = QHBoxLayout(docker_row)
         dr_layout.setContentsMargins(4, 4, 4, 4)
         dr_layout.setSpacing(8)
@@ -1182,10 +1182,10 @@ class SettingsPanel(QWidget):
             b.setStyleSheet(f"QPushButton {{ background: transparent; color: {c1}; font-size: 11px; border: none; padding: 4px 8px; }} QPushButton:hover {{ color: {c2}; }}")
             return b
 
-        self._docker_start_btn = _btn("▶ Start Daemon", "" + theme.GOOD + "", "#7ee787")
-        self._docker_stop_btn = _btn("⏹ Stop Daemon", "" + theme.BAD + "", "#ffa198")
-        self._docker_build_btn = _btn("🔨 Build Image", "" + theme.WARN + "", "#f0a93b")
-        self._docker_remove_btn = _btn("🗑 Remove Image", "" + theme.BAD + "", "#ffa198")
+        self._docker_start_btn = _btn("▶ Start Daemon", "" + theme.GOOD + "", "" + theme.GOOD_HOVER + "")
+        self._docker_stop_btn = _btn("⏹ Stop Daemon", "" + theme.BAD + "", "" + theme.BAD_HOVER + "")
+        self._docker_build_btn = _btn("🔨 Build Image", "" + theme.WARN + "", "" + theme.WARN_HOVER + "")
+        self._docker_remove_btn = _btn("🗑 Remove Image", "" + theme.BAD + "", "" + theme.BAD_HOVER + "")
 
         self._docker_build_btn.setToolTip("Builds the 'craftwerk-sandbox' docker image required for execution.\nRebuild this if project requirements change or you need fresh dependencies.")
         self._docker_remove_btn.setToolTip("Removes the 'craftwerk-sandbox' docker image.")
@@ -1267,7 +1267,7 @@ class SettingsPanel(QWidget):
         _pr_row.addWidget(self._cur_preset_dd, 1)
         def _txt_btn(t):
             b = QPushButton(t); b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setStyleSheet("QPushButton { background: transparent; border: none; color: " + theme.EDITOR_FG + "; font-size: 11px; padding: 4px 8px; } QPushButton:hover { color: #79c0ff; }")
+            b.setStyleSheet("QPushButton { background: transparent; border: none; color: " + theme.EDITOR_FG + "; font-size: 11px; padding: 4px 8px; } QPushButton:hover { color: " + theme.LINK_ALT + "; }")
             return b
         _btn_save = _txt_btn("save"); _btn_remove = _txt_btn("remove")
         _pr_row.addWidget(_btn_save); _pr_row.addWidget(_btn_remove)
@@ -1432,7 +1432,7 @@ class SettingsPanel(QWidget):
         sec.addWidget(self.cb_kill_scripts)
 
         note = QLabel("Note: If you choose not to shut them down, they will continue running in the background\n(though logs will no longer be captured). You may see a harmless 'QProcess Destroyed' warning.")
-        note.setStyleSheet("color: #6e7681; font-size: 10px; margin-top: 5px;")
+        note.setStyleSheet("color: " + theme.FG_FAINT + "; font-size: 10px; margin-top: 5px;")
         sec.addWidget(note)
 
     def build_debug_section(self):
@@ -1447,8 +1447,8 @@ class SettingsPanel(QWidget):
         btn_reset.setStyleSheet(
             "QPushButton { background: " + theme.HAIRLINE + "; color: " + theme.EDITOR_FG + "; padding: 5px 10px; "
             "border-radius: 4px; font-size: 11px; } "
-            "QPushButton:hover  { background: #3d3d3d; color: #ffffff; } "
-            "QPushButton:pressed{ background: #1d1d1d; padding-top: 6px; padding-bottom: 4px; }"
+            "QPushButton:hover  { background: " + theme.BORDER_RAISED + "; color: " + theme.FG_BRIGHT + "; } "
+            "QPushButton:pressed{ background: " + theme.EDITOR_BG + "; padding-top: 6px; padding-bottom: 4px; }"
         )
         def do_reset():
             self.app_config.settings["acked_warnings"] = []
@@ -1680,10 +1680,10 @@ class SettingsPanel(QWidget):
         self.gpu_apply_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.gpu_apply_btn.setStyleSheet(
             "QPushButton { background: transparent; border: none; "
-            "font-size: 11px; padding: 2px 8px; color: #79c0ff; } "
-            "QPushButton:hover { color: #a5d6ff; } "
-            "QPushButton:pressed { color: #56aef7; } "
-            "QPushButton:disabled { color: #4a4a4a; }"
+            "font-size: 11px; padding: 2px 8px; color: " + theme.LINK_ALT + "; } "
+            "QPushButton:hover { color: " + theme.HIGHLIGHT + "; } "
+            "QPushButton:pressed { color: " + theme.LINK_PRESSED + "; } "
+            "QPushButton:disabled { color: " + theme.FG_DISABLED + "; }"
         )
         self.gpu_apply_btn.clicked.connect(self._on_gpu_apply_clicked)
         state_row.addWidget(self.gpu_apply_btn)
