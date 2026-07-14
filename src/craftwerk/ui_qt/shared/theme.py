@@ -56,6 +56,30 @@ _BTN_ROLES = {
     "bad":    (BAD, BAD_FILL),
 }
 
+def tab_qss(style="flat", px=11):
+    """QTabBar QSS by variant. 'flat' = current (square, top-accent). 'rounded' =
+    rounded top corners, vertically-centered text, filled selected tab. Theme
+    Manager selects via settings['tab_style']."""
+    if style == "rounded":
+        return (
+            f"QTabBar {{ font-weight: bold; font-size: {px}px; }}"
+            f"QTabBar::tab {{ background: {EDITOR_BG}; color: {FG_MUTE}; "
+            f"  padding: 6px 14px; margin-right: 2px; border: 1px solid {HAIRLINE}; "
+            f"  border-bottom: none; border-top-left-radius: 6px; "
+            f"  border-top-right-radius: 6px; font-weight: bold; font-size: {px}px; }}"
+            f"QTabBar::tab:selected {{ background: {BG_RAISED}; color: {LINK_ALT}; }}"
+            f"QTabBar::tab:hover {{ color: {FG}; }}"
+        )
+    # flat (default) - the current look, verbatim
+    return (
+        f"QTabBar {{ font-weight: bold; font-size: {px}px; }}"
+        f"QTabBar::tab {{ background: {EDITOR_BG}; color: {FG_MUTE}; padding: 2px 12px; "
+        f"  border: 1px solid {HAIRLINE}; font-weight: bold; font-size: {px}px; }}"
+        f"QTabBar::tab:selected {{ background: {BG_DEEP}; color: {LINK_ALT}; "
+        f"  border-bottom: none; border-top: 2px solid {LINK_ALT}; }}"
+    )
+
+
 def btn_qss(role, px=10):
     """Filled rounded button QSS by role. The step-4 factory seam - style comes
     from tokens, size tiers stay qtflex's job (never setFixedWidth a bar member)."""

@@ -16,6 +16,8 @@ def apply_global_styles(window):
     s_ui = window.app_config.settings.get("ui_font_size", 11)
     s_titles = window.app_config.settings.get("titles_font_size", 10)
     s_tabs = window.app_config.settings.get("tabs_font_size", 11)
+    _tab_style = window.app_config.settings.get("tab_style", "flat")
+    _tab_qss = theme.tab_qss(_tab_style, s_tabs)
     s_drop = window.app_config.settings.get("dropdown_font_size", 11)
     s_tree = window.app_config.settings.get("tree_font_size", 11)
     s_chat = window.app_config.settings.get("chat_font_size", 13)
@@ -39,9 +41,7 @@ def apply_global_styles(window):
         QWidget {{ font-family: '{f_fam}'; font-size: {s_ui}px; }}
         QDockWidget {{ border: 1px solid {theme.HAIRLINE}; }}
         QDockWidget::title {{ background: {theme.EDITOR_BG}; padding: 0px 6px; color: {theme.EDITOR_FG}; font-weight: bold; font-size: {s_titles}px; }}
-        QTabBar {{ font-weight: bold; font-size: {s_tabs}px; }}
-        QTabBar::tab {{ background: {theme.EDITOR_BG}; color: {theme.FG_MUTE}; padding: 2px 12px; border: 1px solid {theme.HAIRLINE}; font-weight: bold; font-size: {s_tabs}px; }}
-        QTabBar::tab:selected {{ background: {theme.BG_DEEP}; color: {theme.LINK_ALT}; border-bottom: none; border-top: 2px solid {theme.LINK_ALT}; }}
+        {_tab_qss}
         QToolBar {{ background: {theme.EDITOR_BG}; border-bottom: 1px solid {theme.HAIRLINE}; padding: 2px; }}
         QPushButton {{ background: transparent; border: none; color: {theme.LINK_ALT}; text-align: center; padding: 2px; font-weight: bold; font-size: {s_btn}px; }}
         QPushButton:hover {{ color: {theme.HIGHLIGHT}; text-decoration: none; }}
