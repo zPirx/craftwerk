@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from craftwerk.ui_qt.shared import theme
 
-_AUTH_COLOR = {"read": "#1f6feb", "write": "" + theme.WARN + "", "shell": "" + theme.BAD + ""}
+_AUTH_COLOR = {"read": "" + theme.ACCENT_BLUE + "", "write": "" + theme.WARN + "", "shell": "" + theme.BAD + ""}
 _LINK = ("QPushButton { background: transparent; font-size: 11px; border: none;"
          " padding: 2px 6px; } QPushButton:hover { text-decoration: underline; }")
 
@@ -49,23 +49,23 @@ class SkillStorePanel(QWidget):
         self._html_role = _HROLE
 
         self._tree.setStyleSheet(
-            "QTreeWidget { background: #0d1117; color: #c9d1d9; "
+            "QTreeWidget { background: " + theme.BG + "; color: " + theme.FG + "; "
             "border: 1px solid " + theme.HAIRLINE + "; font-size: 12px; }"
-            "QHeaderView::section { background: #161b22; color: " + theme.FG_MUTE + "; "
+            "QHeaderView::section { background: " + theme.BG_HEADER + "; color: " + theme.FG_MUTE + "; "
             "border: none; padding: 4px; font-size: 11px; }")
         self._tree.setColumnWidth(0, 200)
         self._tree.setStyleSheet(self._tree.styleSheet() + "QTreeWidget::item { margin: 1px 0; }")  # patch456b: row breathing test
         from PySide6.QtWidgets import QSplitter
         self._split = QSplitter(Qt.Orientation.Horizontal)
         _hb = QWidget()  # patch483: header-look sort bar (no extra columns)
-        _hb.setStyleSheet("background: #161b22;")
+        _hb.setStyleSheet("background: " + theme.BG_HEADER + ";")
         _hbl = QHBoxLayout(_hb)
         _hbl.setContentsMargins(4, 0, 4, 0)
         _hbl.setSpacing(14)
         _hstyle = ("QPushButton { background: transparent; border: none; font-weight: normal; "
                    "color: " + theme.FG_MUTE + "; font-size: 11px; padding: 4px 0; "
                    "text-align: left; } "
-                   "QPushButton:hover { color: #c9d1d9; }")
+                   "QPushButton:hover { color: " + theme.FG + "; }")
         self._sort_btns = {}
         for _k, _lbl in (("name", "skill"), ("authority", "authority"),
                          ("source", "source")):
@@ -113,7 +113,7 @@ class SkillStorePanel(QWidget):
         self._d_grid.setColumnStretch(1, 1)
         _row = QWidget(); _h = QHBoxLayout(_row)
         _h.setContentsMargins(0, 4, 0, 0); _h.setSpacing(10)
-        def _mk(txt, cb, color="#58a6ff"):
+        def _mk(txt, cb, color="{theme.LINK}"):
             b = QPushButton(txt)
             b.setStyleSheet(_LINK + "QPushButton { color: %s; }" % color)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -129,7 +129,7 @@ class SkillStorePanel(QWidget):
             _dv.addWidget(w)
         _dv.addStretch()
         _det.setObjectName("skillDetail")
-        _det.setStyleSheet("#skillDetail { background: #0d1117; border: 1px solid " + theme.HAIRLINE + "; }")
+        _det.setStyleSheet("#skillDetail { background: " + theme.BG + "; border: 1px solid " + theme.HAIRLINE + "; }")
         self._split.addWidget(_scr)  # 686: scroll wrapper hosts _det
         self._split.setSizes([300, 280])
         self._split.setStyleSheet("QSplitter::handle { background: " + theme.HAIRLINE + "; width: 4px; }")
@@ -198,12 +198,12 @@ class SkillStorePanel(QWidget):
             it = QTreeWidgetItem([s.name + (" [A]" if agent_flag else "")])
             it.setIcon(0, self._icon_lock() if grp == "system" else self._icon_led(s.enabled))
             if s.name in _act_names:  # patch500: same-column grey marker
-                _auth = _AUTH_COLOR.get(s.write_authority, "#c9d1d9")
+                _auth = _AUTH_COLOR.get(s.write_authority, "" + theme.FG + "")
                 it.setData(0, self._html_role,
                            '<span style="color:%s;">%s</span>'
                            ' <span style="color:" + theme.FG_MUTE + "; font-size:11px;">[active]</span>'
                            % (_auth, s.name + (" [A]" if agent_flag else "")))
-            it.setForeground(0, QColor(_AUTH_COLOR.get(s.write_authority, "#c9d1d9")))
+            it.setForeground(0, QColor(_AUTH_COLOR.get(s.write_authority, "" + theme.FG + "")))
             it.setData(0, Qt.ItemDataRole.UserRole, {
                 "name": s.name, "grp": grp, "agent": agent_flag, "enabled": s.enabled,
                 "desc": s.description, "wa": s.write_authority, "think": s.thinking,
@@ -266,7 +266,7 @@ class SkillStorePanel(QWidget):
         self._d_name.setText(
             '<span style="color:%s;">%s</span>'
             '<span style="font-weight:normal; font-size:11px;"> &nbsp; %s</span>'
-            % (_AUTH_COLOR.get(d["wa"], "#c9d1d9"), d["name"], " ".join(badges)))
+            % (_AUTH_COLOR.get(d["wa"], "" + theme.FG + ""), d["name"], " ".join(badges)))
         self._d_desc.setText(d["desc"])
         n_spans, last = 0, None  # patch480: live usage from spans, no new storage
         _open_sp = None  # patch501
@@ -300,12 +300,12 @@ class SkillStorePanel(QWidget):
                 ("evicted:\n" + "\n".join(_open_sp.get("files_evicted")))
                 if _open_sp.get("files_evicted") else ""))
         self._set_meta([
-            ("source", d["grp"], "#c9d1d9"),
-            ("authority", d["wa"], _AUTH_COLOR.get(d["wa"], "#c9d1d9")),
-            ("thinking", str(d["think"]), "#c9d1d9"),
-            ("used", used, "#c9d1d9"),
+            ("source", d["grp"], "" + theme.FG + ""),
+            ("authority", d["wa"], _AUTH_COLOR.get(d["wa"], "" + theme.FG + "")),
+            ("thinking", str(d["think"]), "" + theme.FG + ""),
+            ("used", used, "" + theme.FG + ""),
         ] + _meta + [
-            ("folder", d["rel"], "#6e7681"),
+            ("folder", d["rel"], "" + theme.FG_FAINT + ""),
         ])
         self._b_tog.setText("Deactivate" if d["enabled"] else "Activate")
         try:
