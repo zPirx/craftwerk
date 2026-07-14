@@ -31,6 +31,7 @@ from craftwerk.ui_qt.components import (
 )
 
 from PySide6.QtCore import QObject, Signal
+from craftwerk.ui_qt.shared import theme
 
 class ReviewBridge(QObject):
     review_requested = Signal(str, str, str, str, object)
@@ -246,7 +247,7 @@ class CraftwerkWindow(QMainWindow):
                 "Run log: .craftwerk/logs/last_run.log\n"
                 "Set by run.sh --debug / cw launcher; fresh launch required to change\n"
                 "Click badge = copy this info")
-            _dbg.setStyleSheet("color: #d29922; font-size: 10px; margin-right: 8px;")
+            _dbg.setStyleSheet("color: " + theme.WARN + "; font-size: 10px; margin-right: 8px;")
             corner_lay.addWidget(_dbg)
         self.central_tabs.setCornerWidget(corner, Qt.Corner.TopRightCorner)
         # WHY: children's minimumSizeHint (638px) hard-floored window shrink (PROBE737);
@@ -468,13 +469,13 @@ class CraftwerkWindow(QMainWindow):
         self.toolbar.addWidget(spacer)
                 # [onboard-mainwin-v1] "📁 Projects" — re-open the picker without quitting
         btn_projects = QPushButton("📁 projects")
-        btn_projects.setStyleSheet("background: #2d2d2d; padding: 5px;")
+        btn_projects.setStyleSheet("background: " + theme.HAIRLINE + "; padding: 5px;")
         btn_projects.setToolTip("Switch to another project")
         btn_projects.clicked.connect(self._switch_project)
         self.toolbar.addWidget(btn_projects)
 
         btn_save_state = QPushButton("💾 save layout")
-        btn_save_state.setStyleSheet("background: #2d2d2d; padding: 5px;")
+        btn_save_state.setStyleSheet("background: " + theme.HAIRLINE + "; padding: 5px;")
         btn_save_state.clicked.connect(self.save_layout)
         self.toolbar.addWidget(btn_save_state)
 
@@ -483,7 +484,7 @@ class CraftwerkWindow(QMainWindow):
         from craftwerk.ui_qt.shared import load_projects as _load_projects
         self._restart_target = None
         self.restart_combo = _QComboBox()
-        self.restart_combo.setStyleSheet("background: #2d2d2d; color: #d4d4d4; padding: 4px; font-size: 11px;")
+        self.restart_combo.setStyleSheet("background: " + theme.HAIRLINE + "; color: " + theme.EDITOR_FG + "; padding: 4px; font-size: 11px;")
         self.restart_combo.setToolTip("Choose what the restart button opens.")
         self.restart_combo.addItem("⟳ last loaded", None)
         self.restart_combo.addItem("📁 project picker…", "__picker__")
@@ -496,12 +497,12 @@ class CraftwerkWindow(QMainWindow):
             lambda _i: setattr(self, "_restart_target", self.restart_combo.currentData()))
         self.toolbar.addWidget(self.restart_combo)
         btn_restart = QPushButton("restart")  # WHY: glyphs dropped (747-750 baseline class)
-        btn_restart.setStyleSheet("background: #2d2d2d; padding: 5px;")
+        btn_restart.setStyleSheet("background: " + theme.HAIRLINE + "; padding: 5px;")
         btn_restart.clicked.connect(self._do_restart)
         self.toolbar.addWidget(btn_restart)
 
         btn_quit = QPushButton("⏻ quit")
-        btn_quit.setStyleSheet("background: #2d2d2d; padding: 5px; color: #f85149;")
+        btn_quit.setStyleSheet("background: " + theme.HAIRLINE + "; padding: 5px; color: " + theme.BAD + ";")
         btn_quit.clicked.connect(self.close)
         self.toolbar.addWidget(btn_quit)
 
