@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from craftwerk.ui_qt.shared import global_logs
+from craftwerk.ui_qt.shared import theme
 from .monaco import MonacoWebView
 
 class WorkspaceEditor(QWidget):
@@ -35,19 +36,19 @@ class WorkspaceEditor(QWidget):
         layout.setSpacing(0)
 
         self.top_bar_widget = QWidget()
-        self.top_bar_widget.setStyleSheet("background-color: #161b22; border-bottom: 1px solid #2d2d2d;")
+        self.top_bar_widget.setStyleSheet("background-color: " + theme.BG_HEADER + "; border-bottom: 1px solid " + theme.HAIRLINE + ";")
         toolbar = QHBoxLayout(self.top_bar_widget)
         toolbar.setContentsMargins(12, 8, 12, 8)
         toolbar.setSpacing(10)
 
         self.lbl_active = QLabel("<b>unsaved script</b>")
-        self.lbl_active.setStyleSheet("color: #a5d6ff; font-size: 13px; border: none;")
+        self.lbl_active.setStyleSheet("color: " + theme.HIGHLIGHT + "; font-size: 13px; border: none;")
         self.lbl_active.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
 
         self.btn_open_folder = QPushButton("📂")
         self.btn_open_folder.setToolTip("Show in system file explorer")
         self.btn_open_folder.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_open_folder.setStyleSheet("QPushButton { background: transparent; border: none; font-size: 13px; padding: 0 4px; } QPushButton:hover { color: #ffffff; }")
+        self.btn_open_folder.setStyleSheet("QPushButton { background: transparent; border: none; font-size: 13px; padding: 0 4px; } QPushButton:hover { color: " + theme.FG_BRIGHT + "; }")
         self.btn_open_folder.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
 
         def _header_menu(pos, widget):
@@ -55,7 +56,7 @@ class WorkspaceEditor(QWidget):
             from PySide6.QtGui import QDesktopServices
             from PySide6.QtCore import QUrl
             menu = QMenu(self)
-            menu.setStyleSheet("background-color: #1e1e1e; color: #d4d4d4; border: 1px solid #2d2d2d;")
+            menu.setStyleSheet("background-color: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + ";")
 
             act_exp = QAction("Show in File Explorer", self)
             act_exp.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.current_script.parent))))
@@ -78,21 +79,21 @@ class WorkspaceEditor(QWidget):
         self.cb_run_root = QCheckBox("run as project root")
         self.cb_run_root.setChecked(True)
         self.cb_run_root.setToolTip("Copies script to project root before execution.")
-        self.cb_run_root.setStyleSheet("color: #8b949e; font-size: 11px; border: none;")
+        self.cb_run_root.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 11px; border: none;")
         toolbar.addWidget(self.cb_run_root)
 
         # [monaco-polish-v1] word-wrap + minimap toggles
         self.cb_wrap = QCheckBox("wrap")
         self.cb_wrap.setChecked(self.app_config.settings.get("editor_word_wrap", True))
         self.cb_wrap.setToolTip("Soft-wrap long lines in the editor")
-        self.cb_wrap.setStyleSheet("color: #8b949e; font-size: 11px; border: none;")
+        self.cb_wrap.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 11px; border: none;")
         self.cb_wrap.toggled.connect(self._on_wrap_toggled)
         toolbar.addWidget(self.cb_wrap)
 
         self.cb_minimap = QCheckBox("minimap")
         self.cb_minimap.setChecked(self.app_config.settings.get("editor_minimap", True))
         self.cb_minimap.setToolTip("Show the code overview minimap on the right")
-        self.cb_minimap.setStyleSheet("color: #8b949e; font-size: 11px; border: none;")
+        self.cb_minimap.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 11px; border: none;")
         self.cb_minimap.toggled.connect(self._on_minimap_toggled_local)
         toolbar.addWidget(self.cb_minimap)
 
@@ -101,7 +102,7 @@ class WorkspaceEditor(QWidget):
         self.btn_mini_fit.setChecked(self.app_config.settings.get("editor_minimap_fit", False))
         self.btn_mini_fit.setToolTip("Zoom out minimap to fit the whole file")
         self.btn_mini_fit.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_mini_fit.setStyleSheet("QPushButton { color: #8b949e; font-size: 10px; background: transparent; border: none; padding: 2px; } QPushButton:checked { color: #79c0ff; font-weight: bold; } QPushButton:hover { color: #d4d4d4; }")
+        self.btn_mini_fit.setStyleSheet("QPushButton { color: " + theme.FG_MUTE + "; font-size: 10px; background: transparent; border: none; padding: 2px; } QPushButton:checked { color: " + theme.LINK_ALT + "; font-weight: bold; } QPushButton:hover { color: " + theme.EDITOR_FG + "; }")
         self.btn_mini_fit.toggled.connect(self._on_minimap_fit_toggled)
         toolbar.addWidget(self.btn_mini_fit)
 
@@ -115,9 +116,9 @@ class WorkspaceEditor(QWidget):
         btn_run.clicked.connect(lambda: self.save(run_after=True))
         btn_stop = QPushButton("stop")
         btn_stop.clicked.connect(self.runner.stop_script)
-        btn_save.setStyleSheet("QPushButton { color: #58a6ff; font-weight: bold; font-size: 10px; padding: 2px; border-radius: 4px; border: none; background: transparent; } QPushButton:hover { background: #2d333b; color: #79c0ff; }")
-        btn_run.setStyleSheet("QPushButton { color: #3fb950; font-weight: bold; font-size: 10px; padding: 2px; border-radius: 4px; border: none; background: transparent; } QPushButton:hover { background: #238636; color: white; }")
-        btn_stop.setStyleSheet("QPushButton { color: #f85149; font-weight: bold; font-size: 10px; padding: 2px; border-radius: 4px; border: none; background: transparent; } QPushButton:hover { background: #da3633; color: white; }")
+        btn_save.setStyleSheet("QPushButton { color: " + theme.LINK + "; font-weight: bold; font-size: 10px; padding: 2px; border-radius: 4px; border: none; background: transparent; } QPushButton:hover { background: " + theme.BG_HOVER + "; color: " + theme.LINK_ALT + "; }")
+        btn_run.setStyleSheet("QPushButton { color: " + theme.GOOD + "; font-weight: bold; font-size: 10px; padding: 2px; border-radius: 4px; border: none; background: transparent; } QPushButton:hover { background: " + theme.GOOD_FILL + "; color: white; }")
+        btn_stop.setStyleSheet("QPushButton { color: " + theme.BAD + "; font-weight: bold; font-size: 10px; padding: 2px; border-radius: 4px; border: none; background: transparent; } QPushButton:hover { background: " + theme.BAD_FILL + "; color: white; }")
         toolbar.addWidget(btn_save)
         toolbar.addWidget(btn_run)
         toolbar.addWidget(btn_stop)
@@ -126,12 +127,12 @@ class WorkspaceEditor(QWidget):
         self.stack = QStackedWidget()
         self.editor_native = QPlainTextEdit()
         self.editor_native.setProperty("no_wheel_delay", True)  # [polish-r3-wheel-marks]
-        self.editor_native.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; font-size: 14px; background-color: #0d1117; color: #d4d4d4; border: 1px solid #2d2d2d;")
+        self.editor_native.setStyleSheet("font-family: 'DejaVu Sans Mono', monospace; font-size: 14px; background-color: " + theme.BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + ";")
         self.stack.addWidget(self.editor_native)
 
         self.editor_monaco = MonacoWebView()
         self.editor_monaco.setStyleSheet("border: none; outline: none;")
-        self.editor_monaco.page().setBackgroundColor(QColor("#0d1117"))
+        self.editor_monaco.page().setBackgroundColor(QColor("" + theme.BG + ""))
         self.editor_monaco.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.editor_monaco.loadFinished.connect(self._on_monaco_loaded)
         self.stack.addWidget(self.editor_monaco)
