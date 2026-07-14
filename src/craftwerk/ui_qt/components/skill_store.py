@@ -5,8 +5,9 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QTreeWidget, QTreeWidgetItem, QSizePolicy)
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
+from craftwerk.ui_qt.shared import theme
 
-_AUTH_COLOR = {"read": "#1f6feb", "write": "#d29922", "shell": "#f85149"}
+_AUTH_COLOR = {"read": "#1f6feb", "write": "" + theme.WARN + "", "shell": "" + theme.BAD + ""}
 _LINK = ("QPushButton { background: transparent; font-size: 11px; border: none;"
          " padding: 2px 6px; } QPushButton:hover { text-decoration: underline; }")
 
@@ -28,7 +29,7 @@ class SkillStorePanel(QWidget):
         lay = QVBoxLayout(self); lay.setContentsMargins(6, 6, 6, 6); lay.setSpacing(4)
         top = QHBoxLayout()
         self._summary = QLabel("")
-        self._summary.setStyleSheet("color: #8b949e; font-size: 11px;")
+        self._summary.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 11px;")
         top.addWidget(self._summary); top.addStretch()
         lay.addLayout(top)
         try:
@@ -49,8 +50,8 @@ class SkillStorePanel(QWidget):
 
         self._tree.setStyleSheet(
             "QTreeWidget { background: #0d1117; color: #c9d1d9; "
-            "border: 1px solid #2d2d2d; font-size: 12px; }"
-            "QHeaderView::section { background: #161b22; color: #8b949e; "
+            "border: 1px solid " + theme.HAIRLINE + "; font-size: 12px; }"
+            "QHeaderView::section { background: #161b22; color: " + theme.FG_MUTE + "; "
             "border: none; padding: 4px; font-size: 11px; }")
         self._tree.setColumnWidth(0, 200)
         self._tree.setStyleSheet(self._tree.styleSheet() + "QTreeWidget::item { margin: 1px 0; }")  # patch456b: row breathing test
@@ -62,7 +63,7 @@ class SkillStorePanel(QWidget):
         _hbl.setContentsMargins(4, 0, 4, 0)
         _hbl.setSpacing(14)
         _hstyle = ("QPushButton { background: transparent; border: none; font-weight: normal; "
-                   "color: #8b949e; font-size: 11px; padding: 4px 0; "
+                   "color: " + theme.FG_MUTE + "; font-size: 11px; padding: 4px 0; "
                    "text-align: left; } "
                    "QPushButton:hover { color: #c9d1d9; }")
         self._sort_btns = {}
@@ -94,11 +95,11 @@ class SkillStorePanel(QWidget):
         self._d_name.setTextFormat(Qt.TextFormat.RichText)
         # patch480: list-header grey, header size +2px
         self._d_name.setStyleSheet(
-            "color: #8b949e; font-size: 12px; font-weight: bold;")
+            "color: " + theme.FG_MUTE + "; font-size: 12px; font-weight: bold;")
         def _sep():
             s = QWidget()  # patch481: true 1px hairline (QFrame HLine draws 2)
             s.setFixedHeight(1)
-            s.setStyleSheet("background: #2d2d2d;")
+            s.setStyleSheet("background: " + theme.HAIRLINE + ";")
             return s
         self._d_desc = QLabel("(select a skill)"); self._d_desc.setWordWrap(True)
         self._d_desc.setStyleSheet("color: #bcc4cc;")  # patch469: a notch below standard
@@ -120,18 +121,18 @@ class SkillStorePanel(QWidget):
         self._b_open = _mk("Open in editor", self._act_open)
         self._b_start = _mk("Start", self._act_start)
         self._b_expl = _mk("Explain", self._act_explain)
-        self._b_tog = _mk("Deactivate", self._act_toggle, "#d29922")
-        self._b_del = _mk("Delete", self._act_delete, "#f85149")
+        self._b_tog = _mk("Deactivate", self._act_toggle, "" + theme.WARN + "")
+        self._b_del = _mk("Delete", self._act_delete, "" + theme.BAD + "")
         _h.addStretch()
         for w in (self._d_name, _sep(), self._d_desc,
                   self._d_grid_w, _sep(), _row):
             _dv.addWidget(w)
         _dv.addStretch()
         _det.setObjectName("skillDetail")
-        _det.setStyleSheet("#skillDetail { background: #0d1117; border: 1px solid #2d2d2d; }")
+        _det.setStyleSheet("#skillDetail { background: #0d1117; border: 1px solid " + theme.HAIRLINE + "; }")
         self._split.addWidget(_scr)  # 686: scroll wrapper hosts _det
         self._split.setSizes([300, 280])
-        self._split.setStyleSheet("QSplitter::handle { background: #2d2d2d; width: 4px; }")
+        self._split.setStyleSheet("QSplitter::handle { background: " + theme.HAIRLINE + "; width: 4px; }")
         self._sel = None
         for b in (self._b_open, self._b_start, self._b_expl, self._b_tog, self._b_del):
             b.setVisible(False)
@@ -159,7 +160,7 @@ class SkillStorePanel(QWidget):
         self._summary.setText(
             f"{len(skills)} installed \u00b7 {len(pending)} pending approval")
         pend = QTreeWidgetItem([f"Pending installs ({len(pending)})", ""])
-        pend.setForeground(0, QColor("#d29922"))
+        pend.setForeground(0, QColor("" + theme.WARN + ""))
         self._tree.addTopLevelItem(pend)
         if not pending:
             pend.addChild(QTreeWidgetItem(["(none)", ""]))
@@ -169,9 +170,9 @@ class SkillStorePanel(QWidget):
             row = QWidget(); h = QHBoxLayout(row)
             h.setContentsMargins(0, 0, 0, 0); h.setSpacing(10)
             bi = QPushButton("\u2713 Install")
-            bi.setStyleSheet(_LINK + "QPushButton { color: #3fb950; font-weight: bold; }")
+            bi.setStyleSheet(_LINK + "QPushButton { color: " + theme.GOOD + "; font-weight: bold; }")
             bd = QPushButton("\u2717 Discard")
-            bd.setStyleSheet(_LINK + "QPushButton { color: #f85149; }")
+            bd.setStyleSheet(_LINK + "QPushButton { color: " + theme.BAD + "; }")
             for b in (bi, bd):
                 b.setCursor(Qt.CursorShape.PointingHandCursor); h.addWidget(b)
             h.addStretch()
@@ -200,7 +201,7 @@ class SkillStorePanel(QWidget):
                 _auth = _AUTH_COLOR.get(s.write_authority, "#c9d1d9")
                 it.setData(0, self._html_role,
                            '<span style="color:%s;">%s</span>'
-                           ' <span style="color:#8b949e; font-size:11px;">[active]</span>'
+                           ' <span style="color:" + theme.FG_MUTE + "; font-size:11px;">[active]</span>'
                            % (_auth, s.name + (" [A]" if agent_flag else "")))
             it.setForeground(0, QColor(_AUTH_COLOR.get(s.write_authority, "#c9d1d9")))
             it.setData(0, Qt.ItemDataRole.UserRole, {
@@ -229,7 +230,7 @@ class SkillStorePanel(QWidget):
         pm = QPixmap(14, 14); pm.fill(Qt.GlobalColor.transparent)
         p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QBrush(QColor("#3fb950" if on else "#f85149")))
+        p.setBrush(QBrush(QColor("" + theme.GOOD + "" if on else "" + theme.BAD + "")))
         p.drawEllipse(3, 3, 7, 7)
         p.end()
         return QIcon(pm)
@@ -238,7 +239,7 @@ class SkillStorePanel(QWidget):
         from PySide6.QtGui import QPixmap, QPainter, QIcon, QPen
         pm = QPixmap(14, 14); pm.fill(Qt.GlobalColor.transparent)
         p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        pen = QPen(QColor("#8b949e")); pen.setWidthF(1.4); p.setPen(pen)
+        pen = QPen(QColor("" + theme.FG_MUTE + "")); pen.setWidthF(1.4); p.setPen(pen)
         p.drawRect(3, 7, 8, 5)
         p.drawArc(4, 2, 6, 8, 0, 180 * 16)
         p.end()
@@ -256,12 +257,12 @@ class SkillStorePanel(QWidget):
             return
         badges = []
         if d["agent"]:
-            badges.append('<span style="color:#d29922;">[agent-authored]</span>')
+            badges.append('<span style="color:" + theme.WARN + ";">[agent-authored]</span>')
         badges.append('<span style="color:%s;">[%s]</span>' % (
-            "#3fb950" if d["enabled"] else "#f85149",
+            "" + theme.GOOD + "" if d["enabled"] else "" + theme.BAD + "",
             "enabled" if d["enabled"] else "disabled"))  # patch499: rename
         if d.get("span_active"):
-            badges.append('<span style="color:#8b949e;">[active]</span>')
+            badges.append('<span style="color:" + theme.FG_MUTE + ";">[active]</span>')
         self._d_name.setText(
             '<span style="color:%s;">%s</span>'
             '<span style="font-weight:normal; font-size:11px;"> &nbsp; %s</span>'
@@ -295,7 +296,7 @@ class SkillStorePanel(QWidget):
                     "" if len(_open_sp.get("files") or []) == 1 else "s")
                 + (" / %d evicted" % len(_open_sp.get("files_evicted") or [])
                    if _open_sp.get("files_evicted") else ""),
-                "#8b949e",
+                "" + theme.FG_MUTE + "",
                 ("evicted:\n" + "\n".join(_open_sp.get("files_evicted")))
                 if _open_sp.get("files_evicted") else ""))
         self._set_meta([
@@ -326,7 +327,7 @@ class SkillStorePanel(QWidget):
             k, v, col = _row528[:3]
             _tip528 = _row528[3] if len(_row528) > 3 else ""
             lk = QLabel(k)
-            lk.setStyleSheet("color: #8b949e; font-size: 11px;")
+            lk.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 11px;")
             lv = QLabel(str(v))
             lv.setStyleSheet("color: %s; font-size: 11px;" % col)
             lv.setWordWrap(True)
