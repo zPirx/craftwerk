@@ -39,10 +39,28 @@ FG_DIM        = "#484f58"   # dim control text (near-dup audit: step 5)
 # --- 1147 fill tokens --- (workspace sweep; filled hover backgrounds)
 GOOD_FILL     = "#238636"   # success filled hover bg
 BAD_FILL      = "#da3633"   # danger filled hover bg
-BG_HOVER      = "#2d333b"   # neutral hover bg   # raised border              (7)
+BG_HOVER      = "#2d333b"   # neutral hover bg
 LINK_ALT    = "#79c0ff"
 GOOD        = "#3fb950"
 BAD         = "#f85149"
+
+# --- 1148 button factory probe (step-4 seam; roles -> (fg, hover_bg)) ---
+_BTN_ROLES = {
+    "link":   (LINK, BG_HOVER),
+    "good":   (GOOD, GOOD_FILL),
+    "bad":    (BAD, BAD_FILL),
+}
+
+def btn_qss(role, px=10):
+    """Filled rounded button QSS by role. The step-4 factory seam - style comes
+    from tokens, size tiers stay qtflex's job (never setFixedWidth a bar member)."""
+    fg, hover = _BTN_ROLES[role]
+    return (
+        f"QPushButton {{ color: {fg}; background: {BG_RAISED}; "
+        f"border: 1px solid {HAIRLINE}; border-radius: 6px; "
+        f"padding: 3px 10px; font-weight: bold; font-size: {px}px; }} "
+        f"QPushButton:hover {{ background: {hover}; color: {FG_BRIGHT}; }}"
+    )
 
 # --- density constants ---
 ROW_H       = 18          # probe484: QTreeWidget floor with 16px buttons
