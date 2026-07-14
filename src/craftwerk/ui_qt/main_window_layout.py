@@ -15,6 +15,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
 from craftwerk.ui_qt.shared import global_logs
+from craftwerk.ui_qt.shared import theme
 
 def save_layout(window):
     from PySide6.QtCore import QSettings
@@ -92,7 +93,7 @@ def make_agent_titlebar(window):
     lay.setSpacing(4)
 
     title = QLabel("✨ agent")
-    title.setStyleSheet("color: #8b949e; font-weight: bold; font-size: 11px;")
+    title.setStyleSheet("color: " + theme.FG_MUTE + "; font-weight: bold; font-size: 11px;")
     lay.addWidget(title)
 
     lay.addStretch()
@@ -117,7 +118,7 @@ def make_agent_titlebar(window):
             f"                color: {color_idle}; }} "
             f"QPushButton:hover  {{ color: {color_hover}; }} "
             f"QPushButton:pressed{{ padding-top: 3px; padding-bottom: 1px; }} "
-            f"QPushButton:disabled {{ color: #4a4a4a; }}"
+            f"QPushButton:disabled {{ color: {theme.FG_DISABLED}; }}"
         )
 
     from PySide6.QtCore import QTimer
@@ -131,24 +132,24 @@ def make_agent_titlebar(window):
                 "[CHAT] No active model selected — pick one in Settings → LLM Server.")
             return
         llm_manager.start_server(model)
-    btn_start = rbar.add_button(["start", "st"], tooltip="Start the LLM server using the active model", on_click=_do_start, style=link_qss("#3fb950", "#7ee787"), cursor=Qt.CursorShape.PointingHandCursor)
-    btn_stop = rbar.add_button(["stop", "sp"], tooltip="Stop the LLM server", on_click=llm_manager.stop_server, style=link_qss("#f85149", "#ffa198"), cursor=Qt.CursorShape.PointingHandCursor)
+    btn_start = rbar.add_button(["start", "st"], tooltip="Start the LLM server using the active model", on_click=_do_start, style=link_qss("" + theme.GOOD + "", "" + theme.GOOD_HOVER + ""), cursor=Qt.CursorShape.PointingHandCursor)
+    btn_stop = rbar.add_button(["stop", "sp"], tooltip="Stop the LLM server", on_click=llm_manager.stop_server, style=link_qss("" + theme.BAD + "", "" + theme.BAD_HOVER + ""), cursor=Qt.CursorShape.PointingHandCursor)
     def _do_restart():
         llm_manager.stop_server()
         QTimer.singleShot(500, _do_start)
-    btn_restart = rbar.add_button(["restart", "re"], tooltip="Stop then start the LLM server", on_click=_do_restart, style=link_qss("#79c0ff", "#a5d6ff"), cursor=Qt.CursorShape.PointingHandCursor)
+    btn_restart = rbar.add_button(["restart", "re"], tooltip="Stop then start the LLM server", on_click=_do_restart, style=link_qss("{theme.LINK_ALT}", "{theme.HIGHLIGHT}"), cursor=Qt.CursorShape.PointingHandCursor)
 
     btn_float = QPushButton("⤢")
     btn_float.setCursor(Qt.CursorShape.PointingHandCursor)
     btn_float.setToolTip("Float / dock")
-    btn_float.setStyleSheet(link_qss("#8b949e", "#d4d4d4"))
+    btn_float.setStyleSheet(link_qss("" + theme.FG_MUTE + "", "" + theme.EDITOR_FG + ""))
     btn_float.clicked.connect(
         lambda: window.dock_chat.setFloating(not window.dock_chat.isFloating()))
 
     btn_close = QPushButton("✕")
     btn_close.setCursor(Qt.CursorShape.PointingHandCursor)
     btn_close.setToolTip("Hide panel (re-show from the toolbar)")
-    btn_close.setStyleSheet(link_qss("#8b949e", "#f85149"))
+    btn_close.setStyleSheet(link_qss("" + theme.FG_MUTE + "", "" + theme.BAD + ""))
     btn_close.clicked.connect(window.dock_chat.close)
 
     rbar.add_stretch()          # 896: qtflex INNER stretch (the working chat-bar pattern)
@@ -177,19 +178,19 @@ class SlimDockTitleBar(QWidget):
         title_text = dock.windowTitle()
         self.title_lbl = QLabel(title_text)
         self.title_lbl.setStyleSheet(
-            "color: #8b949e; font-size: 11px; font-weight: bold;")
+            "color: " + theme.FG_MUTE + "; font-size: 11px; font-weight: bold;")
         self.lay.addWidget(self.title_lbl)
         self.lay.addStretch()
 
         f_btn = QPushButton("⤢")
         f_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        f_btn.setStyleSheet("QPushButton { color: #8b949e; font-size: 11px; padding: 0px; border: none; } QPushButton:hover { color: #d4d4d4; }")
+        f_btn.setStyleSheet("QPushButton { color: " + theme.FG_MUTE + "; font-size: 11px; padding: 0px; border: none; } QPushButton:hover { color: " + theme.EDITOR_FG + "; }")
         f_btn.setFixedSize(16, 16)
         f_btn.clicked.connect(lambda: dock.setFloating(not dock.isFloating()))
 
         c_btn = QPushButton("✕")
         c_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        c_btn.setStyleSheet("QPushButton { color: #8b949e; font-size: 11px; padding: 0px; border: none; } QPushButton:hover { color: #f85149; }")
+        c_btn.setStyleSheet("QPushButton { color: " + theme.FG_MUTE + "; font-size: 11px; padding: 0px; border: none; } QPushButton:hover { color: " + theme.BAD + "; }")
         c_btn.setFixedSize(16, 16)
         c_btn.clicked.connect(dock.close)
 
