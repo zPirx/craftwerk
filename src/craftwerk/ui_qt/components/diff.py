@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from craftwerk.ui_qt.shared import global_logs
+from craftwerk.ui_qt.shared import theme
 from .monaco import MonacoWebView, DIFF_EDITOR_TEMPLATE
 
 class DiffPanel(QWidget):
@@ -28,27 +29,27 @@ class DiffPanel(QWidget):
 
         # top toolbar with wrap + minimap toggles for the diff
         top_bar = QWidget()
-        top_bar.setStyleSheet("background-color: #161b22; border-bottom: 1px solid #2d2d2d;")
+        top_bar.setStyleSheet("background-color: " + theme.BG_HEADER + "; border-bottom: 1px solid " + theme.HAIRLINE + ";")
         tb_lay = QHBoxLayout(top_bar)
         tb_lay.setContentsMargins(12, 6, 12, 6)
         tb_lay.setSpacing(10)
 
         lbl_hdr = QLabel("<b>Diff Viewer</b>")
-        lbl_hdr.setStyleSheet("color: #a5d6ff; font-size: 12px; border: none;")
+        lbl_hdr.setStyleSheet("color: " + theme.HIGHLIGHT + "; font-size: 12px; border: none;")
         tb_lay.addWidget(lbl_hdr)
         tb_lay.addStretch()
 
         self.cb_diff_wrap = QCheckBox("wrap")
         self.cb_diff_wrap.setChecked(self.app_config.settings.get("diff_word_wrap", False))
         self.cb_diff_wrap.setToolTip("Soft-wrap long lines in the diff viewer")
-        self.cb_diff_wrap.setStyleSheet("color: #8b949e; font-size: 11px; border: none;")
+        self.cb_diff_wrap.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 11px; border: none;")
         self.cb_diff_wrap.toggled.connect(self._on_diff_wrap_toggled)
         tb_lay.addWidget(self.cb_diff_wrap)
 
         self.cb_diff_minimap = QCheckBox("text minimap")
         self.cb_diff_minimap.setChecked(self.app_config.settings.get("diff_minimap", True))
         self.cb_diff_minimap.setToolTip("Show the code miniature map on the right")
-        self.cb_diff_minimap.setStyleSheet("color: #8b949e; font-size: 11px; border: none;")
+        self.cb_diff_minimap.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 11px; border: none;")
         self.cb_diff_minimap.toggled.connect(self._on_diff_minimap_toggled)
         tb_lay.addWidget(self.cb_diff_minimap)
 
@@ -57,14 +58,14 @@ class DiffPanel(QWidget):
         self.btn_diff_mini_fit.setChecked(self.app_config.settings.get("diff_minimap_fit", False))
         self.btn_diff_mini_fit.setToolTip("Zoom out minimap to fit the whole file")
         self.btn_diff_mini_fit.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_diff_mini_fit.setStyleSheet("QPushButton { color: #8b949e; font-size: 10px; background: transparent; border: none; padding: 2px; } QPushButton:checked { color: #79c0ff; font-weight: bold; } QPushButton:hover { color: #d4d4d4; }")
+        self.btn_diff_mini_fit.setStyleSheet("QPushButton { color: " + theme.FG_MUTE + "; font-size: 10px; background: transparent; border: none; padding: 2px; } QPushButton:checked { color: " + theme.LINK_ALT + "; font-weight: bold; } QPushButton:hover { color: " + theme.EDITOR_FG + "; }")
         self.btn_diff_mini_fit.toggled.connect(self._on_diff_minimap_fit_toggled)
         tb_lay.addWidget(self.btn_diff_mini_fit)
 
         self.cb_diff_overview = QCheckBox("diff map")
         self.cb_diff_overview.setChecked(self.app_config.settings.get("diff_overview", True))
         self.cb_diff_overview.setToolTip("Show the diff overview ruler (the red/green map on the far right)")
-        self.cb_diff_overview.setStyleSheet("color: #8b949e; font-size: 11px; border: none;")
+        self.cb_diff_overview.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 11px; border: none;")
         self.cb_diff_overview.toggled.connect(self._on_diff_overview_toggled)
         tb_lay.addWidget(self.cb_diff_overview)
         layout.addWidget(top_bar)
@@ -74,16 +75,16 @@ class DiffPanel(QWidget):
 
         # Left pane: queue
         left_pane = QWidget()
-        left_pane.setStyleSheet("background: #141414;")
+        left_pane.setStyleSheet("background: " + theme.BG_DEEP + ";")
         left_lay = QVBoxLayout(left_pane)
         left_lay.setContentsMargins(5, 5, 5, 5)
 
         hdr = QLabel("Pending Approvals")
-        hdr.setStyleSheet("color: #6e7681; font-weight: bold; font-size: 11px;")
+        hdr.setStyleSheet("color: " + theme.FG_FAINT + "; font-weight: bold; font-size: 11px;")
         left_lay.addWidget(hdr)
 
         self.list_widget = QListWidget()
-        self.list_widget.setStyleSheet("background: #1e1e1e; border: 1px solid #2d2d2d; font-size: 11px;")
+        self.list_widget.setStyleSheet("background: " + theme.EDITOR_BG + "; border: 1px solid " + theme.HAIRLINE + "; font-size: 11px;")
         self.list_widget.currentRowChanged.connect(self._on_row_changed)
         left_lay.addWidget(self.list_widget)
 
@@ -93,7 +94,7 @@ class DiffPanel(QWidget):
         right_lay.setContentsMargins(0, 0, 0, 0)
 
         self.editor = MonacoWebView()
-        self.editor.page().setBackgroundColor(QColor("#0d1117"))
+        self.editor.page().setBackgroundColor(QColor("" + theme.BG + ""))
         self.editor.setProperty("no_wheel_delay", True)
         right_lay.addWidget(self.editor, 1)
 
@@ -102,12 +103,12 @@ class DiffPanel(QWidget):
 
         self.btn_discard = QPushButton("✗ Discard")
         self.btn_discard.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_discard.setStyleSheet("QPushButton { background: #da3633; color: white; padding: 6px 12px; border-radius: 4px; font-weight: bold; } QPushButton:hover { background: #f85149; }")
+        self.btn_discard.setStyleSheet("QPushButton { background: " + theme.BAD_FILL + "; color: white; padding: 6px 12px; border-radius: 4px; font-weight: bold; } QPushButton:hover { background: " + theme.BAD + "; }")
         self.btn_discard.clicked.connect(self._discard_current)
 
         self.btn_apply = QPushButton("✓ Apply")
         self.btn_apply.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_apply.setStyleSheet("QPushButton { background: #238636; color: white; padding: 6px 12px; border-radius: 4px; font-weight: bold; } QPushButton:hover { background: #3fb950; }")
+        self.btn_apply.setStyleSheet("QPushButton { background: " + theme.GOOD_FILL + "; color: white; padding: 6px 12px; border-radius: 4px; font-weight: bold; } QPushButton:hover { background: " + theme.GOOD + "; }")
         self.btn_apply.clicked.connect(self._apply_current)
 
         btn_lay.addStretch()
