@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from craftwerk.ui_qt.shared import global_logs
+from craftwerk.ui_qt.shared import theme
 from .file_tree import (
     FileTreeModel, FileTreeProxyModel,
     ShiftClickTreeView,
@@ -42,13 +43,13 @@ class BaseTreePanel(QWidget):
 
         self.search_bar = QLineEdit()
         self.search_bar.setPlaceholderText(f"🔍 Search {panel_id}...")
-        self.search_bar.setStyleSheet("background: #1e1e1e; color: #d4d4d4; border: 1px solid #2d2d2d; border-radius: 3px; padding: 4px; margin: 5px;")
+        self.search_bar.setStyleSheet("background: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + "; border-radius: 3px; padding: 4px; margin: 5px;")
         self.lbl_search_count = QLabel("")
-        self.lbl_search_count.setStyleSheet("color: #6e7681; font-size: 10px; padding: 0 4px; margin: 5px 0;")
+        self.lbl_search_count.setStyleSheet("color: " + theme.FG_FAINT + "; font-size: 10px; padding: 0 4px; margin: 5px 0;")
         self.btn_sel_results = QPushButton("select\nresults")
         self.btn_sel_results.setToolTip("Check all files matching the active search filter")
         self.btn_sel_results.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_sel_results.setStyleSheet("QPushButton { background: #1e1e1e; color: #6e7681; font-size: 10px; border: 1px solid #2d2d2d; border-radius: 3px; padding: 2px 6px; margin: 5px 5px 5px 0; } QPushButton:hover { color: #79c0ff; }")
+        self.btn_sel_results.setStyleSheet("QPushButton { background: " + theme.EDITOR_BG + "; color: " + theme.FG_FAINT + "; font-size: 10px; border: 1px solid " + theme.HAIRLINE + "; border-radius: 3px; padding: 2px 6px; margin: 5px 5px 5px 0; } QPushButton:hover { color: " + theme.LINK_ALT + "; }")
         self.btn_sel_results.clicked.connect(self._select_visible_results)
         _search_row = QHBoxLayout(); _search_row.setContentsMargins(0, 0, 0, 0); _search_row.setSpacing(0)
         _search_row.addWidget(self.search_bar); _search_row.addWidget(self.lbl_search_count); _search_row.addWidget(self.btn_sel_results)
@@ -56,7 +57,7 @@ class BaseTreePanel(QWidget):
         self.main_layout.addWidget(_search_w)
 
         from qtflex.responsive_bar import ResponsiveBar  # patch635
-        link_style = "QPushButton { background: transparent; color: #6e7681; font-size: 11px; text-align: left; font-weight: normal; border: none; } QPushButton:hover { color: #79c0ff; text-decoration: none; }"
+        link_style = "QPushButton { background: transparent; color: " + theme.FG_FAINT + "; font-size: 11px; text-align: left; font-weight: normal; border: none; } QPushButton:hover { color: " + theme.LINK_ALT + "; text-decoration: none; }"
         self._top_bar = ResponsiveBar(min_spacing=1, max_spacing=6, margins=(5, 0, 5, 5), spill=False)
         self.btn_sel_all = self._top_bar.add_button(["all"], tooltip="Select all", style=link_style)
         self.btn_clear = self._top_bar.add_button(["none"], tooltip="Clear selection", style=link_style)
@@ -74,7 +75,7 @@ class BaseTreePanel(QWidget):
         self.main_layout.addLayout(self.tree_container, 1)
 
         self.f_ftr = QWidget()
-        self.f_ftr.setStyleSheet("background: #1a1a1a;")
+        self.f_ftr.setStyleSheet("background: " + theme.BG_DEEP + ";")
         self.f_ftr_layout = QHBoxLayout(self.f_ftr)
         self.f_ftr_layout.setContentsMargins(6, 4, 6, 6)
         self.f_ftr_layout.setSpacing(6)
@@ -152,7 +153,7 @@ class FileTreePanelBase(BaseTreePanel):
 
         tree = ShiftClickTreeView()
         tree.setModel(self.proxy_model)
-        tree.setStyleSheet("QTreeView { background-color: #1e1e1e; border: none; color: #d4d4d4; } QTreeView::item { padding: 2px; } QTreeView::item:hover { background-color: #2d2d2d; } QHeaderView::section { background-color: #141414; color: #8b949e; border: none; border-right: 1px solid #2d2d2d; border-bottom: 1px solid #2d2d2d; padding: 4px; }")
+        tree.setStyleSheet("QTreeView { background-color: " + theme.EDITOR_BG + "; border: none; color: " + theme.EDITOR_FG + "; } QTreeView::item { padding: 2px; } QTreeView::item:hover { background-color: " + theme.HAIRLINE + "; } QHeaderView::section { background-color: " + theme.BG_DEEP + "; color: " + theme.FG_MUTE + "; border: none; border-right: 1px solid " + theme.HAIRLINE + "; border-bottom: 1px solid " + theme.HAIRLINE + "; padding: 4px; }")
         tree.setEditTriggers(QAbstractItemView.EditTrigger.SelectedClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
         tree.setSortingEnabled(True)
         tree.sortByColumn(0, Qt.SortOrder.AscendingOrder)
@@ -177,9 +178,9 @@ class FileTreePanelBase(BaseTreePanel):
 
     def _sync_excl_style(self):  # patch623
         self.btn_excl.setStyleSheet(
-            "QPushButton { background: transparent; color: #3fb950; font-size: 11px; text-align: left; font-weight: bold; border: none; } QPushButton:hover { color: #56d364; text-decoration: none; }"
+            "QPushButton { background: transparent; color: " + theme.GOOD + "; font-size: 11px; text-align: left; font-weight: bold; border: none; } QPushButton:hover { color: " + theme.GOOD_HOVER + "; text-decoration: none; }"
             if self.apply_excludes else
-            "QPushButton { background: transparent; color: #6e7681; font-size: 11px; text-align: left; font-weight: normal; border: none; } QPushButton:hover { color: #79c0ff; text-decoration: none; }"
+            "QPushButton { background: transparent; color: " + theme.FG_FAINT + "; font-size: 11px; text-align: left; font-weight: normal; border: none; } QPushButton:hover { color: " + theme.LINK_ALT + "; text-decoration: none; }"
         )
         self.btn_excl.setToolTip("Excluded files: hidden" if self.apply_excludes else "Excluded files: shown")
 
@@ -401,9 +402,9 @@ class FileTreePanelBase(BaseTreePanel):
         self.apply_excludes = not self.apply_excludes
         global_logs.append("System Log", f"[EXCLUDES] Visibility toggled. Filter active: {self.apply_excludes}")
         self.btn_excl.setStyleSheet(
-            "QPushButton { background: transparent; color: #3fb950; font-size: 11px; text-align: left; font-weight: bold; border: none; } QPushButton:hover { color: #56d364; text-decoration: none; }"
+            "QPushButton { background: transparent; color: " + theme.GOOD + "; font-size: 11px; text-align: left; font-weight: bold; border: none; } QPushButton:hover { color: " + theme.GOOD_HOVER + "; text-decoration: none; }"
             if self.apply_excludes else
-            "QPushButton { background: transparent; color: #6e7681; font-size: 11px; text-align: left; font-weight: normal; border: none; } QPushButton:hover { color: #79c0ff; text-decoration: none; }"
+            "QPushButton { background: transparent; color: " + theme.FG_FAINT + "; font-size: 11px; text-align: left; font-weight: normal; border: none; } QPushButton:hover { color: " + theme.LINK_ALT + "; text-decoration: none; }"
         )
         self.btn_excl.setToolTip("Excluded files: hidden" if self.apply_excludes else "Excluded files: shown")  # patch622
         self._load_tree()
@@ -486,7 +487,7 @@ class FileTreePanelBase(BaseTreePanel):
 
     def _show_header_menu(self, pos):
         menu = QMenu(self)
-        menu.setStyleSheet("background-color: #1e1e1e; color: #d4d4d4; border: 1px solid #2d2d2d;")
+        menu.setStyleSheet("background-color: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + ";")
         for col, name in [(1, "Size"), (2, "Type"), (3, "Date Modified")]:
             action = QAction(name, self)
             action.setCheckable(True)
