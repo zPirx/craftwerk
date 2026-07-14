@@ -10,7 +10,7 @@ from craftwerk.ui_qt.shared import theme  # patch485: ONE theming home
 
 _RATING_COLOR = {
     "important": theme.GOOD,
-    "keep_if_low": "#d29922",
+    "keep_if_low": "" + theme.WARN + "",
     "discard": theme.FG_MUTE,
 }
 _STATUS_COLOR = {
@@ -42,7 +42,7 @@ class ActiveFilesPanel(QWidget):
         self._cb_fullpath = QCheckBox("full path")
         self._cb_fullpath.setStyleSheet(
             "QCheckBox { color: %s; font-size: 11px; spacing: 4px; }"
-            " QCheckBox:hover { color: #d4d4d4; }" % theme.FG_MUTE)
+            " QCheckBox:hover { color: " + theme.EDITOR_FG + "; }" % theme.FG_MUTE)
         self._cb_fullpath.setChecked(bool(self._cfg.get(
             "ctxfiles_full_path", False)) if self._cfg else False)
         self._cb_fullpath.toggled.connect(self._on_fullpath_toggled)
@@ -241,7 +241,7 @@ class ActiveFilesPanel(QWidget):
         path = rec.get("path", "")
         evicted = (rec.get("status") == "evicted")
         btn = theme.link_button("\u21ba" if evicted else "\u00d7",
-                                color=("#3fb950" if evicted else "#f85149"), px=11)  # 543b
+                                color=("" + theme.GOOD + "" if evicted else "" + theme.BAD + ""), px=11)  # 543b
         if evicted:
             btn.setToolTip("Restore this file's evicted bytes into context.")
             btn.clicked.connect(lambda _=False, p=path: self._reload(p))
@@ -349,7 +349,7 @@ class ActiveFilesPanel(QWidget):
     def _col_menu(self, pos):
         from PySide6.QtWidgets import QMenu
         m = QMenu(self)
-        m.setStyleSheet("background-color: #1e1e1e; color: #d4d4d4; "
+        m.setStyleSheet("background-color: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; "
                         "border: 1px solid %s;" % theme.HAIRLINE)
         for ci, cn in self._optional_cols.items():
             a = m.addAction(cn)
