@@ -20,8 +20,9 @@ def main():
     mapping = dict(kv.split("=") for kv in arg("--map").split(","))
     allow = set((arg("--allow") or "").split(",")) - {""}
     src = target.read_text()
-    if IMPORT_ADD in src:
-        print("❌ ABORT (nothing written): theme already imported (swept?)"); sys.exit(1)
+    resweep = "--resweep" in sys.argv
+    if IMPORT_ADD in src and not resweep:
+        print("❌ ABORT (nothing written): theme already imported - use --resweep for tail sweep"); sys.exit(1)
 
     # internal census: every hex in the file must be mapped or allowed
     census = {}
@@ -56,8 +57,9 @@ def main():
         idx += 1
         if lines[idx].lstrip().startswith(")") or lines[idx].rstrip().endswith(")"):
             break
-    lines.insert(idx + 1, IMPORT_ADD)
-    new = "".join(lines)
+    if IMPORT_ADD not in new:
+        lines.insert(idx + 1, IMPORT_ADD)
+        new = "".join(lines)
 
     try:
         ast.parse(new)
