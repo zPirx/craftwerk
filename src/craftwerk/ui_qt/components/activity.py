@@ -9,6 +9,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QListWidget, QListWidgetItem, QSizePolicy,
 )
+from craftwerk.ui_qt.shared import theme
 
 class ActivityPanel(QWidget):
     def __init__(self, project_root):
@@ -18,7 +19,7 @@ class ActivityPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0,0,0,0)
         self.list = QListWidget()
-        self.list.setStyleSheet("background: #1e1e1e; border: none;")
+        self.list.setStyleSheet("background: " + theme.EDITOR_BG + "; border: none;")
         self.list.itemDoubleClicked.connect(lambda i: QDesktopServices.openUrl(QUrl.fromLocalFile(i.data(Qt.UserRole))))
         layout.addWidget(self.list)
 
