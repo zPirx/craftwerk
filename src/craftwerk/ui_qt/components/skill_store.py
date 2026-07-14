@@ -29,7 +29,7 @@ class SkillStorePanel(QWidget):
         lay = QVBoxLayout(self); lay.setContentsMargins(6, 6, 6, 6); lay.setSpacing(4)
         top = QHBoxLayout()
         self._summary = QLabel("")
-        self._summary.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 11px;")
+        self._summary.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px;')
         top.addWidget(self._summary); top.addStretch()
         lay.addLayout(top)
         try:
@@ -49,23 +49,17 @@ class SkillStorePanel(QWidget):
         self._html_role = _HROLE
 
         self._tree.setStyleSheet(
-            "QTreeWidget { background: " + theme.BG + "; color: " + theme.FG + "; "
-            "border: 1px solid " + theme.HAIRLINE + "; font-size: 12px; }"
-            "QHeaderView::section { background: " + theme.BG_HEADER + "; color: " + theme.FG_MUTE + "; "
-            "border: none; padding: 4px; font-size: 11px; }")
+            f'QTreeWidget {{ background: {theme.BG}; color: {theme.FG}; border: 1px solid {theme.HAIRLINE}; font-size: 12px; }}QHeaderView::section {{ background: {theme.BG_HEADER}; color: {theme.FG_MUTE}; border: none; padding: 4px; font-size: 11px; }}')
         self._tree.setColumnWidth(0, 200)
         self._tree.setStyleSheet(self._tree.styleSheet() + "QTreeWidget::item { margin: 1px 0; }")  # patch456b: row breathing test
         from PySide6.QtWidgets import QSplitter
         self._split = QSplitter(Qt.Orientation.Horizontal)
         _hb = QWidget()  # patch483: header-look sort bar (no extra columns)
-        _hb.setStyleSheet("background: " + theme.BG_HEADER + ";")
+        _hb.setStyleSheet(f'background: {theme.BG_HEADER};')
         _hbl = QHBoxLayout(_hb)
         _hbl.setContentsMargins(4, 0, 4, 0)
         _hbl.setSpacing(14)
-        _hstyle = ("QPushButton { background: transparent; border: none; font-weight: normal; "
-                   "color: " + theme.FG_MUTE + "; font-size: 11px; padding: 4px 0; "
-                   "text-align: left; } "
-                   "QPushButton:hover { color: " + theme.FG + "; }")
+        _hstyle = (f'QPushButton {{ background: transparent; border: none; font-weight: normal; color: {theme.FG_MUTE}; font-size: 11px; padding: 4px 0; text-align: left; }} QPushButton:hover {{ color: {theme.FG}; }}')
         self._sort_btns = {}
         for _k, _lbl in (("name", "skill"), ("authority", "authority"),
                          ("source", "source")):
@@ -95,11 +89,11 @@ class SkillStorePanel(QWidget):
         self._d_name.setTextFormat(Qt.TextFormat.RichText)
         # patch480: list-header grey, header size +2px
         self._d_name.setStyleSheet(
-            "color: " + theme.FG_MUTE + "; font-size: 12px; font-weight: bold;")
+            f'color: {theme.FG_MUTE}; font-size: 12px; font-weight: bold;')
         def _sep():
             s = QWidget()  # patch481: true 1px hairline (QFrame HLine draws 2)
             s.setFixedHeight(1)
-            s.setStyleSheet("background: " + theme.HAIRLINE + ";")
+            s.setStyleSheet(f'background: {theme.HAIRLINE};')
             return s
         self._d_desc = QLabel("(select a skill)"); self._d_desc.setWordWrap(True)
         self._d_desc.setStyleSheet("color: #bcc4cc;")  # patch469: a notch below standard
@@ -129,10 +123,10 @@ class SkillStorePanel(QWidget):
             _dv.addWidget(w)
         _dv.addStretch()
         _det.setObjectName("skillDetail")
-        _det.setStyleSheet("#skillDetail { background: " + theme.BG + "; border: 1px solid " + theme.HAIRLINE + "; }")
+        _det.setStyleSheet(f'#skillDetail {{ background: {theme.BG}; border: 1px solid {theme.HAIRLINE}; }}')
         self._split.addWidget(_scr)  # 686: scroll wrapper hosts _det
         self._split.setSizes([300, 280])
-        self._split.setStyleSheet("QSplitter::handle { background: " + theme.HAIRLINE + "; width: 4px; }")
+        self._split.setStyleSheet(f'QSplitter::handle {{ background: {theme.HAIRLINE}; width: 4px; }}')
         self._sel = None
         for b in (self._b_open, self._b_start, self._b_expl, self._b_tog, self._b_del):
             b.setVisible(False)
@@ -327,7 +321,7 @@ class SkillStorePanel(QWidget):
             k, v, col = _row528[:3]
             _tip528 = _row528[3] if len(_row528) > 3 else ""
             lk = QLabel(k)
-            lk.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 11px;")
+            lk.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px;')
             lv = QLabel(str(v))
             lv.setStyleSheet("color: %s; font-size: 11px;" % col)
             lv.setWordWrap(True)
