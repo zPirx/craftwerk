@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from craftwerk.ui_qt.shared import global_logs
+from craftwerk.ui_qt.shared import theme
 
 class _StatusLedDot(QWidget):
     """A small painted circle for status indicators."""
@@ -34,13 +35,13 @@ class _StatusLedDot(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         if self._state == "up":
-            color = QColor("#3fb950")
+            color = QColor("" + theme.GOOD + "")
         elif self._state == "down":
-            color = QColor("#f85149")
+            color = QColor("" + theme.BAD + "")
         elif self._state == "checking":
-            color = QColor("#d29922")
+            color = QColor("" + theme.WARN + "")
         else:
-            color = QColor("#6e7681")
+            color = QColor("" + theme.FG_FAINT + "")
 
         painter.setBrush(QBrush(color))
         painter.setPen(Qt.PenStyle.NoPen)
@@ -103,7 +104,7 @@ class StatusLedRow(QWidget):
             led.setToolTip(f"{label}: checking… ({display_url})")
 
             txt = QLabel(label)
-            txt.setStyleSheet("color: #8b949e; font-size: 10px;")
+            txt.setStyleSheet("color: " + theme.FG_MUTE + "; font-size: 10px;")
             txt.setCursor(Qt.CursorShape.PointingHandCursor)
 
             wl.addWidget(led)
@@ -329,17 +330,17 @@ class ServicesButton(QToolButton):
         self.setText("services ▾")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setStyleSheet(
-            "QToolButton { background: transparent; color: #8b949e; "
+            "QToolButton { background: transparent; color: " + theme.FG_MUTE + "; "
             "font-size: 10px; border: none; padding: 2px 6px; } "
-            "QToolButton:hover { color: #79c0ff; } "
+            "QToolButton:hover { color: " + theme.LINK_ALT + "; } "
             "QToolButton::menu-indicator { image: none; width: 0; }"
         )
         self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self._menu = QMenu(self)
         self._menu.setStyleSheet(
-            "QMenu { background: #1e1e1e; color: #d4d4d4; border: 1px solid #2d2d2d; }"
+            "QMenu { background: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + "; }"
             "QMenu::item { padding: 4px 18px; }"
-            "QMenu::item:selected { background: #2d2d2d; }"
+            "QMenu::item:selected { background: " + theme.HAIRLINE + "; }"
         )
         self.setMenu(self._menu)
         self._menu.aboutToShow.connect(self._rebuild_menu)
