@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QDesktopServices, QGuiApplication
 from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import QMenu
+from craftwerk.ui_qt.shared import theme
 
 from .panel_base import FileTreePanelBase
 
@@ -26,10 +27,10 @@ class ScriptsPanel(FileTreePanelBase):
         scripts_root.mkdir(parents=True, exist_ok=True)
         super().__init__(scripts_root, app_config, "scripts", apply_excludes=False)
 
-        self.btn_run = self.create_action_btn("run (0)", "#3fb950", "#7ee787")
-        self.btn_dup = self.create_action_btn("duplicate (0)", "#79c0ff", "#a5d6ff")
-        self.btn_del = self.create_action_btn("delete (0)", "#f85149", "#ff7b72")
-        self.btn_fav = self.create_action_btn("favorite (0)", "#79c0ff", "#a5d6ff")
+        self.btn_run = self.create_action_btn("run (0)", "" + theme.GOOD + "", "" + theme.GOOD_HOVER + "")
+        self.btn_dup = self.create_action_btn("duplicate (0)", "{theme.LINK_ALT}", "{theme.HIGHLIGHT}")
+        self.btn_del = self.create_action_btn("delete (0)", "" + theme.BAD + "", "" + theme.BAD_HOVER + "")
+        self.btn_fav = self.create_action_btn("favorite (0)", "{theme.LINK_ALT}", "{theme.HIGHLIGHT}")
         self.f_ftr_layout.addStretch()
 
         self.btn_run.clicked.connect(self._run_selected)
@@ -62,7 +63,7 @@ class ScriptsPanel(FileTreePanelBase):
     def show_item_menu(self, pos):
         index = self.tree_view.indexAt(pos)
         menu = QMenu(self)
-        menu.setStyleSheet("background-color: #1e1e1e; color: #d4d4d4; border: 1px solid #2d2d2d;")
+        menu.setStyleSheet("background-color: " + theme.EDITOR_BG + "; color: " + theme.EDITOR_FG + "; border: 1px solid " + theme.HAIRLINE + ";")
         if index.isValid() and self.proxy_model.data(index, Qt.UserRole + 1) != "dir":
             full = self.project_path / self.proxy_model.data(index, Qt.UserRole)
             act_open = QAction("Open in Editor", self)
