@@ -32,6 +32,7 @@ import yaml
 
 from agentkern.agent_service import AgentService
 from craftwerk.ui_qt.agent_thread import AgentWorkerThread
+from craftwerk.ui_qt.shared import theme
 from craftwerk.ui_qt.shared import global_logs
 
 
@@ -3011,5 +3012,4 @@ from craftwerk.ui_qt.shared.threads import _StoreScanThread  # patch309/D2a
 # --- patch327: thread classes moved to ui_qt/shared/threads.py ---
 from craftwerk.ui_qt.shared.threads import (
     _IdleCompactionThread, _L2RollupThread, _TokenCountThread)
-from craftwerk.ui_qt.shared import theme
 
