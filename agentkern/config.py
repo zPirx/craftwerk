@@ -177,6 +177,30 @@ def key_default(key: str, fallback=None):
     return m.default
 
 
+# -- retirement ---------------------------------------------------------------
+_RETIRED: set[str] = {
+    # 1156: the dev-center-era font family. Registered global, seeded into every
+    # user's settings.json, read by NOTHING (tree-wide grep, 1156 census).
+    # A key must be DECLARED dead to die. Absence from _REGISTRY means
+    # "provenance unknown, leave it alone" - tab_style and max_read_chars are
+    # both LIVE and unregistered, and a whitelist filter would delete them.
+    "font_tree_dirs", "font_tree_files", "font_ui", "font_chat",
+    "font_think", "font_input", "font_term", "font_titles",
+    "font_dropdown", "font_tabs", "font_ed", "font_cmd", "font_out",
+    "font_sys", "font_llama_log", "font_preview", "font_debug_trace",
+}
+
+
+def _retired_in(settings: dict) -> set:
+    """Keys the GLOBAL file must not keep. Two classes, both DECLARED:
+    retired outright, or registered project-scope (the real home is elsewhere,
+    and the global copy is unreachable because project wins the merged view).
+    ProjectConfig._load carries the mirror of this as `k not in GLOBAL_KEYS`."""
+    return {k for k in settings
+            if k in _RETIRED
+            or (k in _REGISTRY and _REGISTRY[k].scope == "project")}
+
+
 # DERIVED - never hand-edit. Add a _REGISTRY row instead.
 GLOBAL_KEYS = _view("global", False)
 GLOBAL_DEFAULTS: dict[str, Any] = _view("global", True)
@@ -269,6 +293,14 @@ class GlobalConfig:
             try:
                 saved = json.loads(self.config_file.read_text(encoding="utf-8"))
                 settings.update(saved)
+                _drop = _retired_in(settings)
+                for _k in _drop:
+                    settings.pop(_k, None)
+                if _drop:
+                    logging.info(
+                        "GlobalConfig: dropped %d retired/reclassified key(s) from"
+                        " %s (gone from disk on the next save): %s",
+                        len(_drop), self.config_file, ", ".join(sorted(_drop)))
             except Exception as e:
                 logging.warning("GlobalConfig: could not read %s: %s", self.config_file, e)
 
