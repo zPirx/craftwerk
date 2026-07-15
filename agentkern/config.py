@@ -31,100 +31,159 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 
 # ── Global defaults ────────────────────────────────────────────────────────────
 # Keys that live in GlobalConfig (user preferences, not project-specific).
-GLOBAL_KEYS = {
-    "window_width", "window_height", "window_x", "window_y",
-    "font_tree_dirs", "font_tree_files", "font_ui", "font_chat",
-    "font_think", "font_input", "font_term", "font_titles",
-    "font_dropdown", "font_tabs", "font_ed", "font_cmd", "font_out",
-    "font_sys", "font_llama_log", "font_preview",
-    "font_debug_trace", "debug_panel_open", "ui_options_open", "editor_minimap",
-    "llm_model", "stream_timeout", "think_budget_slider",
-    "enable_thinking", "copy_think", "copy_tools",
-    "use_conda", "conda_env", "saved_envs", "env_type",
-    "sandbox_use_docker", "sandbox_docker_image",
-    "acked_warnings",
-    "gpu_power_limit_w", "gpu_fix_fans", "gpu_apply_on_startup",
-    "gpu_fan_speed_pct",
-    "search_delay_ms",
-    "tooltip_delay_ms",
-    "auto_expand_presets",
-    "agent_auto_open",
-    "agent_auto_expand",
-    "agent_tool_call_limit",
-    "agent_backup",
-    "auto_expand_think", "auto_expand_tools",
-    "confirmation_timeout",
-    "cb_open_after_export",
-    "cb_gpu_limit",
-    "autoscroll_backend", "autoscroll_frontend",
-    "autoscroll_script", "autoscroll_llama", "autoscroll_system",
-    "append_cmd",
-    "browser_width", "browser_height", "browser_x", "browser_y",
-    # sash positions are global (window layout preference)
-    "sash_v_pane", "sash_h_pane", "sash_left_v_pane",
-    "sash_term_v_pane", "sash_term_h_pane",
-    "sash_work_v1", "sash_work_v2",
-    "sash_settings_main", "sash_settings_main2", "sash_settings_top_h",
+_NODEF = object()
+
+
+class Key(NamedTuple):
+    """One settings key, declared ONCE. The three views below DERIVE from it.
+    A key absent from _REGISTRY routes to the project config with no seed."""
+    default: Any = _NODEF    # _NODEF = live value, never seeded
+    scope: str = "global"    # global -> ~/.config/craftwerk | project -> .craftwerk/
+    owner: str = "host"      # core -> agentkern reads it | host -> the UI owns it
+    group: str = ""          # font | element | layout | panel | agent | env | gpu
+
+
+_REGISTRY: dict[str, Key] = {
+    # -- window + splitter geometry (host) --
+    "window_width":        Key(1400, group="layout"),
+    "window_height":       Key(950, group="layout"),
+    "window_x":            Key(group="layout"),
+    "window_y":            Key(group="layout"),
+    "browser_width":       Key(group="layout"),
+    "browser_height":      Key(group="layout"),
+    "browser_x":           Key(group="layout"),
+    "browser_y":           Key(group="layout"),
+    "sash_v_pane":         Key(group="layout"),
+    "sash_h_pane":         Key(group="layout"),
+    "sash_left_v_pane":    Key(group="layout"),
+    "sash_term_v_pane":    Key(group="layout"),
+    "sash_term_h_pane":    Key(group="layout"),
+    "sash_work_v1":        Key(group="layout"),
+    "sash_work_v2":        Key(group="layout"),
+    "sash_settings_main":  Key(group="layout"),
+    "sash_settings_main2": Key(group="layout"),
+    "sash_settings_top_h": Key(group="layout"),
+
+    # -- fonts: px per role (host). 1156 registers these GLOBAL; they fell
+    #    through to the project config before, so fonts were per-project.
+    "app_font_family":     Key("DejaVu Sans", group="font"),
+    "ui_font_size":        Key(11, group="font"),
+    "button_font_size":    Key(11, group="font"),
+    "tabs_font_size":      Key(11, group="font"),
+    "titles_font_size":    Key(11, group="font"),
+    "tree_font_size":      Key(11, group="font"),
+    "dropdown_font_size":  Key(11, group="font"),
+    "checkbox_font_size":  Key(11, group="font"),
+    "editor_font_size":    Key(11, group="font"),
+    "term_font_size":      Key(9, group="font"),
+    "chat_font_size":      Key(11, group="font"),
+    "input_font_size":     Key(11, group="font"),
+    "code_font_size":      Key(10, group="font"),
+    "table_font_size":     Key(10, group="font"),
+    "settings_font_size":  Key(11, group="font"),
+    "font_unlinked":       Key([], group="font"),   # roles the global +/- skips
+
+    # -- element size floors: px (host). 0 = no floor, the font decides.
+    #    Rendered as min-height; final size = max(this, font + padding).
+    "button_size":         Key(0, group="element"),
+    "tab_size":            Key(0, group="element"),
+    "header_size":         Key(0, group="element"),
+    "tree_row_size":       Key(0, group="element"),
+    "scrollbar_size":      Key(9, group="element"),
+
+    # -- panel open-state (host) --
+    "debug_panel_open":    Key(False, group="panel"),
+    "ui_options_open":     Key(True, group="panel"),
+    "editor_minimap":      Key(True, group="panel"),
+    "auto_expand_presets": Key(True, group="panel"),
+    "auto_expand_think":   Key(False, group="panel"),
+    "auto_expand_tools":   Key(False, group="panel"),
+    "agent_auto_open":     Key(True, group="panel"),
+    "agent_auto_expand":   Key(False, group="panel"),
+    "cb_open_after_export": Key(True, group="panel"),
+    "cb_gpu_limit":        Key(False, group="panel"),
+    "autoscroll_backend":  Key(True, group="panel"),
+    "autoscroll_frontend": Key(True, group="panel"),
+    "autoscroll_script":   Key(True, group="panel"),
+    "autoscroll_llama":    Key(True, group="panel"),
+    "autoscroll_system":   Key(True, group="panel"),
+    "search_delay_ms":     Key(300, group="panel"),
+    "tooltip_delay_ms":    Key(group="panel"),
+    "append_cmd":          Key(True, group="panel"),
+    "copy_think":          Key(False, group="panel"),
+    "copy_tools":          Key(False, group="panel"),
+
+    # -- agent / LLM (core reads these) --
+    "llm_model":           Key("", owner="core", group="agent"),
+    "stream_timeout":      Key(300, owner="core", group="agent"),
+    "think_budget_slider": Key(47, owner="core", group="agent"),
+    "enable_thinking":     Key(True, owner="core", group="agent"),
+    "agent_tool_call_limit": Key(25, owner="core", group="agent"),
+    "agent_backup":        Key(True, owner="core", group="agent"),
+    "confirmation_timeout": Key(300, owner="core", group="agent"),
+    "acked_warnings":      Key([], owner="core", group="agent"),
+    "sandbox_use_docker":  Key(False, owner="core", group="agent"),
+    "sandbox_docker_image": Key("craftwerk-sandbox", owner="core", group="agent"),
+
+    # -- env (core) --
+    "use_conda":           Key(False, owner="core", group="env"),
+    "conda_env":           Key("", owner="core", group="env"),
+    "saved_envs":          Key([], owner="core", group="env"),
+    "env_type":            Key("none", owner="core", group="env"),
+
+    # -- gpu (host tooling) --
+    "gpu_power_limit_w":   Key(350, group="gpu"),
+    "gpu_fix_fans":        Key(True, group="gpu"),
+    "gpu_apply_on_startup": Key(False, group="gpu"),
+    "gpu_fan_speed_pct":   Key(33, group="gpu"),
+
+    # -- project scope --
+    "tree_state":          Key({}, scope="project", owner="core"),
+    "selected_files":      Key([], scope="project", owner="core"),
+    "selected_context":    Key([], scope="project", owner="core"),
+    "ask_delete_script":   Key(True, scope="project"),
+    "delete_prompt":       Key(True, scope="project"),
+    "auto_reload_backend": Key(True, scope="project"),
+    # 1156: routing CODIFIED, not changed - this seeded GLOBAL_DEFAULTS while
+    # routing project, so it was written to both files. ROADMAP s8.3 owes the
+    # value decision (drop the seed vs keep the dial); this only names its home.
+    "max_read_tokens":     Key(20000, scope="project", owner="core"),
 }
 
-GLOBAL_DEFAULTS: dict[str, Any] = {
-    "window_width": 1400, "window_height": 950,
-    "font_tree_dirs": 9, "font_tree_files": 9, "font_ui": 9,
-    "font_chat": 9, "font_think": 8, "font_input": 6,
-    "font_term": 9, "font_titles": 8, "font_dropdown": 9,
-    "font_tabs": 9, "font_ed": 9, "font_cmd": 9, "font_out": 9,
-    "font_sys": 9, "font_llama_log": 9, "font_preview": 8,
-    "font_debug_trace": False, "debug_panel_open": False,
-    "ui_options_open": True,
-    "editor_minimap": True,
-    "llm_model": "",
-    "stream_timeout": 300,
-    "think_budget_slider": 47,
-    "enable_thinking": True,
-    "copy_think": False, "copy_tools": False,
-    "use_conda": False, "conda_env": "",
-    "saved_envs": [], "env_type": "none",
-    "sandbox_use_docker": False,
-    "sandbox_docker_image": "craftwerk-sandbox",
-    "acked_warnings": [],
-    "gpu_power_limit_w": 350,
-    "gpu_fix_fans": True,
-    "gpu_apply_on_startup": False,
-    "gpu_fan_speed_pct": 33,
-    "search_delay_ms": 300,
-    "auto_expand_presets": True,
-    "agent_auto_open": True,
-    "agent_auto_expand": False,
-    "agent_tool_call_limit": 25,
-    "max_read_tokens": 20000,  # 843b: token-native (was max_read_chars/80000)
-    "agent_backup": True,
-    "auto_expand_think": False, "auto_expand_tools": False,
-    "confirmation_timeout": 300,
-    "cb_open_after_export": True,
-    "cb_gpu_limit": False,
-    "autoscroll_backend": True, "autoscroll_frontend": True,
-    "autoscroll_script": True, "autoscroll_llama": True,
-    "autoscroll_system": True,
-    "append_cmd": True,
-}
 
-PROJECT_DEFAULTS: dict[str, Any] = {
-    "tree_state": {},
-    "selected_files": [],
-    "selected_context": [],
-    "ask_delete_script": True,
-    "delete_prompt": True,
-    "auto_reload_backend": True,
-}
+def _view(scope, seeded):
+    if seeded:
+        return {k: m.default for k, m in _REGISTRY.items()
+                if m.scope == scope and m.default is not _NODEF}
+    return {k for k, m in _REGISTRY.items() if m.scope == scope}
 
 
-# ── RoutedDict ─────────────────────────────────────────────────────────────────
+def keys_in_group(group: str) -> list[str]:
+    """Every key in one group, e.g. keys_in_group('font'). The Theme Manager
+    (layout s6.3) and the preset (s6.4) enumerate through here, never a list."""
+    return [k for k, m in _REGISTRY.items() if m.group == group]
 
+
+def key_default(key: str, fallback=None):
+    """The registry's seeded default, or fallback. ONE defaults home."""
+    m = _REGISTRY.get(key)
+    if m is None or m.default is _NODEF:
+        return fallback
+    return m.default
+
+
+# DERIVED - never hand-edit. Add a _REGISTRY row instead.
+GLOBAL_KEYS = _view("global", False)
+GLOBAL_DEFAULTS: dict[str, Any] = _view("global", True)
+PROJECT_DEFAULTS: dict[str, Any] = _view("project", True)
+
+
+# ---- RoutedDict -------------------------------------------------------------
 class RoutedDict(dict):
     """A dict whose __setitem__ and update() route each key to the correct
     sub-config (global vs project) via a callback. This ensures that every
