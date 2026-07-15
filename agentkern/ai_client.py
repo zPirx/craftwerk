@@ -91,7 +91,7 @@ def _build_system(options=None, project_root: Path = None, itemize=False):
     # 1. Load Core System Prompt
     app_prompts_dir = Path(__file__).parent / "prompts"
     core_file = app_prompts_dir / "core.md"
-    base = core_file.read_text(encoding="utf-8") if core_file.exists() else "You are the Dev-Center Agent."
+    base = core_file.read_text(encoding="utf-8") if core_file.exists() else "You are the craftwerk agent."
 
     # patch156: inject per-project agent name. Read every turn (this fn already
     # re-reads core.md per turn) so a rename propagates next turn. Placeholder if

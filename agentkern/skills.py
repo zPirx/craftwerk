@@ -1,5 +1,5 @@
 """
-Skill system for the Dev-Center Agent.
+Skill system for the agentkern agent.
 
 A skill is a markdown file with YAML-ish frontmatter:
 
@@ -13,7 +13,7 @@ A skill is a markdown file with YAML-ish frontmatter:
     Body text the agent reads on demand.
 
 Skills live in two folders:
-  - craftwerk/core/skills/      — defaults shipped with the Dev Center
+  - craftwerk/core/skills/      — defaults shipped with the host
   - <project>/.craftwerk/skills/ — project-local skills
 
 Project-local skills override defaults of the same name. Each skill's

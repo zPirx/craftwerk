@@ -59,7 +59,7 @@ _HF_SOURCES = {
 
 
 def _config_root() -> Path:
-    return Path(os.environ.get("DEV_CENTER_CONFIG",
+    return Path(os.environ.get("AGENTKERN_CONFIG",
                                Path.home() / ".config" / "craftwerk"))
 
 

@@ -178,7 +178,7 @@ def key_default(key: str, fallback=None):
 
 # -- retirement ---------------------------------------------------------------
 _RETIRED: set[str] = {
-    # 1156: the dev-center-era font family. Registered global, seeded into every
+    # 1156: the pre-rename-era font family. Registered global, seeded into every
     # user's settings.json, read by NOTHING (tree-wide grep, 1156 census).
     # A key must be DECLARED dead to die. Absence from _REGISTRY means
     # "provenance unknown, leave it alone" - tab_style and max_read_chars are
@@ -187,7 +187,7 @@ _RETIRED: set[str] = {
     "font_think", "font_input", "font_term", "font_titles",
     "font_dropdown", "font_tabs", "font_ed", "font_cmd", "font_out",
     "font_sys", "font_llama_log", "font_preview", "font_debug_trace",
-    # 1160: a dev-center-era ONE-OFF. It drove a per-widget override on the
+    # 1160: a pre-rename-era ONE-OFF. It drove a per-widget override on the
     # Settings panel covering QLabel/QCheckBox/QPushButton/QSpinBox/QComboBox,
     # so Base/Buttons/Checkboxes/Dropdowns were SHADOWED in the only panel where
     # their spinners are visible - the controls read as dead. Nothing in Settings

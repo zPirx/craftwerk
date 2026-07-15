@@ -1,4 +1,4 @@
-"""Session Store — the persistence spine for Dev-Center (patch27).
+"""Session Store — the persistence spine for agentkern (patch27).
 
 Owns ONE SQLite DB (`<project>/.craftwerk/session_store.db`) built on an
 event spine: events(id, ts, seq, stream, type, session_id). Every recorded
