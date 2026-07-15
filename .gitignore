@@ -79,11 +79,9 @@ local_*.py
 logs/
 
 # Dev-Center UI Assets (Downloaded / Auto-generated)
-src/dev_center/ui_qt/assets/monaco/
-src/dev_center/ui_qt/assets/monaco.html
-src/dev_center/ui_qt/assets/diff.html
-src/dev_center/ui_qt/assets/*.min.js
-src/dev_center/ui_qt/assets/*.min.css
+src/craftwerk/ui_qt/assets/monaco/
+src/craftwerk/ui_qt/assets/monaco.html
+src/craftwerk/ui_qt/assets/diff.html
 
 # --- dev-center patch backups (added by patches/04) ---
 # Per-file backups produced by patch scripts under patches/.
@@ -103,14 +101,6 @@ test2.txt
 
 # doc backups (V10 restructure)
 docs/.bak/
-
-docs/READ_FIRST.md
-docs/ROADMAP_V12.md
-docs/concepts/
-
-docs/READ_FIRST.md
-docs/ROADMAP_V12.md
-docs/concepts/
 
 docs/READ_FIRST.md
 docs/ROADMAP_V12.md
