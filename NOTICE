@@ -1,2 +1,16 @@
 craftwerk
-Copyright 2026 zPirx
+Copyright (C) 2026 zPirx
+
+Licensed under the GNU Affero General Public License v3.0 only.
+See the LICENSE file for the full text.
+
+This product bundles the following third-party components in
+src/craftwerk/ui_qt/assets/. Each remains under its own license.
+
+  highlight.min.js         highlight.js          BSD-3-Clause
+  github-dark.min.css      highlight.js theme    BSD-3-Clause
+  marked.min.js            marked                MIT
+  qwebchannel.js           Qt (The Qt Company)   LGPL-3.0
+
+PySide6 is a runtime dependency under LGPL-3.0. craftwerk links it
+dynamically and ships source, so users may substitute their own build.

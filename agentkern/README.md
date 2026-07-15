@@ -37,6 +37,15 @@ and the core never imports a host.
 `agentkern.__all__` is the greppable public module list. Everything else is
 private.
 
+## License
+
+AGPL-3.0-only, see [LICENSE](LICENSE).
+
+Copyright (C) 2026 zPirx.
+
+A commercial license without the AGPL terms is available. Contributions require
+a signed CLA; see CONTRIBUTING.md.
+
 ## Install
 
 ```bash
