@@ -266,7 +266,7 @@ class FileTreePanelBase(BaseTreePanel):
                     for e in os.scandir(str(path))
                     if not (e.name.startswith("session_store.db")
                             or e.name.startswith("edit_history.db")
-                            or e.name in ("dev_center_settings.json", "logs"))))  # patch559: settings/log churn never rebuilds the tree
+                            or e.name in ("craftwerk_settings.json", "logs"))))  # patch559: settings/log churn never rebuilds the tree
                 if sig == getattr(self, "_dc_sig557", None):
                     return
                 self._dc_sig557 = sig

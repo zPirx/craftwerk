@@ -1,4 +1,4 @@
-"""Named debug channels for Dev-Center.
+"""Named debug channels for agentkern.
 
 ONE log call, N consumers. A channel is a string key (e.g. "skill",
 "compaction", "controller"). Each is independently on/off via the global
