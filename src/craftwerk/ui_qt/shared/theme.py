@@ -2,6 +2,7 @@
 factories reading settings dicts. No store, no controller, no project_path."""
 from PySide6.QtWidgets import QPushButton, QWidget, QLabel
 from PySide6.QtCore import Qt
+from agentkern.config import key_default, keys_in_group
 
 # --- palette constants (the de-facto colors swept from the census) ---
 BG          = "#0d1117"
@@ -80,10 +81,13 @@ def tab_qss(style="flat", px=11):
     )
 
 
-def btn_qss(role, px=10):
+def btn_qss(role, px=None, settings=None):
     """Filled rounded button QSS by role. The step-4 factory seam - style comes
-    from tokens, size tiers stay qtflex's job (never setFixedWidth a bar member)."""
+    from tokens, size tiers stay qtflex's job (never setFixedWidth a bar member).
+    px=None reads button_font_size (1157); pass settings for the LIVE value."""
     fg, hover = _BTN_ROLES[role]
+    if px is None:
+        px = px_for("button_font_size", settings)
     return (
         f"QPushButton {{ color: {fg}; background: {BG_RAISED}; "
         f"border: 1px solid {HAIRLINE}; border-radius: 6px; "
@@ -91,8 +95,78 @@ def btn_qss(role, px=10):
         f"QPushButton:hover {{ background: {hover}; color: {EDITOR_FG}; }}"
     )
 
+# --- font scale + element size (layout s1.2 / s7 step 3; 1157) ---
+# The px per role IS the stored value. No base, no multiplier, no offset:
+# round(base*ratio) STALLS some roles while jumping others (base 12->13 leaves a
+# 0.8 role at 10 and sends a 1.2 role 14->16), which breaks the "+/-1 to all"
+# contract. The relative shape is the numbers themselves; the global stepper adds
+# the same integer to every LINKED role.
+# ONE defaults home: agentkern.config's _REGISTRY (1156). Never a table here.
+FONT_MIN, FONT_MAX = 8, 32
+ELEM_MAX = 64
+
+
+def _raw(key, settings, fallback):
+    v = (settings or {}).get(key)
+    if v is None:
+        v = key_default(key, fallback)
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return int(key_default(key, fallback))
+
+
+def px_for(key, settings=None):
+    """px for one FONT role, clamped to FONT_MIN..FONT_MAX. A corrupt stored
+    value renders clamped, never at its literal size."""
+    return max(FONT_MIN, min(FONT_MAX, _raw(key, settings, 11)))
+
+
+def elem_px(key, settings=None):
+    """px for one ELEMENT-size key. For the font-coupled roles (button / tab /
+    header / tree row) this is a FLOOR, and 0 means no floor - the font decides.
+    Final size = max(floor, font + padding + border): Qt computes the right side
+    as sizeHint, QSS min-height supplies the left. No auto-scale mode exists
+    because max() cannot reach the states a mode would need (decision
+    2026-07-15). scrollbar_size carries no glyph, so it is an absolute width."""
+    return max(0, min(ELEM_MAX, _raw(key, settings, 0)))
+
+
+def font_keys():
+    """Every font-SIZE role, registry order. The *_font_size suffix is the
+    convention all 14 carry; app_font_family and font_unlinked share the group
+    and are not sizes."""
+    return [k for k in keys_in_group("font") if k.endswith("_font_size")]
+
+
+def linked_font_keys(settings=None):
+    """The roles the global stepper moves. font_unlinked (a list of role names)
+    IS the checkbox state - membership, never a parallel boolean, so no flag can
+    disagree with a value."""
+    unlinked = set((settings or {}).get("font_unlinked") or [])
+    return [k for k in font_keys() if k not in unlinked]
+
+
+def step_fonts(settings, delta):
+    """Global +/-: add `delta` px to every LINKED font role. Returns the new
+    {key: px} map, or raises ValueError naming the roles that would leave
+    FONT_MIN..FONT_MAX. Blocks WHOLE, never partially: one stalled role while its
+    peers move destroys the user's relative shape, and the reverse step cannot
+    restore it."""
+    out, blocked = {}, []
+    for k in linked_font_keys(settings):
+        v = px_for(k, settings) + delta
+        if v < FONT_MIN or v > FONT_MAX:
+            blocked.append(k)
+        out[k] = v
+    if blocked:
+        raise ValueError(
+            "%d role(s) would leave %d..%d px: %s"
+            % (len(blocked), FONT_MIN, FONT_MAX, ", ".join(sorted(blocked))))
+    return out
+
+
 # --- density constants ---
-ROW_H       = 18          # probe484: QTreeWidget floor with 16px buttons
 SEC_PAD     = "1px 4px"
 
 # --- sort glyph convention (patch479/481: native indicator dies under ::section QSS) ---
@@ -101,21 +175,16 @@ def sort_label(text, active, desc):
     return text + ((ARROW_DESC if desc else ARROW_ASC) if active else "")
 
 # --- QSS templates ---
-def tree_qss(font_px=11):
+def tree_qss(font_px=None, settings=None):
+    """font_px=None reads tree_font_size (1157); pass settings for the LIVE value."""
+    if font_px is None:
+        font_px = px_for("tree_font_size", settings)
     return (
         "QTreeWidget { background: %s; color: %s; font-size: %dpx; border: none; } "
         "QTreeWidget::item { padding: %s; margin: 1px 0; } "
         "QHeaderView::section { background: %s; color: %s; font-size: %dpx; "
         "border: none; padding: 2px 4px; }"
         % (BG, FG, font_px, SEC_PAD, BG_HEADER, FG_MUTE, font_px))
-
-def sortbar_qss():
-    return ("QPushButton { border: none; background: transparent; color: %s; "
-            "font-size: 10px; text-align: left; padding: 2px 4px; }"
-            % FG_MUTE)
-
-def title_qss(px=12):
-    return "color: %s; font-size: %dpx; font-weight: 600;" % (FG, px)
 
 def hairline(parent=None):
     """True 1px line (QFrame HLine draws 2 - patch481 scar)."""
@@ -128,11 +197,14 @@ def section_color():
     """ctx-files/store section headers: grey, not accent (user req 2026-06-11)."""
     return FG_MUTE
 
-def link_button(text, color=LINK, settings=None, px=10):
+def link_button(text, color=LINK, settings=None, px=None):
     """ONE button factory. settings['button_style']: 'text' (default) | 'standard'.
     'standard' variant reserved - sized in the sweep session, NOT here, so the
-    current text-only layout cannot break."""
+    current text-only layout cannot break.
+    px=None reads button_font_size from settings (1157)."""
     b = QPushButton(text)
+    if px is None:
+        px = px_for("button_font_size", settings)
     style = (settings or {}).get("button_style", "text")
     if style == "standard":
         # deliberately same skin for now; real chrome lands in sweep session
@@ -140,5 +212,7 @@ def link_button(text, color=LINK, settings=None, px=10):
     b.setStyleSheet("QPushButton { border: none; background: transparent; "
                     "color: %s; font-size: %dpx; padding: 0px 2px; }" % (color, px))
     b.setCursor(Qt.PointingHandCursor)
-    b.setFixedHeight(16)
+    # 1157: a 16px box CLIPS a bigger font. max() is the whole coupling -
+    # the floor holds until the font outgrows it, and never shrinks below it.
+    b.setFixedHeight(max(16, px + 5))
     return b
