@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.9"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
-authors = [{name = "zPirx"}]
+authors = [{name = "zPirx", email = "zpirx.dev@proton.me"}]
 
 dependencies = [
     "PySide6>=6.6.0",

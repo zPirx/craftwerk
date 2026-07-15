@@ -7,6 +7,7 @@ name = "agentkern"
 version = "0.1.0"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
+authors = [{name = "zPirx", email = "zpirx.dev@proton.me"}]
 description = "Extracted agentic-context engine: one-gate tool registry, append-only event spine, context assembler, removal ladder, skills, KB, snapshots. Host-agnostic (no UI deps)."
 requires-python = ">=3.11"
 dependencies = []

@@ -46,6 +46,8 @@ Copyright (C) 2026 zPirx.
 A commercial license without the AGPL terms is available. Contributions require
 a signed CLA; see CONTRIBUTING.md.
 
+Commercial enquiries: zpirx.dev@proton.me
+
 ## Install
 
 ```bash

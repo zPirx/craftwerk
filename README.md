@@ -103,3 +103,7 @@ the GUI thread; every tool call passes one gate.
 AGPL-3.0-only, see [LICENSE](LICENSE).
 
 Copyright (C) 2026 zPirx.
+
+## Contact
+
+zpirx.dev@proton.me
