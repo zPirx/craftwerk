@@ -12,22 +12,35 @@ from PySide6.QtWidgets import QApplication
 from craftwerk.ui_qt.shared import theme
 
 def apply_global_styles(window):
-    f_fam = window.app_config.settings.get("app_font_family", "DejaVu Sans")
-    s_ui = window.app_config.settings.get("ui_font_size", 11)
-    s_titles = window.app_config.settings.get("titles_font_size", 10)
-    s_tabs = window.app_config.settings.get("tabs_font_size", 11)
-    _tab_style = window.app_config.settings.get("tab_style", "flat")
+    # 1158: every px resolves through theme.px_for -> agentkern.config _REGISTRY.
+    # The inline .get(key, N) defaults here were a SECOND defaults home and had
+    # already drifted from the registry (titles 10/11, chat 13/11, input 12/11,
+    # term 13/9, editor 13/11) - invisible only because the user's values are
+    # stored. px_for also CLAMPS, so a corrupt value renders bounded.
+    _s = window.app_config.settings
+    f_fam = _s.get("app_font_family") or "DejaVu Sans"
+    s_ui = theme.px_for("ui_font_size", _s)
+    s_titles = theme.px_for("titles_font_size", _s)
+    s_tabs = theme.px_for("tabs_font_size", _s)
+    _tab_style = _s.get("tab_style", "flat")
     _tab_qss = theme.tab_qss(_tab_style, s_tabs)
-    s_drop = window.app_config.settings.get("dropdown_font_size", 11)
-    s_tree = window.app_config.settings.get("tree_font_size", 11)
-    s_chat = window.app_config.settings.get("chat_font_size", 13)
-    s_in = window.app_config.settings.get("input_font_size", 12)
-    s_term = window.app_config.settings.get("term_font_size", 13)
-    s_btn = window.app_config.settings.get("button_font_size", 11)
-    s_chk = window.app_config.settings.get("checkbox_font_size", 11)
+    s_drop = theme.px_for("dropdown_font_size", _s)
+    s_tree = theme.px_for("tree_font_size", _s)
+    s_chat = theme.px_for("chat_font_size", _s)
+    s_in = theme.px_for("input_font_size", _s)
+    s_term = theme.px_for("term_font_size", _s)
+    s_btn = theme.px_for("button_font_size", _s)
+    s_chk = theme.px_for("checkbox_font_size", _s)
 
     app = QApplication.instance()
-    if app: app.setFont(QFont(f_fam, s_ui))
+    if app:
+        # 1158: ONE unit. QFont(fam, N) sets N POINTS; every QSS rule below sets
+        # N PIXELS. 11pt = 14.7px at 96dpi, so one spinner meant two sizes - the
+        # QSS number won where it reached, the point size everywhere else
+        # (menus, dialogs, the project picker). Pixels, once.
+        _appf = QFont(f_fam)
+        _appf.setPixelSize(s_ui)
+        app.setFont(_appf)
 
     window.setStyleSheet(f"""
         QMainWindow {{ background-color: {theme.BG_DEEP}; color: {theme.EDITOR_FG}; font-family: '{f_fam}'; font-size: {s_ui}px; }}
@@ -36,7 +49,7 @@ def apply_global_styles(window):
             color: {theme.EDITOR_FG};
             border: 1px solid {theme.HAIRLINE};
             padding: 4px 8px;
-            font-size: 11px;
+            font-size: {s_ui}px;
         }}
         QWidget {{ font-family: '{f_fam}'; font-size: {s_ui}px; }}
         QDockWidget {{ border: 1px solid {theme.HAIRLINE}; }}
@@ -80,7 +93,7 @@ def apply_global_styles(window):
 
     # Instant Effect Applications
     if hasattr(window, 'workspace'):
-        s_ed = window.app_config.settings.get('editor_font_size', 13)
+        s_ed = theme.px_for("editor_font_size", window.app_config.settings)
         if hasattr(window.workspace, 'editor_native'):
             window.workspace.editor_native.setStyleSheet(f"font-family: 'DejaVu Sans Mono', monospace; font-size: {s_ed}px; background-color: {theme.BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};")
         if hasattr(window.workspace, 'editor_monaco'):
@@ -96,7 +109,7 @@ def apply_global_styles(window):
             window.chat_panel.web_view.page().runJavaScript(f"document.body.style.fontSize = '{s_chat}px';")
 
     if hasattr(window, "settings_panel"):
-        s_set = window.app_config.settings.get("settings_font_size", 11)
+        s_set = theme.px_for("settings_font_size", window.app_config.settings)
         window.settings_panel.setStyleSheet(
             window.settings_panel.styleSheet() +
             f" QLabel {{ font-size: {s_set}px; }} "
