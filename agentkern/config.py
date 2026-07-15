@@ -85,7 +85,6 @@ _REGISTRY: dict[str, Key] = {
     "input_font_size":     Key(11, group="font"),
     "code_font_size":      Key(10, group="font"),
     "table_font_size":     Key(10, group="font"),
-    "settings_font_size":  Key(11, group="font"),
     "font_unlinked":       Key([], group="font"),   # roles the global +/- skips
 
     # -- element size floors: px (host). 0 = no floor, the font decides.
@@ -188,6 +187,13 @@ _RETIRED: set[str] = {
     "font_think", "font_input", "font_term", "font_titles",
     "font_dropdown", "font_tabs", "font_ed", "font_cmd", "font_out",
     "font_sys", "font_llama_log", "font_preview", "font_debug_trace",
+    # 1160: a dev-center-era ONE-OFF. It drove a per-widget override on the
+    # Settings panel covering QLabel/QCheckBox/QPushButton/QSpinBox/QComboBox,
+    # so Base/Buttons/Checkboxes/Dropdowns were SHADOWED in the only panel where
+    # their spinners are visible - the controls read as dead. Nothing in Settings
+    # is unique. Per-panel overrides arrive via layout s5 (setProperty("panel",X)
+    # + QSS specificity), which needs no per-panel KEY.
+    "settings_font_size",
 }
 
 

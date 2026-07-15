@@ -465,7 +465,6 @@ class SettingsPanel(QWidget):
                 ("Trees & lists", "tree_font_size"),
                 ("Dropdowns", "dropdown_font_size"),
                 ("Checkboxes", "checkbox_font_size"),
-                ("Settings panel", "settings_font_size"),
             ]),
             ("Code surfaces", [
                 ("Editor", "editor_font_size"),

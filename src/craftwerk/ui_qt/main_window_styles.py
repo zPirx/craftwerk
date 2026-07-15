@@ -108,16 +108,11 @@ def apply_global_styles(window):
         if getattr(window.chat_panel, 'web_view', None):
             window.chat_panel.web_view.page().runJavaScript(f"document.body.style.fontSize = '{s_chat}px';")
 
-    if hasattr(window, "settings_panel"):
-        s_set = theme.px_for("settings_font_size", window.app_config.settings)
-        window.settings_panel.setStyleSheet(
-            window.settings_panel.styleSheet() +
-            f" QLabel {{ font-size: {s_set}px; }} "
-            f" QCheckBox {{ font-size: {s_set}px; }} "
-            f" QPushButton {{ font-size: {s_set}px; }} "
-            f" QSpinBox {{ font-size: {s_set}px; }} "
-            f" QComboBox {{ font-size: {s_set}px; }}"
-        )
+    # 1160: the settings_font_size override block lived here. It APPENDED onto
+    # the panel's own stylesheet (which is empty - SettingsPanel never sets one),
+    # so it never cleared: 5 more rules per apply_global_styles call, and the
+    # startup storm calls it ~20x. Settings now reads the same role tokens as
+    # every other panel.
 
     if hasattr(window, 'logs_panel'):
         dim = bool(window.app_config.settings.get("dim_terminal_font", False))

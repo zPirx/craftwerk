@@ -8,7 +8,8 @@ from craftwerk.ui_qt.shared import theme
 
 
 def test_registry_is_the_one_defaults_home():
-    assert len(theme.font_keys()) == 14
+    # 1160: settings_font_size retired -> 13 roles
+    assert len(theme.font_keys()) == 13
     assert "ui_font_size" in theme.font_keys()
     assert "app_font_family" not in theme.font_keys()
     assert "font_unlinked" not in theme.font_keys()
@@ -38,8 +39,8 @@ def test_unlinked_membership_is_the_checkbox_state():
     assert "editor_font_size" not in linked
     assert "term_font_size" not in linked
     assert "ui_font_size" in linked
-    assert len(linked) == 12
-    assert len(theme.linked_font_keys({})) == 14
+    assert len(linked) == 11
+    assert len(theme.linked_font_keys({})) == 13
 
 
 def test_step_moves_every_linked_role_by_the_same_integer():
