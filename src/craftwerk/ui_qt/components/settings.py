@@ -451,28 +451,87 @@ class SettingsPanel(QWidget):
         row.addStretch()
         font_layout.addLayout(row)
 
-        grid2 = QGridLayout()
-        pairs = [
-            ("UI Size:", "ui_font_size", 11), ("Tabs:", "tabs_font_size", 11),
-            ("Titles:", "titles_font_size", 10), ("Dropdowns:", "dropdown_font_size", 11),
-            ("File Tree:", "tree_font_size", 11), ("Editor:", "editor_font_size", 13),
-            ("Arch. Chat:", "chat_font_size", 13), ("Chat Input:", "input_font_size", 12),
-            ("Terminals:", "term_font_size", 13), ("Buttons:", "button_font_size", 11),
-            ("Checkboxes:", "checkbox_font_size", 11), ("Settings:", "settings_font_size", 11),
-            ("Code Bubbles:", "code_font_size", 11),
-            ("Md. Tables:", "table_font_size", 12),
+        # 1159: grouped by SURFACE, not by leftover. Every row is an
+        # absolute px; the relative shape IS the numbers. `linked` = the global
+        # stepper moves this role. The old `pairs` list carried its own defaults
+        # (chat 13, code 11, table 12, titles 10, editor 13, term 13, input 12)
+        # - a 3rd home disagreeing with agentkern.config's _REGISTRY. Gone.
+        _FONT_GROUPS = [
+            ("Interface", [
+                ("Base (labels, inputs, menus)", "ui_font_size"),
+                ("Buttons", "button_font_size"),
+                ("Tabs", "tabs_font_size"),
+                ("Titles & headers", "titles_font_size"),
+                ("Trees & lists", "tree_font_size"),
+                ("Dropdowns", "dropdown_font_size"),
+                ("Checkboxes", "checkbox_font_size"),
+                ("Settings panel", "settings_font_size"),
+            ]),
+            ("Code surfaces", [
+                ("Editor", "editor_font_size"),
+                ("Terminal", "term_font_size"),
+                ("Chat input", "input_font_size"),
+            ]),
+            ("Chat render", [
+                ("Chat body", "chat_font_size"),
+                ("Code bubbles", "code_font_size"),
+                ("Md. tables", "table_font_size"),
+            ]),
         ]
+        _unlinked = set(self.app_config.settings.get("font_unlinked") or [])
+        grid2 = QGridLayout()
+        grid2.setContentsMargins(0, 0, 0, 0)
+        grid2.setHorizontalSpacing(8)
+        grid2.setVerticalSpacing(2)
         self.spins = {}
-        for i, (label, key, default) in enumerate(pairs):
-            grid2.addWidget(QLabel(label), i // 2, (i % 2) * 2)
-            spin = QSpinBox()
-            spin.setRange(8, 32); spin.setValue(self.app_config.settings.get(key, default))
-            spin.setFixedWidth(50); spin.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            spin.lineEdit().setReadOnly(True); spin.lineEdit().selectionChanged.connect(lambda w=spin: w.lineEdit().deselect())
-            spin.valueChanged.connect(self.save_fonts)
-            grid2.addWidget(spin, i // 2, (i % 2) * 2 + 1)
-            self.spins[key] = spin
+        self._font_link_cbs = {}
+        _r = 0
+        for _gname, _grows in _FONT_GROUPS:
+            _h = QLabel(_gname)
+            _h.setStyleSheet(
+                f'color: {theme.FG_MUTE}; font-weight: bold; padding-top: 8px;')
+            grid2.addWidget(_h, _r, 0, 1, 3)
+            _r += 1
+            for _lbl, _key in _grows:
+                grid2.addWidget(QLabel(_lbl), _r, 0)
+                spin = QSpinBox()
+                spin.setRange(theme.FONT_MIN, theme.FONT_MAX)
+                spin.setValue(theme.px_for(_key, self.app_config.settings))
+                spin.setFixedWidth(50); spin.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                spin.lineEdit().setReadOnly(True)
+                spin.lineEdit().selectionChanged.connect(
+                    lambda w=spin: w.lineEdit().deselect())
+                spin.valueChanged.connect(self.save_fonts)
+                grid2.addWidget(spin, _r, 1)
+                self.spins[_key] = spin
+                cb = QCheckBox("linked")
+                cb.setToolTip("Ticked: the +/- stepper moves this role with the "
+                              "others.\nUnticked: this role holds its own size.")
+                cb.setChecked(_key not in _unlinked)
+                cb.toggled.connect(
+                    lambda v, k=_key: self._set_font_linked(k, v))
+                grid2.addWidget(cb, _r, 2)
+                self._font_link_cbs[_key] = cb
+                _r += 1
+        grid2.setColumnStretch(3, 1)
         font_layout.addLayout(grid2)
+
+        _steprow = QHBoxLayout()
+        _steprow.setContentsMargins(0, 8, 0, 0)
+        _steprow.addWidget(QLabel("All linked:"))
+        for _d, _t in ((-1, "\u2212"), (1, "+")):
+            _sb = QPushButton(_t)
+            _sb.setFixedWidth(26)
+            _sb.setCursor(Qt.CursorShape.PointingHandCursor)
+            _sb.setToolTip("%s 1px on every LINKED role, in one step."
+                           % ("Add" if _d > 0 else "Remove"))
+            _sb.clicked.connect(lambda _=False, d=_d: self._step_fonts(d))
+            _steprow.addWidget(_sb)
+        self._font_step_msg = QLabel("")
+        self._font_step_msg.setStyleSheet(f'color: {theme.FG_MUTE};')
+        _steprow.addWidget(self._font_step_msg)
+        _steprow.addStretch()
+        font_layout.addLayout(_steprow)
 
         sec.addWidget(font_container)
         font_btn.toggled.connect(lambda checked, w=font_container, btn=font_btn: [w.setVisible(checked), btn.setText("▼ Fonts" if checked else "▶ Fonts")])
@@ -671,6 +730,41 @@ class SettingsPanel(QWidget):
         self.apply_style_cb()
         self._push_chat_font_vars()
 
+    def _set_font_linked(self, key, linked):
+        """font_unlinked (a list of role names) IS the checkbox state. Membership,
+        never a parallel boolean, so no flag can disagree with a value."""
+        cur = list(self.app_config.settings.get("font_unlinked") or [])
+        if linked and key in cur:
+            cur.remove(key)
+        elif not linked and key not in cur:
+            cur.append(key)
+        else:
+            return
+        self.app_config.settings["font_unlinked"] = cur
+        self.app_config.save()
+
+    def _step_fonts(self, delta):
+        """Global +/-: theme.step_fonts adds the SAME integer to every linked
+        role, and BLOCKS WHOLE at the 8..32 bound rather than stalling one role
+        while its peers move - a stalled role destroys the relative shape and the
+        reverse step cannot restore it."""
+        try:
+            new = theme.step_fonts(self.app_config.settings, delta)
+        except ValueError as e:
+            self._font_step_msg.setText(str(e))
+            self._font_step_msg.setStyleSheet(f'color: {theme.BAD};')
+            return
+        for k, v in new.items():
+            sp = self.spins.get(k)
+            if sp is None:
+                continue
+            sp.blockSignals(True)   # else 14 setValue -> 14 save_fonts
+            sp.setValue(v)
+            sp.blockSignals(False)
+        self._font_step_msg.setText("%+dpx on %d role(s)" % (delta, len(new)))
+        self._font_step_msg.setStyleSheet(f'color: {theme.FG_MUTE};')
+        self.save_fonts()   # writes every spin, saves once, re-applies
+
     def _push_chat_font_vars(self):
         """patch85: push the chat-page CSS font vars live so tables / code
         bubbles update without a chat reload, matching the other fonts.
@@ -679,9 +773,12 @@ class SettingsPanel(QWidget):
         (chat.py _sync_initial_js_state) stays the fallback."""
         try:
             s = self.app_config.settings
-            chat_px  = int(s.get("chat_font_size", 13))
-            code_px  = int(s.get("code_font_size", 11))
-            table_px = int(s.get("table_font_size", 12))
+            # 1159: was the 4th defaults home - 13/11/12 against the
+            # registry's 11/10/10. px_for clamps too, so a corrupt stored
+            # value reaches the web view bounded.
+            chat_px  = theme.px_for("chat_font_size", s)
+            code_px  = theme.px_for("code_font_size", s)
+            table_px = theme.px_for("table_font_size", s)
             win = self.window()
             panel = getattr(win, "chat_panel", None) if win else None
             wv = getattr(panel, "web_view", None) if panel else None
