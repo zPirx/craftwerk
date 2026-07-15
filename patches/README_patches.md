@@ -7815,3 +7815,195 @@ LESSON: read the ROLE not the shade - every slate hex had a clean standard-token
 - chat_replay_manager.py #8b949e -> NOT swept: Qt-free render module, theme.py imports PySide6, tokenizing breaks the test-isolation seam; belongs to step-4 render-seam migration -> ROADMAP s7.6
 - main_window_styles.py, skill_store.py -> no patch: only allowed one-offs remain
 - hexsweep.py IMPORT-ANCHOR HARDENING (two failures: 3014-append, empty-max crash) -> ROADMAP s8
+
+## 2026-07-14 - hex-sweep CORRUPTION REPAIR (post-sweep, cold-restart exposed)
+
+The 2026-07-14 hex sweep (tools/hexsweep.py) produced VALID-PARSING WRONG OUTPUT.
+ast+import+0-hex smokes passed; a COLD RESTART crashed at widget construction and
+revealed two corruption classes. All found + fixed this session. See NOTES + s14.
+
+### crash class - 2 statements
+ROOT:   hexsweep converted a hex inside a %-format / f-string-interp context to concat
+        but left dangling % operator OR spliced into {} - TypeError at construction
+FIX:    active_files:45 (%-format -> f-string), project_picker:935 (f-interp splice -> f-string)
+SMOKE:  cold restart reaches the widget; app launches
+LESSON: ast.parse+import+census are necessary NOT sufficient for a string-rewriting
+        transform; only a cold restart catches construction-time + wrong-output failures
+
+### tier 1 - empty-string wraps (138 across 20 files)
+FIX:    '"" + theme.X + ""' -> theme.X (regex, ast-gated, cold-restart verified)
+COMMIT: 592a8e5
+
+### tier 2 - concat splices -> f-strings (~340 across 26 files)
+ROOT:   hexsweep emitted '"text" + theme.X + "text"' concat instead of clean f-strings
+FIX:    built tools/concat_to_fstring.py (AST-based, EVAL-EQUALITY proven per chain,
+        targeted-replace preserves comments/format, per-chain, self-reports declined)
+        applied in batches A/B/C, cold-restart per batch. Commits 9432060/e457efc(rev)/
+        91505ec/c69831c/e88ca9b/a61c048
+GOTCHA: tool needed 3 fixes, each caught by the eval-gate before disk: literal-brace
+        doubling ({{ }}), chain atomicity (no recurse into a matched chain), multi-line
+        eval (parens-wrap). Three gate-aborts = correct model once all three handled.
+
+### dead-literal class - 8 statements (BROKEN RENDER)
+ROOT:   hexsweep baked '+ theme.X +' as DEAD TEXT inside single/triple-quoted HTML/QSS
+        literals - theme never evaluated, color never applied, rendered literal text
+FIX:    agent_controller 2 <div>, skill_store 2 <span>, chat html-body + grey-btn ->
+        f-strings, each eval-verified to produce correct colored output. Commit 2573131
+LESSON: an AST scan for string-Constants CONTAINING '+ theme.' finds this class
+        systematically; "renders fine" glance cannot (it renders something, just wrong)
+
+### DEFERRED to step 4 (4 valid-concat splices, working code)
+- skill_store 173/175 (_LINK-prefixed), 198 (inline <span>), agent_controller 1743
+  (<span> with %d + downstream % _omitted - f-string UNSAFE) -> ROADMAP s7.6 step 4
+
+### tooling
+- hexsweep.py QUARANTINED until hardened (must detect %-format/f-string/nested-quote
+  contexts, emit f-strings not concat) -> ROADMAP s8
+- concat_to_fstring.py committed (bd42e48) - reusable, eval-proven
+
+### NOT done (deliberate)
+- 4 deferred concat chains -> step 4 QSS template migration removes them by construction
+
+## 2026-07-15 - patches 1156-1160 (Phase L step 3: the font scale + the settings registry)
+
+### 1156 - ONE settings registry in agentkern/config.py
+ROOT:   GLOBAL_KEYS (routing) and GLOBAL_DEFAULTS (seeding) were hand-maintained
+        twins with no mechanism binding them - drift already on disk twice: 17 dead
+        font_* in BOTH lists read by nothing, and max_read_tokens seeded global while
+        routing project (config.py:104, ROADMAP s8.3's own debt line).
+FIX:    _REGISTRY: dict[str, Key(default, scope, owner, group)] declared ONCE; the
+        three literals DERIVE from it. 17 dead font_* dropped. 14 font + family +
+        font_unlinked + 5 element keys registered GLOBAL (they fell through to the
+        project config, so fonts were per-project BY ACCIDENT while config.py's own
+        docstring says fonts are a global user preference). max_read_tokens routing
+        codified project (value untouched).
+ANCHOR: "from typing import Any" / "GLOBAL_KEYS = {" / "class RoutedDict(dict):"
+SMOKE:  headless AppConfig: font key routes global; stale project copy dropped on
+        load; PROJECT_DEFAULTS["max_read_tokens"]==20000
+GOTCHA: the dry-run EXECs the old AND staged module and proves derived == old minus
+        DECLARED deltas - transcription is provable, not reviewable. ast.parse would
+        pass a module-level NameError (1148 class).
+LESSON: a doc that lists a registry (layout s1) while the code holds two unsynced
+        set literals IS the drift. Make the doc's registry the code's registry; every
+        future list (Theme Manager, preset, per-panel) becomes a QUERY, not a 4th
+        literal. owner= names 66 host vs 18 core rows - config.py is 79% Qt STATE
+        inside the package rldeck installs -e.
+
+### 1156b - GlobalConfig._load drops RETIRED + project-scope keys only
+ROOT:   1156 was self-cleaning in ONE direction: ProjectConfig._load filters
+        (k not in GLOBAL_KEYS), GlobalConfig._load does a bare settings.update(saved).
+        The 17 dead font_* loaded back from settings.json and, no longer in
+        GLOBAL_KEYS, re-routed into EVERY project file on the next save.
+FIX:    _RETIRED (a DECLARED set) + _retired_in(): drop retired keys and
+        registered-project-scope keys; leave unregistered keys untouched.
+ANCHOR: "# DERIVED - never hand-edit." / "settings.update(saved)"
+SMOKE:  tmpdir CONFIG_DIR: 4 dead keys gone from disk after save; tab_style +
+        max_read_chars survive; registered global values preserved
+GOTCHA: the dry-run runs the filter against the REAL ~/.config/craftwerk/settings.json
+        and ABORTS if it would touch a live key.
+LESSON: A KEY MUST BE DECLARED DEAD TO DIE. A whitelist filter ("drop what is not in
+        GLOBAL_KEYS") would have deleted two LIVE unregistered keys: tab_style
+        (readers at main_window_styles:19 + theme.py:62, no writer - Theme Manager
+        unbuilt) and max_read_chars (five 843c fallback chains + tests/test_read_cap.py).
+        Absence from a registry means "provenance unknown, leave it alone" - the
+        s14.3 EXISTENCE-vs-CONTENT rule, retirement edition. The ASSERT caught it.
+
+### 1157 - theme.py font-scale resolver
+ROOT:   17 fragmented *_font_size keys wired ad hoc (layout s1.2 / s7 step 3).
+FIX:    px_for / elem_px / font_keys / linked_font_keys / step_fonts, all reading
+        agentkern.config _REGISTRY as the ONE defaults home. btn_qss / tree_qss /
+        link_button resolve px from settings instead of frozen defaults.
+        link_button setFixedHeight(16) -> max(16, px+5). Dead title_qss / sortbar_qss
+        / ROW_H removed (zero callers tree-wide). 9 headless tests.
+ANCHOR: "from PySide6.QtCore import Qt" / "# --- density constants ---"
+SMOKE:  pytest tests/test_font_scale.py (9 green) + factories resolve from settings
+GOTCHA: SEC_PAD looks adjacent to ROW_H but is LIVE via tree_qss - the dry-run asserts
+        it survives.
+LESSON: SHAPE DECISION (user, 2026-07-15): absolute px per role + link membership +
+        a global +/- stepper. NOT multipliers: round(base*ratio) STALLS some roles
+        while jumping others (base 12->13 leaves a 0.8 role at 10, sends a 1.2 role
+        14->16), which breaks the "+/-1 to all" contract. NOT offsets (my 2nd wrong
+        answer, derived from CODE defaults that disagreed with the user's saved
+        values). The relative shape IS the numbers. font_unlinked (a list of role
+        names) IS the checkbox state - membership, never a parallel boolean.
+        step_fonts BLOCKS WHOLE at 8..32: one stalled role while peers move destroys
+        the shape and the reverse step cannot restore it.
+
+### 1158 - apply_global_styles + skill_store adopt the resolver; the pt/px unit dies
+ROOT:   (a) 12 inline .get(key, N) defaults in main_window_styles = a SECOND defaults
+        home, ALREADY DRIFTED from the registry (titles 10/11, chat 13/11, input
+        12/11, term 13/9, editor 13/11) - invisible only because the user's values
+        were stored. (b) app.setFont(QFont(fam, s_ui)) sets N POINTS while every QSS
+        rule sets N PIXELS: one spinner, two sizes, 11pt = 14.7px at 96dpi.
+FIX:    every px -> theme.px_for (which also CLAMPS). QFont(fam) + setPixelSize.
+        QToolTip's hardcoded 11px reads ui_font_size.
+ANCHOR: the 15-line settings-read head / "font-size: 11px;\n        }}" (tooltip)
+SMOKE:  offscreen: app.font().pixelSize()==11 AND pointSize()==-1; per-role distinct
+        px dump showed 11 rules each reading its OWN key, 0 hardcodes left
+GOTCHA: skill_store:100 (_f.setPointSize(max(6, _f.pointSize() - 1))) INHERITS the
+        app point size - the sole pointSize() reader tree-wide. Dropping the point
+        size makes pointSize() return -1 -> max(6,-2) pins that label at 6pt. It had
+        to be fixed in the SAME patch.
+LESSON: two wrong assertions chased this: "no 11px anywhere" is unsound when 5 roles
+        DEFAULT to 11 and read their own key. The DUMP (set every role to a distinct
+        px, print each rule) is the honest probe - assert the VALUE region, never the
+        surrounding text (955 class).
+
+### 1159 - the Fonts section rebuilt
+ROOT:   "UI Size" was a RESIDUE category (QWidget{font-size} is a catch-all every
+        more-specific selector ignores) and the `pairs` list carried a THIRD set of
+        defaults (chat 13, code 11, table 12, titles 10, editor 13, term 13, input 12);
+        _push_chat_font_vars a FOURTH (13/11/12).
+FIX:    14 roles grouped by SURFACE (Interface / Code surfaces / Chat render), each a
+        per-role link checkbox; one global +/- stepper via theme.step_fonts. Both
+        defaults homes now read theme.px_for.
+ANCHOR: "grid2 = QGridLayout()" .. "font_layout.addLayout(grid2)" (slice) /
+        "def _push_chat_font_vars(self):"
+SMOKE:  cold restart: 3 groups render, +/- moves every linked role by 1
+GOTCHA: 14 setValue in the stepper would fire 14 save_fonts - blockSignals around the
+        loop, then ONE save_fonts. The QtWidgets import block is the BINDING gate:
+        the dry-run parses it and names any missing symbol (s14.1).
+LESSON: group by SURFACE, not by leftover.
+
+### 1159p - PROBE (applied, reverted)
+ROOT:   MISREAD REQUIREMENT - the user said the "Checkboxes:" SPINNER reaches nothing;
+        I read it as the link checkboxes and probed a non-bug for four rounds.
+FIX:    reverted. The link checkbox was never broken.
+LESSON: global_logs.append("System Log", ...) writes to the PANEL - a probe the human
+        reads in the TERMINAL must print(). A probe pointed at the wrong surface is
+        indistinguishable from a dead signal. And: re-read the report before probing.
+
+### 1160 - settings_font_size RETIRED (a real leak + the shadow it caused)
+ROOT:   apply_global_styles did settings_panel.setStyleSheet(styleSheet() + <5 rules>)
+        - an APPEND onto a stylesheet that starts EMPTY (SettingsPanel never sets one),
+        so it never cleared. MEASURED: 304->456->608->760->912 chars over 5 applies,
+        6 QCheckBox rules; the startup storm calls it ~20x. Its 5 rules covered
+        QLabel/QCheckBox/QPushButton/QSpinBox/QComboBox, so Base/Buttons/Checkboxes/
+        Dropdowns were SHADOWED in the ONLY panel where their spinners are visible.
+FIX:    key + spinner + block deleted; key declared in _RETIRED. 13 roles.
+ANCHOR: the 5-rule append block / '"settings_font_size":  Key(11, group="font"),'
+SMOKE:  offscreen: panel sheet FLAT at 0 chars over 5 applies; QCheckBox reads 10px
+        and QComboBox 9px app-wide. Cold restart: checkboxes 11->10, dropdowns 11->9.
+GOTCHA: the residual-check grep matched the patch's OWN comment text ("the
+        settings_font_size override block lived here") and cried wolf - THIRD time
+        this session. Fixed by an ast.Constant walk: comments are invisible to the AST.
+LESSON: nothing in Settings was unique - it was a dev-center-era one-off. Per-panel
+        overrides arrive via layout s5 (setProperty("panel",X) + QSS specificity),
+        which needs NO per-panel key. Deleting a key beats relocating a leak.
+
+### NOT done (deliberate)
+- 442 FOLD BLEED - the frontier, unbuilt. 5 sub-container toggles bypass the guard
+  create_section._on_toggle carries (Fonts 537, Monaco help 359, curation legend 1420,
+  matrix 1424, fold helper 1950). One _fold_guarded() method, not 5 lambdas -> baton 091.
+- ELEMENT-SIZE AXIS (5 spinners + min-height from elem_px) - keys + resolver SHIP in
+  1156/1157; the controls + QSS rules are 1162. Spinners writing keys no QSS reads is
+  a dead control -> baton 091.
+- THE ROW BUG SURVIVES STEP 3 BY DESIGN: Qt has no !important, so a widget's own
+  setStyleSheet beats the app-wide rule on SPECIFICITY, always. 207 inline font-size
+  literals across 24 files (project_picker 52 + settings 41 = 45%). Only STEP 4
+  deleting the declarations lets button/checkbox/tree keys through -> ROADMAP s7.6.
+- save_fonts STORM: ~20 calls x 173-199ms BLOCKED GUI thread at startup (watchdog-
+  measured), no debounce -> ROADMAP s8.5.
+- proc.py:79 PARTIAL WRITE eats large pastes -> ROADMAP s8.5.
+- REGISTRY IS 84 of 104 live project keys; needs a LIFT mechanism first -> ROADMAP s8.8.
+- config.py = 79% host state; split BEFORE the repo split -> ROADMAP s7.1.
