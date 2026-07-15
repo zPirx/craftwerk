@@ -100,4 +100,6 @@ the GUI thread; every tool call passes one gate.
 
 ## License
 
-Apache-2.0, see [LICENSE](LICENSE).
+AGPL-3.0-only, see [LICENSE](LICENSE).
+
+Copyright (C) 2026 zPirx.
