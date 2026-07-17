@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
 
+RF="werk/READ_FIRST.md"
+WSTAMP=$(grep -om1 "MERGED by werkguide [0-9a-f]*" "$RF" | awk '{print $NF}')
+WHEAD=$(git -C "$HOME/Progs/werkguide" rev-parse --short HEAD 2>/dev/null)
+if [ -z "$WSTAMP" ]; then echo "  !!  READ_FIRST.md carries no merge stamp"
+elif [ -z "$WHEAD" ]; then echo "  ..  layer repo unreachable, stamp $WSTAMP unverified"
+elif [ "$WSTAMP" != "$WHEAD" ]; then echo "  !!  merge STALE ($WSTAMP vs layers $WHEAD) - re-merge"
+else echo "  OK  merge current ($WSTAMP)"; fi
+
+
 # --- VENV-AUTO: self-activate for this script's python calls ---
 if [[ -z "$VIRTUAL_ENV" ]]; then
     if [ -f "venv/bin/activate" ]; then
@@ -27,8 +36,8 @@ PY="${VIRTUAL_ENV:-x}/bin/python"; [ -x "$PY" ] || PY=python3
 ARG_MSG="${1:-}"
 pause() { read -rp "$1 [y/N] " a; [ "$a" = "y" ] || [ "$a" = "Y" ]; }
 
-# --- FULL-RUN LOG (all phases) -> docs/, overwrites each run (paste-once) ---
-S11LOG="docs/preflight.log"
+# --- FULL-RUN LOG (all phases) -> werk/, overwrites each run (paste-once) ---
+S11LOG="werk/preflight.log"
 exec > >(tee "$S11LOG") 2>&1
 
 echo "############ PHASE 1 — GIT ############"
@@ -52,12 +61,12 @@ DIRTY2=$(git status --porcelain | grep -v '^??' | wc -l)
 echo ">> Clean. Proceeding."; echo
 
 echo "############ PHASE 2 — CLEANUP (.bak) ############"
-# .bak now live under docs/.bak/ (gitignored) AND any stragglers under src/.
-mapfile -t BAKS < <(find "$SRC" docs/.bak -type f -name '*.bak*' 2>/dev/null)
+# .bak now live under werk/.bak/ (gitignored) AND any stragglers under src/.
+mapfile -t BAKS < <(find "$SRC" werk/.bak -type f -name '*.bak*' 2>/dev/null)
 if [ "${#BAKS[@]}" -eq 0 ]; then echo ">> No .bak files."
 else
   printf '   %s\n' "${BAKS[@]}"
-  if pause ">> Delete ALL ${#BAKS[@]} .bak?"; then find "$SRC" docs/.bak -type f -name '*.bak*' -delete; echo ">> deleted."
+  if pause ">> Delete ALL ${#BAKS[@]} .bak?"; then find "$SRC" werk/.bak -type f -name '*.bak*' -delete; echo ">> deleted."
   else echo ">> kept."; fi
 fi
 echo
@@ -74,21 +83,21 @@ PYTHONPATH=src "$PY" -c "import pytestqt; print('  OK  pytest-qt installed')" \
   2>/dev/null || echo "  !!  pytest-qt MISSING — test_agent_review will ERROR at setup, not fail"
 echo
 
-echo "=== BATON (expect exactly ONE docs/FOLLOWUP_*.md) ==="
-mapfile -t FUS < <(ls docs/FOLLOWUP_*.md 2>/dev/null)
+echo "=== BATON (expect exactly ONE werk/FOLLOWUP_*.md) ==="
+mapfile -t FUS < <(ls werk/FOLLOWUP_*.md 2>/dev/null)
 if [ "${#FUS[@]}" -eq 1 ]; then printf "  OK  baton: %s\n" "${FUS[0]}"
-elif [ "${#FUS[@]}" -eq 0 ]; then echo "  !!  NO baton in docs/ - checkout broken"
-else printf "  !!  %s batons in docs/ - archive the older to docs/legacy/followups/\n" "${#FUS[@]}"; fi
-[ -d docs/legacy/followups ] && echo "  OK  docs/legacy/followups/" || echo "  !!  docs/legacy/followups/ MISSING"
-[ -d docs/legacy/roadmaps ]  && echo "  OK  docs/legacy/roadmaps/"  || echo "  !!  docs/legacy/roadmaps/ MISSING"
+elif [ "${#FUS[@]}" -eq 0 ]; then echo "  !!  NO baton in werk/ - checkout broken"
+else printf "  !!  %s batons in werk/ - archive the older to werk/legacy/followups/\n" "${#FUS[@]}"; fi
+[ -d werk/legacy/followups ] && echo "  OK  werk/legacy/followups/" || echo "  !!  werk/legacy/followups/ MISSING"
+[ -d werk/legacy/roadmaps ]  && echo "  OK  werk/legacy/roadmaps/"  || echo "  !!  werk/legacy/roadmaps/ MISSING"
 echo
 
 echo "=== KEY FILES (exists? lines) ==="
 for f in \
-  docs/ROADMAP_V12.md docs/READ_FIRST.md docs/USER_TODO.md \
-  docs/concepts/append-only-spine.md docs/concepts/context-management.md \
-  docs/concepts/skill-system.md docs/concepts/engineering-lessons.md \
-  docs/concepts/README.md patches/README_patches.md \
+  werk/ROADMAP_V12.md werk/READ_FIRST.md werk/USER_TODO.md \
+  werk/concepts/append-only-spine.md werk/concepts/context-management.md \
+  werk/concepts/skill-system.md werk/concepts/engineering-lessons.md \
+  werk/concepts/README.md patches/README_patches.md \
   "$ROOTDIR/agentkern/store_db.py" "$ROOTDIR/agentkern/session_store.py" "$ROOTDIR/agentkern/store_cleanup.py" \
   "$ROOTDIR/agentkern/store_compaction.py" "$ROOTDIR/agentkern/store_skills.py" "$ROOTDIR/agentkern/store_files.py" \
   "$ROOTDIR/agentkern/git_tools.py" "$ROOTDIR/agentkern/tool_registry.py" "$ROOTDIR/agentkern/ai_client.py" \
@@ -235,11 +244,11 @@ print(tag + ' split-pair: ' + str(n) + ' scrubber drops (expect 0; the 528/delta
 echo
 
 echo "=== REMAINING .bak (expect none if cleaned) ==="
-find "$SRC" docs/.bak -type f -name '*.bak*' 2>/dev/null | head
+find "$SRC" werk/.bak -type f -name '*.bak*' 2>/dev/null | head
 echo
-echo ">> Step-zero complete. FRONTIER: see docs/FOLLOWUP_*.md baton (s11 wins on conflict)."
-echo ">> Then: read the docs/FOLLOWUP_*.md baton for frontier detail + greps."
-echo ">> Read the docs/FOLLOWUP_*.md baton for retest expectations + greps."
+echo ">> Step-zero complete. FRONTIER: see werk/FOLLOWUP_*.md baton (s11 wins on conflict)."
+echo ">> Then: read the werk/FOLLOWUP_*.md baton for frontier detail + greps."
+echo ">> Read the werk/FOLLOWUP_*.md baton for retest expectations + greps."
 
 echo ""
 echo "=== INVOKE-CHECK 403 (rollup_summaries, stubbed LLM, tmp DB copy) ==="
