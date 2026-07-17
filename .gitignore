@@ -100,8 +100,5 @@ exports/
 test2.txt
 
 # doc backups (V10 restructure)
-docs/.bak/
+/werk/
 
-docs/READ_FIRST.md
-docs/ROADMAP_V12.md
-docs/concepts/
