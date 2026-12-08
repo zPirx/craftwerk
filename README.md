@@ -107,3 +107,7 @@ Copyright (C) 2026 zPirx.
 ## Contact
 
 zpirx.dev@proton.me
+
+## AI policy
+
+The code here is drafted by AI and directed and verified by me, with no autonomous agents or agent swarms. The full policy, including how to contribute with AI, is in [AI_POLICY.md](AI_POLICY.md).
