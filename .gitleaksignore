@@ -1,0 +1,5 @@
+# test fixtures, no secrets: the fake KEY of the findings-recall eval suite (agentkern ignores the same one)
+62f472ff231232fd15356b9f8208f9fa612c03e9:agentkern/harness/eval/suites/qa/findings_recall.py:generic-api-key:10
+# tests/test_secret_scan.py: a fake JWT and a fake api_key the redaction test must mask
+378b230b5805fe10f11de8effc70d11a14007f9b:tests/test_secret_scan.py:jwt:16
+378b230b5805fe10f11de8effc70d11a14007f9b:tests/test_secret_scan.py:generic-api-key:28
