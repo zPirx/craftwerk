@@ -17,8 +17,10 @@ def _project(root):
               "logs/compaction_20260101_000000.md", "logs/last_run.log", "skills/a/SKILL.md"):
         (dc / f).write_text("x")
     with sqlite3.connect(str(dc / "session_store.db")) as c:
+        c.execute("pragma journal_mode=wal")
         c.execute("create table t (v)")
         c.execute("insert into t values (1)")
+    c.close()
     return dc
 
 

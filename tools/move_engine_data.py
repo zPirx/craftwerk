@@ -78,11 +78,15 @@ def backup_store(src, stamp):
 
 
 def apply_moves(project, moves, stamp):
-    """Back up the store, then move each row; the backup moves with the store rows."""
-    src = Path(project) / HOST
-    copy = backup_store(src, stamp)
-    if copy is not None:
-        moves = moves + [(copy, Path(project) / ENGINE / copy.name)]
+    """Back up the store, then move each row; the backup and any side file the backup opened move with the store."""
+    src, dst = Path(project) / HOST, Path(project) / ENGINE
+    backup_store(src, stamp)
+    planned = {s for s, _ in moves}
+    extra = [src / n for n in _store_rows(src) if src / n not in planned]
+    clash = [str(dst / s.name) for s in extra if (dst / s.name).exists()]
+    if clash:
+        raise FileExistsError(clash[0])
+    moves = moves + [(s, dst / s.name) for s in extra]
     for source, target in moves:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(source), str(target))
