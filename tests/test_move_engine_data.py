@@ -53,6 +53,7 @@ def test_apply_moves_the_plan_and_backs_up_the_store(tmp_path):
     assert sorted(p.name for p in dc.iterdir()) == ["context", "craftwerk_settings.json", "excludes.txt", "logs",
                                                      "scripts"]
     assert [p.name for p in (dc / "logs").iterdir()] == ["last_run.log"]
+    assert (ak / ".gitignore").read_text() == "*\n"
     backups = list(ak.glob("session_store.db.bak_premove_*"))
     assert len(backups) == 1
     with sqlite3.connect(str(backups[0])) as c:

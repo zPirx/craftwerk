@@ -87,6 +87,10 @@ def apply_moves(project, moves, stamp):
     if clash:
         raise FileExistsError(clash[0])
     moves = moves + [(s, dst / s.name) for s in extra]
+    dst.mkdir(parents=True, exist_ok=True)
+    ignore = dst / ".gitignore"
+    if not ignore.exists():
+        ignore.write_text("*\n")  # the engine folder never enters the project's repository
     for source, target in moves:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(source), str(target))
