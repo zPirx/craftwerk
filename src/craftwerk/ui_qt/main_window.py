@@ -41,6 +41,7 @@ class CraftwerkWindow(QMainWindow):
         super().__init__()
         self.setObjectName('CraftwerkMainWindow')
         os.environ["CRAFTWERK_PROJECT_ROOT"] = str(project_path)
+        os.environ["AGENTKERN_PROJECT_ROOT"] = str(project_path)  # the root the engine reads
         self._initial_prompt = initial_prompt  # [onboard-mainwin-v1]
         self._initial_agent_mode = initial_agent_mode  # [onboard-mainwin-v1]
         self._initial_enable_thinking = initial_enable_thinking  # [onboard-mainwin-v1]
