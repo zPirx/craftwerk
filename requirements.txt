@@ -11,4 +11,7 @@ pydantic>=2.7.0
 
 # Process management (used to kill detached llama-server instances)
 psutil>=5.9.0
+
+# The agentic core, from PyPI
+agentkern>=0.1.2
 tokenizers>=0.20,<0.24

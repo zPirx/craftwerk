@@ -18,7 +18,7 @@ came from, fold or evict what you don't need right now, and restore it later
 without losing anything. Everything runs against your own local LLM endpoint,
 so nothing leaves the machine.
 
-The agentic core is the standalone [`agentkern/`](agentkern/) package (event
+The agentic core is the [agentkern](https://pypi.org/project/agentkern/) package (event
 spine, one-gate tool registry, sandbox jail, secret redaction, governed skill
 spans, snapshots, findings store, headless eval harness). The Qt UI is its
 first host; a FastAPI host runs the same core.
@@ -83,14 +83,13 @@ diff approval) · **Agent** (full autonomy) · **Ask** (read-only) · **Plan**
 ## State layout
 
 Global config: `~/.config/craftwerk/` (model YAMLs, logs, layout).
-Per-project: `<root>/.craftwerk/` (presets, reference docs, skills, the
-append-only event store).
+Per-project: `<root>/.craftwerk/` (presets, scripts, settings) and `<root>/.agentkern/`
+(reference docs, skills, the append-only event store).
 
 ## Architecture
 
 ```
-agentkern/            host-agnostic agentic core (pip package)
-  harness/            headless driver + eval suites + committed baselines
+src/craftwerk/skills/ host-side skills (debug instrumentation, UI theming)
 src/craftwerk/ui_qt/  PySide6 host: panels are thin projections of the core
 ```
 

@@ -1,8 +1,0 @@
-{
-  "name": "smoke_scripted",
-  "prompt": "say hello and stop",
-  "script": [
-    [ ["thinking", "plan: greet"], ["text", "hello from the scripted model"] ]
-  ],
-  "expect": { "turns": 1, "fold_fired": false, "tools": [] }
-}
