@@ -33,6 +33,10 @@ from craftwerk.ui_qt.components import (
 from PySide6.QtCore import QObject, Signal
 from craftwerk.ui_qt.shared import theme
 
+# The passage craftwerk adds to the engine's system prompt; craftwerk.engine_host passes it through set_host_prompt.
+CRAFTWERK_PROMPT_LINE = ("You are the coding agent in Craftwerk, a desktop IDE: the user reads your replies in its "
+                         "chat panel and reviews your edits in its editor and diff view.")
+
 class ReviewBridge(QObject):
     review_requested = Signal(str, str, str, str, object)
 
