@@ -99,7 +99,7 @@ the GUI thread; every tool call passes one gate.
 
 ## License
 
-AGPL-3.0-only, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
 
 Copyright (C) 2026 zPirx.
 
