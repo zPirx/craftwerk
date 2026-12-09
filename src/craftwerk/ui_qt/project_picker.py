@@ -44,8 +44,8 @@ def _is_unonboarded(project_path):
     """True if agent_instructions.md still contains the scaffold
     template's italic placeholder (i.e. the user has not run the map
     phase or edited the file yet)."""
-    from agentkern.config import resolve_instructions_path
-    inst = resolve_instructions_path(Path(project_path) / ".craftwerk")
+    from agentkern.config import dc_dir, resolve_instructions_path
+    inst = resolve_instructions_path(dc_dir(Path(project_path)))
     if not inst.exists():
         return False
     try:
@@ -1296,7 +1296,7 @@ class WelcomeWindow(QDialog):
     # ── Add / create actions ───────────────────────────────────────
     def _prompt_agent_name(self):
         """patch156: ask what to call this project's agent. Blank/cancel -> 'Agent'.
-        Stored in .craftwerk/agent.json; shown on the chat panel."""
+        Stored in .agentkern/agent.json; shown on the chat panel."""
         name, ok = QInputDialog.getText(
             self, "Name your agent",
             "What would you like to call your agent?\n"
