@@ -7,6 +7,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from agentkern.config import INSTRUCTIONS_FILENAME, dc_dir as engine_dir_of
+
 GLOBAL_CONFIG_DIR = Path.home() / ".config" / "craftwerk"
 PROJECTS_FILE = GLOBAL_CONFIG_DIR / "projects.json"
 
@@ -18,7 +20,7 @@ SCAFFOLD_INSTRUCTIONS_TEMPLATE = """# {project_name} — Project Map
 This file is the project-local complement to `core.md`. It covers what's
 specific to this project: layout, terminology, conventions, and active
 focus. For agent capabilities and operating rules, see `core.md`. For
-deep reference, see `.craftwerk/reference/`.
+deep reference, see `.agentkern/reference/`.
 
 ---
 
@@ -36,13 +38,13 @@ _Fill in the top-level structure of this project. Example:_
 
 ## Knowledge base index
 
-Deep documentation lives in `.craftwerk/reference/`. Add a `README_*.md`
+Deep documentation lives in `.agentkern/reference/`. Add a `README_*.md`
 per major subsystem and list it here so the agent finds it before
 scanning the filesystem.
 
 | Topic | File |
 |-------|------|
-| _(none yet)_ | _add `README_<topic>.md` files in `.craftwerk/reference/`_ |
+| _(none yet)_ | _add `README_<topic>.md` files in `.agentkern/reference/`_ |
 
 ---
 
@@ -112,20 +114,21 @@ def remove_project_from_list(path_str):
 
 
 def scaffold_craftwerk(project_path: Path, agent_name: str = "Agent"):
-    """Create the .craftwerk/ tree for a new project. Includes an empty
+    """Create the .craftwerk/ and .agentkern/ trees for a new project. Includes an empty
     services.json template — users edit it to register backend/frontend/
     other long-running services for this project. The status LEDs row at
     the top of the window auto-populates from this file."""
     import json
     dc_dir = project_path / ".craftwerk"
-    for folder in ["context", "reference", "scripts", "skills",
-                   "chat_sessions", "hooks", "logs"]:
+    engine_dir = engine_dir_of(project_path)
+    for folder in ["context", "scripts", "chat_sessions", "logs"]:
         (dc_dir / folder).mkdir(parents=True, exist_ok=True)
+    for folder in ["reference", "skills", "hooks"]:
+        (engine_dir / folder).mkdir(parents=True, exist_ok=True)
 
     # agent_instructions.md — short project map, not a behavior manual.
     # Universal operating rules now live in craftwerk/core/prompts/core.md.
-    from agentkern.config import INSTRUCTIONS_FILENAME
-    inst_file = dc_dir / INSTRUCTIONS_FILENAME
+    inst_file = engine_dir / INSTRUCTIONS_FILENAME
     if not inst_file.exists():
         inst_file.write_text(
             SCAFFOLD_INSTRUCTIONS_TEMPLATE.format(
@@ -135,7 +138,7 @@ def scaffold_craftwerk(project_path: Path, agent_name: str = "Agent"):
 
     # Knowledge base index. Empty by default; users (or the bootstrap
     # workflow) append rows as README_*.md / RESEARCH_*.md files appear.
-    kb_index = dc_dir / "reference" / "FILE_REGISTER.md"
+    kb_index = engine_dir / "reference" / "FILE_REGISTER.md"
     if not kb_index.exists():
         kb_index.write_text(
             "# Knowledge Base Index\n\n"
@@ -172,7 +175,7 @@ def scaffold_craftwerk(project_path: Path, agent_name: str = "Agent"):
 
     # patch156: per-project agent identity. Name captured at creation by the
     # project picker; read by config.resolve_agent_name at prompt-assembly time.
-    agent_file = dc_dir / "agent.json"
+    agent_file = engine_dir / "agent.json"
     if not agent_file.exists():
         _nm = (agent_name or "Agent").strip() or "Agent"
         agent_file.write_text(
