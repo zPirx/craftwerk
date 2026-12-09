@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from craftwerk.ui_qt.project_picker import WelcomeWindow
 from craftwerk.ui_qt.main_window import CraftwerkWindow
 from craftwerk.ui_qt.shared import save_project
+from craftwerk.engine_host import wire_agentkern
 
 
 def _read_current_gpu_state():
@@ -271,6 +272,7 @@ def _acquire_instance_lock(project_root):
 
 
 def main():
+    wire_agentkern()  # before any AppConfig, so the engine reads craftwerk's folders
     parser = argparse.ArgumentParser()
     parser.add_argument("-gpulimit", action="store_true",
                         help="Apply nvidia-smi power limit + fan curve at startup")
