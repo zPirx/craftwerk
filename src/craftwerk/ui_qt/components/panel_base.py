@@ -259,7 +259,7 @@ class FileTreePanelBase(BaseTreePanel):
             # patch557: directoryChanged hands the DIR, so the 305 name check
             # never matched. For .craftwerk, refresh only if something other
             # than the DB files changed (names+mtimes signature).
-            if _n == ".craftwerk":
+            if _n in (".craftwerk", ".agentkern"):
                 import os
                 sig = tuple(sorted(
                     (e.name, e.stat().st_mtime_ns)
