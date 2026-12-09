@@ -12,9 +12,9 @@ import pytest
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CRAFTWERK_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("AGENTKERN_PROJECT_ROOT", str(tmp_path))
     from agentkern import session_store as s
-    # fresh connect creates schema under tmp_path/.craftwerk
+    # fresh connect creates schema under tmp_path/.agentkern
     c = s.connect(); c.close()
     return s
 
@@ -106,6 +106,6 @@ def test_export_compaction_disk_writes_file(store, monkeypatch, tmp_path):
     ctrl.window.project_context = types.SimpleNamespace(
         project_root=str(tmp_path))
     ctrl.export_compaction("cmp-test", "disk", -1, -1, "hello compaction")  # 1114
-    logs = list((tmp_path / ".craftwerk" / "logs").glob("compaction_*.md"))
+    logs = list((tmp_path / ".agentkern" / "logs").glob("compaction_*.md"))
     assert logs, "expected a compaction_*.md to be written"
     assert "hello compaction" in logs[0].read_text(encoding="utf-8")
