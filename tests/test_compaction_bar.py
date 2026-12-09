@@ -11,7 +11,7 @@ Covers the two pieces with real logic (the UI/JS is not unit-tested here):
      summary_tokens, diagnostics).
 
 These use a temp project root so the real session_store DB is created in a
-throwaway dir (CRAFTWERK_PROJECT_ROOT), never touching a live project.
+throwaway dir (AGENTKERN_PROJECT_ROOT), never touching a live project.
 """
 
 import os
@@ -25,8 +25,8 @@ import pytest
 def temp_store(monkeypatch):
     """Point the store at a throwaway project root and give a fresh module."""
     d = tempfile.mkdtemp(prefix="dc_test_41b_")
-    os.makedirs(os.path.join(d, ".craftwerk"), exist_ok=True)
-    monkeypatch.setenv("CRAFTWERK_PROJECT_ROOT", d)
+    os.makedirs(os.path.join(d, ".agentkern"), exist_ok=True)
+    monkeypatch.setenv("AGENTKERN_PROJECT_ROOT", d)
     import socket as _sk  # 1114: stub the 824 pre-flight TCP probe (headless)
     class _FakeSock:
         def close(self): pass

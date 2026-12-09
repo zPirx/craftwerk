@@ -7,6 +7,7 @@ from agentkern import store_db
 @pytest.fixture
 def tmp_store(tmp_path, monkeypatch):
     db = tmp_path / "t.db"
+    monkeypatch.setenv("AGENTKERN_PROJECT_ROOT", str(tmp_path))
     monkeypatch.setattr(store_db, "db_path", lambda *a, **k: db, raising=False)
     c = store_db.connect(); c.close()
     return "qt_session"

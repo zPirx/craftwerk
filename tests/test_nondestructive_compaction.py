@@ -25,7 +25,7 @@ from agentkern.agent_types import UserMessage, AssistantMessage
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CRAFTWERK_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("AGENTKERN_PROJECT_ROOT", str(tmp_path))
     import socket as _sk  # 1114: stub the 824 pre-flight TCP probe (headless)
     class _FakeSock:
         def close(self): pass

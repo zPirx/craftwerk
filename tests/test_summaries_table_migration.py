@@ -12,7 +12,7 @@ import pytest
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setenv("CRAFTWERK_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("AGENTKERN_PROJECT_ROOT", str(tmp_path))
     from agentkern import session_store as s
     c = s.connect(); c.close()
     return s

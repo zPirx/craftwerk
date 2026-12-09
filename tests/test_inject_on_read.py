@@ -13,7 +13,7 @@ import pytest
 
 @pytest.fixture()
 def env(monkeypatch, tmp_path):
-    monkeypatch.setenv("CRAFTWERK_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("AGENTKERN_PROJECT_ROOT", str(tmp_path))
     from agentkern import session_store as s
     importlib.reload(s)
     # a real file on disk for read_file to return

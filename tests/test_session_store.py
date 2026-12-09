@@ -4,11 +4,11 @@ Guards the keystone patch: the `events` spine must issue a single
 monotonic `seq` across streams, the rewritten backup.py shim must keep
 its public signatures behaving exactly as before (record/get/revert),
 the full table set + FTS index must exist, and the git foundation
-(detect / init / ignore .craftwerk / shadow branch) must behave.
+(detect / init / ignore .agentkern / shadow branch) must behave.
 
 session_store + backup are pure logic (no Qt), so these need no
 qapp/qtbot. Each test runs against an isolated temp project via
-CRAFTWERK_PROJECT_ROOT so no real project store is touched.
+AGENTKERN_PROJECT_ROOT so no real project store is touched.
 """
 import importlib
 import subprocess
@@ -23,7 +23,7 @@ from agentkern import backup
 @pytest.fixture
 def proj(tmp_path, monkeypatch):
     """Point the store at an isolated temp project root."""
-    monkeypatch.setenv("CRAFTWERK_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("AGENTKERN_PROJECT_ROOT", str(tmp_path))
     # session_store reads the env at call time, so no reload needed; but
     # be defensive in case a module caches it in future.
     importlib.reload(S)
@@ -36,7 +36,7 @@ def proj(tmp_path, monkeypatch):
 # --------------------------------------------------------------------------
 def test_db_created_under_dev_center(proj):
     conn = S.connect()
-    assert S.db_path() == proj / ".craftwerk" / "session_store.db"
+    assert S.db_path() == proj / ".agentkern" / "session_store.db"
     assert S.db_path().exists()
     assert S.get_user_version(conn) == 35  # 1113; 35: 1127 discipline
     conn.close()
@@ -151,14 +151,14 @@ def test_new_session_inits_repo_and_ignores_dev_center(proj):
     backup.new_session()
     assert S.is_git_repo(proj) is True
     gi = (proj / ".gitignore").read_text()
-    assert ".craftwerk/" in gi.splitlines()
+    assert ".agentkern/" in gi.splitlines()
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
 def test_shadow_branch_deferred_then_created(proj):
     sid = backup.new_session()
     name = S.shadow_branch_name(sid)
-    assert name == f"craftwerk/session-{sid}"
+    assert name == f"agentkern/session-{sid}"
     # No HEAD yet → branch creation deferred, name still returned.
     assert S.ensure_shadow_branch(proj, sid) == name
     listing = subprocess.run(

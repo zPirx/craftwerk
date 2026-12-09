@@ -5,7 +5,7 @@ branch, the SHA is recorded on the edit's fs_commits row, identical-content
 writes don't error, and a git failure NEVER blocks the save (best-effort).
 
 session_store + file_tools are pure logic (no Qt) → no qapp/qtbot.
-Each test runs against an isolated temp project via CRAFTWERK_PROJECT_ROOT.
+Each test runs against an isolated temp project via AGENTKERN_PROJECT_ROOT.
 """
 import importlib
 import shutil
@@ -24,7 +24,7 @@ requires_git = pytest.mark.skipif(
 
 @pytest.fixture
 def proj(tmp_path, monkeypatch):
-    monkeypatch.setenv("CRAFTWERK_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("AGENTKERN_PROJECT_ROOT", str(tmp_path))
     importlib.reload(S)
     importlib.reload(backup)
     importlib.reload(FT)
@@ -45,7 +45,7 @@ def test_write_file_commits_to_shadow_branch(proj):
 
     branch = S.shadow_branch_name(sid)
     log = _shadow_log(proj, branch)
-    assert "[dev-center] edit hello.py" in log or "[craftwerk] edit hello.py" in log
+    assert "[agentkern] edit hello.py" in log
 
     conn = S.connect()
     sha = conn.execute("SELECT sha FROM fs_commits").fetchone()[0]

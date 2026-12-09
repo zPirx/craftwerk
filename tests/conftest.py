@@ -14,6 +14,10 @@ SRC = Path(__file__).resolve().parent.parent / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+# Every test runs on a throwaway engine root unless it sets its own, so none opens the cwd store.
+import tempfile
+os.environ["AGENTKERN_PROJECT_ROOT"] = tempfile.mkdtemp(prefix="craftwerk-tests-")
+
 
 @pytest.fixture(scope="session")
 def qapp():
@@ -36,12 +40,12 @@ def fake_diff_panel():
 
 
 # 1118: real-store leak guard (977/1105 scar). If any test writes the REAL
-# .craftwerk store instead of its tmp root, the suite fails loudly at teardown.
+# .agentkern store instead of its tmp root, the suite fails loudly at teardown.
 import sqlite3 as _sq1118
 from pathlib import Path as _P1118
 import pytest as _pt1118
 
-_REAL_DB = _P1118(__file__).resolve().parent.parent / ".craftwerk" / "session_store.db"
+_REAL_DB = _P1118(__file__).resolve().parent.parent / ".agentkern" / "session_store.db"
 
 def _real_counts():
     if not _REAL_DB.exists():

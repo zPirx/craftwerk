@@ -4,7 +4,7 @@ from agentkern import sandbox_policy as sp
 
 
 def test_check_write_policy_bearing(tmp_path):
-    d = sp.check_write(str(tmp_path / ".craftwerk/ignore"), str(tmp_path))
+    d = sp.check_write(str(tmp_path / ".agentkern/ignore"), str(tmp_path))
     assert not d.allowed and d.rule == "policy-bearing"
     d = sp.check_write(str(tmp_path / "anywhere/SKILL.md"), str(tmp_path))
     assert not d.allowed and d.rule == "policy-bearing"
@@ -21,7 +21,7 @@ def test_check_write_jail(tmp_path):
 def test_check_bash_deny():
     assert not sp.check_bash("rm -rf /tmp/x")
     assert not sp.check_bash("git reset --hard HEAD~1")
-    assert not sp.check_bash("sed -i s/a/b/ .craftwerk/agent.json")
+    assert not sp.check_bash("sed -i s/a/b/ .agentkern/agent.json")
     assert sp.check_bash("ls -la && grep -rn foo src")
 
 
@@ -35,7 +35,7 @@ def test_check_read_defaults_and_depth(tmp_path):
 
 
 def test_loader_comments_and_no_negation(tmp_path):
-    dc = tmp_path / ".craftwerk"
+    dc = tmp_path / ".agentkern"
     dc.mkdir()
     (dc / "ignore").write_text("# comment\n*.key\n!unblock.key\n\nsecrets/\n")
     pats = sp.load_ignore_patterns(str(tmp_path))
