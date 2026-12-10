@@ -315,7 +315,8 @@ def describe(r):
     """One line per row, as the panel, the agent and the terminal read it."""
     s = r.get("settings", {})
     extra = "".join(f" | {label} {s[k]}" for k, label in EXTRA if str(s.get(k, "0")) not in ("0", ""))
-    head = (f"{r.get('ts', '')[:16]} {r.get('preset')} | layers in RAM {s.get('n_cpu_moe', '0')}"
+    when = _when(r).astimezone().strftime("%Y-%m-%d %H:%M") if r.get("ts") else ""
+    head = (f"{when} {r.get('preset')} | layers in RAM {s.get('n_cpu_moe', '0')}"
             f" | vision {s.get('vision', '-')}{extra} | build {r.get('build') or '?'}")
     if r.get("error"):
         return head + " | ERROR " + r["error"]

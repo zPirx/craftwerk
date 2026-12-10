@@ -60,7 +60,7 @@ def test_a_run_refuses_beside_a_live_server(home, monkeypatch):
 
 
 def test_a_row_reads_as_one_line():
-    line = bench.describe({"ts": "2026-12-11T10:00:00+00:00", "preset": "p", "build": "13180",
+    line = bench.describe({"ts": "2026-12-11T10:00:00", "preset": "p", "build": "13180",
                            "settings": {"n_cpu_moe": "6", "vision": "on"}, "n_ctx_fit": 235520,
                            "fills": [{"tokens": 8000, "pp_tps": 1636.0, "tg_tps": 119.0}], "image": "WERK"})
     assert "layers in RAM 6" in line and "fits 235520 tokens" in line and "prefill 1636.0 t/s" in line
@@ -81,3 +81,10 @@ def test_rows_order_by_time_not_by_place_in_the_file(home):
                   "ts": "2026-12-10T23:40:00+00:00"})
     assert [r["n_ctx_fit"] for r in bench.rows("p")] == [121088, 109056]
     assert bench.fitted_ctx("p", {"n_cpu_moe": 0})[0] == 109056
+
+
+def test_a_row_shows_its_time_in_local_time():
+    from datetime import datetime
+    utc = "2026-12-10T23:31:00+00:00"
+    local = datetime.fromisoformat(utc).astimezone().strftime("%Y-%m-%d %H:%M")
+    assert bench.describe({"ts": utc, "preset": "p", "settings": {}, "n_ctx_fit": 1, "fills": []}).startswith(local)
