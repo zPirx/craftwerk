@@ -1276,6 +1276,35 @@ class WelcomeWindow(QDialog):
             return "Agent"
         return name.strip() or "Agent"
 
+    def _prompt_write_scope(self, path):
+        """Ask which files the agent may change in this project; cancel leaves the sandbox folders."""
+        from PySide6.QtWidgets import QDialog, QDialogButtonBox, QVBoxLayout as _VBox, QLabel as _Label
+        from craftwerk.ui_qt.shared import write_scope as ws
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Where may the agent write?")
+        lay = _VBox(dlg)
+        intro = _Label("Choose which files the agent may change in this project. "
+                       "You can change it later in Settings \u2192 Agent.")
+        intro.setWordWrap(True)
+        lay.addWidget(intro)
+        ed = ws.WriteScopeEditor(dlg)
+        mode, folders, _chosen = ws.read_scope(path)
+        ed.set_scope(mode, folders)
+        lay.addWidget(ed)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        lay.addWidget(bb)
+        self._write_scope_dialog = (dlg, ed)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        mode, folders = ed.value()
+        try:
+            ws.write_scope(path, mode, folders)
+        except ValueError as e:
+            QMessageBox.warning(self, "Write scope",
+                                f"{e}. The sandbox folders apply until you choose in Settings \u2192 Agent.")
+
     @Slot()
     def add_existing(self):
         target_dir = QFileDialog.getExistingDirectory(self, "Add existing codebase")
@@ -1287,6 +1316,7 @@ class WelcomeWindow(QDialog):
         if ok and name:
             agent_name = self._prompt_agent_name()
             scaffold_craftwerk(path, agent_name=agent_name)
+            self._prompt_write_scope(path)
             save_project(name, str(path))
             self.refresh_list()
 
@@ -1303,6 +1333,7 @@ class WelcomeWindow(QDialog):
             path.mkdir(parents=True, exist_ok=True)
             agent_name = self._prompt_agent_name()
             scaffold_craftwerk(path, agent_name=agent_name)
+            self._prompt_write_scope(path)
             save_project(name, str(path))
             self.refresh_list()
 

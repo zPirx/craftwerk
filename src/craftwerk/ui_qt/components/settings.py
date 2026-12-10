@@ -1218,6 +1218,32 @@ class SettingsPanel(QWidget):
         _bd_row.addStretch()
         sec.addLayout(_bd_row)
 
+        # which files the agent may change in this project: jail_roots in .agentkern/agent.json, the user's choice
+        from craftwerk.ui_qt.shared import write_scope as _ws
+        _ws_row = QHBoxLayout()
+        _ws_row.addWidget(QLabel("Agent may write:"))
+        self.write_scope_editor = _ws.WriteScopeEditor()
+        _ws_row.addWidget(self.write_scope_editor, 1)
+        sec.addLayout(_ws_row)
+        self.write_scope_status = QLabel("")
+        self.write_scope_status.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px;')
+        sec.addWidget(self.write_scope_status)
+        _ws_root = _ws.project_root()
+        _ws_mode, _ws_folders, _ws_chosen = _ws.read_scope(_ws_root)
+        self.write_scope_editor.set_scope(_ws_mode, _ws_folders)
+        if not _ws_chosen:
+            self.write_scope_status.setText("not chosen for this project yet - the sandbox folders apply")
+
+        def _save_write_scope():
+            mode, folders = self.write_scope_editor.value()
+            try:
+                _ws.write_scope(_ws_root, mode, folders)
+            except ValueError as e:
+                self.write_scope_status.setText(str(e))
+                return
+            self.write_scope_status.setText("saved - applies from the next message")
+        self.write_scope_editor.changed.connect(_save_write_scope)
+
 
         # Live Docker daemon status — polled when the section first opens
         # and after the user clicks 'Start daemon'.
