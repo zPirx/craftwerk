@@ -64,9 +64,13 @@ def chat_history_to_js(chat_history):
         role = getattr(m, "role", "")
         _mid = getattr(m, "id", None)
         if role == "user":
+            _thumbs = []
+            if getattr(m, "images", None):  # r-131: Qt only where a turn carries images
+                from craftwerk.ui_qt.shared.attachments import thumbnail_data_uri
+                _thumbs = [t for t in (thumbnail_data_uri(r.get("path", "")) for r in m.images) if t]
             calls.append(
                 f"appendUser({_json.dumps(getattr(m, 'content', '') or '')}, "
-                f"{_json.dumps(_mid)});")
+                f"{_json.dumps(_mid)}, {_json.dumps(_thumbs)});")
         elif role == "assistant":
             content = getattr(m, "content", "") or ""
             thinking = getattr(m, "thinking", None)

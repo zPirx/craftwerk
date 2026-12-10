@@ -26,7 +26,7 @@ class FakeAgentService:
         for cb in self.subscribers:
             cb(event)
 
-    def run(self, prompt, session_id, messages, on_messages_replaced):
+    def run(self, prompt, session_id, messages, on_messages_replaced, images=None):
         self.messages = list(messages)
         for event in self._scripted:
             if self._stop_requested:

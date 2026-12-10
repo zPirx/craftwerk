@@ -29,6 +29,7 @@ from pathlib import Path
 import time
 
 from craftwerk.ui_qt.shared import read_cap as _read_cap
+from craftwerk.ui_qt.shared import attachments as _att
 
 from agentkern.agent_service import AgentService
 from craftwerk.ui_qt.agent_thread import AgentWorkerThread
@@ -208,7 +209,17 @@ class AgentSessionController(QObject):
     def send_message(self):
         text = self.window.chat_panel.input_box.toPlainText().strip()
         self._maybe_emit_rename_notice()  # patch157: surface rename pre-turn
-        if not text: return
+        pending = list(getattr(self.window.chat_panel, "pending_images", None) or [])
+        if not text and not pending: return
+        images = []
+        if pending:  # r-131: a server reporting no vision refuses; one that cannot be asked gets the turn
+            if _att.server_has_vision(self._resolve_model_config()) is False:
+                _name = self.window.app_config.settings.get("llm_model") or "the running model"
+                self.window.chat_panel.web_view.page().runJavaScript(
+                    f"appendSystem({json.dumps(_att.no_vision_line(_name))});")
+                return
+            images = [_att.store(self._project_root(), self.chat_session_id, p) for p in pending]
+            self.window.chat_panel.take_pending_images()
         self.window.chat_panel.input_box.clear()
         self.window.chat_panel.set_running(True)
 
@@ -221,7 +232,8 @@ class AgentSessionController(QObject):
         except Exception:
             _uid = None
         self.window.chat_panel.web_view.page().runJavaScript(
-            f"appendUser({json.dumps(text)}, {json.dumps(_uid)});")
+            f"appendUser({json.dumps(text)}, {json.dumps(_uid)}, "
+            f"{json.dumps([_att.thumbnail_data_uri(r['path']) for r in images])});")
 
         # Resolve the active model from Settings (host/port live in the YAML)
         model_config = self._resolve_model_config()
@@ -273,7 +285,7 @@ class AgentSessionController(QObject):
             review_ui_callback=self._on_agent_review,
         )
         self.agent_thread = AgentWorkerThread(self.service, text, getattr(self, 'chat_history', []),
-                                              session_id=self.chat_session_id)
+                                              session_id=self.chat_session_id, images=images)
         self.agent_thread.event_emitted.connect(self.handle_agent_event)
         _turn_sid = self.chat_session_id  # r-052: the chat this turn belongs to
         def _on_finish():

@@ -403,7 +403,57 @@ def case_new_chat(project):
             "by_session": by_session, "reopened": reopened}
 
 
-CASES = {"new_chat": case_new_chat,
+def case_image_attach(project):
+    """Drop a PNG on the chat input: no vision refuses and keeps it; vision gets an image part."""
+    from PySide6.QtCore import QMimeData, QPoint, QPointF, QUrl, Qt
+    from PySide6.QtGui import QColor, QDragEnterEvent, QDropEvent, QImage
+    from agentkern import ai_client
+    from agentkern.harness.driver import ScriptedLLM
+    app, window = open_window(project)
+    from craftwerk.ui_qt.shared import attachments
+    png = Path(project) / "drop.png"
+    img = QImage(64, 48, QImage.Format.Format_RGB32)
+    img.fill(QColor("red"))
+    img.save(str(png))
+    panel = window.chat_panel
+    md = QMimeData()
+    md.setUrls([QUrl.fromLocalFile(str(png))])
+    window.show()
+    spin(app, lambda: panel.input_box.isVisible(), 5)
+    vp = panel.input_box.viewport()  # Qt delivers a drop only after the widget accepted the enter of the drag
+    app.sendEvent(vp, QDragEnterEvent(QPoint(5, 5), Qt.DropAction.CopyAction, md,
+                                      Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
+    app.sendEvent(vp, QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, md,
+                                 Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
+    dropped = [p["name"] for p in panel.pending_images]
+    panel.input_box.setPlainText("what colour?")
+    attachments.server_has_vision = lambda mc, timeout=2.0: False
+    window.send_message()
+    refused = {"pending": len(panel.pending_images), "text": panel.input_box.toPlainText()}
+    attachments.server_has_vision = lambda mc, timeout=2.0: True
+    seen, script = [], ScriptedLLM([[["text", "red"]]])
+
+    def capture(mc, sp, msgs, tools, opts):
+        seen.append(msgs)
+        yield from script(mc, sp, msgs, tools, opts)
+    ai_client.stream_llama = capture
+    window.send_message()
+    ctrl = window.agent_controller
+    spin(app, lambda: getattr(ctrl, "agent_thread", None) is not None and ctrl.agent_thread.isFinished()
+         and not panel.stop_btn.isEnabled())
+    user = [m for m in seen[0] if m["role"] == "user"][-1] if seen else {}
+    parts = user.get("content") if isinstance(user.get("content"), list) else []
+    stored = sorted(p.name for p in (Path(project) / ".craftwerk" / "attachments").rglob("*.png"))
+    history = [len(getattr(m, "images", None) or []) for m in ctrl.chat_history if getattr(m, "role", "") == "user"]
+    after = {"pending": len(panel.pending_images), "strip": panel.attach_strip.isVisible()}
+    close(app, window)
+    return {"dropped": dropped, "refused": refused, "parts": [p.get("type") for p in parts],
+            "url": (parts[1]["image_url"]["url"][:22] if len(parts) > 1 and parts[1].get("image_url") else ""),
+            "stored": stored, "history": history, "after": after}
+
+
+CASES = {"image_attach": case_image_attach,
+         "new_chat": case_new_chat,
          "incognito": case_incognito,
          "fold_preview": case_fold_preview,
          "ledger_fold": case_ledger_fold,

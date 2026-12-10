@@ -20,6 +20,49 @@ from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
 from craftwerk.ui_qt.shared.defaults import STRIP_THINKING_DEFAULT
 
+class _ImageInputFilter(QObject):
+    """Takes images dropped on or pasted into the chat input into the panel's pending images (r-131); any other
+    drop or paste keeps the text input's own behaviour."""
+
+    def __init__(self, panel):
+        super().__init__(panel)
+        self.panel = panel
+
+    def eventFilter(self, obj, event):
+        from PySide6.QtCore import QEvent
+        from PySide6.QtGui import QImage, QKeySequence
+        t = event.type()
+        if t in (QEvent.Type.DragEnter, QEvent.Type.DragMove):
+            md = event.mimeData()
+            if _image_paths(md) or md.hasImage():
+                event.acceptProposedAction()
+                return True
+            return False
+        if t == QEvent.Type.Drop:
+            md = event.mimeData()
+        elif t == QEvent.Type.KeyPress and event.matches(QKeySequence.StandardKey.Paste):
+            md = QApplication.clipboard().mimeData()
+        else:
+            return False
+        paths = _image_paths(md)
+        if paths:
+            self.panel.add_image_paths(paths)
+        elif md is not None and md.hasImage():
+            self.panel.add_qimage(QImage(md.imageData()))
+        else:
+            return False
+        if t == QEvent.Type.Drop:
+            event.acceptProposedAction()
+        return True
+
+
+def _image_paths(md):
+    from craftwerk.ui_qt.shared.attachments import is_image
+    if md is None or not md.hasUrls():
+        return []
+    return [u.toLocalFile() for u in md.urls() if u.isLocalFile() and is_image(u.toLocalFile())]
+
+
 class ChatPage(QWebEnginePage):
     # patch30a: a callback (set by the controller) invoked with
     # (verb, turn_id) when the chat UI navigates to craftwerk://verb/id.
@@ -357,6 +400,23 @@ class ChatPanel(QWidget):
                 return False
         self.input_filter = EnterFilter()
         self.input_box.installEventFilter(self.input_filter)
+        # r-131: images ride the next message - dropped on the input, pasted or picked; a thumbnail click removes one
+        self.pending_images = []
+        self.attach_strip = QWidget()
+        self._attach_layout = QHBoxLayout(self.attach_strip)
+        self._attach_layout.setContentsMargins(0, 0, 0, 0)
+        self._attach_layout.setSpacing(4)
+        self._attach_layout.addStretch()
+        self.attach_strip.setVisible(False)
+        self.attach_btn = QPushButton("\U0001f5bc image")
+        self.attach_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.attach_btn.setToolTip("Attach images to the next message - or drop them on the input, or paste one.")
+        self.attach_btn.setStyleSheet(f'QPushButton {{ background: transparent; color: {theme.FG_MUTE}; border: none; '
+                                      f'font-size: 11px; padding: 2px 6px; }}')
+        self.attach_btn.clicked.connect(self._pick_images)
+        self.image_filter = _ImageInputFilter(self)
+        self.input_box.installEventFilter(self.image_filter)
+        self.input_box.viewport().installEventFilter(self.image_filter)
 
         btn_row = QHBoxLayout()
         btn_row.setContentsMargins(5, 4, 0, 0)
@@ -395,8 +455,10 @@ class ChatPanel(QWidget):
         self.send_btn.setStyleSheet(f'QPushButton {{ background: transparent; color: {theme.LINK_ALT}; font-weight: bold; border: none; font-size: 11px; padding: 2px 6px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }} QPushButton:disabled {{ color: {theme.FG_DISABLED}; }}')
         self.send_btn.clicked.connect(self.send_cb)
 
+        btn_row.addWidget(self.attach_btn)
         btn_row.addWidget(self.stop_btn)
         btn_row.addWidget(self.send_btn)
+        in_layout.addWidget(self.attach_strip)
         in_layout.addWidget(self.input_box)
         in_layout.addLayout(btn_row)
         # 788: pp-ETA strip below the counter - reserved height, no jump.
@@ -435,6 +497,57 @@ class ChatPanel(QWidget):
         layout.addWidget(in_wrap)
 
     # ── Public API ───────────────────────────────────────────────────
+
+    def add_image_paths(self, paths):
+        """r-131: queue image files for the next message."""
+        for p in paths:
+            self.pending_images.append({"path": str(p), "name": Path(str(p)).name})
+        self._refresh_attach_strip()
+
+    def add_qimage(self, img):
+        """r-131: queue a pasted or dropped image that has no file."""
+        if img is None or img.isNull():
+            return
+        self.pending_images.append({"qimage": img, "name": datetime.now().strftime("pasted-%H%M%S.png")})
+        self._refresh_attach_strip()
+
+    def take_pending_images(self):
+        """r-131: hand the queued images to a send and clear the strip."""
+        out, self.pending_images = self.pending_images, []
+        self._refresh_attach_strip()
+        return out
+
+    def _pick_images(self):
+        from PySide6.QtWidgets import QFileDialog
+        paths, _ = QFileDialog.getOpenFileNames(self, "Attach images", str(self.project_root or Path.home()),
+                                                "Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp)")
+        if paths:
+            self.add_image_paths(paths)
+
+    def _refresh_attach_strip(self):
+        from PySide6.QtCore import QSize
+        from PySide6.QtGui import QIcon, QImage, QPixmap
+        from PySide6.QtWidgets import QToolButton
+        while self._attach_layout.count() > 1:
+            w = self._attach_layout.takeAt(0).widget()
+            if w is not None:
+                w.deleteLater()
+        for i, item in enumerate(self.pending_images):
+            img = item["qimage"] if item.get("qimage") is not None else QImage(item["path"])
+            b = QToolButton()
+            if not img.isNull():
+                b.setIcon(QIcon(QPixmap.fromImage(img.scaled(
+                    48, 48, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))))
+                b.setIconSize(QSize(48, 48))
+            b.setToolTip(item["name"] + " - click to remove")
+            b.clicked.connect(lambda _=False, k=i: self._remove_image(k))
+            self._attach_layout.insertWidget(i, b)
+        self.attach_strip.setVisible(bool(self.pending_images))
+
+    def _remove_image(self, k):
+        if 0 <= k < len(self.pending_images):
+            del self.pending_images[k]
+        self._refresh_attach_strip()
     def set_running(self, running: bool):
         """Toggle Send/Stop button enabled state and start/stop the tok/s timer."""
         self.send_btn.setEnabled(not running)

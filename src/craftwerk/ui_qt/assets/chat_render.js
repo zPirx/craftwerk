@@ -689,9 +689,15 @@
   }
 
   // ── user / assistant / thinking ───────────────────────────────────────────
-  function appendUser(text, id) {
+  function appendUser(text, id, images) {
+    let imgs = '';  /* r-131: the turn's images as PNG thumbnails, data URIs the host built */
+    (images || []).forEach(function (u) {
+      if (typeof u === 'string' && u.indexOf('data:image/png;base64,') === 0)
+        imgs += '<img class="msg-image" src="' + u + '" style="max-width:200px;max-height:140px;' +
+                'border-radius:4px;margin:6px 6px 0 0;display:inline-block">';
+    });
     const el = appendHtml('<div class="msg msg-user">' + _msgTools() +
-      escapeHtml(text) + '</div>');  /* 1052 */
+      escapeHtml(text) + (imgs ? '<div class="msg-images">' + imgs + '</div>' : '') + '</div>');  /* 1052 */
     _stampId(el, id);
     if (!S.foldRedirect && window.forceScrollBottom) window.forceScrollBottom();  // patch820: folded turns must not drive autofollow
   }
