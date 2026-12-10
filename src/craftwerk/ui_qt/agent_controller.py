@@ -46,6 +46,30 @@ from craftwerk.ui_qt.shared.defaults import STRIP_THINKING_DEFAULT  # noqa: E402
 
 CH_THINKING = "thinking"  # debug channel: the agent titlebar shows the thinking state line
 
+# what the chat shows in an evicted container, per hygiene action; a keep_result pin is never greyed
+HYGIENE_STUBS = {
+    "size_cap": "[auto-evicted: oversized result - restore_evicted to reload, or grep a span]",
+    "size_cap_store": "[auto-evicted: oversized result - restore_evicted to reload, or grep a span]",
+    "ephemeral_sweep": "[auto-collapsed: transient introspection result]",
+}
+# actions the chat names in a system line: evictions that take content out of the context
+HYGIENE_CHAT_LABELS = {
+    "size_cap": "oversized tool result(s) auto-evicted",
+    "size_cap_store": "oversized tool result(s) auto-evicted",
+}
+
+
+def _hygiene_chat_line(d):
+    """The chat system line for a hygiene_report that took content out of the context, else None."""
+    label = HYGIENE_CHAT_LABELS.get(d.get("action"))
+    count = int(d.get("count") or 0)
+    if not label or not count:
+        return None
+    tok = int(d.get("tokens") or 0)
+    size = (f" ({tok / 1000:.1f}k tokens)" if tok >= 1000 else f" ({tok} tokens)") if tok else ""
+    return (f'<div style="color:{theme.FG_MUTE};margin-top:6px;border-left:2px solid {theme.WARN};'
+            f'padding-left:8px">Context hygiene: {count} {label}{size} - restore_evicted reloads them.</div>')
+
 
 class AgentSessionController(QObject):
     def __init__(self, window):
@@ -2780,12 +2804,16 @@ class AgentSessionController(QObject):
                     f"[HYGIENE] {_act}: {_cnt}" + (f" — {_det}" if _det else ""))
         except Exception:
             pass
-        # patch830: grey the containers 828 auto-evicted (id==tool_call_id).
-        _stub = "[auto-evicted: oversized result - restore_evicted to reload, or grep a span]"
+        _line = _hygiene_chat_line(d)
+        if _line:
+            js(f"appendSystem({json.dumps(_line)});")
+        # patch830: grey the containers hygiene evicted (id==tool_call_id); a keep_result id is the PINNED one
+        _stub = HYGIENE_STUBS.get(d.get("action"))
+        if _stub is None:
+            return
         for _tcid in (d.get("evicted_tcids") or []):
             js("if(window.markToolEvicted) markToolEvicted(%s, %s);"
                % (json.dumps(str(_tcid)), json.dumps(_stub)))
-        return
 
     def _ev_message_start(self, d, js):
         # patch30a: pass the assistant message id so its bubble is
