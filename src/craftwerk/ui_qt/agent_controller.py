@@ -183,6 +183,12 @@ class AgentSessionController(QObject):
         self.window.diff_panel.enqueue_diff(path, orig, prop, tool_name, resolve_cb)
         self.window.central_tabs.setCurrentWidget(self.window.diff_panel)
 
+    def _hold_thread(self, name, th):
+        """Keep th in the list self.<name> so it is not collected mid-run, dropping the threads that finished."""
+        held = [t for t in (getattr(self, name, None) or []) if not t.isFinished()]
+        held.append(th)
+        setattr(self, name, held)
+
     @Slot()
     def send_message(self):
         text = self.window.chat_panel.input_box.toPlainText().strip()
@@ -2541,10 +2547,7 @@ class AgentSessionController(QObject):
             th = _StoreScanThread(self.context_inspector_data)
             th.scanned.connect(
                 lambda data, _s=_my: self._apply_inspector_data(data, _s))
-            if not hasattr(self, "_insp_threads"):
-                self._insp_threads = []
-            self._insp_threads = [t for t in self._insp_threads if t.isRunning()]
-            self._insp_threads.append(th)
+            self._hold_thread("_insp_threads", th)
             th.start()
         except Exception:
             try:
@@ -2620,9 +2623,7 @@ class AgentSessionController(QObject):
                                               if i.get("in_assembler")))
                 th = _StoreScanThread(_sum1073)
                 th.scanned.connect(self._apply_manifest_total)  # 1073c: BOUND method -> queued to GUI thread
-                if not hasattr(self, "_tok_threads"):
-                    self._tok_threads = []
-                self._tok_threads.append(th)
+                self._hold_thread("_tok_threads", th)
                 th.start()
                 return None
             except Exception as _e:
@@ -2635,11 +2636,7 @@ class AgentSessionController(QObject):
                 list(msgs or []), self._context_opts(), self._project_root(), se)
             th.counted.connect(
                 lambda tot, _s=_my: self._apply_token_total(tot, _s))
-            # keep a ref so the thread isn't GC'd mid-run.
-            if not hasattr(self, "_tok_threads"):
-                self._tok_threads = []
-            self._tok_threads = [t for t in self._tok_threads if t.isRunning()]
-            self._tok_threads.append(th)
+            self._hold_thread("_tok_threads", th)
             th.start()
             return None
         except Exception as _e:
