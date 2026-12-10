@@ -1364,7 +1364,8 @@ class SettingsPanel(QWidget):
         _cur_grid = QGridLayout(); _cur_grid.setSpacing(10)
         _h_dec = QLabel("Decision"); _h_dec.setStyleSheet("font-weight: bold;")
         _h_th = QLabel("Thinking"); _h_th.setStyleSheet("font-weight: bold;")
-        _h_th.setToolTip("Let the agent reason step-by-step before this decision. Improves judgment, costs latency.")
+        _h_th.setToolTip("Let the model reason before it writes a Distill. Only Distill runs as a request "
+                         "of its own; the other decisions are tool calls inside one reply. Costs latency.")
         _h_au = QLabel("Autonomy"); _h_au.setStyleSheet("font-weight: bold;"); _h_au.setToolTip(_AUT_HELP)
         _cur_grid.addWidget(_h_dec, 0, 0); _cur_grid.addWidget(_h_th, 0, 1); _cur_grid.addWidget(_h_au, 0, 2)
         _cur_matrix = dict(self.app_config.settings.get("curation_matrix", {}) or {})
@@ -1393,6 +1394,8 @@ class SettingsPanel(QWidget):
                 return _h
             _dd.currentTextChanged.connect(_mk_aut(_k))
             self._cur_think_cbs[_k] = _cb_t; self._cur_aut_dds[_k] = _dd
+            # only Distill runs as a request of its own; the other kinds are tool calls inside one reply
+            _cb_t.setVisible(_k == "distill")
             _cur_grid.addWidget(_kl, _ri, 0); _cur_grid.addWidget(_cb_t, _ri, 1); _cur_grid.addWidget(_dd, _ri, 2)
         cur_v.addLayout(_cur_grid)
 

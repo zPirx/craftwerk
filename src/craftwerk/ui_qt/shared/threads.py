@@ -139,11 +139,12 @@ class _DistillThread(_QThread78):
     event_emitted = _Signal78(object)
     done = _Signal78(object)
 
-    def __init__(self, event_ids, model_config, session_id, parent=None):
+    def __init__(self, event_ids, model_config, session_id, parent=None, thinking=False):
         super().__init__(parent)
         self._ids = list(event_ids or [])
         self._mc = model_config
         self._sid = session_id
+        self._thinking = bool(thinking)
 
     def run(self):
         from agentkern import store_compaction as _sc
@@ -162,8 +163,11 @@ class _DistillThread(_QThread78):
             except Exception:
                 pass
         try:
-            result = _sc.distill_span(self._ids, self._mc, self._sid,
-                                       on_pp=_on_pp, on_delta=_on_delta)
+            import inspect
+            kw = {"on_pp": _on_pp, "on_delta": _on_delta}
+            if "thinking" in inspect.signature(_sc.distill_span).parameters:  # agentkern 0.1.5 on
+                kw["thinking"] = self._thinking
+            result = _sc.distill_span(self._ids, self._mc, self._sid, **kw)
         except Exception as _e:
             result["error"] = str(_e)
         self.done.emit(result)

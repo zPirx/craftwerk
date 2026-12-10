@@ -2273,7 +2273,8 @@ class AgentSessionController(QObject):
             from craftwerk.ui_qt.shared.threads import _DistillThread
             mc = self._resolve_model_config()
             self._distill_running = True  # 954b: fork progress to distill legs
-            self._distill_thread = _DistillThread(ids, mc, self.chat_session_id)
+            _think = bool((self.window.app_config.settings.get("curation_thinking", {}) or {}).get("distill"))
+            self._distill_thread = _DistillThread(ids, mc, self.chat_session_id, thinking=_think)
             self._distill_thread.done.connect(self._on_distill_done)
             self._distill_thread.event_emitted.connect(self.handle_agent_event)
             self._distill_thread.start()
