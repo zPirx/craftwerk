@@ -131,26 +131,7 @@ class SettingsPanel(QWidget):
         box_layout.addWidget(content_widget)
 
         def _on_toggle(checked, w=content_widget, btn=toggle_btn, t=title):
-            # patch439: suppress painting during the relayout - the 1-frame
-            # ghost was the intermediate layout state reaching the screen.
-            _top = self.window() or self
-            _top.setUpdatesEnabled(False)
-            try:
-                w.setVisible(checked)
-                btn.setText(f"▼ {t}" if checked else f"▶ {t}")
-                if self.app_config:
-                    d = self.app_config.settings.setdefault("settings_collapsed", {})
-                    if d.get(t) != checked:
-                        d[t] = checked
-                        self.app_config.save()
-            finally:
-                # patch443: the 442 trace showed children painting at squeezed
-                # intermediate geometry (x4/x9 heights). Layout completes via a
-                # POSTED LayoutRequest; a sync re-enable+update painted inside
-                # that window. singleShot(0) runs after posted events = fence.
-                from PySide6.QtCore import QTimer as _QT443
-                _QT443.singleShot(0, lambda t=_top: (t.setUpdatesEnabled(True),
-                                                     t.update()))
+            self._fold_guarded(w, checked, btn, t, key=t)
         toggle_btn.toggled.connect(_on_toggle)
         _on_toggle(_open)   # apply restored state to widget + arrow
         self.layout.addWidget(box)
@@ -357,9 +338,7 @@ class SettingsPanel(QWidget):
         )
         _help_body.setVisible(False)
         def _on_help_toggled(checked, btn=_help_toggle, body=_help_body):
-            body.setVisible(checked)
-            btn.setText(("▼ " if checked else "▶ ") +
-                        "When do I need to re-download Monaco?")
+            self._fold_guarded(body, checked, btn, "When do I need to re-download Monaco?")
         _help_toggle.toggled.connect(_on_help_toggled)
         # patch438: persist in the SAME settings_collapsed dict (one home)
         _hk = "monaco_redownload_help"
@@ -537,7 +516,8 @@ class SettingsPanel(QWidget):
         font_layout.addLayout(_steprow)
 
         sec.addWidget(font_container)
-        font_btn.toggled.connect(lambda checked, w=font_container, btn=font_btn: [w.setVisible(checked), btn.setText("▼ Fonts" if checked else "▶ Fonts")])
+        font_btn.toggled.connect(
+            lambda checked, w=font_container, btn=font_btn: self._fold_guarded(w, checked, btn, "Fonts"))
 
     def _toggle_monaco(self, v):
         self.app_config.settings["use_monaco_editor"] = v
@@ -1412,11 +1392,11 @@ class SettingsPanel(QWidget):
         _leg_box.setVisible(False)
         cur_v.addWidget(_leg_box)
         _leg_btn.toggled.connect(lambda checked, w=_leg_box, b=_leg_btn:
-            [w.setVisible(checked), b.setText("▼ What these mean" if checked else "▶ What these mean")])
+            self._fold_guarded(w, checked, b, "What these mean"))
 
         sec.addWidget(cur_container)
         cur_btn.toggled.connect(lambda checked, w=cur_container, b=cur_btn:
-            [w.setVisible(checked), b.setText("▼ Curation matrix" if checked else "▶ Curation matrix")])
+            self._fold_guarded(w, checked, b, "Curation matrix"))
 
         # -- preset logic --
         def _user_presets():
@@ -1877,6 +1857,24 @@ class SettingsPanel(QWidget):
         _mo.delete_preset(name)
         self.model_combo.removeItem(self.model_combo.currentIndex())
 
+    def _fold_guarded(self, container, checked, btn, title, key=None):
+        """Open or close one fold, painting held off until its relayout lands; key saves it in settings_collapsed.
+
+        patch439/443: the layout completes through a POSTED LayoutRequest, so a synchronous re-enable painted children
+        at squeezed intermediate geometry; singleShot(0) runs after the posted events and is the fence."""
+        top = self.window() or self
+        top.setUpdatesEnabled(False)
+        try:
+            container.setVisible(checked)
+            btn.setText(("▼ " if checked else "▶ ") + title)
+            if key is not None and self.app_config:
+                d = self.app_config.settings.setdefault("settings_collapsed", {})
+                if d.get(key) != checked:
+                    d[key] = checked
+                    self.app_config.save()
+        finally:
+            QTimer.singleShot(0, lambda t=top: (t.setUpdatesEnabled(True), t.update()))
+
     def _mini_fold_1044(self, title, key, content, default=True):
         """house ▶/▼ fold (create_section style, no frame), state in settings_collapsed."""
         btn = QPushButton()
@@ -1888,12 +1886,7 @@ class SettingsPanel(QWidget):
         btn.setChecked(_open); content.setVisible(_open)
         btn.setText(("▼ " if _open else "▶ ") + title)
         def _t(checked, w=content, b=btn, t=title, k=key):
-            w.setVisible(checked)
-            b.setText(("▼ " if checked else "▶ ") + t)
-            if self.app_config:
-                d = self.app_config.settings.setdefault("settings_collapsed", {})
-                if d.get(k) != checked:
-                    d[k] = checked; self.app_config.save()
+            self._fold_guarded(w, checked, b, t, key=k)
         btn.toggled.connect(_t)
         return btn
 
