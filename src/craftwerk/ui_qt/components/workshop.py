@@ -13,7 +13,9 @@ from PySide6.QtCore import Qt, QTimer
 from craftwerk.ui_qt.shared import theme
 
 _HANDLE_QSS = (
-    f'QSplitter::handle {{ background: transparent; }}QSplitter::handle:hover {{ background: {theme.HAIRLINE}; }}QSplitter::handle:pressed {{ background: #3d444d; }}'
+    f'QSplitter::handle {{ background: transparent; }}'
+    f'QSplitter::handle:hover {{ background: {theme.HAIRLINE}; }}'
+    f'QSplitter::handle:pressed {{ background: {theme.SPLIT_PRESSED}; }}'
 )
 
 

@@ -96,7 +96,7 @@ class SkillStorePanel(QWidget):
             s.setStyleSheet(f'background: {theme.HAIRLINE};')
             return s
         self._d_desc = QLabel("(select a skill)"); self._d_desc.setWordWrap(True)
-        self._d_desc.setStyleSheet("color: #bcc4cc;")  # patch469: a notch below standard
+        self._d_desc.setStyleSheet(f"color: {theme.FG_SOFT};")  # patch469: a notch below standard
         try:  # 1158: the app font no longer carries a POINT size (pointSize()
             # returns -1 under setPixelSize, which pinned this label at 6pt).
             _s469 = self._c.window.app_config.settings

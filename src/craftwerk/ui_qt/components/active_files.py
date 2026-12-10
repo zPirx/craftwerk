@@ -48,7 +48,7 @@ class ActiveFilesPanel(QWidget):
         self._cb_fullpath.toggled.connect(self._on_fullpath_toggled)
         # patch490: stale legend + batch re-read (stale rows only)
         self._stale_lbl = QLabel("")
-        self._stale_lbl.setStyleSheet("color: #e0af68; font-size: 11px;")
+        self._stale_lbl.setStyleSheet(f"color: {theme.STALE}; font-size: 11px;")
         self._stale_lbl.setToolTip("Files whose in-context copy differs from disk.")
         self._stale_lbl.setVisible(False)
         btn_reread_all = theme.link_button("re-read all", color=theme.LINK_ALT, px=11)
@@ -229,7 +229,7 @@ class ActiveFilesPanel(QWidget):
         _R = Qt.ItemDataRole.ForegroundRole
         it.setData(0, _R, QColor(theme.FG_FAINT) if status != "active" else None)
         if rec.get("stale"):  # patch490: amber wins
-            it.setForeground(1, QColor("#e0af68"))
+            it.setForeground(1, QColor(theme.STALE))
             it.setToolTip(1, "Differs from disk - re-read to refresh.")
         else:
             it.setForeground(1, QColor(_STATUS_COLOR.get(status, theme.FG_MUTE)))

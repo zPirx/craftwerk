@@ -117,8 +117,8 @@ def apply_global_styles(window):
     if hasattr(window, 'logs_panel'):
         dim = bool(window.app_config.settings.get("dim_terminal_font", False))
         # Off = normal foreground matching the rest of the UI (EDITOR_FG).
-        # On  = a hair darker (#a0a8b0) — clearly different but not muddy.
-        color = "#a0a8b0" if dim else theme.EDITOR_FG
+        # On  = a hair darker (theme.FG_TERM_DIM) — clearly different but not muddy.
+        color = theme.FG_TERM_DIM if dim else theme.EDITOR_FG
         for pane in window.logs_panel.panes:
             pane.text.setStyleSheet(f"font-family: 'DejaVu Sans Mono', monospace; background: {theme.BG}; color: {color}; font-size: {s_term}px;")
 

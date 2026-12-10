@@ -121,9 +121,10 @@ def chat_history_to_js(chat_history):
             else:
                 # Orphan: parent tool_call was folded into a summary.
                 txt = out[:300]
+                from craftwerk.ui_qt.shared import theme  # here, so the module itself stays Qt-free
                 calls.append(
                     "appendSystem(" + _json.dumps(
-                        f"<span style='color:#8b949e'>\u27f5 (orphaned result) "
+                        f"<span style='color:{theme.FG_MUTE}'>\u27f5 (orphaned result) "
                         f"{txt}</span>") + ");")
         elif role == "compaction":
             # patch54a-fix-guarded: read range from the message FIELDS

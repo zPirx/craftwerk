@@ -42,6 +42,10 @@ BAD_DIM       = "#4a2d2d"   # danger disabled/dim
 LINK_PRESSED  = "#56aef7"   # link pressed
 WARN_HOVER    = "#f0b429"   # warning hover
 FG_DIM        = "#484f58"   # dim control text (near-dup audit: step 5)
+FG_SOFT       = "#bcc4cc"   # secondary text a notch below EDITOR_FG (skill descriptions)
+FG_TERM_DIM   = "#a0a8b0"   # terminal text with the dim-terminal-font setting on
+STALE         = "#e0af68"   # a stale file in the active-files list
+SPLIT_PRESSED = "#3d444d"   # splitter handle while dragged
 # --- 1147 fill tokens --- (workspace sweep; filled hover backgrounds)
 GOOD_FILL     = "#238636"   # success filled hover bg
 BAD_FILL      = "#da3633"   # danger filled hover bg
