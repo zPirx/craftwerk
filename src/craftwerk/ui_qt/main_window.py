@@ -37,6 +37,35 @@ from craftwerk.ui_qt.shared import theme
 CRAFTWERK_PROMPT_LINE = ("You are the coding agent in Craftwerk, a desktop IDE: the user reads your replies in its "
                          "chat panel and reviews your edits in its editor and diff view.")
 
+# The longest closeEvent waits for worker threads to finish before the window closes anyway.
+CLOSE_THREAD_WAIT_S = 5.0
+
+
+def wait_for_threads(seconds):
+    """Wait up to seconds in all for every running QThread; Qt aborts a process exiting under a live one."""
+    try:
+        import gc
+        import time
+        from PySide6.QtCore import QThread
+        end = time.time() + seconds
+        for thread in [o for o in gc.get_objects() if isinstance(o, QThread)]:
+            left = int(max(0.0, end - time.time()) * 1000)
+            if left and thread.isRunning():
+                thread.wait(left)
+    except Exception:
+        pass
+
+
+_EXIT_WAIT_REGISTERED = []
+
+
+def _register_exit_wait():
+    """Once per process: wait for threads a timer started after closeEvent, before the interpreter tears them down."""
+    if not _EXIT_WAIT_REGISTERED:
+        import atexit
+        atexit.register(wait_for_threads, CLOSE_THREAD_WAIT_S)
+        _EXIT_WAIT_REGISTERED.append(True)
+
 class ReviewBridge(QObject):
     review_requested = Signal(str, str, str, str, object)
 
@@ -46,6 +75,7 @@ class CraftwerkWindow(QMainWindow):
         self.setObjectName('CraftwerkMainWindow')
         os.environ["CRAFTWERK_PROJECT_ROOT"] = str(project_path)
         os.environ["AGENTKERN_PROJECT_ROOT"] = str(project_path)  # the root the engine reads
+        _register_exit_wait()
         self._initial_prompt = initial_prompt  # [onboard-mainwin-v1]
         self._initial_agent_mode = initial_agent_mode  # [onboard-mainwin-v1]
         self._initial_enable_thinking = initial_enable_thinking  # [onboard-mainwin-v1]
@@ -636,24 +666,8 @@ class CraftwerkWindow(QMainWindow):
             for name in list(self.services_btn._procs.keys()):
                 self.services_btn._stop_service(name)
 
-        # patch502: wait out scan threads (QThread destroyed-while-running abort)
-        try:
-            ac = getattr(self, "agent_controller", None)
-            _ths = []
-            for _a in ("_insp_threads", "_tok_threads"):
-                _ths += list(getattr(ac, _a, []) or [])
-            for _a in ("_tail_thread", "_warm_thread"):
-                _t = getattr(ac, _a, None)
-                if _t is not None:
-                    _ths.append(_t)
-            for _t in _ths:
-                try:
-                    if _t.isRunning():
-                        _t.wait(2000)
-                except Exception:
-                    pass
-        except Exception:
-            pass
+        # patch502: wait out every running QThread, bounded, since Qt aborts a process exiting under a live one
+        wait_for_threads(CLOSE_THREAD_WAIT_S)
         event.accept()
 
     def restore_layout(self):

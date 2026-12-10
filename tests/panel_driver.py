@@ -105,7 +105,16 @@ def case_chat_turn(project):
     return {"finished": finished, "waited": waited, "roles": roles}
 
 
-CASES = {"build": case_build, "chat_turn": case_chat_turn}
+def case_quit_after_turn(project):
+    """Quit right after a turn through closeEvent alone, as a user would; the child must exit cleanly."""
+    app, window = open_window(project)
+    finished = chat_turn(app, window, "say hello", [[["text", "hello from the script"]]])
+    window.close()
+    app.processEvents()
+    return {"finished": finished}
+
+
+CASES = {"build": case_build, "chat_turn": case_chat_turn, "quit_after_turn": case_quit_after_turn}
 
 
 def run_case(name, tmp):

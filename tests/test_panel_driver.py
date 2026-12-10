@@ -17,3 +17,9 @@ def test_one_chat_turn_reaches_the_store(tmp_path):
     assert result["finished"]
     assert result["roles"] == ["user", "assistant"]
     assert set(result["network_calls"]) <= KNOWN_NETWORK
+
+
+def test_quit_right_after_a_turn_exits_cleanly(tmp_path):
+    result = run_case("quit_after_turn", tmp_path)
+    assert result["finished"]
+    assert set(result["network_calls"]) <= KNOWN_NETWORK
