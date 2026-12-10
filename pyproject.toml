@@ -19,7 +19,7 @@ dependencies = [
     "PyYAML>=6.0.1",
     "pydantic>=2.7.0",
     "psutil>=5.9.0",
-    "agentkern>=0.1.13"
+    "agentkern>=0.1.14"
 ]
 
 [project.scripts]

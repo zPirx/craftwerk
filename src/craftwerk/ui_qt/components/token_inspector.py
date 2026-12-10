@@ -72,6 +72,91 @@ def _fmt(n):
     return str(n)
 
 
+class TimeScrub(QWidget):
+    """A slider over the session's seq showing the chat context exactly as the assembler built it at that instant
+    (agentkern assemble_with_attribution as_of): raw turns before their fold, a summary before its rollup. Evictions
+    and hides carry no seq, so they show as they are now."""
+
+    def __init__(self, session_fn, parent=None):
+        from PySide6.QtWidgets import QPlainTextEdit, QSlider
+        super().__init__(parent)
+        self._session_fn = session_fn
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 2, 0, 0)
+        row = QHBoxLayout()
+        self.toggle = QPushButton("\u25b8 time scrub")
+        self.toggle.setCheckable(True)
+        self.toggle.setStyleSheet(f"QPushButton {{ background: transparent; border: none; color: {theme.FG_MUTE}; "
+                                  f"text-align: left; font-size: 11px; }}")
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.label = QLabel("")
+        self.label.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 11px;")
+        row.addWidget(self.toggle)
+        row.addWidget(self.slider, 1)
+        row.addWidget(self.label)
+        v.addLayout(row)
+        self.view = QPlainTextEdit()
+        self.view.setReadOnly(True)
+        self.view.setStyleSheet(f"QPlainTextEdit {{ background: {theme.BG}; color: {theme.FG}; "
+                                f"border: 1px solid {theme.HAIRLINE}; font-size: 11px; }}")
+        v.addWidget(self.view, 1)
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(150)
+        self._timer.timeout.connect(self.render_now)
+        self.slider.valueChanged.connect(lambda *_: self._timer.start())
+        self.toggle.toggled.connect(self._open)
+        self._open(False)
+
+    def _open(self, on):
+        self.toggle.setText(("\u25be" if on else "\u25b8") + " time scrub")
+        for w in (self.slider, self.label, self.view):
+            w.setVisible(on)
+        if on:
+            self.reload()
+
+    def seq_range(self):
+        """(first, last) seq of the session's events, or None for an empty session."""
+        from agentkern.store_db import connect
+        c = connect()
+        try:
+            lo, hi = c.execute("SELECT MIN(seq), MAX(seq) FROM events WHERE session_id = ?",
+                               (self._session_fn(),)).fetchone()
+        finally:
+            c.close()
+        return None if lo is None else (int(lo), int(hi))
+
+    def reload(self):
+        """Re-read the seq range and show the newest instant."""
+        rng = self.seq_range()
+        if rng is None:
+            self.label.setText("no turns yet")
+            self.view.setPlainText("")
+            return
+        self.slider.blockSignals(True)
+        self.slider.setRange(*rng)
+        self.slider.setValue(rng[1])
+        self.slider.blockSignals(False)
+        self.render_now()
+
+    def render_now(self):
+        """Assemble the context as of the slider's seq and show it, one message per line."""
+        from agentkern.store_compaction import assemble_with_attribution
+        seq = self.slider.value()
+        msgs, _attr = assemble_with_attribution(self._session_fn(), as_of=seq)
+        lines, folds = [], 0
+        for m in msgs:
+            if getattr(m, "role", "") == "compaction":
+                folds += 1
+                lines.append(f"[summary of seq {m.covers_from_seq}-{m.covers_to_seq}] {m.summary}")
+            else:
+                text = " ".join(str(getattr(m, "content", "") or "").split())
+                lines.append(f"[{getattr(m, 'seq', '?')}] {m.role}: {text[:400]}")
+        now = " (now)" if seq == self.slider.maximum() else ""
+        self.label.setText(f"as of seq {seq}{now} \u00b7 {len(msgs)} messages \u00b7 {folds} summaries")
+        self.view.setPlainText("\n".join(lines))
+
+
 class TokenInspectorPanel(QWidget):
     """Mount via WorkshopPanel.add_section. refresh() pulls manifest + baseline
     + files from the controller and rebuilds the tree."""
@@ -125,6 +210,9 @@ class TokenInspectorPanel(QWidget):
         self._tree.header().sectionClicked.connect(self._on_header_clicked)
         self._tree.setItemDelegateForColumn(0, _HtmlCol0Delegate(self._tree))
         lay.addWidget(self._tree, 1)
+        # r-118: the context at any earlier seq, below the current-instant tree
+        self.time_scrub = TimeScrub(lambda: getattr(self._c, "chat_session_id", "qt_session"), self)
+        lay.addWidget(self.time_scrub)
 
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
