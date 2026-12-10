@@ -6,6 +6,9 @@ only; the global_logs singleton is created in the package __init__.
 
 from PySide6.QtCore import QObject, Signal
 
+MAX_BUFFER_CHARS = 2_000_000  # per log; a long session's server log otherwise grows without bound
+
+
 class LogManager(QObject):
     log_updated = Signal(str, str)
     TRACE_SELECTION = False  # patch137: gate [SEL-TRACE] spam
@@ -21,8 +24,16 @@ class LogManager(QObject):
         }
     def append(self, log_name, text):
         if log_name not in self.buffers: self.buffers[log_name] = ""
-        self.buffers[log_name] += text + "\n"
+        buf = self.buffers[log_name] + text + "\n"
+        if len(buf) > MAX_BUFFER_CHARS:  # keep the newest three quarters, from a line start
+            tail = buf[-(MAX_BUFFER_CHARS * 3 // 4):]
+            buf = tail[tail.find("\n") + 1:]
+        self.buffers[log_name] = buf
         self.log_updated.emit(log_name, text)
+
+    def clear(self, log_name):
+        """Empty one log's buffer; the views showing it clear themselves."""
+        self.buffers[log_name] = ""
 
     # patch137: default-OFF selection-trace gate. The [SEL-TRACE]
     # instrumentation (solved the 109-115 explorer-paint arc) routes

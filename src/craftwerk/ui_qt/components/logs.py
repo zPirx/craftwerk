@@ -24,6 +24,9 @@ LOG_BUCKETS = [
 ]
 
 
+MAX_VIEW_LINES = 20000
+
+
 class DynamicLogPane(QWidget):
     # WHY: pane header minHint blocks the internal splitter drag (744 twin, patch770)
     def minimumSizeHint(self):
@@ -76,6 +79,11 @@ class DynamicLogPane(QWidget):
             f'QPushButton {{ background: transparent; border: none; color: {theme.LINK_ALT}; font-weight: bold; font-size: 11px; padding: 2px 6px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}'
         )
         self.copy_btn.clicked.connect(self._copy_to_clipboard)
+        self.clear_btn = QPushButton("clear")
+        self.clear_btn.setToolTip("Empty this log - its buffer and every view of it")
+        self.clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.clear_btn.setStyleSheet(self.copy_btn.styleSheet())
+        self.clear_btn.clicked.connect(self._clear_current)
         self.autocopy_cb = QCheckBox("auto copy")
         self.autocopy_cb.setToolTip("Auto-copy each execution's output to the clipboard.")
         self.autocopy_cb.setStyleSheet(f'QCheckBox {{ color: {theme.FG_MUTE}; font-size: 11px; spacing: 4px; }} QCheckBox:hover {{ color: {theme.LINK_ALT}; }}')
@@ -124,7 +132,7 @@ class DynamicLogPane(QWidget):
                 _st = "none"
             _txt = {"live": "live stream", "file": "streaming from log file",
                     "none": "no log source yet"}[_st]
-            _col = {"live": "{theme.GOOD}", "file": "{theme.LINK_ALT}", "none": "{theme.FG_FAINT}"}[_st]
+            _col = {"live": theme.GOOD, "file": theme.LINK_ALT, "none": theme.FG_FAINT}[_st]
             self.src_lbl.setText(_txt)
             self.src_lbl.setStyleSheet(f"color: {_col}; font-size: 9px; padding: 0 4px;")
         self._update_src_lbl = _update_src_lbl
@@ -165,12 +173,14 @@ class DynamicLogPane(QWidget):
         hdr.addWidget(self.filter_btn)
         hdr.addStretch()
         hdr.addWidget(self.autocopy_cb)
+        hdr.addWidget(self.clear_btn)
         hdr.addWidget(self.copy_btn)
         hdr.addWidget(self.close_btn)
         layout.addLayout(hdr)
 
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)
+        self.text.setMaximumBlockCount(MAX_VIEW_LINES)  # the view drops its oldest lines past the cap
         self.text.setProperty("no_wheel_delay", True)  # [polish-r3-wheel-marks]
         self.text.setStyleSheet(f"font-family: 'DejaVu Sans Mono', monospace; background: {theme.BG};")
         self.text.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -232,6 +242,11 @@ class DynamicLogPane(QWidget):
             n = len(getattr(t, "_hist", []) or []) if t else 0
             self.pager_lbl.setText(f"live ({n})" if n else "live")
 
+
+    def _clear_current(self):
+        """Empty the shown log's buffer and this view."""
+        global_logs.clear(self.combo.currentText())
+        self.text.clear()
 
     def _copy_to_clipboard(self):
         """Copy the full text of the current pane to the system clipboard."""
