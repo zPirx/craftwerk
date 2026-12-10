@@ -1099,6 +1099,7 @@ class SettingsPanel(QWidget):
             pass
 
     def on_model_changed(self, model_name):
+        import re as _re
         model_name = str(model_name).removesuffix(' *')  # 1042 marker-strip
 
         self.app_config.settings["llm_model"] = model_name
@@ -1115,7 +1116,6 @@ class SettingsPanel(QWidget):
                         if isinstance(v, (str, int, float)): cmd = cmd.replace(f"{{{k}}}", str(v))
                     for k, v in data.get("server_parameters", {}).items():
                         if isinstance(v, dict) and "default" in v: cmd = cmd.replace(f"{{{k}}}", str(v["default"]))
-                    import re as _re
                     _toks = _re.split(r"\s+(?=-{1,2}[a-zA-Z])", cmd)
                     _head, _flags = _toks[0], [t.strip() for t in _toks[1:]]
                     _long = [t for t in _flags if len(t) > 40]
