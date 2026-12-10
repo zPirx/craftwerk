@@ -59,13 +59,13 @@ first host; a FastAPI host runs the same core.
 
 ## Quickstart
 
-Requires Python 3.9+ and an OpenAI-compatible LLM endpoint (e.g. llama.cpp).
+Requires Python 3.11+ and an OpenAI-compatible LLM endpoint (e.g. llama.cpp).
 
 ```bash
 python -m venv venv
 source venv/bin/activate      # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-pip install -e ./agentkern
+pip install -r requirements.txt   # pulls agentkern from PyPI
+bash tools/fetch_monaco.sh        # optional: the Monaco editor, or Settings -> Update Monaco
 python run.py
 ```
 

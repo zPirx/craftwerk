@@ -20,29 +20,7 @@ from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
 from .monaco import MONACO_EDITOR_TEMPLATE, WheelDelayFilter
 
-MONACO_URL = "https://registry.npmjs.org/monaco-editor/-/monaco-editor-0.44.0.tgz"
-MONACO_TIMEOUT_S = 60
-
-
-def install_monaco(asset_dir, wrap_initial, minimap_initial, font_size, timeout=MONACO_TIMEOUT_S):
-    """Download and unpack Monaco into asset_dir and write monaco.html for it -> its path. Worker-thread safe."""
-    import shutil
-    import tarfile
-    import urllib.request
-    monaco_dir = Path(asset_dir) / "monaco"
-    monaco_dir.mkdir(parents=True, exist_ok=True)
-    tar_path = monaco_dir / "monaco.tgz"
-    with urllib.request.urlopen(MONACO_URL, timeout=timeout) as resp, open(tar_path, "wb") as out:
-        shutil.copyfileobj(resp, out)
-    with tarfile.open(tar_path, "r:gz") as tar:
-        tar.extractall(monaco_dir, filter="data")
-    tar_path.unlink()
-    html = MONACO_EDITOR_TEMPLATE.format(base_url=(monaco_dir / "package" / "min").resolve().as_uri(),
-                                         wrap_initial=wrap_initial, minimap_initial=minimap_initial,
-                                         font_size=font_size)
-    html_path = Path(asset_dir) / "monaco.html"
-    html_path.write_text(html, encoding="utf-8")
-    return html_path
+from craftwerk.monaco_assets import MONACO_TIMEOUT_S, MONACO_URL, install_monaco  # noqa: F401 - one fetch, shared
 
 
 class SettingsPanel(QWidget):

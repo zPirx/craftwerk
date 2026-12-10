@@ -7,7 +7,7 @@ name = "craftwerk"
 version = "0.0.1"
 description = "Local-first AI development workspace with a fully inspectable agent memory."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"  # agentkern requires 3.11
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{name = "zPirx", email = "zpirx.dev@proton.me"}]

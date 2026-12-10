@@ -161,6 +161,10 @@ class WorkspaceEditor(QWidget):
                 except Exception:
                     pass  # unreadable -> fall through; the load fails visibly
                 self.editor_monaco.setUrl(QUrl.fromLocalFile(str(html_path.resolve())))
+            elif self.app_config.settings.get("use_monaco_editor", False):
+                from craftwerk.ui_qt.shared import global_logs as _glm
+                _glm.append("System Log", "[EDITOR] Monaco is not installed - Settings -> Update Monaco, "
+                                          "or run tools/fetch_monaco.sh")
 
     def _on_monaco_loaded(self, ok):
         if ok:
