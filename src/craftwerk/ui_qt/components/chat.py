@@ -69,6 +69,8 @@ class ChatPanel(QWidget):
     thinking_toggled    = Signal(bool)
     auto_expand_toggled = Signal(bool)
     clear_requested     = Signal()
+    new_chat_requested  = Signal()     # r-052: a chat is a session
+    switch_chat_requested = Signal(str)
 
     def __init__(self, app_config, send_cb, project_root=None):
         super().__init__()
@@ -128,6 +130,13 @@ class ChatPanel(QWidget):
         def _save_click():
             self.save_requested.emit(); self._do_save()
         self.btn_save = row1.add_button(["save", "sv"], tooltip="Save transcript", on_click=_save_click, style=link_btn, cursor=Qt.CursorShape.PointingHandCursor)
+        # r-052: New chat starts a fresh session and keeps this one; chats lists them to switch back
+        self.chats_provider = lambda: []
+        self.new_chat_btn = row1.add_button(
+            ["new chat", "new"], tooltip="Start a fresh chat. This one is kept: switch back under chats.",
+            on_click=lambda *_: self.new_chat_requested.emit(), style=link_btn)
+        self.btn_chats = row1.add_button(["chats \u25be", "chats"], tooltip="Switch to an earlier chat of this project",
+                                         on_click=lambda *_: self._show_chats_menu(), style=link_btn)
         # 1071: clear button removed - session lifecycle ops (new/clear) move to the
         # snapshot panel design pass (s8.5 new-chat item); clear_requested signal +
         # main_window.clear_chat stay wired for that consumer.
@@ -704,6 +713,24 @@ class ChatPanel(QWidget):
             )
         except Exception:
             pass
+
+    def chats_menu(self):
+        """The chats menu: one action per chat from chats_provider, the current one checked."""
+        from PySide6.QtWidgets import QMenu
+        menu = QMenu(self)
+        current = getattr(self, "current_chat_id", lambda: "")()
+        for c in self.chats_provider():
+            act = menu.addAction(f"{c['label']}  \u00b7 {c['turns']} turns")
+            act.setCheckable(True)
+            act.setChecked(c["id"] == current)
+            act.setToolTip(c["id"])
+            act.triggered.connect(lambda _=False, sid=c["id"]: self.switch_chat_requested.emit(sid))
+        if menu.isEmpty():
+            menu.addAction("no chats yet").setEnabled(False)
+        return menu
+
+    def _show_chats_menu(self):
+        self.chats_menu().exec(self.btn_chats.mapToGlobal(self.btn_chats.rect().bottomLeft()))
 
     def _on_auto_jump_toggled(self, v):
         self.app_config.settings["auto_jump_compaction"] = bool(v)

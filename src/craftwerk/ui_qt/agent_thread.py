@@ -7,8 +7,10 @@ class AgentWorkerThread(QThread):
     error_emitted = Signal(str)
     finished_stream = Signal()
 
-    def __init__(self, agent_service: AgentService, prompt: str, messages: list = None, parent=None):
+    def __init__(self, agent_service: AgentService, prompt: str, messages: list = None, parent=None,
+                 session_id: str = "qt_session"):
         super().__init__(parent)
+        self.session_id = session_id  # r-052: the chat this turn belongs to
         self.service = agent_service
         self.prompt = prompt
         self.messages = messages if messages is not None else []
@@ -19,7 +21,8 @@ class AgentWorkerThread(QThread):
 
     def run(self):
         try:
-            self.service.run(self.prompt, session_id="qt_session", messages=self.messages, on_messages_replaced=lambda x: None)
+            self.service.run(self.prompt, session_id=self.session_id,  # r-052
+                             messages=self.messages, on_messages_replaced=lambda x: None)
         except Exception as e:
             self.error_emitted.emit(str(e))
         finally:

@@ -320,6 +320,11 @@ class CraftwerkWindow(QMainWindow):
         self.chat_panel = ChatPanel(self.app_config, self.send_message, project_root=self.project_path)
         self.chat_panel.stop_requested.connect(self._on_stop_clicked)
         self.chat_panel.clear_requested.connect(self.clear_chat)
+        # r-052: new chat and the chats menu reach the controller, built after this panel
+        self.chat_panel.new_chat_requested.connect(lambda: self.agent_controller.new_chat())
+        self.chat_panel.switch_chat_requested.connect(lambda sid: self.agent_controller.switch_session(sid))
+        self.chat_panel.chats_provider = lambda: self.agent_controller.list_chats()
+        self.chat_panel.current_chat_id = lambda: self.agent_controller.chat_session_id
         self.dock_chat.setTitleBarWidget(self._make_agent_titlebar())
         self.dock_chat.setWidget(self.dock_chat.widget() or self.chat_panel)
         self.dock_chat.setWidget(self.chat_panel)

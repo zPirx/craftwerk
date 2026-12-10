@@ -76,9 +76,11 @@ class AgentSessionController(QObject):
     def __init__(self, window):
         super().__init__()
         self.window = window
-        # patch29: the logical chat session id (matches agent_thread's
-        # hardcoded "qt_session"); turns persist under it and reload here.
-        self.chat_session_id = "qt_session"
+        # patch29 / r-052: the chat session id - a chat is a session; the project remembers the last one used
+        try:
+            self.chat_session_id = window.app_config.settings.get("chat_session_id") or "qt_session"
+        except Exception:
+            self.chat_session_id = "qt_session"
         # patch157: last persona name seen, to detect mid-session rename.
         self._last_agent_name = None
         # patch134: bootstrap the session row + git shadow branch so
@@ -300,11 +302,16 @@ class AgentSessionController(QObject):
             confirm_ui_callback=self._on_agent_confirm,
             review_ui_callback=self._on_agent_review,
         )
-        self.agent_thread = AgentWorkerThread(self.service, text, getattr(self, 'chat_history', []))
+        self.agent_thread = AgentWorkerThread(self.service, text, getattr(self, 'chat_history', []),
+                                              session_id=self.chat_session_id)
         self.agent_thread.event_emitted.connect(self.handle_agent_event)
+        _turn_sid = self.chat_session_id  # r-052: the chat this turn belongs to
         def _on_finish():
             self.window.chat_panel.set_running(False)
-            if self.agent_thread and self.agent_thread.service:
+            if self.agent_thread and self.agent_thread.service and self.chat_session_id != _turn_sid:
+                # r-052: the chat was switched before this queued finish ran - its turns stay with their chat
+                self._persist_chat(self.agent_thread.service.messages, _turn_sid)
+            elif self.agent_thread and self.agent_thread.service:
                 self.chat_history = self.agent_thread.service.messages
                 self._persist_chat()  # patch29: append new turns to spine
                 # patch106: stash the run's transient CAR ratings (cheap; on the
@@ -1516,13 +1523,83 @@ class AgentSessionController(QObject):
         global_logs.append("System Log", "[CHAT] Chat history cleared.")
 
     # patch29: persistence helpers ----------------------------------------
-    def _persist_chat(self):
+    def _persist_chat(self, messages=None, session_id=None):
         try:
             from agentkern import session_store as _store
-            _store.save_turns(self.chat_history or [], self.chat_session_id)
+            _store.save_turns((self.chat_history if messages is None else messages) or [],
+                              session_id or self.chat_session_id)
         except Exception as _e:
             from craftwerk.ui_qt.shared import global_logs
             global_logs.append("System Log", f"[CHAT] persist failed: {_e}")
+
+    # --- r-052: a chat is a session - start a new one, list them, switch between them ---------------
+    def _turn_running(self):
+        return bool(getattr(self, "agent_thread", None)) and self.agent_thread.isRunning()
+
+    def new_chat(self):
+        """Start a fresh chat session; the current one stays whole on the spine. Returns the new id, or None."""
+        from datetime import datetime
+        sid = datetime.now().strftime("chat-%Y%m%d-%H%M%S")
+        while sid == self.chat_session_id or any(c["id"] == sid for c in self.list_chats(limit=500)):
+            sid += "x"
+        return sid if self.switch_session(sid) else None
+
+    def list_chats(self, limit=30):
+        """Chats of this project, newest activity first: {'id', 'label', 'turns', 'last'}; label is the first user
+        prompt. The current chat is always listed."""
+        from agentkern import session_store as _store
+        c = _store.connect()
+        try:
+            rows = c.execute(
+                "SELECT e.session_id, COUNT(*), MAX(e.seq), MAX(e.ts) FROM chat_turns t "
+                "JOIN events e ON e.id = t.event_id WHERE e.session_id IS NOT NULL "
+                "GROUP BY e.session_id ORDER BY MAX(e.seq) DESC LIMIT ?", (int(limit),)).fetchall()
+            out = []
+            for sid, n, _seq, last in rows:
+                first = c.execute(
+                    "SELECT t.content FROM chat_turns t JOIN events e ON e.id = t.event_id "
+                    "WHERE e.session_id = ? AND t.role = 'user' ORDER BY e.seq LIMIT 1", (sid,)).fetchone()
+                label = " ".join(str(first[0] if first else "").split())[:60] or "(no prompt yet)"
+                out.append({"id": sid, "label": label, "turns": n, "last": last or ""})
+        finally:
+            c.close()
+        if not any(x["id"] == self.chat_session_id for x in out):
+            out.insert(0, {"id": self.chat_session_id, "label": "(this chat, empty)", "turns": 0, "last": ""})
+        return out
+
+    def switch_session(self, session_id):
+        """Make session_id the current chat: remember it for the project, reload its turns from the store and
+        replay them, refresh the counters. Refused while a turn runs. Returns True on a switch."""
+        from agentkern import session_store as _store
+        from craftwerk.ui_qt.shared import global_logs
+        if self._turn_running():
+            global_logs.append("System Log", "[CHAT] switch refused: a turn is running")
+            return False
+        self.chat_session_id = str(session_id)
+        try:
+            _store.ensure_session(self.chat_session_id)
+        except Exception as _e:
+            global_logs.append("System Log", f"[CHAT] ensure_session failed: {_e}")
+        try:
+            self.window.app_config.settings["chat_session_id"] = self.chat_session_id
+            self.window.app_config.save()
+        except Exception:
+            pass
+        self.chat_history = _store.load_active_context(self.chat_session_id) or []
+        self._server_exact_tokens = None
+        try:
+            self.window.chat_panel.web_view.page().runJavaScript("if(window.clearChat) clearChat();")
+            type(self)._REPLAY_INVOCATIONS = max(0, type(self)._REPLAY_INVOCATIONS - 1)
+        except Exception:
+            pass
+        for refresh in (self._replay_chat_into_view, lambda: self._refresh_token_counter(use_server_exact=False),
+                        self.refresh_active_files, self.refresh_token_inspector):
+            try:
+                refresh()
+            except Exception:
+                pass
+        global_logs.append("System Log", f"[CHAT] chat is now {self.chat_session_id} ({len(self.chat_history)} turns)")
+        return True
 
     def _load_persisted_chat(self):
         try:
@@ -2197,7 +2274,7 @@ class AgentSessionController(QObject):
     def set_turn_pinned(self, turn_id, on):  # 1062a
         try:
             from agentkern.store_files import set_pinned
-            set_pinned([str(turn_id)], "qt_session", pinned=bool(on))
+            set_pinned([str(turn_id)], self.chat_session_id, pinned=bool(on))
             js = "window.applyPinnedState && window.applyPinnedState(%s, %s);" % (
                 __import__('json').dumps(str(turn_id)), 'true' if on else 'false')
             self.window.chat_panel.web_view.page().runJavaScript(js)  # 1062c

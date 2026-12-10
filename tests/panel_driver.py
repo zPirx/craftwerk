@@ -373,7 +373,36 @@ def case_fold_preview(project):
     return {"preview": preview, "calls": calls, "saved": saved}
 
 
-CASES = {"incognito": case_incognito,
+def case_new_chat(project):
+    """Chat, start a new chat, chat again, switch back, reopen: each chat keeps its own turns."""
+    from agentkern.store_db import connect
+    app, window = open_window(project)
+    ctrl = window.agent_controller
+    first = ctrl.chat_session_id
+    chat_turn(app, window, "first chat question", [[["text", "first answer"]]])
+    window.chat_panel.new_chat_btn.click()
+    app.processEvents()
+    second = ctrl.chat_session_id
+    emptied = len(ctrl.chat_history)
+    chat_turn(app, window, "second chat question", [[["text", "second answer"]]])
+    chats = [(c["id"], c["label"]) for c in ctrl.list_chats()]
+    menu = [a.text() for a in window.chat_panel.chats_menu().actions()]
+    window.chat_panel.switch_chat_requested.emit(first)
+    back = [getattr(m, "content", "") for m in ctrl.chat_history]
+    c = connect()
+    by_session = dict(c.execute("SELECT e.session_id, COUNT(*) FROM chat_turns t JOIN events e ON e.id = t.event_id "
+                                "GROUP BY e.session_id").fetchall())
+    c.close()
+    close(app, window)
+    app2, window2 = open_window(project)
+    reopened = window2.agent_controller.chat_session_id
+    close(app2, window2)
+    return {"first": first, "second": second, "emptied": emptied, "chats": chats, "menu": menu, "back": back,
+            "by_session": by_session, "reopened": reopened}
+
+
+CASES = {"new_chat": case_new_chat,
+         "incognito": case_incognito,
          "fold_preview": case_fold_preview,
          "ledger_fold": case_ledger_fold,
          "badge_restore": case_badge_restore, "undo_compaction": case_undo_compaction, "highlight": case_highlight,

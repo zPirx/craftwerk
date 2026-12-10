@@ -17,6 +17,7 @@ HOST_KEYS = {
     # per-panel column layout, {panel_id: "auto" | "manual"} (shared/column_mode.py)
     "column_mode": Key({}, group="layout"),
     "auto_jump_compaction": Key(False, group="chat"),
+    "chat_session_id": Key("qt_session", scope="project", group="chat"),  # r-052: the chat last used
 }
 
 
