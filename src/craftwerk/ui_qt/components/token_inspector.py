@@ -513,9 +513,15 @@ class TokenInspectorPanel(QWidget):
             path = f.get("path") or ""
             is_active = (state.get(path, "") == "active")
             suffix = "  [finding]" if f.get("has_finding") else ""  # patch497: state shown by dim color
+            pos = p.get("file_pos", {}).get(path)
+            if pos:
+                suffix += f"  \u00b7 {pos['zone']} @{_fmt(pos['offset'])}"
             _r = self._row(sec_files, Path(path).name + suffix, int(live.get(path, 0)), total, path=path,
                            color=(theme.GOOD if is_active else None),
                            dim=(not is_active))
+            if pos:
+                _r.setToolTip(0, f"starts at token {pos['offset']:,} of the assembled prompt ({pos['zone']}); "
+                                 f"removing it makes the server reprocess the {pos['after']:,} tokens after it")
             if is_active:
                 for _ci in range(3):
                     _r.setForeground(_ci, QColor(theme.GOOD))
@@ -577,6 +583,33 @@ def _is_live_file(i):
     return i.get("role") == "tool_result" and i.get("path") and i.get("in_context") == 1
 
 
+def _assembler_key(i):
+    # a summary stands where its covered range began; a turn at its own seq
+    return int((i.get("covers_from_seq") if i.get("kind") == "summary" else i.get("seq")) or 0)
+
+
+def position_badge(manifest, baseline, path):
+    """r-063: where a file's live bytes sit in the assembled prompt and what removing them costs.
+
+    The prompt is the baseline, then every in_assembler item in assembler order. Removing a file invalidates the
+    server's KV cache from its first live read onward, so every token after it is processed again on the next send.
+    Returns {'offset', 'tokens', 'after', 'zone'} - zone head, mid or tail by the offset's third of the prompt -
+    or None when the file has no live read."""
+    live = sorted((i for i in manifest if i.get("in_assembler")), key=_assembler_key)
+    total = int(baseline) + _tok(live)
+    offset, first = int(baseline), None
+    for i in live:
+        if _is_live_file(i) and not i.get("skill_span") and i.get("path") == path:
+            first = offset if first is None else first
+        offset += int(i.get("tokens") or 0)
+    if first is None:
+        return None
+    mine = _tok([i for i in live if _is_live_file(i) and not i.get("skill_span") and i.get("path") == path])
+    after = total - first - mine
+    zone = "head" if first < total / 3 else ("tail" if first >= 2 * total / 3 else "mid")
+    return {"offset": first, "tokens": mine, "after": after, "zone": zone}
+
+
 def partition_manifest(data):
     """Split an inspector payload into its sections and sums - Qt-free, so the reconcile is testable.
 
@@ -605,4 +638,5 @@ def partition_manifest(data):
         "skill_tok": skill_tok, "file_tok": file_tok, "conv_tok": conv_tok, "comp_tok": _tok(summaries),
         "chat_tok": skill_tok + file_tok + conv_tok,
         "live_tok_by_path": live, "file_state": state,
+        "file_pos": {path: position_badge(manifest, baseline, path) for path in live},
     }

@@ -30,6 +30,21 @@ def test_the_sections_reconcile():
     assert [i["seq"] for i in p["inactive"]] == [5]
 
 
+def test_a_head_file_costs_the_whole_tail_and_a_tail_file_almost_nothing():
+    from craftwerk.ui_qt.components.token_inspector import partition_manifest, position_badge
+    m = [dict(kind="turn", in_assembler=1, seq=2, tokens=500, role="tool_result", path="/head.py", in_context=1),
+         dict(kind="turn", in_assembler=1, seq=3, tokens=800, role="user"),
+         dict(kind="summary", in_assembler=1, seq=9, covers_from_seq=4, tokens=200),
+         dict(kind="turn", in_assembler=1, seq=10, tokens=100, role="tool_result", path="/tail.py", in_context=1),
+         dict(kind="turn", in_assembler=0, seq=11, tokens=999, role="tool_result", path="/gone.py", in_context=0)]
+    head = position_badge(m, 100, "/head.py")
+    assert head == {"offset": 100, "tokens": 500, "after": 1100, "zone": "head"}
+    tail = position_badge(m, 100, "/tail.py")
+    assert tail == {"offset": 1600, "tokens": 100, "after": 0, "zone": "tail"}
+    assert position_badge(m, 100, "/gone.py") is None
+    assert set(partition_manifest({"manifest": m, "baseline": 100})["file_pos"]) == {"/head.py", "/tail.py"}
+
+
 def test_an_empty_refresh_keeps_the_tree_painting():
     from PySide6.QtWidgets import QApplication
     from craftwerk.ui_qt.components.token_inspector import TokenInspectorPanel
