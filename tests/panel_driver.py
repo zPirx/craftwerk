@@ -257,7 +257,32 @@ def case_highlight(project):
     return out
 
 
-CASES = {"highlight": case_highlight,
+def case_undo_compaction(project):
+    """Fold a long chat on the fake server, undo the fold as the bar does, and read the context back."""
+    import os
+    from agentkern.harness.fake_server import FakeLlamaServer
+    from agentkern.store_db import connect
+    app, window = open_window(project)
+    with FakeLlamaServer(turns=[[("text", "ok %d" % i)] for i in range(40)], n_ctx=16000,
+                         summary_title="Early prompts") as fake:
+        use_server(window, os.environ["HOME"], fake.host, fake.port, 16000)
+        sent = 0
+        while fake.summaries == 0 and sent < 12:
+            if not send(app, window, "prompt %d " % sent + "lorem ipsum dolor " * 700):
+                break
+            sent += 1
+    c = connect()
+    f, t = c.execute("SELECT covers_from_seq, covers_to_seq FROM summaries WHERE COALESCE(in_context,1)=1").fetchone()
+    c.close()
+    ctrl = window.agent_controller
+    before = [getattr(m, "role", "") for m in ctrl.chat_history]
+    res = ctrl.undo_compaction(f, t, "bar")
+    after = [getattr(m, "role", "") for m in ctrl.chat_history]
+    close(app, window)
+    return {"res": res, "before": before, "after": after}
+
+
+CASES = {"undo_compaction": case_undo_compaction, "highlight": case_highlight,
          "terminal_history": case_terminal_history, "supersede_matrix": case_supersede_matrix,
          "build": case_build, "chat_turn": case_chat_turn, "quit_after_turn": case_quit_after_turn,
          "fold_in_window": case_fold_in_window, "compaction_limit": case_compaction_limit}

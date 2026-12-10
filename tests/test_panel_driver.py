@@ -54,6 +54,13 @@ def test_the_highlight_colour_restyles_the_window(tmp_path):
     assert result["stored"] == "#aa3311"
 
 
+def test_a_fold_can_be_undone_from_its_bar(tmp_path):
+    result = run_case("undo_compaction", tmp_path)
+    assert "compaction" in result["before"]
+    assert result["res"]["turns"] >= 2 and "compaction" not in result["after"]
+    assert len(result["after"]) > len(result["before"])
+
+
 def test_a_long_chat_folds_in_the_window(tmp_path):
     result = run_case("fold_in_window", tmp_path)
     assert result["summaries"] >= 1

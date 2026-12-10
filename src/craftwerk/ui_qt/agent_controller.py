@@ -2007,6 +2007,31 @@ class AgentSessionController(QObject):
             global_logs.append("System Log",
                 f"[CHAT] folded expand render failed: {_e}")
 
+    def undo_compaction(self, from_seq, to_seq, bar_id=""):
+        """r-058: undo the fold covering [from_seq, to_seq] - its turns return to the context, its summary leaves -
+        then reload the chat from the store and replay it. Returns the engine's result, {} when nothing matched."""
+        from agentkern import store_compaction as _sc
+        from agentkern import session_store as _store
+        res = _sc.undo_fold(self.chat_session_id, int(from_seq), int(to_seq))
+        if not res:
+            global_logs.append("System Log", f"[CHAT] undo compaction: no standing fold covers seq {from_seq}-{to_seq}")
+            return res
+        global_logs.append("System Log", f"[CHAT] compaction undone: {res['turns']} turn(s) back in context, "
+                                         f"{res['summaries']} earlier summary(ies) restored (seq {from_seq}-{to_seq})")
+        self.chat_history = _store.load_active_context(self.chat_session_id) or []
+        try:
+            self.window.chat_panel.web_view.page().runJavaScript("if(window.clearChat) clearChat();")
+            type(self)._REPLAY_INVOCATIONS = max(0, type(self)._REPLAY_INVOCATIONS - 1)
+        except Exception:
+            pass
+        for refresh in (self._replay_chat_into_view, lambda: self._refresh_token_counter(use_server_exact=False),
+                        self.refresh_active_files, self.refresh_token_inspector):
+            try:
+                refresh()
+            except Exception:
+                pass
+        return res
+
     def _messages_to_js(self, messages):
         # Render an arbitrary message list to JS hook calls by reusing the
         # replay builder. Temporarily swaps chat_history so the existing

@@ -1180,9 +1180,17 @@
         '<button class="cbtn act-show-folded">show ' + n + ' original turns</button>' +
         '<button class="cbtn act-export-disk">export \u2192 disk</button>' +
         '<button class="cbtn act-export-editor">export \u2192 editor</button>' +
-        '<button class="cbtn disabled act-restore" title="Restore these turns to the model\u2019s context (coming in a later update). Expanding above is free and does NOT use context.">restore to context</button>';
+        '<button class="cbtn act-undo-fold" title="Put these turns back into the model\u2019s context; the summary leaves it. The next send pays their tokens. Showing them above is free.">undo compaction</button>';
       cbody.parentElement.appendChild(ctrls); /* 1039b: outside the inner scroller */
     }
+  }
+
+  // r-058: undo one fold - the controller flips the overlay in the store and replays the chat
+  function undoCompaction(bar) {
+    if (!bar || (S.compactionDiv && bar === S.compactionDiv)) return;  // still streaming its summary
+    const f = bar.getAttribute('data-from'), t = bar.getAttribute('data-to');
+    if (f == null || t == null || f === '' || t === '') return;
+    if (window._bridgeCall) window._bridgeCall('undo_compaction', [parseInt(f, 10), parseInt(t, 10), bar.id]);
   }
 
   function endCompaction(info) {
@@ -1497,7 +1505,10 @@
       if (window._bridgeCall) window._bridgeCall('expand_folded_range', [fromS, toS, bar.id]);
       return;
     }
-    if (e.target.classList.contains('act-restore')) return; // disabled stub (A3)
+    if (e.target.classList.contains('act-undo-fold')) {
+      undoCompaction(e.target.closest('.compaction'));
+      return;
+    }
     if (e.target.classList.contains('act-export-disk') ||
         e.target.classList.contains('act-export-editor')) {
       const bar = e.target.closest('.compaction');
