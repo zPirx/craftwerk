@@ -369,7 +369,9 @@ class CraftwerkWindow(QMainWindow):
         self.logs_panel = LogsPanel(self)
         self.dock_logs.setWidget(self.logs_panel)
 
-        self.activity_panel = ActivityPanel(self.project_path)
+        self.activity_panel = ActivityPanel(  # r-047: lenses over this chat session's spine
+            self.project_path,
+            session_fn=lambda: getattr(getattr(self, "agent_controller", None), "chat_session_id", "qt_session"))
         # patch104b: add the Workshop tab now (central_tabs + workshop_panel
         # both exist) and mount ActivityPanel as its first section instead of
         # the bottom dock.
