@@ -14,6 +14,11 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWebEngineCore import QWebEnginePage
 
 from craftwerk.ui_qt.shared import global_logs
+from agentkern import debug as _dbg
+
+# wheel and focus trace of WheelDelayFilter; the name stays "input" so a saved channel toggle keeps working
+CH_MONACO_INPUT = "input"
+_dbg.register_channel(CH_MONACO_INPUT, "wheel/focus event-filter trace (click-to-engage)")
 
 def _load_template_p03(name: str) -> str:
     """Read a template file from ui_qt/assets/ once and cache it."""
@@ -58,24 +63,14 @@ class WheelDelayFilter(QObject):
         self.cfg = cfg
         self.enter_times = {}
     def eventFilter(self, obj, event):
-        # 1050 input channel: register once, idempotent
-        try:
-            from agentkern.debug import register_channel as _rc
-            _rc("input", "wheel/focus event-filter trace (patch432/433 probes)")
-        except Exception:
-            pass
         import time
         if event.type() == QEvent.Type.Enter:
             self.enter_times[id(obj)] = time.time()
         elif event.type() == QEvent.Type.Leave:
             self.enter_times.pop(id(obj), None)
         elif event.type() == QEvent.Type.FocusIn:
-            # patch434 PROBE: does clicking a guarded widget focus it?
-            try:
-                from agentkern.debug import log as _dbg  # 1050 input channel
-                _dbg("input", f"[FOCUSIN] {type(obj).__name__}")
-            except Exception:
-                pass
+            if _dbg.is_enabled(CH_MONACO_INPUT):  # does clicking a guarded widget focus it?
+                _dbg.log(CH_MONACO_INPUT, f"focus in {type(obj).__name__}")
         elif event.type() == QEvent.Type.Wheel:
             # patch432: click-to-engage. Focused widget scrolls/adjusts
             # itself; an unfocused one FORWARDS the wheel to the enclosing
@@ -87,17 +82,13 @@ class WheelDelayFilter(QObject):
             _p = obj.parentWidget() if hasattr(obj, "parentWidget") else None
             if _p is not None and isinstance(_p, QAbstractScrollArea) and _p.viewport() is obj:
                 target = _p
-            # patch433 PROBE v2 (stays until click-to-engage is PROVEN)
-            try:
+            if _dbg.is_enabled(CH_MONACO_INPUT):  # the message is built only when the channel is on
                 _fw = QApplication.focusWidget()
-                from agentkern.debug import log as _dbg  # 1050 input channel
-                _dbg("input",
-                           f"[WHEEL2] obj={type(obj).__name__} target={type(target).__name__} "
-                           f"target.hasFocus={target.hasFocus()} "
-                           f"focusWidget={type(_fw).__name__ if _fw else None} "
-                           f"-> {'ENGAGED(scroll widget)' if target.hasFocus() else 'forward to page'}")
-            except Exception:
-                pass
+                _dbg.log(CH_MONACO_INPUT,
+                         f"wheel obj={type(obj).__name__} target={type(target).__name__} "
+                         f"target.hasFocus={target.hasFocus()} "
+                         f"focusWidget={type(_fw).__name__ if _fw else None} "
+                         f"-> {'engaged (scroll widget)' if target.hasFocus() else 'forward to page'}")
             _fw2 = QApplication.focusWidget()
             if target.hasFocus() or (_fw2 is not None and target.isAncestorOf(_fw2)):
                 return False
