@@ -1,0 +1,5 @@
+# Development tools: the test suite and its coverage report
+-r requirements.txt
+pytest>=8
+pytest-qt>=4
+coverage>=7
