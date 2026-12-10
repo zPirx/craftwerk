@@ -12,6 +12,16 @@ def test_the_main_window_builds(tmp_path):
     assert set(result["network_calls"]) <= KNOWN_NETWORK
 
 
+def test_a_new_chat_keeps_the_old_one(tmp_path):
+    r = run_case("new_chat", tmp_path)
+    assert r["first"] == "qt_session" and r["second"].startswith("chat-") and r["emptied"] == 0
+    assert r["by_session"][r["first"]] >= 2 and r["by_session"][r["second"]] >= 2
+    assert [label for _sid, label in r["chats"]] == ["second chat question", "first chat question"]
+    assert len(r["menu"]) == 2 and r["menu"][0].startswith("second chat question")
+    assert "first chat question" in r["back"] and "second chat question" not in r["back"]
+    assert r["reopened"] == r["first"]
+
+
 def test_one_chat_turn_reaches_the_store(tmp_path):
     result = run_case("chat_turn", tmp_path)
     assert result["finished"]
