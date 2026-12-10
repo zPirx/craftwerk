@@ -313,8 +313,8 @@ class AgentSessionController(QObject):
         import os
         roots = []
         try:
-            from agentkern.config import dc_dir
-            base = dc_dir(Path(str(self._project_root())))
+            from agentkern.config import project_data_dir
+            base = project_data_dir(Path(str(self._project_root())))
             for d in (base / "skills", base / "pending_skills"):
                 if d.is_dir():
                     roots.append(d)
@@ -1501,10 +1501,10 @@ class AgentSessionController(QObject):
     def _current_agent_name(self):
         """One reader, mirrors _build_system (ai_client.py:64)."""
         try:
-            from agentkern.config import dc_dir, resolve_agent_name
+            from agentkern.config import project_data_dir, resolve_agent_name
             from pathlib import Path as _P
             proot = self._project_root()
-            return resolve_agent_name(dc_dir(_P(proot))) if proot else None
+            return resolve_agent_name(project_data_dir(_P(proot))) if proot else None
         except Exception:
             return None
 
@@ -2008,8 +2008,8 @@ class AgentSessionController(QObject):
             # fall through to disk
         root = getattr(self.window, "project_context", None)
         base = getattr(root, "project_root", None) if root else None
-        from agentkern.config import dc_dir
-        log_dir = (dc_dir(Path(base)) / 'logs') if base \
+        from agentkern.config import project_data_dir
+        log_dir = (project_data_dir(Path(base)) / 'logs') if base \
             else (Path.home() / '.config' / 'craftwerk' / 'logs')
         try:
             log_dir.mkdir(parents=True, exist_ok=True)

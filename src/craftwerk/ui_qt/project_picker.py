@@ -44,8 +44,8 @@ def _is_unonboarded(project_path):
     """True if agent_instructions.md still contains the scaffold
     template's italic placeholder (i.e. the user has not run the map
     phase or edited the file yet)."""
-    from agentkern.config import dc_dir, resolve_instructions_path
-    inst = resolve_instructions_path(dc_dir(Path(project_path)))
+    from agentkern.config import project_data_dir, resolve_instructions_path
+    inst = resolve_instructions_path(project_data_dir(Path(project_path)))
     if not inst.exists():
         return False
     try:

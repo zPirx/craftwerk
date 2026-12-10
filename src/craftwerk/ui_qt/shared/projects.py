@@ -7,7 +7,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from agentkern.config import INSTRUCTIONS_FILENAME, dc_dir as engine_dir_of
+from agentkern.config import INSTRUCTIONS_FILENAME, project_data_dir as engine_dir_of
 
 GLOBAL_CONFIG_DIR = Path.home() / ".config" / "craftwerk"
 PROJECTS_FILE = GLOBAL_CONFIG_DIR / "projects.json"
