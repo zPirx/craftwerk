@@ -298,10 +298,8 @@ class CraftwerkWindow(QMainWindow):
         # restore_active_tab() is called after setup_ui (see __init__).
         self.central_tabs.currentChanged.connect(self._on_central_tab_changed)
         # mouse thumb buttons step back and forward through the central tabs shown
-        from PySide6.QtWidgets import QApplication
         from craftwerk.ui_qt.shared.tab_history import ThumbNav
-        self._thumb_nav = ThumbNav(self, self.central_tabs)
-        QApplication.instance().installEventFilter(self._thumb_nav)
+        self._thumb_nav = ThumbNav(self, self.central_tabs)  # filters this window's native window, never the app
         # patch429: arm the server-log file tail on the main-window path too
         # (428 armed it in the picker only; straight-to-project skipped it).
         from craftwerk.ui_qt.shared import llm_manager as _lm
