@@ -115,6 +115,9 @@ class TokenInspectorPanel(QWidget):
             f'QTreeWidget {{ background: {theme.BG}; color: {theme.FG}; border: 1px solid {theme.HAIRLINE}; font-size: 12px; }}QHeaderView::section {{ background: {theme.BG_HEADER}; color: {theme.FG_MUTE}; border: none; padding: 4px; font-size: 11px; }}QTreeWidget::item {{ margin: 1px 0; }}')  # patch468: row breathing (456b pattern)
         self._tree.setColumnWidth(0, 300)
         self._tree.setColumnWidth(1, 70)
+        from craftwerk.ui_qt.shared import column_mode
+        column_mode.install_column_mode(self._tree, "token_inspector",
+                                        lambda: getattr(getattr(self._c, "window", None), "app_config", None))
         self._tree.itemDoubleClicked.connect(self._on_double)
         self._sort_col = None      # None=default per-section order
         self._sort_desc = True

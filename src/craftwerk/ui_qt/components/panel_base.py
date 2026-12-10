@@ -15,6 +15,7 @@ from PySide6.QtCore import (
     Qt, QTimer, QFileSystemWatcher, QByteArray,
 )
 from PySide6.QtGui import QAction, QCursor
+from craftwerk.ui_qt.shared import column_mode
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout,
     QLineEdit, QPushButton, QMenu, QLabel,
@@ -130,6 +131,7 @@ class BaseTreePanel(QWidget):
             except Exception: pass
         hidden = self.app_config.settings.get(f"{self.panel_id}_header_hidden", True)
         self.tree_view.setHeaderHidden(bool(hidden))
+        column_mode.start(self.tree_view, self.panel_id, lambda: self.app_config)
 
     def _execute_search(self): pass
     def _toggle_excludes(self): pass
@@ -494,4 +496,5 @@ class FileTreePanelBase(BaseTreePanel):
             action.setChecked(not self.tree_view.isColumnHidden(col))
             action.toggled.connect(lambda checked, c=col: [self.tree_view.setColumnHidden(c, not checked), self._persist_header()])
             menu.addAction(action)
+        column_mode.add_mode_actions(menu, self.tree_view, self.panel_id, lambda: self.app_config)
         menu.exec(QCursor.pos())

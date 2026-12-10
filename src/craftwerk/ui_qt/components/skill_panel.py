@@ -54,6 +54,9 @@ class SkillSpanPanel(QWidget):
         self._tree.setStyleSheet(
             f'QTreeWidget {{ background: {theme.BG}; color: {theme.FG}; border: 1px solid {theme.HAIRLINE}; font-size: 12px; }}QHeaderView::section {{ background: {theme.BG_HEADER}; color: {theme.FG_MUTE}; border: none; padding: 4px; font-size: 11px; }}')
         self._tree.setColumnWidth(0, 320)
+        from craftwerk.ui_qt.shared import column_mode
+        column_mode.install_column_mode(self._tree, "skills",
+                                        lambda: getattr(getattr(self._c, "window", None), "app_config", None))
         hdr = self._tree.header()  # patch481: text-glyph arrows (467 convention)
         hdr.setSectionsClickable(True)
         hdr.sectionClicked.connect(self._on_header_sort)

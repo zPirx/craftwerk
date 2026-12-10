@@ -471,6 +471,8 @@ class ContextPanel(FloorCap, BaseTreePanel):
             act = QAction(name, self); act.setCheckable(True); act.setChecked(not self.tree_view.isColumnHidden(col))
             act.toggled.connect(lambda checked, c=col: [self.tree_view.setColumnHidden(c, not checked), self._persist_header()])
             menu.addAction(act)
+        from craftwerk.ui_qt.shared import column_mode
+        column_mode.add_mode_actions(menu, self.tree_view, self.panel_id, lambda: self.app_config)
         menu.exec(QCursor.pos())
 
     def _install_watcher(self):

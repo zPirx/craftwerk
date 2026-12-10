@@ -108,6 +108,8 @@ class ActiveFilesPanel(QWidget):
         except Exception:
             pass
         hh.sectionResized.connect(self._on_section_resized)
+        from craftwerk.ui_qt.shared import column_mode
+        column_mode.start(self._tree, "active_files", self._app_config)
         self._tree.itemDoubleClicked.connect(self._on_dbl)
         self._tree.itemExpanded.connect(lambda it: self._on_fold(it, False))
         self._tree.itemCollapsed.connect(lambda it: self._on_fold(it, True))
@@ -346,6 +348,11 @@ class ActiveFilesPanel(QWidget):
             self._save_cfg()
         self.refresh()
 
+    def _app_config(self):
+        """The window AppConfig, or None while the panel is not in a window."""
+        w = self.window()
+        return getattr(w, "app_config", None)
+
     def _col_menu(self, pos):
         from PySide6.QtWidgets import QMenu
         m = QMenu(self)
@@ -359,6 +366,8 @@ class ActiveFilesPanel(QWidget):
         m.addSeparator()  # patch492: one-shot layout helpers (theming spec item 6)
         m.addAction("fit columns to content").triggered.connect(self._fit_cols)
         m.addAction("stretch to panel width").triggered.connect(self._stretch_cols)
+        from craftwerk.ui_qt.shared import column_mode
+        column_mode.add_mode_actions(m, self._tree, "active_files", self._app_config)
         m.exec(self.sender().mapToGlobal(pos) if self.sender() else
                self._tree.mapToGlobal(pos))
 

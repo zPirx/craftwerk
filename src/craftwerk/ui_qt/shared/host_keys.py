@@ -14,6 +14,8 @@ HOST_KEYS = {
     "scrollbar_size": Key(9, group="element"),
     # the selection colour as #rrggbb; empty = theme.SELECT_BG_DEFAULT
     "highlight_color": Key("", group="theme"),
+    # per-panel column layout, {panel_id: "auto" | "manual"} (shared/column_mode.py)
+    "column_mode": Key({}, group="layout"),
 }
 
 

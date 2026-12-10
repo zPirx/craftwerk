@@ -153,6 +153,9 @@ class StoreBrowserPanel(QWidget):
         self.filter.textChanged.connect(lambda *_: self.refresh())
         self.btn_refresh.clicked.connect(self.refresh)
         self.list.currentItemChanged.connect(self._show_current)
+        from craftwerk.ui_qt.shared import column_mode
+        self._app_config = app_config
+        column_mode.install_column_mode(self.list, "store", lambda: self._app_config)
 
     def showEvent(self, ev):
         super().showEvent(ev)
@@ -196,6 +199,8 @@ class StoreBrowserPanel(QWidget):
             conn.close()
             self.list.blockSignals(False)
         self.list.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        from craftwerk.ui_qt.shared import column_mode
+        column_mode.start(self.list, "store", lambda: self._app_config)  # a lens change rebuilds the columns
         if self.list.topLevelItemCount():
             self.list.setCurrentItem(self.list.topLevelItem(0))
 
