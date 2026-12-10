@@ -83,3 +83,9 @@ pythonpath = ["src"]
 # conftest.py adds src/ to sys.path and sets QT_QPA_PLATFORM=offscreen,
 # so tests run headless (no display needed — CI/SSH safe).
 addopts = "-v"
+
+[tool.coverage.run]
+# coverage follows the panel driver children: each writes its own data file, and coverage combine merges them
+source = ["src/craftwerk"]
+patch = ["subprocess"]
+parallel = true
