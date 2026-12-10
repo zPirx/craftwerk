@@ -22,4 +22,6 @@ def wire_agentkern():
                    config_dir=str(GLOBAL_CONFIG_DIR), scripts_dir=HOST_FOLDER + "/scripts")
     set_host_prompt(CRAFTWERK_PROMPT_LINE)
     set_host_skills(str(SKILLS_DIR))
+    from craftwerk import bench_tools
+    bench_tools.register()  # read_llm_benchmarks and queue_llm_benchmark, taught by the measure-llm-server skill
     add_log_sink(global_logs.append)

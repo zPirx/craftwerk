@@ -1,8 +1,9 @@
 ---
 name: debug-instrumentation
 description: Add or extend debug instrumentation the right way — a registered, toggleable channel of agentkern.debug with log() calls at the seams, NOT an ad-hoc global_logs.append or a one-shot probe. Use when a subsystem needs repeated, switchable tracing over time (the refactor seams, the skill lifecycle), or when migrating stray [TAG] debug lines onto the channel system.
-requires_confirmation: false
-write_authority: write
+metadata:
+  requires_confirmation: "false"
+  write_authority: write
 ---
 
 # Debug Instrumentation — channels, not scattered prints

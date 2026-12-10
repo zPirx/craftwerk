@@ -115,6 +115,13 @@ class AgentSessionController(QObject):
         self.review_bridge = ReviewBridge()
         self.review_bridge.review_requested.connect(self._handle_review_main_thread)
         self.review_bridge.run_on_main.connect(lambda fn: fn())
+        # the benchmark runner: an agent-queued run starts after its turn, and its result continues the chat
+        from craftwerk.ui_qt.shared.bench_runner import runner as _bench_runner
+        _br = _bench_runner()
+        _br.context_provider = self._bench_context
+        _br.started.connect(self._on_bench_started)
+        _br.finished.connect(self._on_bench_finished)
+        _br.line.connect(self._on_bench_line)
         # patch29b: once the chat panel's web view is ready, paint the
         # turns we loaded from the store so a restored chat is VISIBLE
         # (patch 29 restored the data; this restores the view).
@@ -316,6 +323,7 @@ class AgentSessionController(QObject):
                 # turn (§9 watchdog: skill_spans <- stale_skill_body_spans).
                 self._run_finish_tail()
             self.spine_changed.emit(self.chat_session_id)
+            self._start_queued_bench()
         self.agent_thread.finished_stream.connect(_on_finish)
         self.agent_thread.start()
 
@@ -1558,6 +1566,48 @@ class AgentSessionController(QObject):
             global_logs.append("System Log", f"[CHAT] persist failed: {_e}")
 
     # --- r-052: a chat is a session - start a new one, list them, switch between them ---------------
+    def _bench_context(self):
+        """The active preset and its benchmark-relevant Settings values, for the agent's benchmark tools."""
+        from craftwerk import bench
+        from craftwerk.ui_qt.shared import model_overrides as _mo
+        name = self.window.app_config.settings.get("llm_model") or ""
+        return {"preset": name, "settings": bench.settings_of(_mo.merged_params(name)) if name else {}}
+
+    def _start_queued_bench(self):
+        """Start a run the agent queued during the turn that just ended; it restarts the active model after."""
+        from craftwerk.ui_qt.shared.bench_runner import runner
+        r = runner()
+        if r.busy():
+            return
+        req = r.take_pending()
+        if req is not None:
+            req["restart_model"] = self.window.app_config.settings.get("llm_model")
+            r.start(req)
+
+    def _bench_system(self, text):
+        self.window.chat_panel.web_view.page().runJavaScript(f"appendSystem({json.dumps(text)});")
+
+    def _on_bench_line(self, ln):
+        global_logs.append("System Log", "[BENCH] " + ln)
+
+    def _on_bench_started(self, req):
+        self.window.chat_panel.set_running(True)
+        self._bench_system(f"Benchmark of {req.get('preset')} ({req.get('mode') or 'measure'}) is running; "
+                           "the LLM server is stopped until it ends.")
+
+    def _on_bench_finished(self, out):
+        """Show the result; an agent's run whose chat is open and idle goes back to the agent as the next message."""
+        from craftwerk.ui_qt.shared.bench_runner import summary
+        self.window.chat_panel.set_running(False)
+        text = summary(out)
+        self._bench_system(text)
+        req = out.get("request") or {}
+        if (req.get("source") == "agent" and req.get("chat_session_id") in (None, self.chat_session_id)
+                and out.get("server_ready") is not False and not self._turn_running()
+                and not self.window.chat_panel.input_box.toPlainText().strip()):
+            self.window.chat_panel.input_box.setPlainText("[benchmark result]\n" + text)
+            self.send_message()
+
     def _turn_running(self):
         return bool(getattr(self, "agent_thread", None)) and self.agent_thread.isRunning()
 

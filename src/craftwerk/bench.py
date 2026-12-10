@@ -14,12 +14,13 @@ import base64
 import json
 import re
 import shlex
+import signal
 import socket
 import subprocess
 import sys
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 BENCH_DIR = Path.home() / ".config" / "craftwerk" / "bench"
@@ -93,6 +94,24 @@ def fitted_ctx(preset, params, machine_id=None):
         if r.get("n_ctx_fit") and r.get("settings") == want and not r.get("error"):
             return r["n_ctx_fit"], r
     return None
+
+
+def safe_ctx(fit):
+    """A context a little below a fitted one, on an 8192 step: --fit chooses about 3k apart between starts."""
+    return max(8192, (int(fit) - 4096) // 8192 * 8192)
+
+
+def apply_row(preset, row):
+    """Save a measured row's settings and its safe context as the preset's Settings values -> the values saved."""
+    from craftwerk.ui_qt.shared import model_overrides as mo
+    vals = mo.merged_params(preset)
+    vals.update(row.get("settings") or {})
+    vals["n_ctx"] = safe_ctx(row["n_ctx_fit"])
+    flags_off = mo.load_override(preset).get("flags_off")
+    if flags_off:
+        vals["flags_off"] = flags_off
+    mo.save_override(preset, vals)
+    return vals
 
 
 def _params(preset, overrides):
@@ -309,6 +328,7 @@ def main(argv=None):
     rn.add_argument("--force", action="store_true")
     rn.add_argument("--json", action="store_true", help="print the rows as one JSON line last")
     a = ap.parse_args(argv)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # a cancel ends the run through finally: no server left
     if a.cmd == "machine":
         print(json.dumps(machine()))
         return 0

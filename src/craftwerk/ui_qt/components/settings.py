@@ -954,7 +954,11 @@ class SettingsPanel(QWidget):
                 _lbl = QLabel("0"); _cell.addWidget(_lbl)
                 _w.valueChanged.connect(lambda v, l=_lbl: l.setText(str(v)))
                 _w.valueChanged.connect(lambda *_: self._on_param_edit_1041())
-            _cell.addWidget(_w); _cell.addStretch(1)
+            _cell.addWidget(_w)
+            if _key == "n_ctx":  # the measured max of these settings on this machine, from the benchmark store
+                self.ctx_fit_lbl = QLabel()
+                _cell.addWidget(self.ctx_fit_lbl)
+            _cell.addStretch(1)
             _gl.addLayout(_cell, _r, _c)
             self._p1041[_key] = (_wt, _w)
         # compaction limit: a percent of n_ctx; the label shows the point the engine will use (compaction_trigger)
@@ -1066,6 +1070,10 @@ class SettingsPanel(QWidget):
         prev_v.addWidget(self.cmd_preview)
         sec.addWidget(self._mini_fold_1044("Command preview", "cmd_preview", prev_box))
         sec.addWidget(prev_box)
+        from craftwerk.ui_qt.components.bench_section import BenchSection
+        self.bench_section = BenchSection(self)
+        sec.addWidget(self._mini_fold_1044("Measured on this machine", "bench", self.bench_section))
+        sec.addWidget(self.bench_section)
         # patch434: drag handle to resize the preview vertically
         from PySide6.QtWidgets import QFrame
         _grip = QFrame(self.cmd_preview)   # patch436: lives ON the bottom border
@@ -1219,6 +1227,8 @@ class SettingsPanel(QWidget):
         _n = cmd_text.count('\n') + 1  # 1043 auto-height (1044: manual size wins)
         _mh = self.app_config.settings.get("cmd_preview_height")
         self.cmd_preview.setFixedHeight(int(_mh) if _mh else min(620, _n * self.cmd_preview.fontMetrics().lineSpacing() + 24))
+        if getattr(self, "bench_section", None) is not None:
+            self.bench_section.refresh()
 
     def build_agent_section(self):
         sec = self.create_section("Agent")

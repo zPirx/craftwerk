@@ -558,7 +558,51 @@ def case_moe_params(project):
     return {"a_enabled": a_enabled, "a_cmd": a_cmd, "b_enabled": b_enabled, "b_ctx": b_ctx, "b_override": b_override}
 
 
-CASES = {"moe_params": case_moe_params,
+def case_bench_section(project):
+    """Settings shows the measured max beside n_ctx and applies a row; an agent-queued run continues the chat."""
+    home = Path.home() / ".config" / "craftwerk" / "models"
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "bench-a.yaml").write_text("model_name: bench-a\nserver_command_template: 'srv --ctx-size {n_ctx} "
+                                       "--n-cpu-moe {n_cpu_moe}'\nserver_parameters: {n_ctx: {default: 100000}, "
+                                       "n_cpu_moe: {default: 0}, port: {default: 8080}}\n")
+    app, window = open_window(project)
+    from craftwerk import bench  # importable once open_window put src on the path
+    mid = bench.machine()["id"]
+    row = {"machine": mid, "preset": "bench-a", "settings": {"n_cpu_moe": "6"}, "n_ctx_fit": 236288,
+           "fills": [{"tokens": 8000, "pp_tps": 1546.7, "tg_tps": 91.8}], "build": "13180"}
+    sp = window.settings_panel
+    sp.model_combo.setCurrentText("bench-a")
+    unmeasured = sp.ctx_fit_lbl.text()
+    bench.append(dict(row, settings={"n_cpu_moe": "0"}, n_ctx_fit=121088))
+    bench.append(row)
+    sp.on_model_changed("bench-a")
+    initial = sp.ctx_fit_lbl.text()
+    sp._p1041["n_ctx"][1].setValue(150000)
+    over = (sp.ctx_fit_lbl.text(), sp.ctx_fit_lbl.property("over"))
+    rows = sp.bench_section.rows.count()
+    sp.bench_section.rows.setCurrentRow(0)
+    sp.bench_section._apply_selected()
+    applied = (sp._p1041["n_ctx"][1].value(), sp._p1041["n_cpu_moe"][1].value(), sp.ctx_fit_lbl.text(),
+               sp.ctx_fit_lbl.property("over"))
+    from craftwerk.ui_qt.shared.bench_runner import runner
+    started, sent = [], []
+    runner().start = lambda req: started.append(req) or True
+    ctl = window.agent_controller
+    ctl.send_message = lambda: sent.append(window.chat_panel.input_box.toPlainText())
+    runner().queue({"preset": "bench-a", "mode": "measure", "settings": {}, "apply": False, "source": "agent",
+                    "chat_session_id": ctl.chat_session_id})
+    ctl._start_queued_bench()
+    ctl._on_bench_started(started[0])
+    running = window.chat_panel.send_btn.isEnabled()
+    ctl._on_bench_finished({"request": started[0], "rows": [row], "error": None, "applied": None,
+                            "server_ready": True})
+    close(app, window)
+    return {"unmeasured": unmeasured, "initial": initial, "over": over, "rows": rows, "applied": applied,
+            "restart_model": started[0].get("restart_model"), "send_enabled_while_running": running,
+            "sent": sent}
+
+
+CASES = {"bench_section": case_bench_section, "moe_params": case_moe_params,
          "reload_newest": case_reload_newest,
          "spine_refresh": case_spine_refresh,
          "preset_combo": case_preset_combo,

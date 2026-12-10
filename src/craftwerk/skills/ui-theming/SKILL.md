@@ -1,9 +1,10 @@
 ---
 name: ui-theming
 description: Change the look of Craftwerk's Qt panels — colors, splitter handles, selection tints, borders, button styles, and minimum sizes. Use when asked to restyle, recolor, resize, or adjust the visual layout of a panel (Snapshots, Library, and the shared palette they follow). NOT for adding new widgets or logic — styling only.
-requires_confirmation: false
-write_authority: write
-thinking: off
+metadata:
+  requires_confirmation: "false"
+  write_authority: write
+  thinking: "off"
 ---
 
 # UI Theming — Craftwerk Qt panels
