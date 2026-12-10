@@ -61,6 +61,23 @@ require(['vs/editor/editor.main'], function() {{
         }}
     }});
     window.getCode = function() {{ return window.editor.getValue(); }};
+    // an agent edit is ONE undo step: the model is put back to `before` outside the undo stack, then the changed
+    // span is replaced with pushEditOperations between two undo stops (model.applyEdits never reaches the stack)
+    window.commitAgentEdit = function(before, after) {{
+      var model = window.editor.getModel();
+      if (!model) return;
+      model.applyEdits([{{ range: model.getFullModelRange(), text: before }}]);
+      var p = 0, q = 0;
+      while (p < before.length && p < after.length && before[p] === after[p]) p++;
+      while (q < before.length - p && q < after.length - p &&
+             before[before.length - 1 - q] === after[after.length - 1 - q]) q++;
+      var st = model.getPositionAt(p), en = model.getPositionAt(before.length - q);
+      window.editor.pushUndoStop();
+      model.pushEditOperations([], [{{ range: {{ startLineNumber: st.lineNumber, startColumn: st.column,
+        endLineNumber: en.lineNumber, endColumn: en.column }}, text: after.slice(p, after.length - q) }}],
+        function() {{ return null; }});
+      window.editor.pushUndoStop();
+    }};
     window.animateEdit = function(oldText, newText, speed, highlight) {{
     if (speed === undefined) speed = 22;
     if (highlight === undefined) highlight = true;
@@ -71,7 +88,7 @@ require(['vs/editor/editor.main'], function() {{
   // a new edit -> never diff against a half-typed model (the fragment bug).
   if (window._dcTypeTimer) {{ clearTimeout(window._dcTypeTimer); window._dcTypeTimer = null; }}
   if (window._dcTypeFinal !== undefined && window._dcTypeFinal !== null) {{
-    model.applyEdits([{{ range: model.getFullModelRange(), text: window._dcTypeFinal }}]);
+    window.commitAgentEdit(window._dcTypeOrig, window._dcTypeFinal);
     if (window._dcTypeDeco) {{ window._dcTypeDeco = window.editor.deltaDecorations(window._dcTypeDeco, []); }}
     window._dcTypeFinal = null;
   }}
@@ -111,7 +128,7 @@ require(['vs/editor/editor.main'], function() {{
   }}
   flush();
   if (speed <= 0 || regions.length === 0) {{
-    model.applyEdits([{{ range: model.getFullModelRange(), text: b }}]);
+    window.commitAgentEdit(a, b);
     window._dcTypeFinal = null; return;
   }}
   // first delete every region's old span back-to-front (so the model holds the
@@ -146,9 +163,11 @@ require(['vs/editor/editor.main'], function() {{
   var oi = 0, typed = 0, deco = []; window._dcTypeDeco = deco;
   if (window._dcTypeTimer) {{ clearTimeout(window._dcTypeTimer); window._dcTypeTimer = null; }}
   window._dcTypeFinal = b;
+  window._dcTypeOrig = a;
   function type() {{
     if (oi >= order.length) {{
       window._dcTypeTimer = null; window._dcTypeFinal = null;
+      window.commitAgentEdit(a, b);
       setTimeout(function() {{ deco = window.editor.deltaDecorations(deco, []); window._dcTypeDeco = null; }}, 250);
       return;
     }}
