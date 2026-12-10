@@ -197,7 +197,8 @@ class ExportPanel(QWidget):
         from agentkern.tokenizer import get_counter
         _counter = get_counter()
         try:
-            _cap = int((self.window.app_config.settings.get("max_read_tokens", self.window.app_config.settings.get("max_read_chars", 80000) / 4)) * 4)  # 843c
+            from craftwerk.ui_qt.shared import read_cap as _read_cap
+            _cap = _read_cap.cap_chars(self.window.app_config.settings)  # r-084
         except Exception:
             _cap = 80000
         # patch296: cache per-file tokens by (path, mtime); re-read only changed files.

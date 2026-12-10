@@ -28,7 +28,7 @@ from pathlib import Path
 
 import time
 
-import yaml
+from craftwerk.ui_qt.shared import read_cap as _read_cap
 
 from agentkern.agent_service import AgentService
 from craftwerk.ui_qt.agent_thread import AgentWorkerThread
@@ -141,33 +141,8 @@ class AgentSessionController(QObject):
             global_logs.append("System Log", f"[AGENT] Stop failed: {e}")
 
     def _resolve_model_config(self):
-        """Read the active model YAML from the global model directory and
-        extract host+port. Falls back to localhost:8080 if anything is missing."""
-        model_name = self.window.app_config.settings.get("llm_model", "")
-        models_dir = Path.home() / ".config" / "craftwerk" / "models"
-        if model_name and models_dir.exists():
-            for f in models_dir.glob("*.yaml"):
-                try:
-                    data = yaml.safe_load(f.read_text()) or {}
-                except Exception:
-                    continue
-                if data.get("model_name") != model_name:
-                    continue
-                sp = data.get("server_parameters", {}) or {}
-                host = (sp.get("host", {}) or {}).get("default", "127.0.0.1")
-                port = (sp.get("port", {}) or {}).get("default", "8080")
-                # patch58: read the server's hard context limit (n_ctx)
-                # so the compaction trigger is calibrated to reality, not
-                # a hardcoded 80000. Same nested-default shape as host/port.
-                _nctx = (sp.get("n_ctx", {}) or {}).get("default")
-                _hard = None
-                try:
-                    _hard = int(_nctx) if _nctx is not None else None
-                except Exception:
-                    _hard = None
-                return {"host": str(host), "port": str(port),
-                        "context_hard_limit": _hard}
-        return {"host": "127.0.0.1", "port": "8080"}
+        """The active model's host, port and n_ctx, read from its YAML (shared.read_cap.active_model_server)."""
+        return _read_cap.active_model_server(self.window.app_config.settings)
 
     def _on_agent_confirm(self, message: str) -> bool:
         """Called from the agent worker thread when a tool requires user
@@ -264,12 +239,7 @@ class AgentSessionController(QObject):
             "thinking_budget_tokens":  s.get("think_budget_slider", 4096),
             "keep_recent_tokens":      s.get("keep_recent_tokens"),  # None: the engine keeps a quarter of the window
             "tool_call_limit":         s.get("agent_tool_call_limit", 25),
-            # patch59: ONE honest cap. New key `max_read_chars` (default
-            # 20000 chars ~= 5k tokens) wins; legacy keys fall back to it
-            # so nothing breaks. All three carry the resolved value because
-            # the read tool currently reads `autopilot_max_read_chars`.
-            # patch136: ONE canonical read-cap opt; legacy keys fall back.
-            "max_read_tokens":          s.get("max_read_tokens", s.get("max_read_chars", 80000) / 4),  # 843c
+            "max_read_tokens":          s.get("max_read_tokens"),  # r-084: unset reads half the window
             "confirmation_timeout":    s.get("confirmation_timeout", 300),
             "sandbox_use_docker":      s.get("sandbox_use_docker", False),
             "sandbox_docker_image":    s.get("sandbox_docker_image", "craftwerk-sandbox"),
@@ -854,10 +824,10 @@ class AgentSessionController(QObject):
         """patch490: ONE algorithm, two consumers (skip + indicator).
         Returns 'unchanged' | 'stale' | 'missing'. Compares the newest
         in-context tool_result bytes vs disk read through the SAME
-        read_file/max_read_chars path (truncated-vs-truncated)."""
+        read_file path at the read cap (truncated-vs-truncated)."""
         from agentkern import store_files as _sf
         s = self.window.app_config.settings
-        max_chars = int((s.get("max_read_tokens", (s.get("max_read_chars", 80000) or 80000) / 4)) * 4)  # 843c
+        max_chars = _read_cap.cap_chars(s)  # r-084: the dial, else half the window
         # patch520: algorithm lifted to store_files.disk_delta (one algorithm,
         # three consumers: skip + indicator + read_file unchanged-stub).
         return _sf.disk_delta(str(path), self.chat_session_id, max_chars,
@@ -897,7 +867,7 @@ class AgentSessionController(QObject):
                 _s546 = self.window.app_config.settings
                 _delta546 = _sf546.disk_deltas(
                     _act546, self.chat_session_id,
-                    int((_s546.get("max_read_tokens", (_s546.get("max_read_chars", 80000) or 80000) / 4)) * 4),  # 843c
+                    _read_cap.cap_chars(_s546),  # r-084
                     self._project_root())
             except Exception as _de:
                 from craftwerk.ui_qt.shared import global_logs as _gl546
@@ -1067,7 +1037,7 @@ class AgentSessionController(QObject):
     def stage_file_from_path(self, path, load=True):
         """patch128: put an explorer/preset file into context as a synth
         read. load=True -> agent sees bytes; load=False -> staged (folded)
-        + availability note. Reads real bytes (max_read_chars), then calls
+        + availability note. Reads real bytes up to the read cap, then calls
         session_store.stage_or_load_file."""
         from agentkern import session_store as _store
         from agentkern.file_tools import read_file
@@ -1075,8 +1045,7 @@ class AgentSessionController(QObject):
         try:
             proot = self._project_root()
             s = self.window.app_config.settings
-            max_chars = int((s.get("max_read_tokens", s.get("max_read_chars", 80000) / 4)) * 4  # 843c
-                            or 80000)  # patch136
+            max_chars = _read_cap.cap_chars(s)  # r-084: the dial, else half the window
             content, err = read_file(str(path), max_chars=max_chars,
                                      project_root=proot)
             if err:

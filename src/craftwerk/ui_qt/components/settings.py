@@ -1272,12 +1272,25 @@ class SettingsPanel(QWidget):
         self.read_lbl = QLabel(); self.read_lbl.setStyleSheet(f'color: {theme.LINK_ALT}; font-weight: bold;')
         spin_read = QSlider(Qt.Orientation.Horizontal)  # 1043 slider
         spin_read.setRange(1000, 125000); spin_read.setSingleStep(1000)
-        spin_read.setValue(int(self.app_config.settings.get("max_read_tokens", self.app_config.settings.get("max_read_chars", 80000) / 4)))  # 843c token-native
+        from craftwerk.ui_qt.shared import read_cap as _read_cap
+        self.read_auto_btn = QPushButton("auto")
+        self.read_auto_btn.setToolTip("Clear the dial: read up to half the active model's context window.")
+        self.read_slider = spin_read
+
+        def _show_read():  # r-084: opening the panel shows the cap and writes nothing
+            v = _read_cap.cap_tokens(self.app_config.settings)
+            spin_read.blockSignals(True); spin_read.setValue(int(v)); spin_read.blockSignals(False)
+            dial = self.app_config.settings.get("max_read_tokens")
+            self.read_lbl.setText(f"{v:,} tok" if dial else f"auto · {v:,} tok")
+            self.read_auto_btn.setVisible(bool(dial))
+
         def _upd_read(v):
-            self.read_lbl.setText(f"{v:,} tok")
-            self.app_config.settings["max_read_tokens"] = v; self.app_config.save()
-        spin_read.valueChanged.connect(_upd_read); _upd_read(spin_read.value())
-        _rr = QHBoxLayout(); _rr.addWidget(lbl_read); _rr.addWidget(self.read_lbl)
+            self.app_config.settings["max_read_tokens"] = v; self.app_config.save(); _show_read()
+
+        def _auto_read():
+            self.app_config.unset("max_read_tokens"); _show_read()
+        spin_read.valueChanged.connect(_upd_read); self.read_auto_btn.clicked.connect(_auto_read); _show_read()
+        _rr = QHBoxLayout(); _rr.addWidget(lbl_read); _rr.addWidget(self.read_lbl); _rr.addWidget(self.read_auto_btn)
         grid.addLayout(_rr, 0, 2); grid.addWidget(spin_read, 1, 2)
 
         lbl_tools = QLabel("Max Tools/Loop:")
