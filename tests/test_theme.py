@@ -9,10 +9,10 @@ def app():
     return QApplication.instance() or QApplication([])
 
 def test_qss_strings(app):
+    """test_qss_strings checks the live QSS builders; sortbar_qss is gone since 1157."""
     from craftwerk.ui_qt.shared import theme
     assert "#0d1117" in theme.tree_qss()
     assert "font-size: 13px" in theme.tree_qss(13)
-    assert "transparent" in theme.sortbar_qss()
 
 def test_sort_label(app):
     from craftwerk.ui_qt.shared import theme
