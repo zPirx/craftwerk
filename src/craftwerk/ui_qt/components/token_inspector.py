@@ -321,106 +321,79 @@ class TokenInspectorPanel(QWidget):
         if not self.isVisible():
             self._pending_refresh = True
             return
-        if _resort_only and getattr(self, "_data", None) is not None:
-            data = self._data
-        else:
-            _pf = getattr(self, "_prefetched", None)  # patch301
-            if _pf is not None:
-                data = _pf
-            else:
-                try:
-                    data = self._c.context_inspector_data()
-                except Exception:
-                    data = None
-            self._data = data
-        _expanded = set()
+        data = self._load_data(_resort_only)
+        expanded = self._expanded_titles()
+        self._tree.setUpdatesEnabled(False)  # patch307: one repaint, not N
+        try:
+            self._tree.clear()
+            if not data:
+                self._total.setText("0 tok")
+                self._split.setText("")
+                return
+            self._refresh_from_manifest(data)
+            for _i in range(self._tree.topLevelItemCount()):
+                _it = self._tree.topLevelItem(_i)
+                _it.setExpanded(_it.text(0) in expanded)
+        finally:
+            self._tree.setUpdatesEnabled(True)  # also after an empty payload, so the tree never stops painting
+
+    def _load_data(self, resort_only):
+        """The payload to paint: the cached one on a re-sort, else the worker's prefetch, else a fetch now."""
+        if resort_only and getattr(self, "_data", None) is not None:
+            return self._data
+        data = getattr(self, "_prefetched", None)  # patch301
+        if data is None:
+            try:
+                data = self._c.context_inspector_data()
+            except Exception:
+                data = None
+        self._data = data
+        return data
+
+    def _expanded_titles(self):
+        """Titles of the sections open now, else the ones saved in the settings."""
+        expanded = set()
         try:
             for _i in range(self._tree.topLevelItemCount()):
                 _it = self._tree.topLevelItem(_i)
                 if _it.isExpanded():
-                    _expanded.add(_it.text(0))
+                    expanded.add(_it.text(0))
         except Exception:
-            _expanded = set()
-        if not _expanded:
+            expanded = set()
+        if not expanded:
             try:
-                _pe = self._c.window.app_config.settings.get(
-                    "token_inspector_expanded", []) or []
-                _expanded = set(_pe)
+                expanded = set(self._c.window.app_config.settings.get("token_inspector_expanded", []) or [])
             except Exception:
                 pass
-        self._tree.setUpdatesEnabled(False)  # patch307: one repaint, not N
-        self._tree.clear()
-        if not data:
-            self._total.setText("0 tok")
-            self._split.setText("")
-            return
+        return expanded
 
-        manifest = data.get("manifest") or []
-        baseline = int(data.get("baseline") or 0)
-        total = int(data.get("total") or 0)
-        files = data.get("files") or []
-
-        turns = [i for i in manifest
-                 if i.get("kind") == "turn" and i.get("in_assembler")]
-        summaries = [i for i in manifest
-                     if i.get("kind") == "summary" and i.get("in_assembler")]
-        # B: full-restore footprint = every item's full body + baseline (shows
-        # what compaction saved). full_tokens defaults to tokens for active items.
-        _restore_full = baseline + sum(
-            int(i.get("full_tokens") or i.get("tokens") or 0) for i in manifest)
+    def _refresh_from_manifest(self, data):
+        """Paint the header labels and the five sections from one partition of the manifest."""
+        p = partition_manifest(data)
+        total = p["total"]
         try:
-            self._restore_total.setText(f"· {_fmt(_restore_full)} full")
+            self._restore_total.setText(f"· {_fmt(p['restore_full'])} full")
         except Exception:
             pass
-        # folded/evicted turns (out of context) — shown greyed in Chat w/ restore.
-        _inactive = [i for i in manifest
-                     if i.get("kind") == "turn" and not i.get("in_assembler")]
-
-        # Partition by MANIFEST FIELDS ONLY (manifest is delta-0 to the assembler,
-        # patch237b) so every bucket is a manifest sum and the sections reconcile
-        # to total by construction:
-        #  - Skills: any in_assembler turn inside a skill_span (incl. the skill
-        #    body re-injected by use_skill — that IS skill cost).
-        #  - Files:  non-skill file-read tool_results (carry `path`).
-        #  - Chat:   everything else (incl. non-file tool output).
-        skill_turns = [i for i in turns if i.get("skill_span")]
-        file_turns = [i for i in turns
-                      if not i.get("skill_span")
-                      and i.get("role") == "tool_result" and i.get("path")
-                      and i.get("in_context") == 1]  # patch367: live files only
-        conv_turns = [i for i in turns
-                      if not i.get("skill_span")
-                      and not (i.get("role") == "tool_result" and i.get("path")
-                               and i.get("in_context") == 1)]  # patch367: evicted file stubs land here
-        skill_tok = sum(int(i.get("tokens") or 0) for i in skill_turns)
-        file_tok = sum(int(i.get("tokens") or 0) for i in file_turns)
-        conv_tok = sum(int(i.get("tokens") or 0) for i in conv_turns)
-        comp_tok = sum(int(i.get("tokens") or 0) for i in summaries)
-        chat_tok = skill_tok + file_tok + conv_tok
-
-        # live tokens + state per path (tokens from manifest; state loaded_files)
-        live_tok_by_path = {}
-        for i in file_turns:
-            live_tok_by_path[i.get("path")] = \
-                live_tok_by_path.get(i.get("path"), 0) + int(i.get("tokens") or 0)
-        _state = {}
-        for f in files:
-            _state[f.get("path")] = (f.get("status")
-                                     or ("evicted" if f.get("evicted") else "active"))
-
-        est_total = baseline + chat_tok + comp_tok
+        est_total = p["baseline"] + p["chat_tok"] + p["comp_tok"]
         self._total.setText(f"{_fmt(est_total)} tokens")
         _note = (f"  (server {_fmt(total)})" if total and abs(total - est_total) > 50 else "")
         self._split.setText(
-            f"instructions {_fmt(baseline)} \u00b7 context {_fmt(chat_tok)}"
-            f" \u00b7 compactions {_fmt(comp_tok)}{_note}")
+            f"instructions {_fmt(p['baseline'])} · context {_fmt(p['chat_tok'])}"
+            f" · compactions {_fmt(p['comp_tok'])}{_note}")
+        self._fill_instructions(data, p["baseline"], total)
+        self._fill_files(p, data.get("files") or [], total)
+        self._fill_skills(p, total)
+        self._fill_chat(p, total)
+        self._fill_compactions(p, total)
 
+    def _fill_instructions(self, data, baseline, total):
         # Instructions — parent shows baseline (authoritative; reconcile holds);
         # children itemize _build_system segments (informational). patch253.
         sec_instr = self._section("Instructions", baseline, total)
         for seg in self._sorted(list(data.get("instructions") or []),
-                              label_fn=lambda s: s.get("label") or "",
-                              tok_fn=lambda s: s.get("tokens") or 0):
+                                label_fn=lambda s: s.get("label") or "",
+                                tok_fn=lambda s: s.get("tokens") or 0):
             p = seg.get("path")
             lbl = seg.get("label") or ""
             if p:
@@ -428,11 +401,12 @@ class TokenInspectorPanel(QWidget):
             self._row(sec_instr, lbl, int(seg.get("tokens") or 0), total,
                       path=p)  # patch498: dim read as folded
 
+    def _fill_files(self, p, files, total):
         # Files — tokens from the manifest (file_turns, in the reconciling total);
-        # state from loaded_files. Active green, folded/evicted grey. Header
-        # "(active / total)".
-        active_n = sum(1 for f in files if _state.get(f.get("path")) == "active")
-        sec_files = self._section("Files", file_tok, total)
+        # state from loaded_files. Active green, folded/evicted grey.
+        state, live = p["file_state"], p["live_tok_by_path"]
+        active_n = sum(1 for f in files if state.get(f.get("path")) == "active")
+        sec_files = self._section("Files", p["file_tok"], total)
         # patch244: header with the active count in green (HTML, col-0 delegate).
         sec_files.setData(0, _HTML_ROLE,
                           f"Files  (<span style='color:{theme.GOOD}'>{active_n}</span>"
@@ -441,82 +415,103 @@ class TokenInspectorPanel(QWidget):
                           f"<span style='color:{theme.GOOD}'>active</span>"
                           f" / <span style='color:{_DIM}'>folded</span></span>")
         _files_default = sorted(files, key=lambda x: (
-            _state.get(x.get("path")) != "active", x.get("path") or ""))
+            state.get(x.get("path")) != "active", x.get("path") or ""))
         for f in self._sorted(_files_default,
                               label_fn=lambda x: Path(x.get("path") or "").name,
-                              tok_fn=lambda x: live_tok_by_path.get(x.get("path"), 0)):
-            p = f.get("path") or ""
-            st = _state.get(p, "")
-            is_active = (st == "active")
-            tok = int(live_tok_by_path.get(p, 0))
-            flags = []  # patch497: state shown by dim color, no [folded] tag
-            if f.get("has_finding"):
-                flags.append("finding")
-            suffix = (f"  [{', '.join(flags)}]" if flags else "")
-            _r = self._row(sec_files, Path(p).name + suffix, tok, total, path=p,
+                              tok_fn=lambda x: live.get(x.get("path"), 0)):
+            path = f.get("path") or ""
+            is_active = (state.get(path, "") == "active")
+            suffix = "  [finding]" if f.get("has_finding") else ""  # patch497: state shown by dim color
+            _r = self._row(sec_files, Path(path).name + suffix, int(live.get(path, 0)), total, path=path,
                            color=(theme.GOOD if is_active else None),
                            dim=(not is_active))
             if is_active:
-                from PySide6.QtGui import QColor as _QC
                 for _ci in range(3):
-                    _r.setForeground(_ci, _QC(theme.GOOD))
+                    _r.setForeground(_ci, QColor(theme.GOOD))
 
+    def _fill_skills(self, p, total):
         # Skills — live skill-span turns grouped by span name (the bloat source;
         # evict-on-end_skill is patch239).
-        sec_sk = self._section("Skills", skill_tok, total)
+        sec_sk = self._section("Skills", p["skill_tok"], total)
         by_span = {}
-        for it in skill_turns:
+        for it in p["skill_turns"]:
             by_span.setdefault(it.get("skill_span_id"), []).append(it)
         _span_groups = [by_span[k] for k in sorted(by_span)]
         _grp_tok = lambda g: sum(int(i.get("tokens") or 0) for i in g)
         _grp_lbl = lambda g: (g[0].get("skill_span") or "(none)")
         for grp in self._sorted(_span_groups, label_fn=_grp_lbl, tok_fn=_grp_tok):
-            gtok = _grp_tok(grp)
             _sid = grp[0].get("skill_span_id")
-            _name = grp[0].get("skill_span") or "(none)"
             _last = max((int(i.get("seq") or 0) for i in grp), default=0)
             _act = " · ACTIVE" if any(i.get("skill_span_active") for i in grp) else ""
-            _lbl = f"{_name}  seq {_sid}→{_last} ({len(grp)} turns){_act}"
-            self._row(sec_sk, _lbl, gtok, total,
-                      color=theme.WARN)
+            _lbl = f"{_grp_lbl(grp)}  seq {_sid}→{_last} ({len(grp)} turns){_act}"
+            self._row(sec_sk, _lbl, _grp_tok(grp), total, color=theme.WARN)
 
-        # Chat — remaining conversation turns.
-        sec_chat = self._section("Chat", conv_tok, total)
-        _chat_rows = list(conv_turns) + list(_inactive)
-        _chat_default = sorted(_chat_rows, key=lambda x: x.get("seq") or 0)
+    def _fill_chat(self, p, total):
+        # Chat — remaining conversation turns, then the folded and evicted ones greyed.
+        sec_chat = self._section("Chat", p["conv_tok"], total)
+        _chat_default = sorted(list(p["conv_turns"]) + list(p["inactive"]), key=lambda x: x.get("seq") or 0)
         for it in self._sorted(_chat_default,
-                              label_fn=lambda x: f"{x.get('role','?')} seq {x.get('seq')}",
-                              tok_fn=lambda x: x.get("tokens") or 0,
-                              restore_fn=lambda x: x.get("full_tokens") or x.get("tokens") or 0):
+                               label_fn=lambda x: f"{x.get('role','?')} seq {x.get('seq')}",
+                               tok_fn=lambda x: x.get("tokens") or 0,
+                               restore_fn=lambda x: x.get("full_tokens") or x.get("tokens") or 0):
             _ic = it.get("in_context")
-            _inact = not it.get("in_assembler")
-            _state = ("evicted" if _ic == 2 else "folded" if _ic == 0 else "")
-            label = f"{it.get('role','?')} \u00b7 seq {it.get('seq')}"
-            if _state:
-                label += f" ({_state})"
+            row_state = ("evicted" if _ic == 2 else "folded" if _ic == 0 else "")
+            label = f"{it.get('role','?')} · seq {it.get('seq')}"
+            if row_state:
+                label += f" ({row_state})"
             self._row(sec_chat, label, it.get("tokens") or 0, total,
-                      dim=_inact, seq=it.get("seq"),
+                      dim=not it.get("in_assembler"), seq=it.get("seq"),
                       restore=(it.get("full_tokens") or it.get("tokens") or 0))
 
+    def _fill_compactions(self, p, total):
         # Compactions — summaries, level-colored.
-        sec_comp = self._section("Compactions", comp_tok, total)
-        _comp_default = sorted(summaries, key=lambda x: x.get("seq") or 0)
+        sec_comp = self._section("Compactions", p["comp_tok"], total)
+        _comp_default = sorted(p["summaries"], key=lambda x: x.get("seq") or 0)
         for it in self._sorted(_comp_default,
-                              label_fn=lambda x: f"L{x.get('level') or 1} seq {x.get('covers_from_seq')}",
-                              tok_fn=lambda x: x.get("tokens") or 0):
+                               label_fn=lambda x: f"L{x.get('level') or 1} seq {x.get('covers_from_seq')}",
+                               tok_fn=lambda x: x.get("tokens") or 0):
             lvl = it.get("level") or 1
             cf, ct = it.get("covers_from_seq"), it.get("covers_to_seq")
-            label = f"L{lvl} \u00b7 seq {cf}\u2192{ct} ({it.get('turns_folded',0)} turns)"
+            label = f"L{lvl} · seq {cf}→{ct} ({it.get('turns_folded',0)} turns)"
             self._row(sec_comp, label, it.get("tokens") or 0, total,
                       color=_LEVEL_COLOR.get(lvl), seq=it.get("covers_from_seq"))
 
-        try:
-            for _i in range(self._tree.topLevelItemCount()):
-                _it = self._tree.topLevelItem(_i)
-                _it.setExpanded(_it.text(0) in _expanded)
-        except Exception:
-            pass
-        try:
-            self._tree.setUpdatesEnabled(True)  # patch307: flush the single repaint
-        except Exception:
-            pass
+
+def _tok(items):
+    return sum(int(i.get("tokens") or 0) for i in items)
+
+
+def _is_live_file(i):
+    # patch367: a file read counts as Files only while its bytes are live; an evicted stub is Chat
+    return i.get("role") == "tool_result" and i.get("path") and i.get("in_context") == 1
+
+
+def partition_manifest(data):
+    """Split an inspector payload into its sections and sums - Qt-free, so the reconcile is testable.
+
+    Partition by MANIFEST FIELDS ONLY (the manifest is delta-0 to the assembler, patch237b), so every bucket is a
+    manifest sum and the sections reconcile to the total by construction: Skills are in_assembler turns inside a
+    skill_span, Files the non-skill live file reads, Chat everything else."""
+    manifest = data.get("manifest") or []
+    baseline = int(data.get("baseline") or 0)
+    turns = [i for i in manifest if i.get("kind") == "turn" and i.get("in_assembler")]
+    summaries = [i for i in manifest if i.get("kind") == "summary" and i.get("in_assembler")]
+    skill_turns = [i for i in turns if i.get("skill_span")]
+    file_turns = [i for i in turns if not i.get("skill_span") and _is_live_file(i)]
+    conv_turns = [i for i in turns if not i.get("skill_span") and not _is_live_file(i)]
+    live = {}
+    for i in file_turns:
+        live[i.get("path")] = live.get(i.get("path"), 0) + int(i.get("tokens") or 0)
+    state = {f.get("path"): (f.get("status") or ("evicted" if f.get("evicted") else "active"))
+             for f in data.get("files") or []}
+    skill_tok, file_tok, conv_tok = _tok(skill_turns), _tok(file_turns), _tok(conv_turns)
+    return {
+        "baseline": baseline, "total": int(data.get("total") or 0),
+        # full-restore footprint: every item's full body + baseline (shows what compaction saved)
+        "restore_full": baseline + sum(int(i.get("full_tokens") or i.get("tokens") or 0) for i in manifest),
+        "summaries": summaries, "skill_turns": skill_turns, "file_turns": file_turns, "conv_turns": conv_turns,
+        "inactive": [i for i in manifest if i.get("kind") == "turn" and not i.get("in_assembler")],
+        "skill_tok": skill_tok, "file_tok": file_tok, "conv_tok": conv_tok, "comp_tok": _tok(summaries),
+        "chat_tok": skill_tok + file_tok + conv_tok,
+        "live_tok_by_path": live, "file_state": state,
+    }
