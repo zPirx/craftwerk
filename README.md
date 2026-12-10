@@ -109,4 +109,4 @@ zpirx.dev@proton.me
 
 ## AI policy
 
-The code here is drafted by AI and directed and verified by me, with no autonomous agents or agent swarms. The full policy, including how to contribute with AI, is in [AI_POLICY.md](AI_POLICY.md).
+The code here is drafted by AI and directed and verified by me, with no autonomous agents or agent swarms. The full policy is in [AI_POLICY.md](AI_POLICY.md); how to contribute is in [CONTRIBUTING.md](CONTRIBUTING.md).
