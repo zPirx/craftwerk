@@ -1,5 +1,5 @@
 """Library panel (patch352, design 354/355) — read-only product help over
-docs/help/. QSplitter(nav | reader), thin grey-blue handle, persisted size + tree
+assets/help/. QSplitter(nav | reader), thin grey-blue handle, persisted size + tree
 expand-state via app_config. Nav grouped from index.md headers."""
 import re
 from pathlib import Path
@@ -13,8 +13,8 @@ _HANDLE = f'QSplitter::handle {{ background:{theme.SCROLL}; }} QSplitter::handle
 _SELECT = f'background:{theme.SELECT_BG}; color:{theme.FG_BRIGHT};'
 
 
-def _help_dir():
-    return Path(__file__).resolve().parents[4] / "docs" / "help"
+# the help pages ship inside the package, beside the other UI assets
+_HELP_DIR = Path(__file__).resolve().parents[1] / "assets" / "help"
 
 
 def _parse_index_groups(text):
@@ -84,7 +84,7 @@ class LibraryPanel(QWidget):
 
     def _populate(self):
         self.nav.clear()
-        d = _help_dir(); idx = d / "index.md"
+        d = _HELP_DIR; idx = d / "index.md"
         groups = _parse_index_groups(idx.read_text()) if idx.exists() else []
         saved = (self._cfg.settings.get("library_nav_expanded", {}) if self._cfg else {}) or {}
         if groups:
@@ -113,7 +113,7 @@ class LibraryPanel(QWidget):
         return None
 
     def _load(self, filename):
-        f = _help_dir() / filename
+        f = _HELP_DIR / filename
         if not f.exists():
             self.view.setMarkdown("# Not found\n\n`" + filename + "` is missing."); return
         try: self.view.setMarkdown(f.read_text())
