@@ -14,6 +14,7 @@ authors = [{name = "zPirx", email = "zpirx.dev@proton.me"}]
 
 dependencies = [
     "PySide6>=6.6.0",
+    "qtflex>=0.1.3",
     "requests>=2.31.0",
     "PyYAML>=6.0.1",
     "pydantic>=2.7.0",

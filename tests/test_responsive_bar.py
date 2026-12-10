@@ -2,8 +2,8 @@
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication
-from craftwerk.ui_qt.shared.responsive_bar import ResponsiveBar
-from craftwerk.ui_qt.shared.responsive_container import ResponsiveContainer
+from qtflex.responsive_bar import ResponsiveBar
+from qtflex.responsive_container import ResponsiveContainer
 
 _app = QApplication.instance() or QApplication([])
 
