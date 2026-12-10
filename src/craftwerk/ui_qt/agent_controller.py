@@ -1275,27 +1275,27 @@ class AgentSessionController(QObject):
             except Exception:
                 pass
 
-    def open_file_in_editor(self, path):
-        from pathlib import Path as _PoE
-        try:
-            _root = self._project_root()
-            _full = (_PoE(_root) / path) if _root else _PoE(path)
-            if not _full.exists():
-                from craftwerk.ui_qt.shared import global_logs as _gloe
-                _gloe.append("System Log",
-                    "[EDITOR] skip open (no such file): %s" % path)
-                return
-        except Exception:
-            pass
-        """patch128: open a context-files row in the workspace editor."""
+    def _editor_preamble(self, path):
+        """Resolve path against the project root -> the file, or None, logged, when it does not exist."""
         from pathlib import Path as _P
         from craftwerk.ui_qt.shared import global_logs
+        p = _P(path)
+        if not p.is_absolute():
+            proot = self._project_root()
+            if proot:
+                p = _P(proot) / p
+        if not p.exists():
+            global_logs.append("System Log", "[EDITOR] skip open (no such file): %s" % path)
+            return None
+        return p
+
+    def open_file_in_editor(self, path):
+        """patch128: open a context-files row in the workspace editor."""
+        from craftwerk.ui_qt.shared import global_logs
         try:
-            p = _P(path)
-            if not p.is_absolute():
-                proot = self._project_root()
-                if proot:
-                    p = _P(proot) / p
+            p = self._editor_preamble(path)
+            if p is None:
+                return
             ws = getattr(self.window, "workspace", None)
             if ws and hasattr(ws, "load_script"):
                 ws.load_script(p)
