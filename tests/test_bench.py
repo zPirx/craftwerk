@@ -65,3 +65,9 @@ def test_a_row_reads_as_one_line():
                            "fills": [{"tokens": 8000, "pp_tps": 1636.0, "tg_tps": 119.0}], "image": "WERK"})
     assert "layers in RAM 6" in line and "fits 235520 tokens" in line and "prefill 1636.0 t/s" in line
     assert line.endswith("image read: WERK")
+
+
+def test_a_row_names_the_settings_that_set_it_apart():
+    line = bench.describe({"preset": "p", "settings": {"n_cpu_moe": "0", "moe_cache_mib": "0", "n_ubatch": "1024",
+                                                       "mmproj_offload": "on"}, "n_ctx_fit": 102400, "fills": []})
+    assert "ubatch 1024 | vision encoder on GPU on" in line and "expert cache" not in line

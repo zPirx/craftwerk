@@ -299,11 +299,15 @@ def run(preset, mode="measure", target=None, overrides=None, fills=FILLS, image=
     return [measure(preset, overrides, fills, image, log=log)]
 
 
+EXTRA = (("moe_cache_mib", "expert cache MiB"), ("n_ubatch", "ubatch"), ("mmproj_offload", "vision encoder on GPU"))
+
+
 def describe(r):
     """One line per row, as the panel, the agent and the terminal read it."""
     s = r.get("settings", {})
+    extra = "".join(f" | {label} {s[k]}" for k, label in EXTRA if str(s.get(k, "0")) not in ("0", ""))
     head = (f"{r.get('ts', '')[:16]} {r.get('preset')} | layers in RAM {s.get('n_cpu_moe', '0')}"
-            f" | vision {s.get('vision', '-')} | build {r.get('build') or '?'}")
+            f" | vision {s.get('vision', '-')}{extra} | build {r.get('build') or '?'}")
     if r.get("error"):
         return head + " | ERROR " + r["error"]
     fills = "; ".join(f"{f['tokens']} tok: prefill {f['pp_tps']} t/s, decode {f['tg_tps']} t/s"
