@@ -543,6 +543,22 @@ class SettingsPanel(QWidget):
         _egrid.setColumnStretch(6, 1)
         font_layout.addLayout(_egrid)
 
+        # the selection colour of every list, tree and text field (theme.highlight_color)
+        _hrow = QHBoxLayout()
+        _hrow.addWidget(QLabel("Highlight colour"))
+        self.highlight_btn = QPushButton()
+        self.highlight_btn.setFixedSize(48, 20)
+        self.highlight_btn.setToolTip("The background of selected rows and selected text, everywhere at once.")
+        self.highlight_btn.clicked.connect(self._pick_highlight)
+        _hrow.addWidget(self.highlight_btn)
+        _hreset = QPushButton("default")
+        _hreset.setStyleSheet(f'QPushButton {{ background: transparent; border: none; color: {theme.LINK_ALT}; }}')
+        _hreset.clicked.connect(lambda: self._set_highlight(""))
+        _hrow.addWidget(_hreset)
+        _hrow.addStretch(1)
+        font_layout.addLayout(_hrow)
+        self._show_highlight()
+
         sec.addWidget(font_container)
         font_btn.toggled.connect(
             lambda checked, w=font_container, btn=font_btn: self._fold_guarded(w, checked, btn, "Fonts"))
@@ -727,6 +743,24 @@ class SettingsPanel(QWidget):
         self.app_config.save()
         self.apply_style_cb()
         self._push_chat_font_vars()
+
+    def _show_highlight(self):
+        c = theme.highlight_color(self.app_config.settings)
+        self.highlight_btn.setStyleSheet(f"background: {c}; border: 1px solid {theme.HAIRLINE}; border-radius: 3px;")
+
+    def _pick_highlight(self):
+        from PySide6.QtGui import QColor
+        from PySide6.QtWidgets import QColorDialog
+        c = QColorDialog.getColor(QColor(theme.highlight_color(self.app_config.settings)), self, "Highlight colour")
+        if c.isValid():
+            self._set_highlight(c.name())
+
+    def _set_highlight(self, value):
+        """Store the selection colour (empty = the theme default) and restyle the window."""
+        self.app_config.settings["highlight_color"] = value
+        self.app_config.save()
+        self.apply_style_cb()
+        self._show_highlight()
 
     def _save_elem_size(self, key, value):
         """Store one element size and restyle the window; the floors and the scrollbar width are elem_qss."""

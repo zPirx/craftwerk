@@ -48,6 +48,12 @@ def test_each_command_output_pages_back_separately(tmp_path):
     assert result["live"].startswith("live")
 
 
+def test_the_highlight_colour_restyles_the_window(tmp_path):
+    result = run_case("highlight", tmp_path)
+    assert result["window"] and result["library"] and result["swatch"] and result["reset"]
+    assert result["stored"] == "#aa3311"
+
+
 def test_a_long_chat_folds_in_the_window(tmp_path):
     result = run_case("fold_in_window", tmp_path)
     assert result["summaries"] >= 1

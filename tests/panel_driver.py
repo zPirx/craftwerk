@@ -241,7 +241,24 @@ def case_terminal_history(project):
     return {"pages": pages, "live": live, "ring": ring}
 
 
-CASES = {"terminal_history": case_terminal_history, "supersede_matrix": case_supersede_matrix,
+def case_highlight(project):
+    """Set the highlight colour, restyle the real window, read where it landed, and close cleanly."""
+    from PySide6.QtWidgets import QApplication
+    app, window = open_window(project)
+    window.settings_panel._set_highlight("#aa3311")
+    nav = window.library_panel.nav.styleSheet()
+    out = {"window": "selection-background-color: #aa3311" in window.styleSheet(), "library": "#aa3311" in nav,
+           "swatch": "#aa3311" in window.settings_panel.highlight_btn.styleSheet(),
+           "stored": window.app_config.settings.get("highlight_color")}
+    window.settings_panel._set_highlight("")
+    out["reset"] = "#aa3311" not in window.library_panel.nav.styleSheet()
+    assert QApplication.instance() is app
+    close(app, window)
+    return out
+
+
+CASES = {"highlight": case_highlight,
+         "terminal_history": case_terminal_history, "supersede_matrix": case_supersede_matrix,
          "build": case_build, "chat_turn": case_chat_turn, "quit_after_turn": case_quit_after_turn,
          "fold_in_window": case_fold_in_window, "compaction_limit": case_compaction_limit}
 

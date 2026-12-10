@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from agentkern.config import set_host_paths, set_host_prompt, set_host_skills
+from craftwerk.ui_qt.shared import host_keys
 from agentkern.log_sink import add_log_sink
 
 from craftwerk.ui_qt.shared import GLOBAL_CONFIG_DIR, global_logs
@@ -15,6 +16,7 @@ SKILLS_DIR = Path(__file__).resolve().parent / "skills"
 def wire_agentkern():
     """Point the engine at craftwerk's shared data, prompt line and skills; route its log lines to the panels."""
     from craftwerk.ui_qt.main_window import CRAFTWERK_PROMPT_LINE
+    host_keys.register()  # craftwerk's own settings keys, before any AppConfig
     set_host_paths(context_dir=HOST_FOLDER + "/context", excludes_dir=HOST_FOLDER,
                    settings_file=HOST_FOLDER + "/craftwerk_settings.json",
                    config_dir=str(GLOBAL_CONFIG_DIR), scripts_dir=HOST_FOLDER + "/scripts")

@@ -106,7 +106,11 @@ def apply_global_styles(window):
         QScrollBar::add-line, QScrollBar::sub-line {{ height: 0px; width: 0px; background: none; }}
         QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
         {elem_qss(_s)}
+        QAbstractItemView, QLineEdit, QPlainTextEdit, QTextEdit {{
+            selection-background-color: {theme.highlight_color(_s)}; }}
     """)
+    if app:
+        theme.apply_highlight(app, theme.highlight_color(_s))
 
     # Instant Effect Applications
     if hasattr(window, 'workspace'):

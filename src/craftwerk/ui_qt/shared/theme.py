@@ -2,7 +2,9 @@
 factories reading settings dicts. No store, no controller, no project_path."""
 from PySide6.QtWidgets import QPushButton, QWidget, QLabel
 from PySide6.QtCore import Qt
+import re
 from agentkern.config import key_default, keys_in_group
+from craftwerk.ui_qt.shared import host_keys as _host_keys  # noqa: F401 - declares craftwerk's keys first
 
 # --- palette constants (the de-facto colors swept from the census) ---
 BG          = "#0d1117"
@@ -36,7 +38,8 @@ BG_RAISED     = "#21262d"   # raised control background
 # --- 1145 tokens --- (skill_panel sweep)
 ACCENT_BLUE   = "#1f6feb"   # read-authority / info accent
 ACCENT_PURPLE = "#a371f7"   # L2/roll-up badge accent
-SELECT_BG     = "#094771"   # list-item selection background
+SELECT_BG     = "#094771"   # list-item selection background; apply_highlight rebinds it to the user's colour
+SELECT_BG_DEFAULT = SELECT_BG  # the selection colour when highlight_color is unset
 GOOD_DIM      = "#2d4a32"   # success disabled/dim
 BAD_DIM       = "#4a2d2d"   # danger disabled/dim
 LINK_PRESSED  = "#56aef7"   # link pressed
@@ -118,6 +121,34 @@ def _raw(key, settings, fallback):
         return int(v)
     except (TypeError, ValueError):
         return int(key_default(key, fallback))
+
+
+_HEX6 = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def highlight_color(settings=None):
+    """The selection colour: the user's highlight_color when it reads #rrggbb, else SELECT_BG_DEFAULT."""
+    v = str((settings or {}).get("highlight_color") or "")
+    return v.lower() if _HEX6.match(v) else SELECT_BG_DEFAULT
+
+
+def apply_highlight(app, color):
+    """Make color the selection colour of every live stylesheet naming the colour it replaces (or the default a
+    late-built widget still carries), and SELECT_BG for widgets built after; the window stylesheet carries it to
+    every other view (apply_global_styles). Never app.setPalette: with WebEngine loaded it crashed the process at
+    window close. Returns the number of stylesheets rewritten."""
+    global SELECT_BG
+    stale = {SELECT_BG, SELECT_BG_DEFAULT} - {color}
+    n = 0
+    for w in app.allWidgets():
+        ss = w.styleSheet()
+        if ss and any(s in ss for s in stale):
+            for s in stale:
+                ss = ss.replace(s, color)
+            w.setStyleSheet(ss)
+            n += 1
+    SELECT_BG = color
+    return n
 
 
 def px_for(key, settings=None):
