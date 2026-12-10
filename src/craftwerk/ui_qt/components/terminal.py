@@ -12,6 +12,16 @@ from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
 from craftwerk.utils.helpers import DarkDialog
 
+def _shell_argv():
+    """The app terminal shell: bash with no rc of its own; SHELL_INIT loads the user's ~/.bashrc after it starts."""
+    return ["/bin/bash", "--norc", "--noprofile"]
+
+
+# the first line the shell reads: rc output is discarded so none reaches the sentinel stream, and the prompt the rc
+# sets is silenced again
+SHELL_INIT = "[ -f ~/.bashrc ] && source ~/.bashrc >/dev/null 2>&1; PS1=''; PS2=''; PROMPT_COMMAND=''\n"
+
+
 class TerminalInputFilter(QObject):
     def eventFilter(self, obj, event):
         if event.type() == QEvent.Type.KeyPress and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
@@ -253,9 +263,8 @@ class TerminalPanel(QWidget):
         from agentkern import proc as _kproc
         _env = dict(_os1088.environ, PS1="", PS2="", TERM="dumb", PAGER="cat", GIT_PAGER="cat",
                     PROMPT_COMMAND="", VIRTUAL_ENV_DISABLE_PROMPT="1")
-        self.process = _kproc.ProcSession(
-            ["/bin/bash", "--norc", "--noprofile"],
-            cwd=str(self.project_path), env=_env)
+        self.process = _kproc.ProcSession(_shell_argv(), cwd=str(self.project_path), env=_env)
+        self.process.write(SHELL_INIT)  # the user's ~/.bashrc functions and aliases, silently
         if not hasattr(self, "_pump1088"):
             from PySide6.QtCore import QTimer as _QT1088
             self._pump1088 = _QT1088(self)
