@@ -10,6 +10,7 @@ Extracted from components.py in patch 09. Holds:
 import os
 import re
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import (
@@ -215,6 +216,50 @@ def _icon_for_kind(kind):
     return _ICON_PROVIDER.icon(QFileIconProvider.IconType.File)
 
 
+def _size_and_date(path):
+    """-> (size text, modified text) of path, both empty when it is gone; folders take no size."""
+    try:
+        st = path.stat()
+    except OSError:
+        return "", ""
+    date_str = datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M")
+    if path.is_dir():
+        return "", date_str
+    size, size_str = st.st_size, ""
+    for unit in ['B', 'KB', 'MB', 'GB']:
+        if size < 1024:
+            size_str = f"{size:.1f} {unit}"
+            break
+        size /= 1024
+    return size_str, date_str
+
+
+def tree_rows(root, apply_excludes=True):
+    """Scan root and stat every entry, off the GUI thread.
+
+    -> [(kind, parent, rel, name, size, type, date)], each folder before what it holds; parent "" is the top."""
+    root = Path(root)
+    rows, seen = [], set()
+    for f in scan_files(apply_excludes=apply_excludes, root=str(root)):
+        parent = ""
+        for part in f.parts[:-1]:
+            rel = f"{parent}/{part}" if parent else part
+            if rel not in seen:
+                seen.add(rel)
+                rows.append(("dir", parent, rel, part, "", "Folder", _size_and_date(root / rel)[1]))
+            parent = rel
+        size_str, date_str = _size_and_date(root / f)
+        rows.append(("file", parent, str(f), f.parts[-1], size_str, f.suffix or "File", date_str))
+    return rows
+
+
+class _TreeBuildThread(_StoreScanThread):
+    """Runs tree_rows for one project on a worker thread; .scanned carries the rows to FileTreeModel._build_tree."""
+
+    def __init__(self, root, apply_excludes=True, parent=None):
+        super().__init__(partial(tree_rows, str(root), apply_excludes), parent)
+
+
 class FileTreeModel(QStandardItemModel):
     selectionChanged = Signal(int)
     modelLoaded = Signal()
@@ -243,73 +288,34 @@ class FileTreeModel(QStandardItemModel):
         # _build_tree so wipe+fill happen in one turn (no empty-tree flicker).
         if self.columnCount() == 0:
             self.setHorizontalHeaderLabels(["Name", "Size", "Type", "Date Modified"])
-        _root = str(self.project_path)
-        th = _StoreScanThread(
-            lambda: scan_files(apply_excludes=apply_excludes, root=_root))
+        th = _TreeBuildThread(self.project_path, apply_excludes)
         th.scanned.connect(self._build_tree)
         self._scan_thread = th  # keep ref so it isn't GC'd mid-run
         th.start()
 
-    def _build_tree(self, files):
-        # patch302: MAIN-thread node build (the QStandardItem loop). Receives
-        # the scanned list[Path] from the worker via the queued signal.
-        if files is None:
+    def _build_tree(self, rows):
+        """Fill the model from tree_rows output on the GUI thread: items and icons only, no file system call."""
+        if rows is None:
             global_logs.append("System Log", "[ERROR] Scan returned no files.")
-            files = []
+            rows = []
         # patch306: wipe HERE, in the same synchronous turn as the repopulate
         # below — the view never paints the empty state between them.
         self.removeRows(0, self.rowCount())
-        root_node = self.invisibleRootItem()
-        dir_nodes = {"": root_node}
-
-        for f in files:
-            parts = f.parts
-            current_path = ""
-            parent_node = root_node
-            for part in parts[:-1]:
-                new_path = f"{current_path}/{part}" if current_path else part
-                if new_path not in dir_nodes:
-                    d_item = QStandardItem(part)
-                    d_item.setCheckable(True)
-                    d_item.setData(str(new_path), Qt.UserRole)
-                    d_item.setData("dir", Qt.UserRole + 1)
-                    if self.show_icons:
-                        d_item.setIcon(_icon_for_path(self.project_path / new_path))
-                    base_color = theme.FG_FAINT if part.startswith('.') else theme.EDITOR_FG
-                    d_item.setForeground(QColor(base_color))
-                    fnt = d_item.font(); fnt.setBold(True); d_item.setFont(fnt)
-                    d_date = ""
-                    dir_path = self.project_path / new_path
-                    if dir_path.exists():
-                        d_date = datetime.fromtimestamp(dir_path.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
-                    parent_node.appendRow([d_item, QStandardItem(""), QStandardItem("Folder"), QStandardItem(d_date)])
-                    dir_nodes[new_path] = d_item
-                parent_node = dir_nodes[new_path]
-                current_path = new_path
-
-            f_item = QStandardItem(parts[-1])
-            f_item.setCheckable(True)
-            f_item.setData(str(f), Qt.UserRole)
-            f_item.setData("file", Qt.UserRole + 1)
+        dir_nodes = {"": self.invisibleRootItem()}
+        for kind, parent, rel, name, size_str, type_str, date_str in rows:
+            item = QStandardItem(name)
+            item.setCheckable(True)
+            item.setData(rel, Qt.UserRole)
+            item.setData(kind, Qt.UserRole + 1)
             if self.show_icons:
-                f_item.setIcon(_icon_for_path(self.project_path / f))
-            base_color = theme.FG_FAINT if parts[-1].startswith('.') else theme.EDITOR_FG
-            f_item.setForeground(QColor(base_color))
-
-            full_path = self.project_path / f
-            size_str = ""; date_str = ""
-            if full_path.exists():
-                stat = full_path.stat()
-                size = stat.st_size
-                for unit in ['B', 'KB', 'MB', 'GB']:
-                    if size < 1024:
-                        size_str = f"{size:.1f} {unit}"
-                        break
-                    size /= 1024
-                date_str = datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M")
-
-            type_str = f.suffix if f.suffix else "File"
-            parent_node.appendRow([f_item, QStandardItem(size_str), QStandardItem(type_str), QStandardItem(date_str)])
+                item.setIcon(_icon_for_path(self.project_path / rel))
+            item.setForeground(QColor(theme.FG_FAINT if name.startswith('.') else theme.EDITOR_FG))
+            if kind == "dir":
+                fnt = item.font(); fnt.setBold(True); item.setFont(fnt)
+            cells = [item, QStandardItem(size_str), QStandardItem(type_str), QStandardItem(date_str)]
+            dir_nodes[parent].appendRow(cells)
+            if kind == "dir":
+                dir_nodes[rel] = item
         self.modelLoaded.emit()
 
     def on_item_changed(self, item):
