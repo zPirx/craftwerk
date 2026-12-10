@@ -9,7 +9,7 @@ handles, hover-highlit; sizes persisted (debounced) to app_config under
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QLabel, QScrollArea, QFrame, QSizePolicy, QSplitter,
 )
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QPoint
 from craftwerk.ui_qt.shared import theme
 
 _HANDLE_QSS = (
@@ -17,6 +17,32 @@ _HANDLE_QSS = (
     f'QSplitter::handle:hover {{ background: {theme.HAIRLINE}; }}'
     f'QSplitter::handle:pressed {{ background: {theme.SPLIT_PRESSED}; }}'
 )
+
+
+class _DragHeader(QLabel):
+    """A section title the user drags up or down to move its row; on_drop gets the global y of the release."""
+
+    def __init__(self, title, parent=None):
+        super().__init__(title, parent)
+        self.on_drop = None
+        self._press_y = None
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        self.setToolTip("Drag to move this row")
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton:
+            self._press_y = e.globalPosition().y()
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+        super().mousePressEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        y0, self._press_y = self._press_y, None
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        from PySide6.QtWidgets import QApplication
+        y = e.globalPosition().y()
+        if y0 is not None and self.on_drop and abs(y - y0) >= QApplication.startDragDistance():
+            self.on_drop(int(y))
+        super().mouseReleaseEvent(e)
 
 
 class _Section(QFrame):
@@ -31,7 +57,7 @@ class _Section(QFrame):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
-        hdr = QLabel(title)
+        hdr = _DragHeader(title)
         hdr.setStyleSheet(
             f'QLabel {{ color: {theme.FG_MUTE}; font-size: 11px; font-weight: bold; padding: 6px 10px; background: {theme.BG_HEADER}; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom: 1px solid {theme.HAIRLINE}; }}')
         lay.addWidget(hdr)
@@ -39,6 +65,7 @@ class _Section(QFrame):
         lay.addWidget(widget, 1)
         self._widget = widget
         self._header = hdr
+        self.title = title
 
 
 class WorkshopPanel(QWidget):
@@ -118,6 +145,64 @@ class WorkshopPanel(QWidget):
             if isinstance(w, QSplitter) and len(sizes) == w.count():
                 w.setSizes([int(x) for x in sizes])
 
+    # --- row order: dragged by the section headers, saved as the titles in row order ---
+    def _row_of(self, sec):
+        par = sec.parentWidget()
+        return par if isinstance(par, QSplitter) and par is not self._split else sec
+
+    @staticmethod
+    def _titles(row):
+        if isinstance(row, QSplitter):
+            return [row.widget(i).title for i in range(row.count())]
+        return [row.title]
+
+    def row_titles(self):
+        """The section titles in row order, a horizontal row's titles left to right."""
+        return [t for i in range(self._split.count()) for t in self._titles(self._split.widget(i))]
+
+    def _row_index_at(self, global_y, moving):
+        """The row index a row dropped at global_y lands on, counting the rows other than the one moving."""
+        n = 0
+        for i in range(self._split.count()):
+            row = self._split.widget(i)
+            if row is moving:
+                continue
+            if row.mapToGlobal(QPoint(0, row.height() // 2)).y() < global_y:
+                n += 1
+        return n
+
+    def _drop_row(self, sec, global_y):
+        row = self._row_of(sec)
+        self.move_row(sec.title, self._row_index_at(global_y, row))
+
+    def move_row(self, title, index):
+        """Move the row holding the section title to row index, and save the order."""
+        sec = self._sections.get(title)
+        if sec is None:
+            return
+        self._split.insertWidget(max(0, min(index, self._split.count() - 1)), self._row_of(sec))
+        ac = self._cfg()
+        if ac is not None:
+            try:
+                ac.settings["workshop_order"] = self.row_titles()
+                ac.save()
+            except Exception:
+                pass  # persistence is best-effort; never break the panel.
+        self._save_timer.start()
+
+    def _restore_order(self):
+        """Put the rows in the saved order; a row no saved title names keeps its place after them."""
+        ac = self._cfg()
+        saved = (ac.settings.get("workshop_order") if ac is not None else None) or []
+        if not saved:
+            return
+        rows = [self._split.widget(i) for i in range(self._split.count())]
+        big = len(saved)
+        rank = {id(r): min([saved.index(t) for t in self._titles(r) if t in saved] or [big]) for r in rows}
+        for i, row in enumerate(sorted(rows, key=lambda r: rank[id(r)])):
+            if self._split.indexOf(row) != i:
+                self._split.insertWidget(i, row)
+
     # --- mounting ---
     def add_section(self, title, widget, beside=None):
         """Mount an instrument under a titled section. Idempotent on title.
@@ -153,6 +238,8 @@ class WorkshopPanel(QWidget):
         else:
             self._split.addWidget(sec)
         self._sections[title] = sec
+        sec._header.on_drop = lambda y, s=sec: self._drop_row(s, y)
+        self._restore_order()
         QTimer.singleShot(0, self._restore_sizes)
         return sec
 
