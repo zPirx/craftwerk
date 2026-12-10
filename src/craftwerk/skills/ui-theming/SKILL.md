@@ -1,61 +1,64 @@
 ---
 name: ui-theming
-description: Change the look of Dev-Center's Qt panels — colors, splitter handles, selection tints, borders, button styles, and minimum sizes. Use when asked to restyle, recolor, resize, or adjust the visual layout of a panel (Snapshots, Library, and the shared palette they follow). NOT for adding new widgets or logic — styling only.
+description: Change the look of Craftwerk's Qt panels — colors, splitter handles, selection tints, borders, button styles, and minimum sizes. Use when asked to restyle, recolor, resize, or adjust the visual layout of a panel (Snapshots, Library, and the shared palette they follow). NOT for adding new widgets or logic — styling only.
 requires_confirmation: false
 write_authority: write
 thinking: off
 ---
 
-# UI Theming — Dev-Center Qt panels
+# UI Theming — Craftwerk Qt panels
 
 Goal: change panel appearance via Qt stylesheet strings, in source, predictably.
-Styling is plain CSS-like strings passed to `setStyleSheet`. No theme engine —
-each widget carries its own block. The palette below is shared by convention, not
-enforced by a constant; keep it consistent by hand.
+Styling is plain CSS-like strings passed to `setStyleSheet`. The colors and the
+shared QSS builders live in ONE module, `src/craftwerk/ui_qt/shared/theme.py`;
+a panel imports `theme` and reads its constants — never a hex literal of its own.
 
 ## Stop condition
 
 Done when the requested visual change is on disk, ast-parses, and the human has
-seen it after a FULL relaunch (see the relaunch gotcha). Call
+seen it after a restart. Call
 `end_skill("ui-theming")` to release write authority.
 
-## THE RELAUNCH GOTCHA (read first)
+## RELOADING A CHANGE
 
-The in-app **Restart button does NOT reload edited Python** — it resets Qt state
-but already-imported modules stay cached in `sys.modules`. Style edits to a panel
-file only show after a TRUE process quit + relaunch. Never tell the human a change
-"didn't work" until they've fully relaunched. (Logged: ROADMAP §9 restart-lifecycle.)
+The in-app Restart re-executes the process (`CraftwerkWindow._reexec`, `os.execv`),
+so it DOES load edited Python. A change that still does not show after a restart
+was not written where the panel reads it.
 
-## The shared palette (by convention)
+## The palette (theme.py)
 
-| Token | Hex | Used for |
+| Constant | Hex | Used for |
 |---|---|---|
-| base | `#0d1117` | panel + widget background |
-| border | `#1b2230` | widget borders (1px) |
-| handle idle | `#2a3140` | splitter handle resting |
-| handle hover | `#3d5a80` | splitter handle hover (muted, NOT bright blue) |
-| selection | `#26314a` | selected list/tree item (restrained tint) |
-| text | `#c9d1d9` | primary text |
-| dim text | `#8b949e` | labels, secondary |
-| mono accent | `#79c0ff` | monospaced values (sha, seq) |
-| restore-green | `#3fb950` | the Restore action only |
+| `BG` | `#0d1117` | panel + widget background |
+| `FG` | `#c9d1d9` | primary text |
+| `FG_MUTE` | `#8b949e` | labels, secondary |
+| `FG_BRIGHT` | `#ffffff` | hover-bright and selected text |
+| `HAIRLINE` | `#2d2d2d` | thin borders and resting splitter handles |
+| `SCROLL` / `SCROLL_HOVER` | `#30363d` / `#3f4754` | scrollbar and handle, resting and hover |
+| `ACCENT_BLUE` | `#1f6feb` | info accent |
+| `SELECT_BG` | `#094771` | selected list/tree item |
 
-Both `snapshots_panel.py` and `library.py` define module-level `_HANDLE` and
-`_SELECT` (lines ~11-12) reused across their widgets. Change the handle/selection
-look in ONE place per file by editing those constants.
+Read `theme.py` for the rest; a new color is a new constant there, never a literal
+in a panel. Both `snapshots_panel.py` and `library.py` (under
+`src/craftwerk/ui_qt/components/`) define module-level `_HANDLE` and `_SELECT`
+from these constants, reused across their widgets. Change the handle/selection
+look in ONE place per file by editing those, or the constant they read.
 
 ## Where each element lives
 
+Line numbers drift — search for the name, never trust a number.
+
 **snapshots_panel.py** (`_SnapshotSection.__init__`):
-- `_HANDLE` (~11): splitter handle idle+hover.
-- `_SELECT` (~12): selected-item tint (list).
-- buttons: `btn_create` (~29 neutral), `btn_restore` (~32 green), `btn_refresh` (~37 ghost).
-- `self.split.setStyleSheet(_HANDLE)` (~47): the resize handle.
-- `self.list` (~51): the snapshot list. `self.detail` (~60): the detail QLabel.
+- `_HANDLE`: splitter handle idle+hover. `_SELECT`: selected-item tint (list).
+- buttons: `btn_create` (neutral) and `btn_restore` (green, `theme.GOOD`), each an
+  f-string block of theme constants; `sort_box`: the sort combo.
+- `self.split.setStyleSheet(_HANDLE)`: the resize handle.
+- `self.list`: the snapshot list. `self.detail`: the detail QLabel.
 
 **library.py** (`LibraryPanel.__init__`):
-- `_HANDLE`/`_SELECT` (~11-12), `self.split` (~43), `self.nav` tree (~48),
-  `self.view` reader (~57).
+- `_HANDLE`/`_SELECT`, `self.split`, `self.nav` tree, `self.view` reader.
+
+**theme.py** builders shared by every panel: `tab_qss`, `btn_qss`, `tree_qss`.
 
 ## Minimum sizes (the "can't drag narrower" floor)
 
@@ -92,15 +95,15 @@ persistence, separate from the visual block.
    constant when the change is handle/selection-wide.
 3. For a size change, edit the `setMinimumWidth` value; if it won't shrink, check
    the content's intrinsic width (the implicit-floor caveat).
-4. ast-parse the file. Hand the human the change + remind them: FULL relaunch.
+4. ast-parse the file. Hand the human the change + ask them to restart.
 5. `end_skill("ui-theming")`.
 
 ## Traps
 
-- Bright `#2f81f7` on a handle hover reads as a screaming line — use muted `#3d5a80`.
+- A bright accent on a handle hover reads as a screaming line — use `SCROLL_HOVER`.
 - A transparent handle lets Qt's default bevel bleed through (looked blue); give the
   handle a solid color instead of `transparent` if a bevel shows.
 - Two adjacent panes each with a 1px border across a thin handle read as a doubled
   line — drop the inner-facing border if a seam looks wrong.
-- f-string/`%`-format inside a stylesheet string breaks on literal `%`/`{}` — these
-  blocks use plain concatenation; keep it that way.
+- A stylesheet built as an f-string doubles every literal brace (`{{ }}`), as `_HANDLE`
+  does; a `%`-format breaks on a literal `%`.
