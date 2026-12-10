@@ -4,6 +4,7 @@ Extracted from components/__init__.py in patch 11.
 """
 
 from PySide6.QtCore import Qt, Slot, Signal, QTimer
+from qtflex import FloorCap
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox, QCheckBox, QLabel,
     QPlainTextEdit, QSplitter, QToolButton, QMenu, QApplication, QSizePolicy,
@@ -27,11 +28,9 @@ LOG_BUCKETS = [
 MAX_VIEW_LINES = 20000
 
 
-class DynamicLogPane(QWidget):
+class DynamicLogPane(FloorCap, QWidget):
     # WHY: pane header minHint blocks the internal splitter drag (744 twin, patch770)
-    def minimumSizeHint(self):
-        from PySide6.QtCore import QSize
-        return QSize(60, super().minimumSizeHint().height())
+    FLOOR_W = 60
 
     close_requested = Signal(QWidget)
     def __init__(self, initial_log="System Log", app_config=None):
@@ -425,12 +424,10 @@ class DynamicLogPane(QWidget):
                           if self._bucket_for(line) in self._enabled_buckets)
 
 
-class LogsPanel(QWidget):
+class LogsPanel(FloorCap, QWidget):
     # WHY: side-by-side log panes summed minimumSizeHint to ~window width and
     # hard-floored window shrink at 1255 (PROBE743); cap the hint (742 recipe).
-    def minimumSizeHint(self):
-        from PySide6.QtCore import QSize
-        return QSize(200, super().minimumSizeHint().height())
+    FLOOR_W = 200
 
     def __init__(self, window):
         super().__init__()

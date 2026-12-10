@@ -79,13 +79,12 @@ def make_agent_titlebar(window):
     from PySide6.QtWidgets import QWidget, QHBoxLayout, QLabel, QPushButton
     from craftwerk.ui_qt.shared import llm_manager
 
-    from PySide6.QtCore import QSize
-    class _TitleBar(QWidget):
+    from qtflex import FloorCap
+
+    class _TitleBar(FloorCap, QWidget):
         # WHY: QDockWidget floors at titleBarWidget().minimumSizeHint(); the
         # button row reported ~298 and blocked window-edge shrink (sim 741).
-        def minimumSizeHint(self):
-            h = super().minimumSizeHint().height()
-            return QSize(60, h)
+        FLOOR_W = 60
     bar = _TitleBar()
     bar.setStyleSheet("background: transparent;")
     lay = QHBoxLayout(bar)

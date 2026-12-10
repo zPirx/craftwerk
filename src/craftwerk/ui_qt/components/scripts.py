@@ -8,16 +8,15 @@ from pathlib import Path
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QDesktopServices, QGuiApplication
 from PySide6.QtCore import QUrl
+from qtflex import FloorCap
 from PySide6.QtWidgets import QMenu
 from craftwerk.ui_qt.shared import theme
 
 from .panel_base import FileTreePanelBase
 
-class ScriptsPanel(FileTreePanelBase):
+class ScriptsPanel(FloorCap, FileTreePanelBase):
     # WHY: 317px min-hint floored the left dock column (737-744 class)
-    def minimumSizeHint(self):
-        from PySide6.QtCore import QSize
-        return QSize(120, super().minimumSizeHint().height())
+    FLOOR_W = 120
 
     script_selected = Signal(Path)
     file_selected = Signal(Path)

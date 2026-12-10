@@ -38,6 +38,7 @@ def _fmt_mtime(epoch):
 from PySide6.QtCore import Qt, QTimer, QFileSystemWatcher, Signal
 from PySide6.QtGui import QAction, QGuiApplication, QDesktopServices, QCursor
 from PySide6.QtCore import QUrl
+from qtflex import FloorCap
 from PySide6.QtWidgets import (
     QTreeWidgetItem, QAbstractItemView, QMenu,
     QInputDialog, QMessageBox, QLabel,
@@ -68,11 +69,9 @@ class ContextTreeItem(QTreeWidgetItem):
         return (self.text(col) or "").lower() < (other.text(col) or "").lower()
 
 
-class ContextPanel(BaseTreePanel):
+class ContextPanel(FloorCap, BaseTreePanel):
     # WHY: 229px min-hint floored the whole bottom dock column (737-744 class)
-    def minimumSizeHint(self):
-        from PySide6.QtCore import QSize
-        return QSize(120, super().minimumSizeHint().height())
+    FLOOR_W = 120
 
     presets_changed = Signal(set)
     summary_updated = Signal(str)
