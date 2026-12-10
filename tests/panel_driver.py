@@ -155,8 +155,28 @@ def case_fold_in_window(project):
     return {"sent": sent, "summaries": summaries, "roles": _stored_turns(project)}
 
 
+def case_compaction_limit(project):
+    """Move the compaction-limit slider, change n_ctx, send one turn, and read what the engine received."""
+    import os
+    from agentkern.harness.fake_server import FakeLlamaServer
+    app, window = open_window(project)
+    sp = window.settings_panel
+    with FakeLlamaServer(turns=[[("text", "ok")]], n_ctx=16000) as fake:
+        use_server(window, os.environ["HOME"], fake.host, fake.port, 16000)
+        sp._load_params_1041("driver")  # what selecting the model in the combo does
+        unset = sp.compaction_limit_lbl.text()
+        sp.compaction_limit_pct.setValue(70)
+        moved = sp.compaction_limit_lbl.text()
+        sp._p1041["n_ctx"][1].setValue(32768)
+        relabelled = sp.compaction_limit_lbl.text()
+        sent = send(app, window, "hello")
+        pct = window.agent_controller.service.options.get("compaction_trigger_pct")
+    close(app, window)
+    return {"unset": unset, "moved": moved, "relabelled": relabelled, "sent": sent, "pct": pct}
+
+
 CASES = {"build": case_build, "chat_turn": case_chat_turn, "quit_after_turn": case_quit_after_turn,
-         "fold_in_window": case_fold_in_window}
+         "fold_in_window": case_fold_in_window, "compaction_limit": case_compaction_limit}
 
 
 def run_case(name, tmp):

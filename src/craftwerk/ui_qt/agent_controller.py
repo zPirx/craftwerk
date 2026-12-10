@@ -270,6 +270,7 @@ class AgentSessionController(QObject):
             # patch56: explicit compaction trigger (tokens). 0/unset =
             # fall back to context_window-reserve. Set low to test.
             "compaction_trigger_tokens": s.get("compaction_trigger_tokens", 0),
+            "compaction_trigger_pct": int(s.get("compaction_limit_pct") or 0),  # 0: the engine's default point
             "compaction_suspended": bool(getattr(self, "_compaction_suspended", False)),
             "skip_next_compaction": bool(getattr(self, "_skip_next_compaction", False)),
             "dropped_thinking_ids": set(getattr(self, "_dropped_thinking_ids", ()) or ()),  # 1059

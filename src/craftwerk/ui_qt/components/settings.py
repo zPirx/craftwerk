@@ -919,6 +919,38 @@ class SettingsPanel(QWidget):
             _cell.addWidget(_w); _cell.addStretch(1)
             _gl.addLayout(_cell, _r, _c)
             self._p1041[_key] = (_wt, _w)
+        # compaction limit: a percent of n_ctx; the label shows the point the engine will use (compaction_trigger)
+        from agentkern.compaction import compaction_trigger
+        _mgl, _mcnt = _groups['Model and Runtime']
+        _ccell = QHBoxLayout(); _ccell.addWidget(QLabel('compact at'))
+        self.compaction_limit_pct = QSlider(_Qt.Orientation.Horizontal)
+        self.compaction_limit_pct.setRange(50, 95)
+        self.compaction_limit_pct.setSingleStep(5)
+        self.compaction_limit_pct.setMinimumWidth(120)
+        self.compaction_limit_pct.setToolTip('Compact the chat once the context reaches this share of n_ctx.<br>'
+                                             'Unset, the engine compacts at the window less its reserve, at most 85%.')
+        self.compaction_limit_lbl = QLabel()
+
+        def _show_compaction_limit():
+            pct = int(self.app_config.settings.get('compaction_limit_pct') or 0)
+            _nw = self._p1041.get('n_ctx')
+            n = int(_nw[1].value()) if _nw else 8192
+            tok = compaction_trigger(n, pct)
+            self.compaction_limit_lbl.setText(
+                f"{(str(pct) + '%') if pct else 'default'} \u00b7 {tok / 1000:.1f}k of {n / 1000:.1f}k")
+
+        def _compaction_pct_moved(v):
+            self.app_config.settings['compaction_limit_pct'] = int(v)
+            self.app_config.save()
+            _show_compaction_limit()
+        self.compaction_limit_pct.setValue(int(self.app_config.settings.get('compaction_limit_pct') or 85))
+        self.compaction_limit_pct.valueChanged.connect(_compaction_pct_moved)
+        if 'n_ctx' in self._p1041:
+            self._p1041['n_ctx'][1].valueChanged.connect(lambda *_: _show_compaction_limit())
+        _ccell.addWidget(self.compaction_limit_pct); _ccell.addWidget(self.compaction_limit_lbl); _ccell.addStretch(1)
+        _r, _c = divmod(_mcnt[0], 3); _mcnt[0] += 1
+        _mgl.addLayout(_ccell, _r, _c)
+        _show_compaction_limit()
         # 1043: template dropdown + strip-thinking into the Reasoning group
         _rgl, _rcnt = _groups['Reasoning']
         _tdir = Path.home() / '.config/craftwerk/models/templates'

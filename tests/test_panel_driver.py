@@ -25,6 +25,13 @@ def test_quit_right_after_a_turn_exits_cleanly(tmp_path):
     assert set(result["network_calls"]) <= KNOWN_NETWORK
 
 
+def test_the_compaction_limit_follows_n_ctx_and_reaches_the_engine(tmp_path):
+    result = run_case("compaction_limit", tmp_path)
+    assert result["unset"].startswith("default") and result["moved"] == "70% \u00b7 11.2k of 16.0k"
+    assert result["relabelled"] == "70% \u00b7 22.9k of 32.8k"
+    assert result["sent"] and result["pct"] == 70
+
+
 def test_a_long_chat_folds_in_the_window(tmp_path):
     result = run_case("fold_in_window", tmp_path)
     assert result["summaries"] >= 1
