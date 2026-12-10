@@ -20,10 +20,36 @@ from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
 from .monaco import MONACO_EDITOR_TEMPLATE, WheelDelayFilter
 
+MONACO_URL = "https://registry.npmjs.org/monaco-editor/-/monaco-editor-0.44.0.tgz"
+MONACO_TIMEOUT_S = 60
+
+
+def install_monaco(asset_dir, wrap_initial, minimap_initial, font_size, timeout=MONACO_TIMEOUT_S):
+    """Download and unpack Monaco into asset_dir and write monaco.html for it -> its path. Worker-thread safe."""
+    import shutil
+    import tarfile
+    import urllib.request
+    monaco_dir = Path(asset_dir) / "monaco"
+    monaco_dir.mkdir(parents=True, exist_ok=True)
+    tar_path = monaco_dir / "monaco.tgz"
+    with urllib.request.urlopen(MONACO_URL, timeout=timeout) as resp, open(tar_path, "wb") as out:
+        shutil.copyfileobj(resp, out)
+    with tarfile.open(tar_path, "r:gz") as tar:
+        tar.extractall(monaco_dir, filter="data")
+    tar_path.unlink()
+    html = MONACO_EDITOR_TEMPLATE.format(base_url=(monaco_dir / "package" / "min").resolve().as_uri(),
+                                         wrap_initial=wrap_initial, minimap_initial=minimap_initial,
+                                         font_size=font_size)
+    html_path = Path(asset_dir) / "monaco.html"
+    html_path.write_text(html, encoding="utf-8")
+    return html_path
+
+
 class SettingsPanel(QWidget):
     # Result of an async GPU apply. (ok: bool, msg: str)
     # Used to marshal subprocess outcomes back to the UI thread.
     _gpu_apply_result = Signal(bool, str)
+    _monaco_download_result = Signal(str, str)  # (html path, error) from the download thread
 
     def _build_debug_channels_group(self, sec):
         """One checkbox per registered debug channel. Persists the whole
@@ -630,45 +656,32 @@ class SettingsPanel(QWidget):
         fire(0)
 
     def download_monaco(self):
+        """Download Monaco on a worker thread; _on_monaco_download_result reloads the editor on the GUI thread."""
         self.monaco_status.setText("Downloading ~12MB... Please wait.")
-        QApplication.processEvents()
+        if not getattr(self, "_monaco_result_connected", False):
+            self._monaco_download_result.connect(self._on_monaco_download_result)
+            self._monaco_result_connected = True
+        s = self.app_config.settings  # read here: the worker thread touches no Qt object and no settings
+        opts = {"wrap_initial": "'on'" if s.get("editor_word_wrap", True) else "'off'",
+                "minimap_initial": str(s.get("editor_minimap", True)).lower(),
+                "font_size": s.get("editor_font_size", 14)}
+        asset_dir = Path.home() / ".config" / "craftwerk" / "cache"
         import threading
+
         def task():
             try:
-                import urllib.request
-                import tarfile
-                asset_dir = Path.home() / ".config" / "craftwerk" / "cache"
-                asset_dir.mkdir(parents=True, exist_ok=True)
-                monaco_dir = asset_dir / "monaco"
-                monaco_dir.mkdir(parents=True, exist_ok=True)
-                tar_path = monaco_dir / "monaco.tgz"
-
-                urllib.request.urlretrieve("https://registry.npmjs.org/monaco-editor/-/monaco-editor-0.44.0.tgz", tar_path)
-                with tarfile.open(tar_path, "r:gz") as tar: tar.extractall(monaco_dir)
-                tar_path.unlink()
-
-                base_url = (monaco_dir / "package" / "min").resolve().as_uri()
-                html_path = asset_dir / "monaco.html"
-
-                # [monaco-polish-v1] template inputs
-                wrap_initial = "'on'" if self.app_config.settings.get("editor_word_wrap", True) else "'off'"
-                minimap_initial = str(self.app_config.settings.get("editor_minimap", True)).lower()
-                font_size = self.app_config.settings.get("editor_font_size", 14)
-
-                html = MONACO_EDITOR_TEMPLATE.format(
-                    base_url=base_url,
-                    wrap_initial=wrap_initial,
-                    minimap_initial=minimap_initial,
-                    font_size=font_size,
-                )
-
-                html_path.write_text(html, encoding="utf-8")
-                from PySide6.QtCore import QTimer
-                QTimer.singleShot(0, lambda p=html_path: self._reload_monaco_after_download(p))
-                self.monaco_status.setText("Offline Monaco installed and reloaded.")
+                self._monaco_download_result.emit(str(install_monaco(asset_dir, **opts)), "")
             except Exception as e:
-                self.monaco_status.setText(f"Download failed: {e}")
+                self._monaco_download_result.emit("", str(e))
         threading.Thread(target=task, daemon=True).start()
+
+    def _on_monaco_download_result(self, html_path, error):
+        """GUI thread: show the outcome and reload the editor on the new cache."""
+        if error:
+            self.monaco_status.setText(f"Download failed: {error}")
+            return
+        self.monaco_status.setText("Offline Monaco installed and reloaded.")
+        self._reload_monaco_after_download(Path(html_path))
 
     def _reload_monaco_after_download(self, html_path):
         """Re-navigate the Monaco webview to the freshly-written cache (GUI thread).
