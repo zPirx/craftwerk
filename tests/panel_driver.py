@@ -346,7 +346,35 @@ def case_incognito(project):
             "project_stores": left}
 
 
+def case_fold_preview(project):
+    """Fold a chat, read a bar's hover preview, and turn the auto-jump setting on."""
+    import os
+    from agentkern.harness.fake_server import FakeLlamaServer
+    from agentkern.store_db import connect
+    app, window = open_window(project)
+    with FakeLlamaServer(turns=[[("text", "ok %d" % i)] for i in range(40)], n_ctx=16000,
+                         summary_title="Early prompts") as fake:
+        use_server(window, os.environ["HOME"], fake.host, fake.port, 16000)
+        sent = 0
+        while fake.summaries == 0 and sent < 12:
+            if not send(app, window, "prompt %d " % sent + "lorem ipsum dolor " * 700):
+                break
+            sent += 1
+    c = connect()
+    f, t = c.execute("SELECT covers_from_seq, covers_to_seq FROM summaries").fetchone()
+    c.close()
+    ctrl = window.agent_controller
+    preview = ctrl.preview_folded_range(f, t, "bar")
+    calls = []
+    ctrl._ev_compaction_start({"folded_count": 3, "level": 1}, calls.append)
+    window.chat_panel.cb_auto_jump.setChecked(True)
+    saved = window.app_config.settings.get("auto_jump_compaction")
+    close(app, window)
+    return {"preview": preview, "calls": calls, "saved": saved}
+
+
 CASES = {"incognito": case_incognito,
+         "fold_preview": case_fold_preview,
          "ledger_fold": case_ledger_fold,
          "badge_restore": case_badge_restore, "undo_compaction": case_undo_compaction, "highlight": case_highlight,
          "terminal_history": case_terminal_history, "supersede_matrix": case_supersede_matrix,

@@ -83,6 +83,13 @@ def test_an_incognito_chat_leaves_no_store(tmp_path):
     assert result["project_stores"] == []
 
 
+def test_a_fold_previews_on_hover_and_announces_its_jump(tmp_path):
+    result = run_case("fold_preview", tmp_path)
+    assert result["preview"].startswith("user: prompt 0")
+    assert any("compactionJumpLine(3)" in c for c in result["calls"])
+    assert result["saved"] is True
+
+
 def test_a_long_chat_folds_in_the_window(tmp_path):
     result = run_case("fold_in_window", tmp_path)
     assert result["summaries"] >= 1

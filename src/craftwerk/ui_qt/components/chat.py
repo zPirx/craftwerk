@@ -296,6 +296,12 @@ class ChatPanel(QWidget):
         self.cb_auto_collapse.setChecked(
             self.app_config.settings.get("auto_collapse", False))
         self.cb_auto_collapse.toggled.connect(self._on_auto_collapse_toggled)
+        # r-057: scroll to a fold's bar when it starts (matters for automatic folds)
+        self.cb_auto_jump = QCheckBox("auto-jump to compaction")
+        self.cb_auto_jump.setToolTip("When a compaction starts, scroll the chat to its bar.")
+        self.cb_auto_jump.setStyleSheet(cb_style)
+        self.cb_auto_jump.setChecked(bool(self.app_config.settings.get("auto_jump_compaction", False)))
+        self.cb_auto_jump.toggled.connect(self._on_auto_jump_toggled)
 
         row3a.addWidget(lbl_expand)
         row3a.addWidget(self.cb_exp_tools)
@@ -306,6 +312,7 @@ class ChatPanel(QWidget):
         row3b.addWidget(self.cb_autoexp)
         row3b.addStretch()
         row3c.addWidget(self.cb_auto_collapse)
+        row3c.addWidget(self.cb_auto_jump)
         row3c.addWidget(self.cb_allow_delete)  # 686: moved from row2
         row3c.addStretch()
         _sv.addLayout(row3a)
@@ -586,7 +593,8 @@ class ChatPanel(QWidget):
              f"exp_tools:{str(bool(s.get('exp_tools', True))).lower()},"
              f"exp_summaries:{str(bool(s.get('exp_summaries', True))).lower()},"
              f"exp_thinking:{str(bool(s.get('exp_thinking', True))).lower()},"
-             f"auto_collapse:{str(bool(s.get('auto_collapse', False))).lower()}"
+             f"auto_collapse:{str(bool(s.get('auto_collapse', False))).lower()},"
+             f"auto_jump_compaction:{str(bool(s.get('auto_jump_compaction', False))).lower()}"
              "});"),
             # patch41: push the timer/token instrumentation flags
             ("if (window.setInstrConfig) window.setInstrConfig({"
@@ -694,6 +702,15 @@ class ChatPanel(QWidget):
             self.web_view.page().runJavaScript(
                 f"if (window.setAutoExpand) window.setAutoExpand({str(v).lower()});"
             )
+        except Exception:
+            pass
+
+    def _on_auto_jump_toggled(self, v):
+        self.app_config.settings["auto_jump_compaction"] = bool(v)
+        self.app_config.save()
+        try:
+            self.web_view.page().runJavaScript(
+                f"if (window.setInstrConfig) window.setInstrConfig({{auto_jump_compaction:{str(bool(v)).lower()}}});")
         except Exception:
             pass
 

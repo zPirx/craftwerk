@@ -1196,6 +1196,58 @@
     if (window._bridgeCall) window._bridgeCall('undo_compaction', [parseInt(f, 10), parseInt(t, 10), bar.id]);
   }
 
+  // r-057: the compaction navigation cluster - a jump line on a live fold, auto-jump, a lazy hover preview.
+  // Replay never calls compactionJumpLine, and the preview asks the store only when a user hovers (54a guard).
+  function jumpToCompaction(id) {
+    const bar = document.getElementById(id);
+    if (!bar) return false;
+    window._followBottom = false;
+    try { bar.scrollIntoView({ block: 'center' }); } catch (e) {}
+    const was = bar.style.outline;
+    bar.style.outline = '2px solid #58a6ff';
+    setTimeout(function () { bar.style.outline = was; }, 1200);
+    return true;
+  }
+  function compactionJumpLine(foldedCount) {
+    const bar = S.compactionDiv;
+    if (!bar || !bar.id) return null;
+    const line = appendHtml('<div class="compaction-jump" data-target="' + bar.id + '" '
+      + 'style="font-size:11px;color:#8b949e;margin:4px 0;">'
+      + '\u27d0 Compacting ' + (foldedCount || 0) + ' turns '
+      + '<a href="#" class="act-jump" style="color:#58a6ff;">\u2192 jump</a></div>');
+    if (cfg().auto_jump_compaction) jumpToCompaction(bar.id);
+    return line;
+  }
+  document.addEventListener('click', function (e) {
+    const a = e.target.closest && e.target.closest('.act-jump');
+    if (!a) return;
+    e.preventDefault();
+    const line = a.closest('.compaction-jump');
+    if (line) jumpToCompaction(line.getAttribute('data-target'));
+  });
+  let _previewTimer = null;
+  document.addEventListener('mouseover', function (e) {
+    const hdr = e.target.closest && e.target.closest('.compaction-header');
+    if (!hdr) return;
+    const bar = hdr.closest('.compaction');
+    if (!bar || bar.getAttribute('data-preview')) return;
+    const f = bar.getAttribute('data-from'), t = bar.getAttribute('data-to');
+    if (!f || !t) return;
+    clearTimeout(_previewTimer);
+    _previewTimer = setTimeout(function () {
+      if (bar.getAttribute('data-preview')) return;
+      bar.setAttribute('data-preview', 'pending');
+      if (window._bridgeCall) window._bridgeCall('preview_folded_range', [parseInt(f, 10), parseInt(t, 10), bar.id]);
+    }, 350);
+  });
+  function setFoldPreview(id, text) {
+    const bar = document.getElementById(id);
+    if (!bar) return;
+    bar.setAttribute('data-preview', 'done');
+    const hdr = bar.querySelector('.compaction-header');
+    if (hdr) hdr.title = String(text || '');
+  }
+
   function endCompaction(info) {
     info = info || {};
     const div = S.compactionDiv;
@@ -1203,6 +1255,10 @@
     _syncMirror();
     if (!div) return;
     const id = div.id;
+    document.querySelectorAll('.compaction-jump[data-target="' + id + '"]').forEach(function (l) {
+      if (l.firstChild && l.firstChild.nodeType === 3)
+        l.firstChild.textContent = '\u27d0 Compacted ' + (info.folded_count || 0) + ' turns ';
+    });
     const fromS = info.covers_from_seq, toS = info.covers_to_seq;
     const n = info.folded_count || 0;
     const rangeTxt = (fromS != null && toS != null) ? (' (seq ' + fromS + '\u2013' + toS + ')') : '';
@@ -2069,6 +2125,9 @@
   window.compactionProgress   = compactionProgress;
   window.compactionPP         = compactionPP;
   window.endCompaction        = endCompaction;
+  window.jumpToCompaction     = jumpToCompaction;
+  window.compactionJumpLine   = compactionJumpLine;
+  window.setFoldPreview       = setFoldPreview;
   window.foldedExpandBegin    = foldedExpandBegin;
   window.foldedExpandEnd      = foldedExpandEnd;
   window.renderSummaryNode    = renderSummaryNode;

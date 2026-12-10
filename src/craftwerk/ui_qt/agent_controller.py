@@ -2007,6 +2007,31 @@ class AgentSessionController(QObject):
             global_logs.append("System Log",
                 f"[CHAT] folded expand render failed: {_e}")
 
+    @staticmethod
+    def _fold_preview_text(msgs, limit=6, width=140):
+        """r-057: a bar's hover text - the first folded turns, one line each, and how many more."""
+        lines = []
+        for m in msgs[:limit]:
+            text = " ".join(str(getattr(m, "content", "") or "").split())
+            if not text and getattr(m, "tool_calls", None):
+                text = "calls " + ", ".join(getattr(tc, "name", "?") for tc in m.tool_calls)
+            lines.append(f"{getattr(m, 'role', '?')}: {text[:width]}")
+        if len(msgs) > limit:
+            lines.append(f"... and {len(msgs) - limit} more turns")
+        return "\n".join(lines) or "(no folded turns)"
+
+    def preview_folded_range(self, from_seq, to_seq, bar_id):
+        """r-057: read a bar's folded turns once, on hover, and set them as its header tooltip. Returns the text."""
+        import json as _json
+        from agentkern import session_store as _store
+        text = self._fold_preview_text(_store.load_folded_range(self.chat_session_id, from_seq, to_seq))
+        try:
+            self.window.chat_panel.web_view.page().runJavaScript(
+                f"if(window.setFoldPreview) setFoldPreview({_json.dumps(bar_id)}, {_json.dumps(text)});")
+        except Exception:
+            pass
+        return text
+
     def restore_evicted_tool(self, tool_call_id):
         """r-053: put one evicted tool result back into the context from its badge, un-grey its container, and
         reload the context. Returns the rows restored, 0 when the container holds no evicted result."""
@@ -3029,6 +3054,7 @@ class AgentSessionController(QObject):
         fc = int(d.get("folded_count", 0) or 0)
         lv = int(d.get("level", 1) or 1)
         js(f"if(window.startCompaction) window.startCompaction({fc}, {lv});")
+        js(f"if(window.compactionJumpLine) window.compactionJumpLine({fc});")  # r-057: live folds only
 
     def _ev_thinking_state(self, d, js):  # 1064: assembler truth -> render
         try:

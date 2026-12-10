@@ -16,6 +16,7 @@ HOST_KEYS = {
     "highlight_color": Key("", group="theme"),
     # per-panel column layout, {panel_id: "auto" | "manual"} (shared/column_mode.py)
     "column_mode": Key({}, group="layout"),
+    "auto_jump_compaction": Key(False, group="chat"),
 }
 
 
