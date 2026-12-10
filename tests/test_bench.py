@@ -71,3 +71,13 @@ def test_a_row_names_the_settings_that_set_it_apart():
     line = bench.describe({"preset": "p", "settings": {"n_cpu_moe": "0", "moe_cache_mib": "0", "n_ubatch": "1024",
                                                        "mmproj_offload": "on"}, "n_ctx_fit": 102400, "fills": []})
     assert "ubatch 1024 | vision encoder on GPU on" in line and "expert cache" not in line
+
+
+def test_rows_order_by_time_not_by_place_in_the_file(home):
+    s = {"n_cpu_moe": "0"}
+    bench.append({"machine": "GPU X 24GB, 64GB RAM", "preset": "p", "settings": s, "n_ctx_fit": 109056,
+                  "ts": "2026-12-11T00:43:00+01:00"})
+    bench.append({"machine": "GPU X 24GB, 64GB RAM", "preset": "p", "settings": s, "n_ctx_fit": 121088,
+                  "ts": "2026-12-10T23:40:00+00:00"})
+    assert [r["n_ctx_fit"] for r in bench.rows("p")] == [121088, 109056]
+    assert bench.fitted_ctx("p", {"n_cpu_moe": 0})[0] == 109056

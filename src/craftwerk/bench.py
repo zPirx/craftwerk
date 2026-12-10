@@ -66,8 +66,17 @@ def append(row):
         f.write(json.dumps(row) + "\n")
 
 
+def _when(row):
+    """A row's time as an aware datetime, so rows written in different offsets order right; none sorts first."""
+    try:
+        t = datetime.fromisoformat(str(row.get("ts")))
+        return t if t.tzinfo else t.astimezone()
+    except ValueError:
+        return datetime.min.replace(tzinfo=datetime.now().astimezone().tzinfo)
+
+
 def rows(preset=None, machine_id=None):
-    """The rows of this machine, oldest first; of one preset when given."""
+    """The rows of this machine, oldest first by their time, never by their place in the file; of one preset."""
     p = store_path(machine_id or machine()["id"])
     if not p.exists():
         return []
@@ -79,7 +88,7 @@ def rows(preset=None, machine_id=None):
             continue
         if preset is None or r.get("preset") == preset:
             out.append(r)
-    return out
+    return sorted(out, key=_when)
 
 
 def settings_of(params):
