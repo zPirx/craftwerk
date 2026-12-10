@@ -927,10 +927,14 @@ class SettingsPanel(QWidget):
         cb_strip = QCheckBox()
         cb_strip.setToolTip('Prior-turn thinking is never sent back to the server.<br>'
                             'Flipping mid-session reprocesses the prefix ONCE.')
-        cb_strip.setChecked(bool(self.app_config.settings.get('strip_thinking_from_history', False)))
+        from craftwerk.ui_qt.shared.defaults import STRIP_THINKING_DEFAULT
+        cb_strip.setChecked(bool(self.app_config.settings.get('strip_thinking_from_history', STRIP_THINKING_DEFAULT)))
         def _strip_toggled_1045(v):
             self.app_config.settings.update({'strip_thinking_from_history': v})
             self.app_config.save()
+            _ac = getattr(self.window(), "agent_controller", None)
+            if _ac is not None:
+                _ac.refresh_thinking_label()
             try:  # 1066: live push - containers re-render without restart/send
                 _pg = self.window().chat_panel.web_view.page()  # 1066b: settings reaches top-level via QWidget.window()
                 _pg.runJavaScript(f"if (window.setStripThinking) window.setStripThinking({str(bool(v)).lower()});")

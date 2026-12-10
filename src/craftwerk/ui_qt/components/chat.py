@@ -594,7 +594,7 @@ class ChatPanel(QWidget):
              f"timer_compaction:{str(bool(s.get('show_timer_compaction', True))).lower()},"
              f"tokens_thinking:{str(bool(s.get('show_tokens_thinking', True))).lower()},"
              f"tokens_compaction:{str(bool(s.get('show_tokens_compaction', True))).lower()},"
-             f"strip_thinking:{str(bool(s.get('strip_thinking_from_history', False))).lower()}"
+             f"strip_thinking:{str(bool(s.get('strip_thinking_from_history', STRIP_THINKING_DEFAULT))).lower()}"
              "});"),
         ):
             try: page.runJavaScript(js)
@@ -671,6 +671,9 @@ class ChatPanel(QWidget):
         self.app_config.settings["enable_thinking"] = v
         self.app_config.save()
         self.thinking_toggled.emit(v)
+        _ac = getattr(self.window(), "agent_controller", None)
+        if _ac is not None:
+            _ac.refresh_thinking_label()
 
 
     def _on_output_toggled(self, v):

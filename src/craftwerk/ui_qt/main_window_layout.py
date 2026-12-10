@@ -96,6 +96,14 @@ def make_agent_titlebar(window):
     title.setStyleSheet(f'color: {theme.FG_MUTE}; font-weight: bold; font-size: 11px;')
     lay.addWidget(title)
 
+    # the thinking state a send uses, shown while the thinking debug channel is on (refresh_thinking_label)
+    from agentkern import debug as _dbg
+    _dbg.register_channel("thinking", "agent titlebar line: thinking on/off, history stripped or sent, overrides")
+    window.thinking_lbl = QLabel("")
+    window.thinking_lbl.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 10px;')
+    window.thinking_lbl.setVisible(False)
+    lay.addWidget(window.thinking_lbl)
+
     lay.addStretch()
 
     def update_state():

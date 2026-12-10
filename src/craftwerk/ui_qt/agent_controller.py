@@ -42,6 +42,11 @@ class ReviewBridge(QObject):
     review_requested = Signal(str, str, str, str, object)
 
 
+from craftwerk.ui_qt.shared.defaults import STRIP_THINKING_DEFAULT  # noqa: E402
+
+CH_THINKING = "thinking"  # debug channel: the agent titlebar shows the thinking state line
+
+
 class AgentSessionController(QObject):
     def __init__(self, window):
         super().__init__()
@@ -220,7 +225,7 @@ class AgentSessionController(QObject):
             "curation_matrix":         s.get("curation_matrix", {}) or {},          # K6(1001)
             "autonomy_grant":          bool(s.get("autonomy_grant", False)),        # K6(1001) session grant
             "enable_thinking":         s.get("enable_thinking", True),
-            "strip_thinking_from_history": s.get("strip_thinking_from_history", False),
+            "strip_thinking_from_history": s.get("strip_thinking_from_history", STRIP_THINKING_DEFAULT),
             "thinking_budget_tokens":  s.get("think_budget_slider", 4096),
             "keep_recent_tokens":      s.get("keep_recent_tokens"),  # None: the engine keeps a quarter of the window
             "tool_call_limit":         s.get("agent_tool_call_limit", 25),
@@ -2079,6 +2084,27 @@ class AgentSessionController(QObject):
         except Exception:
             import traceback; traceback.print_exc()
 
+    def thinking_debug_label(self):
+        """One line naming the thinking state a send uses: on or off, history stripped or sent, block overrides."""
+        s = self.window.app_config.settings
+        dropped = len(getattr(self, "_dropped_thinking_ids", ()) or ())
+        kept = len(getattr(self, "_kept_thinking_ids", ()) or ())
+        return "think %s · history %s · %d dropped · %d kept" % (
+            "on" if s.get("enable_thinking", True) else "off",
+            "stripped" if s.get("strip_thinking_from_history", STRIP_THINKING_DEFAULT) else "sent",
+            dropped, kept)
+
+    def refresh_thinking_label(self):
+        """Show the thinking line in the agent titlebar while the thinking debug channel is on; hide it otherwise."""
+        lbl = getattr(self.window, "thinking_lbl", None)
+        if lbl is None:
+            return
+        from agentkern import debug as _dbg
+        on = _dbg.is_enabled(CH_THINKING)
+        lbl.setVisible(on)
+        if on:
+            lbl.setText(self.thinking_debug_label())
+
     def set_thinking_kept(self, ids_json):  # 1065
         import json as _j
         try:
@@ -2102,6 +2128,7 @@ class AgentSessionController(QObject):
                 import traceback; traceback.print_exc()
 
         self._debounced_counter_refresh()  # 1073b
+        self.refresh_thinking_label()
     def set_thinking_dropped(self, ids_json):  # 1059
         import json as _j
         try:
@@ -2125,6 +2152,7 @@ class AgentSessionController(QObject):
                 import traceback; traceback.print_exc()
 
         self._debounced_counter_refresh()  # 1073b
+        self.refresh_thinking_label()
     def set_compaction_suspended(self, on):
         self._compaction_suspended = bool(on)
         try:
@@ -2383,7 +2411,7 @@ class AgentSessionController(QObject):
     def _thinking_opts(self):  # 1073d: the 1064 send-predicate inputs, ONE builder
         s = self.window.app_config.settings
         return {
-            "strip_thinking_from_history": s.get("strip_thinking_from_history", False),
+            "strip_thinking_from_history": s.get("strip_thinking_from_history", STRIP_THINKING_DEFAULT),
             "dropped_thinking_ids": set(getattr(self, "_dropped_thinking_ids", ()) or ()),
             "kept_thinking_ids": set(getattr(self, "_kept_thinking_ids", ()) or ()),
         }
@@ -2899,6 +2927,7 @@ class AgentSessionController(QObject):
                 js(f"if(window.applyThinkingStates) window.applyThinkingStates({json.dumps(d.get('states') or {})});")
             except Exception:
                 import traceback; traceback.print_exc()
+            self.refresh_thinking_label()
         elif t == "compaction_end":
             # patch945: server-exact predates the fold - stale until next
             # LLM turn; invalidate so the counter falls back to the 785
