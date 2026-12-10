@@ -11,11 +11,22 @@ LINK = 'background: transparent; border: none; font-weight: bold; font-size: 11p
 
 
 def fit_text(fit, n_ctx):
-    """The preview beside the n_ctx slider: (text, over) - over when the slider asks for more than was measured."""
+    """The preview beside the n_ctx slider: (text, over, tooltip). The text stays short, since it shares the
+    slider's grid cell and a long one widened the whole column; over when the slider asks for more than fitted."""
     if not fit:
-        return "max not measured with these settings", False
+        return "max ?", False, "No benchmark of this preset with these settings on this machine yet."
     over = int(n_ctx) > int(fit)
-    return (f"measured max {fit // 1024}k" + (" - above it, the server may not start" if over else "")), over
+    tip = f"--fit chose {fit} tokens of context for these settings on this machine."
+    return f"max {fit // 1024}k", over, tip + (" n_ctx is above it: the server may not start." if over else "")
+
+
+def empty_text(preset, all_rows):
+    """The list's line when a preset has no rows: which presets this machine has measured instead."""
+    counts = {}
+    for r in all_rows:
+        counts[r.get("preset")] = counts.get(r.get("preset"), 0) + 1
+    others = "; ".join(f"{p} ({n})" for p, n in sorted(counts.items()) if p != preset)
+    return "no measurements of this preset on this machine yet" + (f" - measured here: {others}" if others else "")
 
 
 class BenchSection(QWidget):
@@ -90,13 +101,14 @@ class BenchSection(QWidget):
             it.setData(Qt.ItemDataRole.UserRole, row)
             self.rows.addItem(it)
         if not self.rows.count():
-            self.rows.addItem("no measurements of this preset on this machine yet")
+            self.rows.addItem(empty_text(name, bench.rows(None, self._machine["id"])))
         lbl = getattr(self.panel, "ctx_fit_lbl", None)
         nw = self.panel._p1041.get("n_ctx")
         if lbl is not None and nw is not None:
             hit = bench.fitted_ctx(name, params, self._machine["id"])
-            text, over = fit_text(hit[0] if hit else None, nw[1].value())
+            text, over, tip = fit_text(hit[0] if hit else None, nw[1].value())
             lbl.setText(text)
+            lbl.setToolTip(tip)
             lbl.setProperty("over", over)
             lbl.setStyleSheet(f"color: {theme.BAD if over else theme.FG_MUTE}; font-size: 11px;")
 
