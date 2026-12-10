@@ -919,17 +919,9 @@ class WelcomeWindow(QDialog):
         env_row2.addStretch()
         dlay.addLayout(env_row2)
 
-        def _check_docker():
-            import shutil
-            import subprocess
-            if not shutil.which("docker"): return "missing"
-            try:
-                r = subprocess.run(["docker", "info"], capture_output=True, timeout=3)
-                return "running" if r.returncode == 0 else "down"
-            except: return "down"
+        from craftwerk.ui_qt.shared import system_ops as _so
 
-        def _refresh_docker_picker():
-            state = _check_docker()
+        def _apply_docker_picker(state):
             if state == "running":
                 self.lbl_docker_status.setText("● Docker: running")
                 self.lbl_docker_status.setStyleSheet(f'color: {theme.GOOD}; font-size: 11px;')
@@ -952,62 +944,39 @@ class WelcomeWindow(QDialog):
                 self.btn_docker_build.setVisible(False)
                 self.btn_docker_remove.setVisible(False)
 
+        def _refresh_docker_picker():
+            _so.check_docker_state(_apply_docker_picker)
+
+        def _daemon_picker(action):
+            def _done(res):
+                if res.ok:
+                    self.lbl_docker_status.setText(f"● {action}ing...")
+                    QTimer.singleShot(1500, _refresh_docker_picker)
+                else:
+                    self.lbl_docker_status.setText(f"● Error: {res.message()}")
+            self.lbl_docker_status.setText(f"● asking to {action}...")
+            _so.run_system_op(_so.docker_daemon_argv(action), _so.DAEMON_TIMEOUT_S, _done)
+
         def _start_docker_picker():
-            import shutil
-            import subprocess
-            from PySide6.QtCore import QTimer
-            cmd = ["pkexec", "sh", "-c", "systemctl start docker.socket 2>/dev/null; systemctl start docker.service"] if shutil.which("pkexec") else ["sh", "-c", "systemctl start docker.socket 2>/dev/null; systemctl start docker.service"]
-            try:
-                subprocess.run(cmd, capture_output=True, text=True, timeout=15)
-                self.lbl_docker_status.setText("● starting...")
-                QTimer.singleShot(1500, _refresh_docker_picker)
-            except Exception as e:
-                self.lbl_docker_status.setText(f"● Error: {e}")
+            _daemon_picker("start")
 
         def _stop_docker_picker():
-            import shutil
-            import subprocess
-            from PySide6.QtCore import QTimer
-            cmd = ["pkexec", "sh", "-c", "systemctl stop docker.socket 2>/dev/null; systemctl stop docker.service"] if shutil.which("pkexec") else ["sh", "-c", "systemctl stop docker.socket 2>/dev/null; systemctl stop docker.service"]
-            try:
-                subprocess.run(cmd, capture_output=True, text=True, timeout=15)
-                self.lbl_docker_status.setText("● stopping...")
-                QTimer.singleShot(1500, _refresh_docker_picker)
-            except Exception as e:
-                self.lbl_docker_status.setText(f"● Error: {e}")
+            _daemon_picker("stop")
+
+        def _shown(btn, ok_text, idle_text):
+            return lambda res: _so.show_op_result(btn, res, ok_text, idle_text)
 
         def _build_docker_image():
-            import subprocess
-            import threading
-            from PySide6.QtCore import QTimer
             self.btn_docker_build.setText("Building...")
             self.btn_docker_build.setEnabled(False)
-            def task():
-                from pathlib import Path
-                df_content = "FROM python:3.11-slim\nWORKDIR /workspace\nCMD [\"/bin/bash\"]"
-                Path("/tmp/craftwerk_Dockerfile").write_text(df_content)
-                r = subprocess.run(["docker", "build", "-t", "craftwerk-sandbox", "-f", "/tmp/craftwerk_Dockerfile", "/tmp"], capture_output=True)
-                def _update():
-                    self.btn_docker_build.setText("✓ Built" if r.returncode == 0 else "✗ Failed")
-                    self.btn_docker_build.setEnabled(True)
-                    QTimer.singleShot(2000, lambda: self.btn_docker_build.setText("🔨 Build Image"))
-                QTimer.singleShot(0, self, _update)
-            threading.Thread(target=task, daemon=True).start()
+            _so.run_system_op(_so.docker_build_argv(), _so.BUILD_TIMEOUT_S,
+                              _shown(self.btn_docker_build, "✓ Built", "🔨 Build Image"), stdin=_so.DOCKERFILE)
 
         def _remove_docker_picker():
-            import subprocess
-            import threading
-            from PySide6.QtCore import QTimer
             self.btn_docker_remove.setText("Removing...")
             self.btn_docker_remove.setEnabled(False)
-            def task():
-                r = subprocess.run(["docker", "rmi", "-f", "craftwerk-sandbox"], capture_output=True)
-                def _update():
-                    self.btn_docker_remove.setText("✓ Removed" if r.returncode == 0 else "✗ Failed")
-                    self.btn_docker_remove.setEnabled(True)
-                    QTimer.singleShot(2000, lambda: self.btn_docker_remove.setText("🗑 Remove Image"))
-                QTimer.singleShot(0, self, _update)
-            threading.Thread(target=task, daemon=True).start()
+            _so.run_system_op(_so.docker_remove_argv(), _so.REMOVE_TIMEOUT_S,
+                              _shown(self.btn_docker_remove, "✓ Removed", "🗑 Remove Image"))
 
         self.btn_docker_start.clicked.connect(_start_docker_picker)
         self.btn_docker_stop.clicked.connect(_stop_docker_picker)

@@ -1538,22 +1538,14 @@ class SettingsPanel(QWidget):
         row.addStretch()
         sec.addLayout(row)
 
-    def _check_docker_state(self):
-        """Return one of: 'missing', 'down', 'running'."""
-        import shutil
-        import subprocess
-        if not shutil.which("docker"):
-            return "missing"
-        try:
-            r = subprocess.run(["docker", "info"], capture_output=True, timeout=3)
-            return "running" if r.returncode == 0 else "down"
-        except Exception:
-            return "down"
-
     def _refresh_docker_status(self):
         if not hasattr(self, "_docker_status_lbl"):
             return
-        state = self._check_docker_state()
+        from craftwerk.ui_qt.shared.system_ops import check_docker_state
+        check_docker_state(self._apply_docker_state)
+
+    def _apply_docker_state(self, state):
+        """Show one of 'missing', 'down', 'running' in the label and the buttons."""
         if state == "running":
             self._docker_status_lbl.setText("● Docker daemon is running")
             self._docker_status_lbl.setStyleSheet(f'color: {theme.GOOD}; font-size: 11px; padding: 4px 6px;')
@@ -1577,78 +1569,39 @@ class SettingsPanel(QWidget):
             self._docker_remove_btn.setVisible(False)
 
     def _start_docker_daemon(self):
-        """Launch the daemon via pkexec (polkit graphical auth — no terminal
-        password prompt). Falls back to plain systemctl if pkexec is missing,
-        which will likely fail without sudo but at least gives a clear error."""
-        import shutil
-        import subprocess
-        cmd = (["pkexec", "sh", "-c", "systemctl start docker.socket 2>/dev/null; systemctl start docker.service"]
-               if shutil.which("pkexec") else ["sh", "-c", "systemctl start docker.socket 2>/dev/null; systemctl start docker.service"])
-        try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
-            if r.returncode == 0:
-                self._docker_status_lbl.setText("● Daemon start requested — refreshing…")
-                from PySide6.QtCore import QTimer
-                QTimer.singleShot(1500, self._refresh_docker_status)
-            else:
-                err = (r.stderr or r.stdout or "(no output)").strip()[:200]
-                self._docker_status_lbl.setText(f"● Failed to start daemon: {err}")
-                self._docker_status_lbl.setStyleSheet(
-                    f'color: {theme.BAD}; font-size: 11px; padding: 4px 6px;')
-        except Exception as e:
-            self._docker_status_lbl.setText(f"● Could not invoke pkexec: {e}")
+        """Start the daemon via pkexec (polkit graphical auth), off the GUI thread while the password is typed."""
+        self._run_daemon_op("start")
 
     def _stop_docker_daemon(self):
-        import shutil
-        import subprocess
-        cmd = (["pkexec", "sh", "-c", "systemctl stop docker.socket 2>/dev/null; systemctl stop docker.service"]
-               if shutil.which("pkexec") else ["sh", "-c", "systemctl stop docker.socket 2>/dev/null; systemctl stop docker.service"])
-        try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
-            if r.returncode == 0:
-                self._docker_status_lbl.setText("● Daemon stop requested — refreshing…")
-                from PySide6.QtCore import QTimer
-                QTimer.singleShot(1500, self._refresh_docker_status)
-            else:
-                err = (r.stderr or r.stdout or "(no output)").strip()[:200]
-                self._docker_status_lbl.setText(f"● Failed to stop daemon: {err}")
-                self._docker_status_lbl.setStyleSheet(
-                    f'color: {theme.BAD}; font-size: 11px; padding: 4px 6px;')
-        except Exception as e:
-            self._docker_status_lbl.setText(f"● Could not invoke pkexec: {e}")
+        self._run_daemon_op("stop")
+
+    def _run_daemon_op(self, action):
+        from craftwerk.ui_qt.shared.system_ops import DAEMON_TIMEOUT_S, docker_daemon_argv, run_system_op
+        self._docker_status_lbl.setText(f"● Asking to {action} the daemon…")
+        run_system_op(docker_daemon_argv(action), DAEMON_TIMEOUT_S, lambda res: self._on_daemon_op(action, res))
+
+    def _on_daemon_op(self, action, res):
+        if res.ok:
+            self._docker_status_lbl.setText(f"● Daemon {action} requested — refreshing…")
+            QTimer.singleShot(1500, self._refresh_docker_status)
+        else:
+            self._docker_status_lbl.setText(f"● Failed to {action} daemon: {res.message()}")
+            self._docker_status_lbl.setStyleSheet(f'color: {theme.BAD}; font-size: 11px; padding: 4px 6px;')
 
     def _build_docker_image(self):
-        import subprocess
-        import threading
+        from craftwerk.ui_qt.shared import system_ops as so
         self._docker_build_btn.setText("Building...")
         self._docker_build_btn.setEnabled(False)
-        def task():
-            from pathlib import Path
-            df_content = "FROM python:3.11-slim\nWORKDIR /workspace\nCMD [\"/bin/bash\"]"
-            Path("/tmp/craftwerk_Dockerfile").write_text(df_content)
-            r = subprocess.run(["docker", "build", "-t", "craftwerk-sandbox", "-f", "/tmp/craftwerk_Dockerfile", "/tmp"], capture_output=True)
-            def _update():
-                self._docker_build_btn.setText("✓ Built" if r.returncode == 0 else "✗ Failed")
-                self._docker_build_btn.setEnabled(True)
-                from PySide6.QtCore import QTimer
-                QTimer.singleShot(2000, lambda: self._docker_build_btn.setText("🔨 Build Image"))
-            QTimer.singleShot(0, self, _update)
-        threading.Thread(target=task, daemon=True).start()
+        so.run_system_op(so.docker_build_argv(), so.BUILD_TIMEOUT_S,
+                         lambda res: so.show_op_result(self._docker_build_btn, res, "✓ Built", "🔨 Build Image"),
+                         stdin=so.DOCKERFILE)
 
     def _remove_docker_image(self):
-        import subprocess
-        import threading
+        from craftwerk.ui_qt.shared import system_ops as so
         self._docker_remove_btn.setText("Removing...")
         self._docker_remove_btn.setEnabled(False)
-        def task():
-            r = subprocess.run(["docker", "rmi", "-f", "craftwerk-sandbox"], capture_output=True)
-            def _update():
-                self._docker_remove_btn.setText("✓ Removed" if r.returncode == 0 else "✗ Failed")
-                self._docker_remove_btn.setEnabled(True)
-                from PySide6.QtCore import QTimer
-                QTimer.singleShot(2000, lambda: self._docker_remove_btn.setText("🗑 Remove Image"))
-            QTimer.singleShot(0, self, _update)
-        threading.Thread(target=task, daemon=True).start()
+        so.run_system_op(so.docker_remove_argv(), so.REMOVE_TIMEOUT_S,
+                         lambda res: so.show_op_result(self._docker_remove_btn, res, "✓ Removed", "🗑 Remove Image"))
 
     def _on_explorer_icons_toggled(self, v):
         self.app_config.settings["show_explorer_icons"] = v
