@@ -381,6 +381,10 @@ class CraftwerkWindow(QMainWindow):
         from craftwerk.ui_qt.components.library import LibraryPanel as _LibraryPanel
         self.library_panel = _LibraryPanel(self.app_config, self)
         self.central_tabs.addTab(self.library_panel, "Library")
+        # r-113: Store tab - a read-only browser over the engine's store (findings and raw tables).
+        from craftwerk.ui_qt.components.store_browser import StoreBrowserPanel as _StoreBrowserPanel
+        self.store_panel = _StoreBrowserPanel(self.app_config, self)
+        self.central_tabs.addTab(self.store_panel, "Store")
         # wire confirm() 'Learn more' links to open the Library at a topic.
         from craftwerk.ui_qt.shared.confirm import set_help_link_handler as _set_help
         def _open_help(anchor):
