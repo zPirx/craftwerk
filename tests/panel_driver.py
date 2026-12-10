@@ -131,8 +131,10 @@ def send(app, window, text, timeout=30.0):
     before = getattr(ctrl, "agent_thread", None)
     window.chat_panel.input_box.setPlainText(text)
     window.send_message()
+    # done is what a user sees: the thread finished and Send enabled again, which the queued finish slot does
+    # after it stores the turn in chat_history - a send before that slot builds on the old history
     return spin(app, lambda: getattr(ctrl, "agent_thread", None) not in (None, before)
-                and ctrl.agent_thread.isFinished(), timeout)
+                and ctrl.agent_thread.isFinished() and window.chat_panel.send_btn.isEnabled(), timeout)
 
 
 def case_fold_in_window(project):
