@@ -1179,13 +1179,14 @@ class SettingsPanel(QWidget):
             pass
         self.cmp_slider.setRange(4096, max(8192, _mctx))
         self.cmp_slider.setSingleStep(2048)
-        self.cmp_slider.setValue(self.app_config.settings.get("keep_recent_tokens", 20000))
+        # unset, the slider shows the engine's default - a quarter of the model window - and saves nothing until moved
+        self.cmp_slider.setValue(int(self.app_config.settings.get("keep_recent_tokens") or max(4096, _mctx // 4)))
+        self.cmp_lbl.setText(f"{self.cmp_slider.value():,} tok")
         def update_cmp(v):
             self.cmp_lbl.setText(f"{v:,} tok")
             self.app_config.settings["keep_recent_tokens"] = v
             self.app_config.save()
         self.cmp_slider.valueChanged.connect(update_cmp)
-        update_cmp(self.cmp_slider.value())
         c_row.addWidget(self.cmp_lbl)
         _agrid1043.addLayout(c_row, 2, 0); _agrid1043.addWidget(self.cmp_slider, 3, 0)
         sec.addLayout(_agrid1043)

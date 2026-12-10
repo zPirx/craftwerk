@@ -114,7 +114,47 @@ def case_quit_after_turn(project):
     return {"finished": finished}
 
 
-CASES = {"build": case_build, "chat_turn": case_chat_turn, "quit_after_turn": case_quit_after_turn}
+def use_server(window, home, host, port, n_ctx):
+    """Point the window at a model server: write a model YAML into the case HOME and select it."""
+    models = Path(home) / ".config" / "craftwerk" / "models"
+    models.mkdir(parents=True, exist_ok=True)
+    (models / "driver.yaml").write_text(
+        "model_name: driver\nserver_parameters:\n"
+        "  host: {default: " + host + "}\n  port: {default: " + str(port) + "}\n"
+        "  n_ctx: {default: " + str(n_ctx) + "}\n")
+    window.app_config.settings["llm_model"] = "driver"
+
+
+def send(app, window, text, timeout=30.0):
+    """Send text through the chat panel to the real model path -> whether that turn's agent thread finished."""
+    ctrl = window.agent_controller
+    before = getattr(ctrl, "agent_thread", None)
+    window.chat_panel.input_box.setPlainText(text)
+    window.send_message()
+    return spin(app, lambda: getattr(ctrl, "agent_thread", None) not in (None, before)
+                and ctrl.agent_thread.isFinished(), timeout)
+
+
+def case_fold_in_window(project):
+    """Long prompts through the window on the fake llama.cpp server until the context folds."""
+    import os
+    from agentkern.harness.fake_server import FakeLlamaServer
+    app, window = open_window(project)
+    with FakeLlamaServer(turns=[[("text", "ok %d" % i)] for i in range(40)], n_ctx=16000,
+                         summary_title="Early prompts") as fake:
+        use_server(window, os.environ["HOME"], fake.host, fake.port, 16000)
+        sent = 0
+        while fake.summaries == 0 and sent < 12:
+            if not send(app, window, "prompt %d " % sent + "lorem ipsum dolor " * 700):
+                break
+            sent += 1
+        summaries = fake.summaries
+    close(app, window)
+    return {"sent": sent, "summaries": summaries, "roles": _stored_turns(project)}
+
+
+CASES = {"build": case_build, "chat_turn": case_chat_turn, "quit_after_turn": case_quit_after_turn,
+         "fold_in_window": case_fold_in_window}
 
 
 def run_case(name, tmp):
