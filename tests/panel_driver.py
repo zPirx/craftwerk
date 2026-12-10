@@ -216,7 +216,32 @@ def case_supersede_matrix(project):
     return out
 
 
-CASES = {"supersede_matrix": case_supersede_matrix,
+def case_terminal_history(project):
+    """Run three commands in the real terminal, then page Execution Output back through them."""
+    app, window = open_window(project)
+    from craftwerk.ui_qt.components.logs import DynamicLogPane  # importable once the window set the path
+    term = window.terminal_panel
+    spin(app, lambda: term.process is not None and term.process.alive, timeout=10)
+    for word in ("one", "two", "three"):
+        term.input_view.setPlainText("echo " + word)
+        term.run_command()
+        spin(app, lambda: not term.busy, timeout=10)
+    pane = window.logs_panel.findChildren(DynamicLogPane)[0]
+    pane.combo.setCurrentText("Execution Output")
+    pages = [pane.text.toPlainText()]  # live: the output of the newest command
+    for _ in range(2):
+        pane._pager_nav(-1)
+        pages.append(pane.text.toPlainText())
+    pane._pager_nav(+1)
+    pane._pager_nav(+1)
+    pane._pager_nav(+1)  # 2/3, 3/3, then live
+    live = pane.pager_lbl.text()
+    ring = [(e["cmd"], e["output"].strip(), e["rc"]) for e in term._history_ring]
+    close(app, window)
+    return {"pages": pages, "live": live, "ring": ring}
+
+
+CASES = {"terminal_history": case_terminal_history, "supersede_matrix": case_supersede_matrix,
          "build": case_build, "chat_turn": case_chat_turn, "quit_after_turn": case_quit_after_turn,
          "fold_in_window": case_fold_in_window, "compaction_limit": case_compaction_limit}
 

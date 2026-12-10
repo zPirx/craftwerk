@@ -205,7 +205,7 @@ class DynamicLogPane(FloorCap, QWidget):
 
     def _pager_nav(self, step):
         t = self._term()
-        hist = getattr(t, "_hist", None) if t else None
+        hist = getattr(t, "_history_ring", None) if t else None
         if not hist:
             return
         cur = len(hist) - 1 if self._pager_idx is None else self._pager_idx
@@ -228,7 +228,7 @@ class DynamicLogPane(FloorCap, QWidget):
         if state.startswith("hist:"):
             if self._pager_idx is None:
                 t = self._term()
-                n = len(getattr(t, "_hist", []) or []) if t else 0
+                n = len(getattr(t, "_history_ring", []) or []) if t else 0
                 self.pager_lbl.setText(f"live ({n})" if n else "live")
             return
         col = {"busy": theme.BAD, "long": theme.WARN}.get(state, theme.GOOD)
@@ -238,7 +238,7 @@ class DynamicLogPane(FloorCap, QWidget):
         # 594b: label always reflects reality (live + current ring size)
         if self._pager_idx is None:
             t = self._term()
-            n = len(getattr(t, "_hist", []) or []) if t else 0
+            n = len(getattr(t, "_history_ring", []) or []) if t else 0
             self.pager_lbl.setText(f"live ({n})" if n else "live")
 
 
@@ -333,6 +333,13 @@ class DynamicLogPane(FloorCap, QWidget):
             except Exception:
                 pass
         raw = global_logs.buffers.get(name, "")
+        if _is_exec:
+            # a pane not showing Execution Output when a command started kept the whole buffer: show what
+            # live clearing would have left, and never the raw marker
+            _mk = "\fSTART_EXECUTION\f"
+            if getattr(self, "_auto_clear_enabled", True):
+                raw = raw.rsplit(_mk, 1)[-1].lstrip("\n")
+            raw = raw.replace(_mk, "\n" + "\u2500" * 24 + "\n")
         self.text.setPlainText(self._filter_text(raw))
         # Move both the cursor AND the scrollbar to the end. Setting only
         # the scrollbar leaves the cursor at position 0, which means the

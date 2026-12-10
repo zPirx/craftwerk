@@ -12,6 +12,8 @@ from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
 from craftwerk.utils.helpers import DarkDialog
 
+HISTORY_RING_SIZE = 50  # sealed commands kept, each {cmd, output, rc}
+
 def _shell_argv():
     """The app terminal shell: bash with no rc of its own; SHELL_INIT loads the user's ~/.bashrc after it starts."""
     return ["/bin/bash", "--norc", "--noprofile"]
@@ -60,7 +62,7 @@ class TerminalPanel(QWidget):
         self.app_config = app_config
         # patch591: state machine + history ring
         self.busy = False
-        self._hist = []          # sealed: {cmd, output, rc}
+        self._history_ring = []          # sealed: {cmd, output, rc}
         self._hist_pos = -1      # -1 = live tail
         self._cur = None         # accumulating {cmd, output}
         self.ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
@@ -339,28 +341,28 @@ class TerminalPanel(QWidget):
             pass
 
     def _hist_update_label(self):
-        n = len(self._hist)
+        n = len(self._history_ring)
         pos = n if self._hist_pos < 0 else self._hist_pos + 1
         self.lbl_hist.setText(f"{pos}/{n}" if n else "0/0")
 
     def _hist_nav(self, step):
         # patch598: browse = fill the INPUT field only; Enter/send runs it.
         # Never writes to output, never autosends (output browse = logs pager).
-        if not self._hist:
+        if not self._history_ring:
             return
-        cur = len(self._hist) - 1 if self._hist_pos < 0 else self._hist_pos
-        cur = max(0, min(len(self._hist) - 1, cur + step))
+        cur = len(self._history_ring) - 1 if self._hist_pos < 0 else self._hist_pos
+        cur = max(0, min(len(self._history_ring) - 1, cur + step))
         self._hist_pos = cur
-        e = self._hist[cur]
+        e = self._history_ring[cur]
         self.input_view.setPlainText(e["cmd"])
         self._hist_update_label()
 
     def _seal(self, rc):
         if self._cur is not None:
             self._cur["rc"] = rc
-            self._hist.append(self._cur)
-            if len(self._hist) > 50:
-                self._hist.pop(0)
+            self._history_ring.append(self._cur)
+            if len(self._history_ring) > HISTORY_RING_SIZE:
+                self._history_ring.pop(0)
             self._cur = None
         self._hist_pos = -1
         self._set_busy(False)

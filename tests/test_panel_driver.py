@@ -38,6 +38,16 @@ def test_the_supersede_row_governs_apply_supersede(tmp_path):
     assert result["suggest"].startswith("Confirmation required (suggest)") and result["queued_after"] == 0
 
 
+def test_each_command_output_pages_back_separately(tmp_path):
+    result = run_case("terminal_history", tmp_path)
+    assert result["ring"] == [["echo one", "one", 0], ["echo two", "two", 0], ["echo three", "three", 0]]
+    assert "three" in result["pages"][0] and "two" not in result["pages"][0]
+    assert "START_EXECUTION" not in result["pages"][0]
+    assert result["pages"][1].startswith("\u2039history 2/3\u203a $ echo two\ntwo")
+    assert result["pages"][2].startswith("\u2039history 1/3\u203a $ echo one\none")
+    assert result["live"].startswith("live")
+
+
 def test_a_long_chat_folds_in_the_window(tmp_path):
     result = run_case("fold_in_window", tmp_path)
     assert result["summaries"] >= 1
