@@ -14,5 +14,5 @@ pydantic>=2.7.0
 psutil>=5.9.0
 
 # The agentic core, from PyPI
-agentkern>=0.1.5
+agentkern>=0.1.6
 tokenizers>=0.20,<0.24

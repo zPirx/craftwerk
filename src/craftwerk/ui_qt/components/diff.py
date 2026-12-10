@@ -87,6 +87,10 @@ class DiffPanel(QWidget):
         self.list_widget.setStyleSheet(f'background: {theme.EDITOR_BG}; border: 1px solid {theme.HAIRLINE}; font-size: 11px;')
         self.list_widget.currentRowChanged.connect(self._on_row_changed)
         left_lay.addWidget(self.list_widget)
+        self.status_lbl = QLabel("")
+        self.status_lbl.setWordWrap(True)
+        self.status_lbl.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px;')
+        left_lay.addWidget(self.status_lbl)
 
         # Right pane: Monaco + buttons
         right_pane = QWidget()
@@ -111,8 +115,18 @@ class DiffPanel(QWidget):
         self.btn_apply.setStyleSheet(f'QPushButton {{ background: {theme.GOOD_FILL}; color: white; padding: 6px 12px; border-radius: 4px; font-weight: bold; }} QPushButton:hover {{ background: {theme.GOOD}; }}')
         self.btn_apply.clicked.connect(self._apply_current)
 
+        self.btn_defer = QPushButton("⏸ Defer")
+        self.btn_defer.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_defer.setToolTip("Keep this diff for later: the agent goes on without it, and the diff stays "
+                                  "listed across restarts until you apply or discard it")
+        self.btn_defer.setStyleSheet(f'QPushButton {{ background: {theme.BG_RAISED}; color: {theme.FG}; '
+                                     f'padding: 6px 12px; border-radius: 4px; font-weight: bold; }} '
+                                     f'QPushButton:hover {{ background: {theme.BG_HOVER}; }}')
+        self.btn_defer.clicked.connect(self._defer_diff)
+
         btn_lay.addStretch()
         btn_lay.addWidget(self.btn_discard)
+        btn_lay.addWidget(self.btn_defer)
         btn_lay.addWidget(self.btn_apply)
         right_lay.addLayout(btn_lay)
 
@@ -122,6 +136,7 @@ class DiffPanel(QWidget):
 
         self._init_html()
         self.editor.loadFinished.connect(self._on_monaco_loaded)
+        self.load_deferred()
 
     def _debug(self, msg):
         from agentkern import debug as _dbg
@@ -246,12 +261,48 @@ class DiffPanel(QWidget):
         self.editor.setUrl(QUrl.fromLocalFile(str(html_path.resolve())))
 
     def enqueue_diff(self, path, orig, prop, tool_name, callback):
-        item = {"path": str(path), "orig": str(orig), "prop": str(prop), "tool": str(tool_name), "cb": callback}
+        self._add({"path": str(path), "orig": str(orig), "prop": str(prop), "tool": str(tool_name), "cb": callback,
+                   "deferred_id": None})
+
+    def _add(self, item):
         self.queue.append(item)
-        from pathlib import Path
-        self.list_widget.addItem(f"[{tool_name}] {Path(str(path)).name}")
+        self.list_widget.addItem(self._label(item))
         if self.list_widget.count() == 1:
             self.list_widget.setCurrentRow(0)
+
+    @staticmethod
+    def _label(item):
+        mark = "⏸ " if item.get("deferred_id") else ""
+        return f"{mark}[{item['tool']}] {Path(item['path']).name}"
+
+    def load_deferred(self):
+        """List the diffs deferred in earlier sessions of this project."""
+        from craftwerk.ui_qt.shared import deferred_diffs
+        try:
+            items = deferred_diffs.load()
+        except Exception as e:
+            global_logs.append("System Log", f"[DIFF] deferred diffs not loaded: {e}")
+            return
+        for item in items:
+            self._add(item)
+
+    def _defer_diff(self):
+        """Store the current diff as deferred and let the agent go on without it."""
+        row = self.list_widget.currentRow()
+        if row < 0 or self.queue[row].get("deferred_id"):
+            return
+        item = self.queue[row]
+        from craftwerk.ui_qt.shared import deferred_diffs
+        try:
+            item["deferred_id"] = deferred_diffs.defer(item["path"], item["orig"], item["prop"], item["tool"])
+        except Exception as e:
+            self.status_lbl.setText(f"defer failed: {e}")
+            return
+        cb, item["cb"] = item["cb"], None
+        self.list_widget.item(row).setText(self._label(item))
+        self.status_lbl.setText(f"deferred {Path(item['path']).name} - it stays listed until applied or discarded")
+        if cb is not None:
+            cb(False, deferred_diffs.DEFER_REASON)
 
     def _on_row_changed(self, row):
         if row < 0 or row >= len(self.queue):
@@ -280,13 +331,29 @@ class DiffPanel(QWidget):
     def _apply_current(self):
         row = self.list_widget.currentRow()
         if row < 0: return
-        item = self.queue.pop(row)
+        item = self.queue[row]
+        if item.get("deferred_id"):
+            from craftwerk.ui_qt.shared import deferred_diffs
+            ok, msg = deferred_diffs.apply(item)
+            self.status_lbl.setText(msg)
+            global_logs.append("System Log", f"[DIFF] {msg}")
+            if not ok:
+                return
+        self.queue.pop(row)
         self.list_widget.takeItem(row)
-        item["cb"](True)
+        if item["cb"] is not None:
+            item["cb"](True)
 
     def _discard_current(self):
         row = self.list_widget.currentRow()
         if row < 0: return
+        if self.queue[row].get("deferred_id"):
+            from craftwerk.ui_qt.shared import deferred_diffs
+            item = self.queue.pop(row)
+            self.list_widget.takeItem(row)
+            deferred_diffs.discard(item)
+            self.status_lbl.setText(f"discarded the deferred diff to {Path(item['path']).name}")
+            return
         reason, ok = QInputDialog.getText(self, "Discard", "Reason for discarding:")
         if ok:
             item = self.queue.pop(row)
