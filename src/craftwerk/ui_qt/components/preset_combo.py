@@ -16,7 +16,7 @@ class PresetCombo(QComboBox):
         super().__init__(parent)
         self._names_fn = names_fn
         self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.setMinimumContentsLength(8)
+        self.setMinimumContentsLength(4)  # the server buttons keep their short tier before this shrinks further
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setStyleSheet(f"QComboBox {{ font-size: 11px; padding: 1px 4px; color: {theme.FG_MUTE}; "
