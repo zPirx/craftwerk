@@ -515,6 +515,34 @@ class SettingsPanel(QWidget):
         _steprow.addStretch()
         font_layout.addLayout(_steprow)
 
+        # element sizes (theme.elem_px): a floor for buttons, tabs, headers and tree rows, 0 = the font decides;
+        # the scrollbar width is absolute
+        _eh = QLabel("Element sizes")
+        _eh.setStyleSheet(f'color: {theme.FG_MUTE}; font-weight: bold; padding-top: 8px;')
+        font_layout.addWidget(_eh)
+        _egrid = QGridLayout()
+        _egrid.setContentsMargins(0, 0, 0, 0)
+        _egrid.setHorizontalSpacing(8)
+        self.elem_spins = {}
+        for _i, (_lbl, _key, _lo) in enumerate((("Buttons", "button_size", 0), ("Tabs", "tab_size", 0),
+                                                ("Headers", "header_size", 0), ("Tree rows", "tree_row_size", 0),
+                                                ("Scrollbar width", "scrollbar_size", 4))):
+            _sp = QSpinBox()
+            _sp.setRange(_lo, theme.ELEM_MAX)
+            if _lo == 0:
+                _sp.setSpecialValueText("auto")
+                _sp.setToolTip("Minimum height in px; auto lets the font decide.")
+            else:
+                _sp.setToolTip("Scrollbar width in px.")
+            _sp.setValue(theme.elem_px(_key, self.app_config.settings) or (9 if _lo else 0))
+            _sp.setFixedWidth(64)
+            _sp.valueChanged.connect(lambda v, k=_key: self._save_elem_size(k, v))
+            _egrid.addWidget(QLabel(_lbl), _i // 3, (_i % 3) * 2)
+            _egrid.addWidget(_sp, _i // 3, (_i % 3) * 2 + 1)
+            self.elem_spins[_key] = _sp
+        _egrid.setColumnStretch(6, 1)
+        font_layout.addLayout(_egrid)
+
         sec.addWidget(font_container)
         font_btn.toggled.connect(
             lambda checked, w=font_container, btn=font_btn: self._fold_guarded(w, checked, btn, "Fonts"))
@@ -699,6 +727,12 @@ class SettingsPanel(QWidget):
         self.app_config.save()
         self.apply_style_cb()
         self._push_chat_font_vars()
+
+    def _save_elem_size(self, key, value):
+        """Store one element size and restyle the window; the floors and the scrollbar width are elem_qss."""
+        self.app_config.settings[key] = int(value)
+        self.app_config.save()
+        self.apply_style_cb()
 
     def _set_font_linked(self, key, linked):
         """font_unlinked (a list of role names) IS the checkbox state. Membership,

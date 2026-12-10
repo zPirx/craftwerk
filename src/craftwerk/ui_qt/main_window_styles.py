@@ -11,6 +11,22 @@ from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication
 from craftwerk.ui_qt.shared import theme
 
+def elem_qss(settings):
+    """Min-height floors for the four font-coupled element roles (0 = no floor, the font decides) and the
+    scrollbar width; appended LAST in the window stylesheet, since a later rule of equal specificity wins."""
+    rules = []
+    for key, selector in (("button_size", "QPushButton"), ("tab_size", "QTabBar::tab"),
+                          ("header_size", "QHeaderView::section"),
+                          ("tree_row_size", "QTreeView::item, QListView::item")):
+        px = theme.elem_px(key, settings)
+        if px:
+            rules.append(f"{selector} {{ min-height: {px}px; }}")
+    sb = theme.elem_px("scrollbar_size", settings) or 9
+    rules.append(f"QScrollBar:vertical {{ width: {sb}px; }} QScrollBar:horizontal {{ height: {sb}px; }}")
+    rules.append(f"QScrollBar::handle:vertical, QScrollBar::handle:horizontal {{ border-radius: {sb // 2}px; }}")
+    return "\n".join(rules)
+
+
 def apply_global_styles(window):
     # 1158: every px resolves through theme.px_for -> agentkern.config _REGISTRY.
     # The inline .get(key, N) defaults here were a SECOND defaults home and had
@@ -89,6 +105,7 @@ def apply_global_styles(window):
         QScrollBar::handle:vertical:hover, QScrollBar::handle:horizontal:hover {{ background: {theme.SCROLL_HOVER}; }}
         QScrollBar::add-line, QScrollBar::sub-line {{ height: 0px; width: 0px; background: none; }}
         QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+        {elem_qss(_s)}
     """)
 
     # Instant Effect Applications
