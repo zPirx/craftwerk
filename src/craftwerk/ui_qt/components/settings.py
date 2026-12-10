@@ -133,7 +133,7 @@ class SettingsPanel(QWidget):
         def _on_toggle(checked, w=content_widget, btn=toggle_btn, t=title):
             self._fold_guarded(w, checked, btn, t, key=t)
         toggle_btn.toggled.connect(_on_toggle)
-        _on_toggle(_open)   # apply restored state to widget + arrow
+        self._fold_guarded(content_widget, _open, toggle_btn, title)  # apply restored state; only a click saves it
         self.layout.addWidget(box)
 
         line = QWidget(); line.setFixedHeight(1); line.setStyleSheet(f'background-color: {theme.HAIRLINE};')

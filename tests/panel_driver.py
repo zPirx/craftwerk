@@ -76,7 +76,9 @@ def chat_turn(app, window, text, turns):
     window.chat_panel.input_box.setPlainText(text)
     window.send_message()
     ctrl = window.agent_controller
-    return spin(app, lambda: getattr(ctrl, "agent_thread", None) is not None and ctrl.agent_thread.isFinished())
+    # the finish slot runs after the thread ends and saves the turns; Stop disabled is its first act
+    return spin(app, lambda: getattr(ctrl, "agent_thread", None) is not None and ctrl.agent_thread.isFinished()
+                and not window.chat_panel.stop_btn.isEnabled())
 
 
 def _stored_turns(project):

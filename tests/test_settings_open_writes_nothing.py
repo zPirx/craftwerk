@@ -11,6 +11,16 @@ def _build(cfg):
     return panel, saves
 
 
+def test_a_first_open_records_no_fold_state(qapp, tmp_path, monkeypatch):
+    from agentkern import config
+    from agentkern.config import AppConfig
+    monkeypatch.setitem(config._HOST_PATHS, "config_dir", str(tmp_path / "global"))
+    cfg = AppConfig(tmp_path / "project")
+    panel, _ = _build(cfg)
+    assert "settings_collapsed" not in cfg.settings
+    panel.deleteLater()
+
+
 def test_a_second_open_saves_nothing_and_the_budget_is_a_dial(qapp, tmp_path, monkeypatch):
     from agentkern import config
     from agentkern.config import AppConfig

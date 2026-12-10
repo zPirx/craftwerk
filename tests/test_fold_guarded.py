@@ -37,4 +37,4 @@ def test_a_fold_holds_painting_then_releases_it_and_saves_its_state():
 def test_no_fold_toggles_visibility_bare():
     text = (ROOT / "src/craftwerk/ui_qt/components/settings.py").read_text(encoding="utf-8")
     assert text.count("setVisible(checked)") == 1
-    assert text.count("self._fold_guarded(") == 6
+    assert text.count("self._fold_guarded(") == 7  # the section restore calls it too
