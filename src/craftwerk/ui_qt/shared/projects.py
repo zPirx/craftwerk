@@ -113,6 +113,10 @@ def remove_project_from_list(path_str):
     PROJECTS_FILE.write_text(json.dumps(projects, indent=2))
 
 
+# The folders under .craftwerk a new project gets; the chat store lives in the engine, under .agentkern.
+HOST_SCAFFOLD_FOLDERS = ("context", "scripts", "logs")
+
+
 def scaffold_craftwerk(project_path: Path, agent_name: str = "Agent"):
     """Create the .craftwerk/ and .agentkern/ trees for a new project. Includes an empty
     services.json template — users edit it to register backend/frontend/
@@ -121,7 +125,7 @@ def scaffold_craftwerk(project_path: Path, agent_name: str = "Agent"):
     import json
     dc_dir = project_path / ".craftwerk"
     engine_dir = engine_dir_of(project_path)
-    for folder in ["context", "scripts", "chat_sessions", "logs"]:
+    for folder in HOST_SCAFFOLD_FOLDERS:
         (dc_dir / folder).mkdir(parents=True, exist_ok=True)
     for folder in ["reference", "skills", "hooks"]:
         (engine_dir / folder).mkdir(parents=True, exist_ok=True)
