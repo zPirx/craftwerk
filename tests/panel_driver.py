@@ -452,7 +452,31 @@ def case_image_attach(project):
             "stored": stored, "history": history, "after": after}
 
 
-CASES = {"image_attach": case_image_attach,
+def case_preset_combo(project):
+    """The titlebar preset dropdown lists presets, syncs with settings, and elides when narrow."""
+    home = Path.home() / ".config" / "craftwerk" / "models"
+    home.mkdir(parents=True, exist_ok=True)
+    long_a = "Qwen3.8-27B-UD-Q4_K_XL MTP 96k kv-q8"
+    long_b = "Qwen3.8-27B-UD-Q4_K_XL MTP vision 72k kv-q8"
+    for i, n in enumerate((long_a, long_b)):
+        (home / f"p{i}.yaml").write_text(f"model_name: {n}\nserver_parameters: {{port: {{default: 1}}}}\n")
+    app, window = open_window(project)
+    combo, sc = window.preset_combo, window.settings_panel.model_combo
+    names = [combo.itemText(i) for i in range(combo.count())]
+    combo.textActivated.emit(long_b)
+    picked = {"setting": window.app_config.settings.get("llm_model"), "settings_combo": sc.currentText()}
+    sc.setCurrentText(long_a)
+    followed = combo.currentText()
+    combo.resize(90, combo.height())
+    elided = combo.elided_text()
+    combo.grab()  # the elided paint runs
+    wide = combo.full_list_width() >= combo.fontMetrics().horizontalAdvance(long_b)
+    close(app, window)
+    return {"names": names, "picked": picked, "followed": followed, "elided": elided, "wide": wide}
+
+
+CASES = {"preset_combo": case_preset_combo,
+         "image_attach": case_image_attach,
          "new_chat": case_new_chat,
          "incognito": case_incognito,
          "fold_preview": case_fold_preview,

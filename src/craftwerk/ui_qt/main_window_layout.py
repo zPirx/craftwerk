@@ -132,6 +132,26 @@ def make_agent_titlebar(window):
     from qtflex.responsive_bar import ResponsiveBar
     # WHY: qtflex consumer #6 - server controls tier down instead of clipping (753).
     rbar = ResponsiveBar(min_spacing=2, max_spacing=4, margins=(0, 0, 0, 0), spill=False)
+    # the server preset dropdown shares this row: it takes the free room and elides; the settings combo stays the owner
+    from craftwerk.ui_qt.components.preset_combo import PresetCombo
+    _sp = getattr(window, "settings_panel", None)
+
+    def _preset_names():
+        c = getattr(_sp, "model_combo", None)
+        return [c.itemText(i).removesuffix(" *") for i in range(c.count())] if c is not None else []
+
+    def _pick_preset(name):
+        c = getattr(_sp, "model_combo", None)
+        i = next((k for k in range(c.count()) if c.itemText(k).removesuffix(" *") == name), -1) if c else -1
+        if i >= 0:
+            c.setCurrentIndex(i)  # the settings combo saves llm_model and redraws its command preview
+    window.preset_combo = PresetCombo(_preset_names)
+    window.preset_combo.refresh(window.app_config.settings.get("llm_model", ""))
+    window.preset_combo.textActivated.connect(_pick_preset)
+    if getattr(_sp, "model_combo", None) is not None:
+        _sp.model_combo.currentTextChanged.connect(lambda t: window.preset_combo.refresh(t.removesuffix(" *")))
+    rbar.add_widget(window.preset_combo)
+    rbar.layout().setStretchFactor(window.preset_combo, 1)
     def _do_start():
         model = window.app_config.settings.get("llm_model", "")
         if not model:
