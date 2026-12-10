@@ -79,7 +79,8 @@ class CraftwerkWindow(QMainWindow):
         self._initial_prompt = initial_prompt  # [onboard-mainwin-v1]
         self._initial_agent_mode = initial_agent_mode  # [onboard-mainwin-v1]
         self._initial_enable_thinking = initial_enable_thinking  # [onboard-mainwin-v1]
-        self.setWindowTitle(f"Craftwerk — {project_path.name}")
+        from craftwerk.ui_qt.shared import incognito as _incog
+        self.setWindowTitle(f"Craftwerk — {project_path.name}" + (" — incognito" if _incog.active() else ""))
         self.resize(1500, 1000)
 
         self.project_path = project_path
@@ -635,7 +636,8 @@ class CraftwerkWindow(QMainWindow):
             argv.append("--debug")
         # 932: detached child; old proc exits -> WebEngine frees the debug port (931 scar:
         # never poll a socket we still hold). Child waits for the port (main.py).
-        subprocess.Popen(argv, start_new_session=True)
+        from craftwerk.ui_qt.shared import incognito as _incog
+        subprocess.Popen(argv, start_new_session=True, env=_incog.child_env())  # r-095: a re-open is persistent
         from PySide6.QtWidgets import QApplication
         QApplication.quit()
 

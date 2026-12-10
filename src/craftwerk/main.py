@@ -294,6 +294,8 @@ def main():
                         action="store_true",
                         help="Open the craftwerk repo itself "
                              "(skip the project picker).")
+    parser.add_argument("--incognito", action="store_true",
+                        help="Keep this session's chat store in a temp folder deleted at exit (no shadow commits).")
     parser.add_argument("--project", dest="project_path",
                         default=None,
                         help="Open this project path directly "
@@ -362,6 +364,9 @@ def main():
         _lock1121 = _acquire_instance_lock(selected_path)
         if _lock1121 is None:
             sys.exit(1)
+        if getattr(args, "incognito", False) or getattr(locals().get("picker"), "incognito", False):
+            from craftwerk.ui_qt.shared import incognito
+            incognito.start(selected_path)  # r-095: before the window, so no turn reaches the project store
         initial_prompt = getattr(picker, "initial_prompt", "") if "picker" in dir() else ""  # [onboard-main-v1]
         initial_agent_mode = getattr(picker, "initial_agent_mode", "") if "picker" in dir() else ""  # [onboard-main-v1]
         initial_enable_thinking = getattr(picker, "initial_enable_thinking", None) if "picker" in dir() else None  # [onboard-main-v1]

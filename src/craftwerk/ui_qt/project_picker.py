@@ -526,6 +526,11 @@ class WelcomeWindow(QDialog):
         self.btn_open.setStyleSheet(_link_qss(theme.GOOD, theme.GOOD_HOVER, size=13))
         self.btn_open.clicked.connect(self.open_selected_project)
         actions.addWidget(self.btn_open)
+        # r-095: open without keeping the chat store
+        from craftwerk.ui_qt.shared import incognito as _incog
+        self.cb_incognito = QCheckBox("incognito")
+        self.cb_incognito.setToolTip(_incog.CAVEATS)
+        actions.addWidget(self.cb_incognito)
         # patch604: per-project start flag ('cw' -> launch via --p-cw)
         from PySide6.QtWidgets import QLineEdit
         self.ed_flag = QLineEdit(); self.ed_flag.setPlaceholderText("start flag (--p-...)")
@@ -1353,6 +1358,7 @@ class WelcomeWindow(QDialog):
         self.selected_path = Path(data["path"])
         self.initial_prompt = ""
         self.initial_agent_mode = ""
+        self.incognito = self.cb_incognito.isChecked()
         save_project(data["name"], data["path"])
         self.accept()
 

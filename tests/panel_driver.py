@@ -326,7 +326,28 @@ def case_ledger_fold(project):
     return {"sent": sent + 1, "rows": rows}
 
 
-CASES = {"ledger_fold": case_ledger_fold,
+def case_incognito(project):
+    """Open incognito, chat a turn, close; report where the turns went and what is left on disk."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from craftwerk.ui_qt.shared import incognito
+    d = incognito.start(project)
+    app, window = open_window(project)
+    title = window.windowTitle()
+    finished = chat_turn(app, window, "a private question", [[["text", "a private answer"]]])
+    close(app, window)
+    from agentkern.store_db import connect
+    c = connect()
+    turns = c.execute("SELECT COUNT(*) FROM chat_turns").fetchone()[0]
+    c.close()
+    held = (d / "session_store.db").exists()
+    incognito.end()
+    left = sorted(str(p.relative_to(project)) for p in Path(project).rglob("session_store.db*"))
+    return {"title": title, "finished": finished, "turns": turns, "held": held, "gone": not d.exists(),
+            "project_stores": left}
+
+
+CASES = {"incognito": case_incognito,
+         "ledger_fold": case_ledger_fold,
          "badge_restore": case_badge_restore, "undo_compaction": case_undo_compaction, "highlight": case_highlight,
          "terminal_history": case_terminal_history, "supersede_matrix": case_supersede_matrix,
          "build": case_build, "chat_turn": case_chat_turn, "quit_after_turn": case_quit_after_turn,

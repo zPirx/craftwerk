@@ -76,6 +76,13 @@ def test_the_ledger_prices_the_send_after_a_fold(tmp_path):
     assert folded and folded[0]["processed"] > 0
 
 
+def test_an_incognito_chat_leaves_no_store(tmp_path):
+    result = run_case("incognito", tmp_path)
+    assert result["title"].endswith("incognito") and result["finished"]
+    assert result["turns"] >= 2 and result["held"] and result["gone"]
+    assert result["project_stores"] == []
+
+
 def test_a_long_chat_folds_in_the_window(tmp_path):
     result = run_case("fold_in_window", tmp_path)
     assert result["summaries"] >= 1
