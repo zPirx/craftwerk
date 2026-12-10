@@ -8,11 +8,13 @@ TMP_DIR = MODELS_DIR / "tmp"
 
 # group, key, widget, (min, max, step) or choices
 PARAM_SPECS = [
-    ("Model and Runtime", "n_ctx",        "slider", (4096, 262144, 1024)),
+    ("Model and Runtime", "n_ctx",        "slider", (4096, 1048576, 1024)),
     ("Model and Runtime", "n_gpu_layers", "slider", (0, 99, 1)),
     ("Model and Runtime", "n_parallel",   "spin",   (1, 8, 1)),
     ("Model and Runtime", "fit",          "flag",   None),
     ("Model and Runtime", "flash_attn",   "flag",   None),
+    ("Model and Runtime", "n_cpu_moe",    "spin",   (0, 99, 1)),  # MoE expert layers kept in RAM: more context, slower
+    ("Model and Runtime", "moe_cache_mib", "slider", (0, 16384, 512)),  # GPU cache for the experts in RAM
     ("Sampling", "temp",             "dspin", (0.0, 2.0, 0.05)),
     ("Sampling", "top_p",            "dspin", (0.0, 1.0, 0.01)),
     ("Sampling", "min_p",            "dspin", (0.0, 1.0, 0.01)),

@@ -855,6 +855,9 @@ class SettingsPanel(QWidget):
         saved_model = self.app_config.settings.get("llm_model", "")
         if saved_model in model_names: self.model_combo.setCurrentText(saved_model)
         self.model_combo.currentTextChanged.connect(self.on_model_changed)
+        # a preset change reloads the parameter controls, so an edit never saves the previous preset's values
+        self.model_combo.currentTextChanged.connect(
+            lambda t: self._load_params_1041(t.removesuffix(" *")) if getattr(self, "_p1041", None) else None)
         row.addWidget(self.model_combo)
         from PySide6.QtCore import QTimer as _QT777
         _QT777.singleShot(0, self._ensure_models_watcher)  # patch777 (s16: never at import time)
@@ -1959,6 +1962,8 @@ class SettingsPanel(QWidget):
         try:
             for k, (wt, w) in getattr(self, "_p1041", {}).items():
                 v = vals.get(k)
+                w.setEnabled(v is not None)  # a key the preset does not declare would change nothing
+                w.setToolTip("" if v is not None else "this preset does not declare " + k)
                 if v is None: continue
                 try:
                     if wt == "flag": w.setChecked(str(v).lower() in ("on", "1", "true"))

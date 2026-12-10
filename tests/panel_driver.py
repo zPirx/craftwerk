@@ -531,7 +531,35 @@ def case_reload_newest(project):
     return {"first": first, "second": second}
 
 
-CASES = {"reload_newest": case_reload_newest,
+def case_moe_params(project):
+    """Settings: a preset declaring n_cpu_moe renders it; one without greys it; a switch reloads the controls."""
+    home = Path.home() / ".config" / "craftwerk" / "models"
+    home.mkdir(parents=True, exist_ok=True)
+    tpl = "server_command_template: 'srv --ctx-size {n_ctx} --temp {temp}%s'\n"
+    (home / "moe-a.yaml").write_text("model_name: moe-a\n" + tpl % " --n-cpu-moe {n_cpu_moe}" +
+                                 "server_parameters: {n_ctx: {default: 100000}, temp: {default: 0.6}, "
+                                 "n_cpu_moe: {default: 0}}\n")
+    (home / "moe-b.yaml").write_text("model_name: moe-b\n" + tpl % "" +
+                                 "server_parameters: {n_ctx: {default: 50000}, temp: {default: 0.6}}\n")
+    app, window = open_window(project)
+    from craftwerk.ui_qt.shared import model_overrides as _mo
+    sp = window.settings_panel
+    sp.model_combo.setCurrentText("moe-a")
+    moe = sp._p1041["n_cpu_moe"][1]
+    a_enabled = moe.isEnabled()
+    moe.setValue(6)
+    a_cmd = _mo.render_command("moe-a")
+    sp.model_combo.setCurrentText("moe-b")
+    b_enabled = moe.isEnabled()
+    b_ctx = sp._p1041["n_ctx"][1].value()
+    sp._p1041["temp"][1].setValue(0.7)
+    b_override = sorted(_mo.load_override("moe-b"))
+    close(app, window)
+    return {"a_enabled": a_enabled, "a_cmd": a_cmd, "b_enabled": b_enabled, "b_ctx": b_ctx, "b_override": b_override}
+
+
+CASES = {"moe_params": case_moe_params,
+         "reload_newest": case_reload_newest,
          "spine_refresh": case_spine_refresh,
          "preset_combo": case_preset_combo,
          "image_attach": case_image_attach,
