@@ -205,19 +205,9 @@ class LLMProcessManager(QObject):
             import logging; logging.getLogger(__name__).warning('override merge failed: %s', _e)
 
 
-        cmd = data.get("server_command_template", "")
-        try:  # 1045: honor flags_off override
-            from craftwerk.ui_qt.shared import model_overrides as _mo1045
-            for _f in (_mo1045.load_override(model_name).get("flags_off") or []):
-                cmd = cmd.replace(" " + _f, "")
-        except Exception:
-            pass
+        from craftwerk.ui_qt.shared import model_overrides as _mo_r
+        cmd = _mo_r.render_command(model_name, data)  # one renderer: overrides, flags_off and the vision switch
         params = data.get("server_parameters", {})
-
-        for k, v in data.items():
-            if isinstance(v, (str, int, float)): cmd = cmd.replace(f"{{{k}}}", str(v))
-        for k, v in params.items():
-            if isinstance(v, dict) and "default" in v: cmd = cmd.replace(f"{{{k}}}", str(v["default"]))
 
         # patch425: inject --log-file (absolute path) so the server log is
         # followable across app restarts, regardless of llama.cpp location.

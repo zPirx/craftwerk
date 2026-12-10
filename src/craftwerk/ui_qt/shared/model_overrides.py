@@ -1,5 +1,6 @@
 """1041: model preset overrides - tmp/<name>.override.yaml layered over base YAML.
 One merge algorithm, two callers (settings preview + processes launch)."""
+import re
 from pathlib import Path
 import yaml
 
@@ -13,6 +14,7 @@ PARAM_SPECS = [
     ("Model and Runtime", "n_parallel",   "spin",   (1, 8, 1)),
     ("Model and Runtime", "fit",          "flag",   None),
     ("Model and Runtime", "flash_attn",   "flag",   None),
+    ("Model and Runtime", "vision",       "flag",   None),  # off drops --mmproj: one preset serves both
     ("Model and Runtime", "n_cpu_moe",    "spin",   (0, 99, 1)),  # MoE expert layers kept in RAM: more context, slower
     ("Model and Runtime", "moe_cache_mib", "slider", (0, 16384, 512)),  # GPU cache for the experts in RAM
     ("Sampling", "temp",             "dspin", (0.0, 2.0, 0.05)),
@@ -88,11 +90,19 @@ def delete_preset(name):
     b = _base_path(name)
     if b.exists(): b.unlink()
 
-def render_command(name, data=None):
+def vision_off(params):
+    """Is the vision switch of these parameters off? A preset without the switch keeps its --mmproj."""
+    return str(params.get("vision", "on")).strip().lower() in ("off", "false", "0", "no")
+
+
+def render_command(name, data=None, params=None):
+    """The llama-server command of a preset: its template filled from the merged parameters (params when given),
+    with the flags_off override and the vision switch applied. The one renderer for preview, launch and benchmark."""
     data = data or load_base(name)
     if data is None: return "Model YAML not found."
+    params = merged_params(name, data) if params is None else params
     cmd = data.get("server_command_template", "No template found.")
-    for k, v in merged_params(name, data).items():
+    for k, v in params.items():
         cmd = cmd.replace("{%s}" % k, str(v))
     for k, v in data.items():
         if isinstance(v, (str, int, float)):
@@ -100,4 +110,6 @@ def render_command(name, data=None):
     # 1045: flags_off - literal bare flags removed from the rendered command
     for f in (load_override(name).get("flags_off") or []):
         cmd = cmd.replace(" " + f, "")
+    if vision_off(params):
+        cmd = re.sub(r"\s--(?:no-)?mmproj-offload\b", "", re.sub(r"\s--mmproj\s+\S+", "", cmd))
     return " ".join(cmd.split())

@@ -14,7 +14,7 @@ def active_model_server(settings):
     """Host, port and context_hard_limit (n_ctx) of the model settings names as llm_model; localhost:8080 else."""
     model_name = settings.get("llm_model", "")
     if model_name and MODELS_DIR.exists():
-        files = sorted(MODELS_DIR.glob("*.yaml"))
+        files = sorted(MODELS_DIR.glob("*.yaml")) + sorted((MODELS_DIR / "tmp").glob("*.override.yaml"))
         stamp = (model_name, tuple((f.name, f.stat().st_mtime_ns) for f in files))
         if _cache.get("stamp") == stamp:
             return dict(_cache["value"])
@@ -25,10 +25,11 @@ def active_model_server(settings):
                 continue
             if data.get("model_name") != model_name:
                 continue
-            sp = data.get("server_parameters", {}) or {}
-            host = (sp.get("host", {}) or {}).get("default", "127.0.0.1")
-            port = (sp.get("port", {}) or {}).get("default", "8080")
-            nctx = (sp.get("n_ctx", {}) or {}).get("default")
+            from craftwerk.ui_qt.shared import model_overrides as _mo
+            sp = _mo.merged_params(model_name, data)  # a Settings override of n_ctx or port counts
+            host = sp.get("host", "127.0.0.1")
+            port = sp.get("port", "8080")
+            nctx = sp.get("n_ctx")
             try:
                 hard = int(nctx) if nctx is not None else None
             except (TypeError, ValueError):
