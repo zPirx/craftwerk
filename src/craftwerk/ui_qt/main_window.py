@@ -624,7 +624,7 @@ class CraftwerkWindow(QMainWindow):
         argv = [_sys.executable, str(run_py), "--project", str(project_path)]
         if "--debug" in _sys.argv:
             argv.append("--debug")
-        # 932: detached child; old proc exits -> WebEngine frees :9222 (931 scar:
+        # 932: detached child; old proc exits -> WebEngine frees the debug port (931 scar:
         # never poll a socket we still hold). Child waits for the port (main.py).
         subprocess.Popen(argv, start_new_session=True)
         from PySide6.QtWidgets import QApplication

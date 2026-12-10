@@ -1,19 +1,32 @@
+import os
 import sys
 import argparse
 from pathlib import Path
 from PySide6.QtWidgets import QApplication, QDialog
 
+DEFAULT_DEBUG_PORT = 9223  # where tools/jseval.py and run.sh --debug look
+
+
+def debug_port(argv, env):
+    """The CDP port of a --debug launch: CW_DEBUG_PORT when set, else DEFAULT_DEBUG_PORT; None without --debug."""
+    if "--debug" not in argv and "--d" not in argv:
+        return None
+    return int(env.get("CW_DEBUG_PORT") or DEFAULT_DEBUG_PORT)
+
+
 sys.argv.extend(["--enable-features=SmoothScrolling", "--enable-smooth-scrolling", "--disable-web-security", "--allow-file-access-from-files", "--log-level=3"])
-if "--debug" in sys.argv or "--d" in sys.argv:  # 926: single-browser-process CDP, no renderer race
-    # 932: child-side wait for :9222 to free (parent teardown race after restart)
+_port = debug_port(sys.argv, os.environ)
+if _port:  # 926: single-browser-process CDP, no renderer race
+    os.environ["CW_DEBUG_PORT"] = str(_port)  # the debug badge reads it
+    # 932: child-side wait for the port to free (parent teardown race after restart)
     import socket as _s932, time as _t932
     for _i in range(40):
         _sk = _s932.socket(); _sk.setsockopt(_s932.SOL_SOCKET, _s932.SO_REUSEADDR, 1)
         try:
-            _sk.bind(("127.0.0.1", 9222)); _sk.close(); break
+            _sk.bind(("127.0.0.1", _port)); _sk.close(); break
         except OSError:
             _sk.close(); _t932.sleep(0.25)
-    sys.argv.append("--remote-debugging-port=9222")
+    sys.argv.append(f"--remote-debugging-port={_port}")
     sys.argv.append("--single-process")  # 930: one proc = one devtools
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
