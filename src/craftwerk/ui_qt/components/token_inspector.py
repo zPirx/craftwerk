@@ -157,6 +157,66 @@ class TimeScrub(QWidget):
         self.view.setPlainText("\n".join(lines))
 
 
+class ContextLedger(QWidget):
+    """r-064: per send, the prompt tokens the server took, how many it reused from its KV cache, how many it
+    processed again, and the context changes since the previous send that caused it (agentkern prompt_ledger)."""
+
+    COLUMNS = ["seq", "tokens in", "cache reused", "reprocessed", "cause"]
+
+    def __init__(self, session_fn, parent=None, limit=200):
+        from PySide6.QtWidgets import QTableWidget
+        super().__init__(parent)
+        self._session_fn, self._limit = session_fn, limit
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 2, 0, 0)
+        row = QHBoxLayout()
+        self.toggle = QPushButton("\u25b8 context ledger")
+        self.toggle.setCheckable(True)
+        self.toggle.setStyleSheet(f"QPushButton {{ background: transparent; border: none; color: {theme.FG_MUTE}; "
+                                  f"text-align: left; font-size: 11px; }}")
+        self.label = QLabel("")
+        self.label.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 11px;")
+        row.addWidget(self.toggle)
+        row.addStretch(1)
+        row.addWidget(self.label)
+        v.addLayout(row)
+        self.table = QTableWidget(0, len(self.COLUMNS))
+        self.table.setHorizontalHeaderLabels(self.COLUMNS)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.setStyleSheet(f"QTableWidget {{ background: {theme.BG}; color: {theme.FG}; "
+                                 f"border: 1px solid {theme.HAIRLINE}; font-size: 11px; }}")
+        v.addWidget(self.table, 1)
+        self.toggle.toggled.connect(self._open)
+        self._open(False)
+
+    def _open(self, on):
+        self.toggle.setText(("\u25be" if on else "\u25b8") + " context ledger")
+        for w in (self.label, self.table):
+            w.setVisible(on)
+        if on:
+            self.reload()
+
+    def reload(self):
+        """Re-read the ledger, newest send first."""
+        from PySide6.QtWidgets import QTableWidgetItem
+        from agentkern.store_ledger import prompt_ledger
+        rows = list(reversed(prompt_ledger(self._session_fn(), limit=self._limit)))
+        self.table.setRowCount(len(rows))
+        for r, x in enumerate(rows):
+            cells = [str(x["seq"]), _fmt(x["total"]), _fmt(x["cache"]), _fmt(x["processed"]),
+                     ", ".join(x["causes"]) or "\u2014"]
+            for col, text in enumerate(cells):
+                it = QTableWidgetItem(text)
+                if col == 3 and x["total"] and x["processed"] > 0.3 * x["total"]:
+                    it.setForeground(QColor(theme.WARN))
+                self.table.setItem(r, col, it)
+        paid = sum(x["processed"] for x in rows)
+        took = sum(x["total"] for x in rows)
+        self.label.setText(f"{len(rows)} sends \u00b7 {_fmt(paid)} of {_fmt(took)} tokens reprocessed"
+                           if rows else "no sends recorded yet")
+
+
 class TokenInspectorPanel(QWidget):
     """Mount via WorkshopPanel.add_section. refresh() pulls manifest + baseline
     + files from the controller and rebuilds the tree."""
@@ -213,6 +273,9 @@ class TokenInspectorPanel(QWidget):
         # r-118: the context at any earlier seq, below the current-instant tree
         self.time_scrub = TimeScrub(lambda: getattr(self._c, "chat_session_id", "qt_session"), self)
         lay.addWidget(self.time_scrub)
+        # r-064: what each send cost the server, and why
+        self.ledger = ContextLedger(lambda: getattr(self._c, "chat_session_id", "qt_session"), self)
+        lay.addWidget(self.ledger)
 
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
@@ -412,6 +475,8 @@ class TokenInspectorPanel(QWidget):
         if not self.isVisible():
             self._pending_refresh = True
             return
+        if self.ledger.toggle.isChecked() and not _resort_only:
+            self.ledger.reload()
         data = self._load_data(_resort_only)
         expanded = self._expanded_titles()
         self._tree.setUpdatesEnabled(False)  # patch307: one repaint, not N

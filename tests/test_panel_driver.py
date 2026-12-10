@@ -68,6 +68,14 @@ def test_an_evicted_result_comes_back_from_its_badge(tmp_path):
     assert result["restored"] == ["FULL FILE BYTES"] and result["in_memory"] == ["FULL FILE BYTES"]
 
 
+def test_the_ledger_prices_the_send_after_a_fold(tmp_path):
+    result = run_case("ledger_fold", tmp_path)
+    rows = result["rows"]
+    assert len(rows) >= result["sent"] and all(r["total"] > 0 for r in rows)
+    folded = [r for r in rows if "compaction" in r["causes"]]
+    assert folded and folded[0]["processed"] > 0
+
+
 def test_a_long_chat_folds_in_the_window(tmp_path):
     result = run_case("fold_in_window", tmp_path)
     assert result["summaries"] >= 1

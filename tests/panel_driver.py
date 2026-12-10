@@ -306,7 +306,28 @@ def case_badge_restore(project):
     return {"evicted": evicted, "missing": missing, "n": n, "restored": restored, "in_memory": in_memory}
 
 
-CASES = {"badge_restore": case_badge_restore, "undo_compaction": case_undo_compaction, "highlight": case_highlight,
+def case_ledger_fold(project):
+    """Chat on the fake server until it folds; read the ledger the real sends wrote."""
+    import os
+    from agentkern.harness.fake_server import FakeLlamaServer
+    from agentkern.store_ledger import prompt_ledger
+    app, window = open_window(project)
+    with FakeLlamaServer(turns=[[("text", "ok %d" % i)] for i in range(40)], n_ctx=16000,
+                         summary_title="Early prompts") as fake:
+        use_server(window, os.environ["HOME"], fake.host, fake.port, 16000)
+        sent = 0
+        while fake.summaries == 0 and sent < 12:
+            if not send(app, window, "prompt %d " % sent + "lorem ipsum dolor " * 700):
+                break
+            sent += 1
+        send(app, window, "after the fold")
+    rows = prompt_ledger(window.agent_controller.chat_session_id)
+    close(app, window)
+    return {"sent": sent + 1, "rows": rows}
+
+
+CASES = {"ledger_fold": case_ledger_fold,
+         "badge_restore": case_badge_restore, "undo_compaction": case_undo_compaction, "highlight": case_highlight,
          "terminal_history": case_terminal_history, "supersede_matrix": case_supersede_matrix,
          "build": case_build, "chat_turn": case_chat_turn, "quit_after_turn": case_quit_after_turn,
          "fold_in_window": case_fold_in_window, "compaction_limit": case_compaction_limit}
