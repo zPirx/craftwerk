@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QListWidget,
     QListWidgetItem, QPushButton, QFileDialog, QInputDialog, QMessageBox, QWidget, QCheckBox, QGridLayout, QFrame, QSplitter)
 from craftwerk.ui_qt.shared import load_projects
+from craftwerk.ui_qt.shared.swallowed import swallowed
 from craftwerk.ui_qt.shared import theme, save_project, remove_project_from_list, scaffold_craftwerk
 
 # [onboard-picker-v1] Restructured picker — single panel, three onboarding
@@ -589,7 +590,7 @@ class WelcomeWindow(QDialog):
             try:
                 data = yaml.safe_load(f.read_text())
                 if data and "model_name" in data: model_names.append(data["model_name"])
-            except: pass
+            except Exception as e: swallowed(f"preset {f.name}", e)
         self.cmb_model.addItems(model_names)
         saved_model = self.temp_cfg.settings.get("llm_model", "")
         if saved_model in model_names: self.cmb_model.setCurrentText(saved_model)

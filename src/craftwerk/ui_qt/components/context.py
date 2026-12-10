@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
     QInputDialog, QMessageBox, QLabel,
 )
 from craftwerk.ui_qt.shared import theme
+from craftwerk.ui_qt.shared.swallowed import swallowed
 
 from .panel_base import BaseTreePanel
 from .file_tree import ShiftClickTreeWidget, _icon_for_kind, _icon_for_path
@@ -51,7 +52,7 @@ from .file_tree import ShiftClickTreeWidget, _icon_for_kind, _icon_for_path
 class ContextTreeItem(QTreeWidgetItem):
     def __lt__(self, other):
         try: col = self.treeWidget().sortColumn() if self.treeWidget() else 0
-        except: col = 0
+        except RuntimeError: col = 0  # the tree is being deleted; once per comparison, so no trace
         def kind_of(it): return (it.data(0, Qt.ItemDataRole.UserRole) or {}).get("kind", "")
         sk, ok = kind_of(self), kind_of(other)
         if sk != ok:
@@ -462,7 +463,9 @@ class ContextPanel(FloorCap, BaseTreePanel):
             try:
                 self.window().workspace.load_script(Path(meta["path"]))
                 self.window().central_tabs.setCurrentWidget(self.window().workspace)
-            except: pass
+            except Exception as e:
+                from craftwerk.ui_qt.shared import global_logs as _gl
+                _gl.append("System Log", f"[CONTEXT] could not open preset {meta.get('path')}: {e}")
 
     def _show_header_menu(self, pos):
         menu = QMenu(self)

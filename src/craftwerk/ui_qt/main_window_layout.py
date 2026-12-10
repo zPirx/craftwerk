@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
 from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
+from craftwerk.ui_qt.shared.swallowed import swallowed
 
 def save_layout(window):
     from PySide6.QtCore import QSettings
@@ -52,7 +53,7 @@ def restore_layout(window):
     if logs_state:
         import json
         try: window.logs_panel.restore_state(json.loads(logs_state))
-        except: pass
+        except Exception as e: swallowed("logs panel state restore", e)
     _sv = qs.value("settings_scroll_pos")
     if _sv is not None:
         try:  # patch1005: restore after geometry (bar_max>0 by here - probe 1004)
@@ -68,7 +69,7 @@ def restore_layout(window):
         try:
             window.context_panel._startup_state = json.loads(ctx_state)
             window.context_panel.restore_state(window.context_panel._startup_state)
-        except: pass
+        except Exception as e: swallowed("context panel state restore", e)
 
 def make_agent_titlebar(window):
     """Custom title bar for the Architect chat dock. Includes the dock

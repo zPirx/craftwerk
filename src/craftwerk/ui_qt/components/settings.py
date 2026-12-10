@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
+from craftwerk.ui_qt.shared.swallowed import swallowed
 from .monaco import MONACO_EDITOR_TEMPLATE, WheelDelayFilter
 
 from craftwerk.monaco_assets import MONACO_TIMEOUT_S, MONACO_URL, install_monaco  # noqa: F401 - one fetch, shared
@@ -849,7 +850,7 @@ class SettingsPanel(QWidget):
             try:
                 data = yaml.safe_load(f.read_text())
                 if data and "model_name" in data: model_names.append(data["model_name"])
-            except: pass
+            except Exception as e: swallowed(f"preset {f.name}", e)
         self.model_combo.addItems(model_names)
         saved_model = self.app_config.settings.get("llm_model", "")
         if saved_model in model_names: self.model_combo.setCurrentText(saved_model)
@@ -1108,7 +1109,7 @@ class SettingsPanel(QWidget):
                 import yaml
                 data = yaml.safe_load(f.read_text())
                 if data and data.get("model_name") == model_name: return f
-            except: pass
+            except Exception as e: swallowed(f"preset {f.name}", e)
         return None
 
     def _open_model_yaml(self):
@@ -1201,7 +1202,7 @@ class SettingsPanel(QWidget):
                              for i in range(0, len(_short), 2)]
                     cmd_text = "\n".join([_head] + _long + _rows)
                     break
-            except: pass
+            except Exception as e: swallowed("command preview", e)
         from craftwerk.ui_qt.shared import model_overrides as _mo1043
         cmd_text = _mo1043.render_command(model_name)  # 1043 merged view
         _toks = _re.split(r'\s+(?=-{1,2}[a-zA-Z])', cmd_text)

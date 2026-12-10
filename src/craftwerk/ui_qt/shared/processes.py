@@ -10,6 +10,8 @@ from pathlib import Path
 
 import yaml
 
+from craftwerk.ui_qt.shared.swallowed import swallowed
+
 from PySide6.QtCore import QObject, Signal, QProcess
 
 
@@ -61,7 +63,7 @@ class ScriptProcessManager(QObject):
             global_logs.append("Execution Output", "\n[❌ Process forcefully stopped]\n")
             if self._cleanup_path and self._cleanup_path.exists():
                 try: self._cleanup_path.unlink()
-                except: pass
+                except OSError as e: swallowed("temp script cleanup", e)
                 self._cleanup_path = None
 
     def handle_stdout(self):
@@ -73,7 +75,7 @@ class ScriptProcessManager(QObject):
         global_logs.append("Execution Output", "\n[🏁 Process finished with code " + str(exit_code) + "]\n")
         if self._cleanup_path and self._cleanup_path.exists():
             try: self._cleanup_path.unlink()
-            except: pass
+            except OSError as e: swallowed("temp script cleanup", e)
             self._cleanup_path = None
 
 
@@ -184,7 +186,7 @@ class LLMProcessManager(QObject):
                 if data and data.get("model_name") == model_name:
                     yaml_path = p
                     break
-            except: pass
+            except Exception as e: swallowed(f"preset {p.name}", e)
 
         if not yaml_path:
             self.log_emitted.emit(f"[ERROR] Could not find YAML for model: {model_name}\n")

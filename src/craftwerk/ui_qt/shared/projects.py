@@ -78,19 +78,36 @@ every turn._
 """
 
 
-def load_projects():
+def _read_projects():
+    """Every saved entry, its folder present or not; a file that fails to parse is moved aside, never overwritten."""
     if not PROJECTS_FILE.exists(): return []
     try:
         data = json.loads(PROJECTS_FILE.read_text())
         if data and isinstance(data[0], str):
-            return [{"name": Path(p).name, "path": p, "last_opened": datetime.now().isoformat()} for p in data if Path(p).exists()]
-        return [p for p in data if Path(p["path"]).exists()]
-    except: return []
+            return [{"name": Path(p).name, "path": p, "last_opened": datetime.now().isoformat()} for p in data]
+        if not isinstance(data, list) or not all(isinstance(p, dict) and "path" in p for p in data):
+            raise ValueError("not a list of entries with a path")
+        return data
+    except (OSError, ValueError, TypeError, KeyError, IndexError) as e:
+        aside = PROJECTS_FILE.with_name(PROJECTS_FILE.name + ".corrupt-" + datetime.now().strftime("%Y%m%d-%H%M%S"))
+        try:
+            PROJECTS_FILE.replace(aside)
+            where = "moved aside to " + str(aside)
+        except OSError as e2:
+            where = "left in place: " + str(e2)
+        from craftwerk.ui_qt.shared import global_logs
+        global_logs.append("System Log", f"[PROJECTS] {PROJECTS_FILE} could not be read ({e}); {where}")
+        return []
+
+
+def load_projects():
+    """The saved projects whose folder exists now - the list the picker shows; the saves keep the rest."""
+    return [p for p in _read_projects() if Path(p["path"]).exists()]
 
 
 def save_project(name, path_str):
     GLOBAL_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    projects = load_projects()
+    projects = _read_projects()
     _old = next((p for p in projects if p["path"] == path_str), None)  # patch604
     projects = [p for p in projects if p["path"] != path_str]
     _entry = {"name": name, "path": path_str, "last_opened": datetime.now().isoformat()}
@@ -100,7 +117,7 @@ def save_project(name, path_str):
 
 
 def set_project_flag(path_str, flag):  # patch604: '' clears
-    projects = load_projects()
+    projects = _read_projects()
     for p in projects:
         if p["path"] == path_str:
             if flag: p["flag"] = flag
@@ -109,7 +126,7 @@ def set_project_flag(path_str, flag):  # patch604: '' clears
 
 
 def remove_project_from_list(path_str):
-    projects = [p for p in load_projects() if p["path"] != path_str]
+    projects = [p for p in _read_projects() if p["path"] != path_str]
     PROJECTS_FILE.write_text(json.dumps(projects, indent=2))
 
 
