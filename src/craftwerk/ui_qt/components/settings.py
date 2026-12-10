@@ -1352,8 +1352,8 @@ class SettingsPanel(QWidget):
         # K6(1002r): curation matrix - foldable, below docker. Presets + per-kind
         # {thinking, autonomy} + session grant + legend. _detect_preset re-selects a
         # preset when the grid matches it (revert an edit -> the preset returns).
-        # The autonomy column gates every tool declaring that decision_kind (today apply_supersede); confirm asks
-        # in the approval queue. A row whose tool declares none takes effect once it does. Thinking: Distill only.
+        # The autonomy column gates the agent's tool for each kind (save_finding, evict_context, apply_supersede,
+        # delete_turns); confirm asks in the approval queue. Distill is no tool call, so only its Thinking box acts.
         _KIND_ROWS = [
             ("save_finding", "Save finding",
              "The agent records a durable fact it learned. Additive and reversible - safe unattended."),
@@ -1384,7 +1384,7 @@ class SettingsPanel(QWidget):
         }
         _BUILTIN = list(_PRESETS.keys())
         _DEF_AUT = {"save_finding": "autonomous", "distill": "autonomous",
-                    "evict": "confirm", "supersede": "confirm", "delete": "human-only"}
+                    "evict": "autonomous", "supersede": "confirm", "delete": "human-only"}
 
         # -- fold toggle --
         cur_btn = QPushButton("▼ Curation matrix")
