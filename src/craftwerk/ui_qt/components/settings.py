@@ -1177,8 +1177,9 @@ class SettingsPanel(QWidget):
         import re as _re
         model_name = str(model_name).removesuffix(' *')  # 1042 marker-strip
 
-        self.app_config.settings["llm_model"] = model_name
-        self.app_config.save()
+        if self.app_config.settings.get("llm_model") != model_name:  # a refresh of the same model writes nothing
+            self.app_config.settings["llm_model"] = model_name
+            self.app_config.save()
         import yaml
         models_dir = Path.home() / ".config" / "craftwerk" / "models"
         cmd_text = "Model YAML not found."
@@ -1218,19 +1219,27 @@ class SettingsPanel(QWidget):
     def build_agent_section(self):
         sec = self.create_section("Agent")
         b_row = QHBoxLayout()
-        b_row.addWidget(QLabel("Thinking budget:"))
+        b_row.addWidget(QLabel("Thinking budget:"))  # llama-server ends thinking after this many tokens
         self.bgt_lbl = QLabel()
         self.bgt_lbl.setStyleSheet(f'color: {theme.LINK_ALT}; font-weight: bold;')
         self.bgt_slider = QSlider(Qt.Orientation.Horizontal)
-        self.bgt_slider.setRange(0, 16384)
+        self.bgt_slider.setRange(0, 32768)
         self.bgt_slider.setSingleStep(1024)
-        self.bgt_slider.setValue(self.app_config.settings.get("think_budget_slider", 4096))
-        def update_bgt(v):
-            self.bgt_lbl.setText(f"{v:,} tok")
-            self.app_config.settings["think_budget_slider"] = v
-            self.app_config.save()
+        self.bgt_slider.setToolTip("Tokens the model may think per answer; all the way left is unlimited.")
+        self.bgt_slider.setValue(int(self.app_config.settings.get("thinking_budget_tokens") or 0))
+
+        def _bgt_label(v):
+            self.bgt_lbl.setText(f"{v:,} tok" if v > 0 else "unlimited")
+
+        def update_bgt(v):  # only a move writes; 0 clears the budget
+            _bgt_label(v)
+            if v > 0:
+                self.app_config.settings["thinking_budget_tokens"] = v
+                self.app_config.save()
+            else:
+                self.app_config.unset("thinking_budget_tokens")
         self.bgt_slider.valueChanged.connect(update_bgt)
-        update_bgt(self.bgt_slider.value())
+        _bgt_label(self.bgt_slider.value())
         b_row.addWidget(self.bgt_lbl)
         _agrid1043 = QGridLayout()  # 1043 2x2 sliders
         _agrid1043.addLayout(b_row, 0, 0); _agrid1043.addWidget(self.bgt_slider, 1, 0)
@@ -1308,7 +1317,8 @@ class SettingsPanel(QWidget):
         def _upd_conf(v):
             self.conf_lbl.setText(f"{v} s")
             self.app_config.settings["confirmation_timeout"] = v; self.app_config.save()
-        spin_conf.valueChanged.connect(_upd_conf); _upd_conf(spin_conf.value())
+        spin_conf.valueChanged.connect(_upd_conf)
+        self.conf_lbl.setText(f"{spin_conf.value()} s")  # opening writes nothing
         _cr = QHBoxLayout(); _cr.addWidget(lbl_conf); _cr.addWidget(self.conf_lbl)
         grid.addLayout(_cr, 2, 2); grid.addWidget(spin_conf, 3, 2)
 

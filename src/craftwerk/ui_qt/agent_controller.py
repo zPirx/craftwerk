@@ -236,7 +236,7 @@ class AgentSessionController(QObject):
             "autonomy_grant":          bool(s.get("autonomy_grant", False)),        # K6(1001) session grant
             "enable_thinking":         s.get("enable_thinking", True),
             "strip_thinking_from_history": s.get("strip_thinking_from_history", STRIP_THINKING_DEFAULT),
-            "thinking_budget_tokens":  s.get("think_budget_slider", 4096),
+            "thinking_budget_tokens":  s.get("thinking_budget_tokens"),  # unset: unlimited thinking
             "keep_recent_tokens":      s.get("keep_recent_tokens"),  # None: the engine keeps a quarter of the window
             "tool_call_limit":         s.get("agent_tool_call_limit", 25),
             "max_read_tokens":          s.get("max_read_tokens"),  # r-084: unset reads half the window
