@@ -40,6 +40,7 @@ class ReviewBridge(QObject):
     """Thread-safe bridge: the agent worker emits review_requested from
     its thread; Qt marshals it to the main-thread slot."""
     review_requested = Signal(str, str, str, str, object)
+    run_on_main = Signal(object)  # a callable the worker needs run on the main thread
 
 
 from craftwerk.ui_qt.shared.defaults import STRIP_THINKING_DEFAULT  # noqa: E402
@@ -108,6 +109,7 @@ class AgentSessionController(QObject):
         # that test_agent_review.py verifies.
         self.review_bridge = ReviewBridge()
         self.review_bridge.review_requested.connect(self._handle_review_main_thread)
+        self.review_bridge.run_on_main.connect(lambda fn: fn())
         # patch29b: once the chat panel's web view is ready, paint the
         # turns we loaded from the store so a restored chat is VISIBLE
         # (patch 29 restored the data; this restores the view).
@@ -173,21 +175,28 @@ class AgentSessionController(QObject):
         result = {"value": False, "done": False}
 
         def _ask_on_main():
-            panel = getattr(self, "approval_panel", None)
-            if panel is not None and hasattr(panel, "enqueue_confirmation"):
-                def _resolve(v):
-                    result["value"] = bool(v)
+            # the queue lives on the window, never on this controller; a failure denies at once, never at timeout
+            try:
+                panel = getattr(self.window, "approval_panel", None)
+                if panel is not None and hasattr(panel, "enqueue_confirmation"):
+                    def _resolve(v):
+                        result["value"] = bool(v)
+                        result["done"] = True
+                    panel.enqueue_confirmation(message, _resolve)
+                else:
+                    ans = QMessageBox.question(
+                        self.window, "Agent confirmation", message,
+                        QMessageBox.Yes | QMessageBox.No
+                    )
+                    result["value"] = (ans == QMessageBox.Yes)
                     result["done"] = True
-                panel.enqueue_confirmation(message, _resolve)
-            else:
-                ans = QMessageBox.question(
-                    self, "Agent confirmation", message,
-                    QMessageBox.Yes | QMessageBox.No
-                )
-                result["value"] = (ans == QMessageBox.Yes)
+            except Exception as e:
+                global_logs.append("System Log", f"[AGENT] Confirmation could not be shown ({e}) - denying.")
                 result["done"] = True
 
-        QTimer.singleShot(0, _ask_on_main)
+        # a QTimer made on the worker thread never fires (it has no event loop), which left every confirmation
+        # unasked until the timeout denied it; the bridge lives on the main thread, so the emit is queued there
+        self.review_bridge.run_on_main.emit(_ask_on_main)
 
         timeout = float(self.window.app_config.settings.get("confirmation_timeout", 300))
         deadline = time.monotonic() + timeout

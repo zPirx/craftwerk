@@ -32,6 +32,12 @@ def test_the_compaction_limit_follows_n_ctx_and_reaches_the_engine(tmp_path):
     assert result["sent"] and result["pct"] == 70
 
 
+def test_the_supersede_row_governs_apply_supersede(tmp_path):
+    result = run_case("supersede_matrix", tmp_path)
+    assert result["queued"] == 1 and "declined" in result["confirm"]
+    assert result["suggest"].startswith("Confirmation required (suggest)") and result["queued_after"] == 0
+
+
 def test_a_long_chat_folds_in_the_window(tmp_path):
     result = run_case("fold_in_window", tmp_path)
     assert result["summaries"] >= 1

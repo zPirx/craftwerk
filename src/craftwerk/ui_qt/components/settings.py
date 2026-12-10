@@ -1352,8 +1352,8 @@ class SettingsPanel(QWidget):
         # K6(1002r): curation matrix - foldable, below docker. Presets + per-kind
         # {thinking, autonomy} + session grant + legend. _detect_preset re-selects a
         # preset when the grid matches it (revert an edit -> the preset returns).
-        # UI-ONLY: thinking axis stored, not yet consumed (387/388 router unwired);
-        # evict/delete take effect once their tool declares decision_kind.
+        # The autonomy column gates every tool declaring that decision_kind (today apply_supersede); confirm asks
+        # in the approval queue. A row whose tool declares none takes effect once it does. Thinking: Distill only.
         _KIND_ROWS = [
             ("save_finding", "Save finding",
              "The agent records a durable fact it learned. Additive and reversible - safe unattended."),
@@ -1462,6 +1462,8 @@ class SettingsPanel(QWidget):
                 return _h
             _dd.currentTextChanged.connect(_mk_aut(_k))
             self._cur_think_cbs[_k] = _cb_t; self._cur_aut_dds[_k] = _dd
+            if _k == "supersede":
+                self._supersede_row = _dd  # gates apply_supersede (r-110)
             # only Distill runs as a request of its own; the other kinds are tool calls inside one reply
             _cb_t.setVisible(_k == "distill")
             _cur_grid.addWidget(_kl, _ri, 0); _cur_grid.addWidget(_cb_t, _ri, 1); _cur_grid.addWidget(_dd, _ri, 2)

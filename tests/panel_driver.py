@@ -155,10 +155,12 @@ def case_fold_in_window(project):
     return {"sent": sent, "summaries": summaries, "roles": _stored_turns(project)}
 
 
+from agentkern.harness.fake_server import FakeLlamaServer  # noqa: E402
+
+
 def case_compaction_limit(project):
     """Move the compaction-limit slider, change n_ctx, send one turn, and read what the engine received."""
     import os
-    from agentkern.harness.fake_server import FakeLlamaServer
     app, window = open_window(project)
     sp = window.settings_panel
     with FakeLlamaServer(turns=[[("text", "ok")]], n_ctx=16000) as fake:
@@ -175,7 +177,47 @@ def case_compaction_limit(project):
     return {"unset": unset, "moved": moved, "relabelled": relabelled, "sent": sent, "pct": pct}
 
 
-CASES = {"build": case_build, "chat_turn": case_chat_turn, "quit_after_turn": case_quit_after_turn,
+def case_supersede_matrix(project):
+    """Set the supersede row, send a turn, and call apply_supersede with the window's own options and hooks."""
+    import os
+    from PySide6.QtCore import QThread
+    from PySide6.QtWidgets import QPushButton
+    from agentkern.tool_registry import registry
+    app, window = open_window(project)
+    sp, panel, out = window.settings_panel, window.approval_panel, {}
+
+    def call(key):
+        svc = window.agent_controller.service
+        ctx = {"options": svc.options, "hooks": svc.hooks, "project_root": project, "session_id": "qt_session"}
+
+        class T(QThread):
+            def run(self):
+                out[key] = str(registry.execute("apply_supersede", {"eids": ["x"]}, ctx).content)
+        th = T()
+        th.start()
+        return th
+    with FakeLlamaServer(turns=[[("text", "ok")], [("text", "ok")]], n_ctx=16000) as fake:
+        use_server(window, os.environ["HOME"], fake.host, fake.port, 16000)
+        sp._supersede_row.setCurrentText("confirm")
+        send(app, window, "hello")
+        th = call("confirm")
+        spin(app, lambda: panel._pending == 1 or th.isFinished(), timeout=10)
+        out["queued"] = panel._pending
+        deny = [b for b in panel.findChildren(QPushButton) if "Deny" in b.text()]
+        if deny:
+            deny[-1].click()
+        spin(app, th.isFinished, timeout=10)
+        sp._supersede_row.setCurrentText("suggest")
+        send(app, window, "again")
+        th = call("suggest")
+        spin(app, th.isFinished, timeout=10)
+        out["queued_after"] = panel._pending
+    close(app, window)
+    return out
+
+
+CASES = {"supersede_matrix": case_supersede_matrix,
+         "build": case_build, "chat_turn": case_chat_turn, "quit_after_turn": case_quit_after_turn,
          "fold_in_window": case_fold_in_window, "compaction_limit": case_compaction_limit}
 
 
