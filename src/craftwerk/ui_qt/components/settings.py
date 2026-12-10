@@ -1311,7 +1311,6 @@ class SettingsPanel(QWidget):
         spin_conf.valueChanged.connect(_upd_conf); _upd_conf(spin_conf.value())
         _cr = QHBoxLayout(); _cr.addWidget(lbl_conf); _cr.addWidget(self.conf_lbl)
         grid.addLayout(_cr, 2, 2); grid.addWidget(spin_conf, 3, 2)
-        sec.addLayout(grid)
 
         cb_backup = QCheckBox("Backup before edit (SQLite)")
         cb_backup.setChecked(self.app_config.settings.get("agent_backup", True))
