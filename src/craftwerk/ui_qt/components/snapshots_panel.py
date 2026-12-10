@@ -67,6 +67,8 @@ class _SnapshotSection(QWidget):
         self.btn_create.clicked.connect(self._on_create)
         self.btn_restore.clicked.connect(self._on_restore)
         self.list.currentItemChanged.connect(self._on_select)
+        if hasattr(controller, "spine_changed"):
+            controller.spine_changed.connect(self._on_spine_changed)
         self.split.splitterMoved.connect(lambda *_: self._save_sizes())
         self.refresh()
         self._restore_sizes()
@@ -137,6 +139,19 @@ class _SnapshotSection(QWidget):
             "<div style='" + mono + " margin-bottom:8px;'>" + str(s.get("seq")) + "</div>"
             "<div style='" + dim + "'>created</div>"
             "<div style='" + mono + "'>" + str(s.get("ts")) + "</div>")
+
+    def _on_spine_changed(self, *_):
+        """The chat's rows changed: re-read now if shown, else at the next show."""
+        if self.isVisible():
+            self.refresh()
+        else:
+            self._stale = True
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if getattr(self, "_stale", False):
+            self._stale = False
+            self.refresh()
 
     def _on_create(self):
         name, ok = QInputDialog.getText(self, "Create snapshot", "Snapshot name:")

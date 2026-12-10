@@ -391,6 +391,11 @@ class CraftwerkWindow(QMainWindow):
         from craftwerk.ui_qt.components.store_browser import StoreBrowserPanel as _StoreBrowserPanel
         self.store_panel = _StoreBrowserPanel(self.app_config, self)
         self.central_tabs.addTab(self.store_panel, "Store")
+        def _spine_changed(*_):  # r-098: both re-read at every show; a shown one follows the chat's writes
+            for _p in (self.activity_panel, self.store_panel):
+                if _p.isVisible():
+                    _p.refresh()
+        self.agent_controller.spine_changed.connect(_spine_changed)
         # wire confirm() 'Learn more' links to open the Library at a topic.
         from craftwerk.ui_qt.shared.confirm import set_help_link_handler as _set_help
         def _open_help(anchor):

@@ -74,6 +74,8 @@ def _hygiene_chat_line(d):
 
 
 class AgentSessionController(QObject):
+    spine_changed = Signal(str)  # the chat's store rows changed: a turn landed, a switch, a snapshot, a restore
+
     def __init__(self, window):
         super().__init__()
         self.window = window
@@ -313,6 +315,7 @@ class AgentSessionController(QObject):
                 # queued callback. The synchronous tail froze every tool-running
                 # turn (§9 watchdog: skill_spans <- stale_skill_body_spans).
                 self._run_finish_tail()
+            self.spine_changed.emit(self.chat_session_id)
         self.agent_thread.finished_stream.connect(_on_finish)
         self.agent_thread.start()
 
@@ -1228,6 +1231,7 @@ class AgentSessionController(QObject):
             eid = _store.create_snapshot(self.chat_session_id, name, ceiling, sha, "")
             global_logs.append("System Log",
                 f"[SNAPSHOT] created '{name}' seq<={ceiling} sha={sha[:8]}")
+            self.spine_changed.emit(self.chat_session_id)
             return eid
         except Exception as _e:
             global_logs.append("System Log", f"[SNAPSHOT] create failed: {_e}")
@@ -1281,6 +1285,7 @@ class AgentSessionController(QObject):
                 self.refresh_token_inspector()  # patch496
             except Exception:
                 pass
+            self.spine_changed.emit(self.chat_session_id)
             return True
         except Exception as _e:
             global_logs.append("System Log", f"[RESTORE] failed: {_e}")
@@ -1580,6 +1585,7 @@ class AgentSessionController(QObject):
             except Exception:
                 pass
         global_logs.append("System Log", f"[CHAT] chat is now {self.chat_session_id} ({len(self.chat_history)} turns)")
+        self.spine_changed.emit(self.chat_session_id)
         return True
 
     def _load_persisted_chat(self):

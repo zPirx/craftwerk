@@ -475,7 +475,33 @@ def case_preset_combo(project):
     return {"names": names, "picked": picked, "followed": followed, "elided": elided, "wide": wide}
 
 
-CASES = {"preset_combo": case_preset_combo,
+def case_spine_refresh(project):
+    """The Snapshots tab follows a snapshot and a chat switch without its button; hidden, it catches up at show."""
+    app, window = open_window(project)
+    window.show()
+    spin(app, lambda: False, 1)
+    ctrl, snaps = window.agent_controller, window.snapshots_panel
+    section = snaps.snapshot_section
+    window.central_tabs.setCurrentWidget(snaps)
+    spin(app, lambda: False, 0.5)
+    first = ctrl.chat_session_id
+    ctrl.create_snapshot_now("one")
+    after_create = section.list.count()
+    ctrl.new_chat()
+    after_switch = section.list.count()
+    window.central_tabs.setCurrentWidget(window.store_panel)
+    spin(app, lambda: False, 0.5)
+    ctrl.switch_session(first)
+    hidden = section.list.count()
+    window.central_tabs.setCurrentWidget(snaps)
+    spin(app, lambda: False, 0.5)
+    shown = section.list.count()
+    close(app, window)
+    return {"after_create": after_create, "after_switch": after_switch, "hidden": hidden, "shown": shown}
+
+
+CASES = {"spine_refresh": case_spine_refresh,
+         "preset_combo": case_preset_combo,
          "image_attach": case_image_attach,
          "new_chat": case_new_chat,
          "incognito": case_incognito,
