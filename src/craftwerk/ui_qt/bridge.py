@@ -28,6 +28,14 @@ class _CompactionBridge(_QObject41b):
             global_logs.append("System Log",
                 f"[CHAT] expand_folded_range bridge failed: {_e}")
 
+    @_Slot41b(str)
+    def restore_evicted_tool(self, tool_call_id):
+        try:
+            self._c.restore_evicted_tool(tool_call_id)
+        except Exception as _e:
+            from craftwerk.ui_qt.shared import global_logs
+            global_logs.append("System Log", f"[CHAT] restore_evicted_tool bridge failed: {_e}")
+
     @_Slot41b(int, int, str)
     def undo_compaction(self, from_seq, to_seq, bar_id):
         try:

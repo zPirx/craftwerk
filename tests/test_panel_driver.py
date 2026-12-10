@@ -61,6 +61,13 @@ def test_a_fold_can_be_undone_from_its_bar(tmp_path):
     assert len(result["after"]) > len(result["before"])
 
 
+def test_an_evicted_result_comes_back_from_its_badge(tmp_path):
+    result = run_case("badge_restore", tmp_path)
+    assert result["evicted"][0].startswith("[evicted big.py")
+    assert result["missing"] == 0 and result["n"] == 1
+    assert result["restored"] == ["FULL FILE BYTES"] and result["in_memory"] == ["FULL FILE BYTES"]
+
+
 def test_a_long_chat_folds_in_the_window(tmp_path):
     result = run_case("fold_in_window", tmp_path)
     assert result["summaries"] >= 1

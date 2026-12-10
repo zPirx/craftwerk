@@ -2007,6 +2007,42 @@ class AgentSessionController(QObject):
             global_logs.append("System Log",
                 f"[CHAT] folded expand render failed: {_e}")
 
+    def restore_evicted_tool(self, tool_call_id):
+        """r-053: put one evicted tool result back into the context from its badge, un-grey its container, and
+        reload the context. Returns the rows restored, 0 when the container holds no evicted result."""
+        import json as _j
+        from agentkern import session_store as _store
+        c = _store.connect()
+        try:
+            rows = c.execute(
+                "SELECT t.event_id, t.tool_calls_json FROM chat_turns t JOIN events e ON e.id = t.event_id "
+                "WHERE e.session_id = ? AND t.role = 'tool_result' AND COALESCE(t.in_context, 1) = 2",
+                (self.chat_session_id,)).fetchall()
+        finally:
+            c.close()
+        targets = []
+        for eid, payload in rows:
+            try:
+                tcid = _j.loads(payload or "{}").get("tool_call_id")
+            except ValueError:
+                tcid = None
+            if tcid == tool_call_id:
+                targets.append(eid)
+        if not targets:
+            global_logs.append("System Log", f"[EVICT] badge restore: nothing evicted under {tool_call_id}")
+            return 0
+        n = _store.restore_evicted(targets, self.chat_session_id)
+        self._push_restored_to_view(targets)
+        self.chat_history = _store.load_active_context(self.chat_session_id) or []
+        for refresh in (lambda: self._refresh_token_counter(use_server_exact=False), self.refresh_active_files,
+                        self.refresh_token_inspector):
+            try:
+                refresh()
+            except Exception:
+                pass
+        global_logs.append("System Log", f"[EVICT] badge restore: {n} result(s) back in context ({tool_call_id})")
+        return n
+
     def undo_compaction(self, from_seq, to_seq, bar_id=""):
         """r-058: undo the fold covering [from_seq, to_seq] - its turns return to the context, its summary leaves -
         then reload the chat from the store and replay it. Returns the engine's result, {} when nothing matched."""

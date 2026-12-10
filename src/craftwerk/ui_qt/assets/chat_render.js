@@ -1010,7 +1010,8 @@
     var s = document.createElement('style');
     s.id = 'evicted-style';
     s.textContent = '.tool.tool-evicted{opacity:0.5;filter:grayscale(1);}'
-      + '.tool.tool-evicted .tool-output{font-style:italic;color:#6e7681;}';
+      + '.tool.tool-evicted .tool-output{font-style:italic;color:#6e7681;}'
+      + '.evicted-badge{font-size:10px;color:#6e7681;margin-left:8px;}';
     document.head.appendChild(s);
   }
   function endTool(id, is_err, out) {
@@ -1033,8 +1034,10 @@
     var _o = (out === null || out === undefined) ? '' : String(out);
     if (_o.indexOf('[superseded') === 0 || _o.indexOf('[evicted') === 0) {
       el.classList.add('tool-evicted');
+      if (_o.indexOf('[evicted') === 0) evictedBadge(el, _o);
     } else {
       el.classList.remove('tool-evicted');
+      clearEvictedBadge(el);
     }
     if (toolData[id]) { toolData[id].output = out; toolData[id].is_error = is_err; }
     instrStop(id, null);
@@ -1867,6 +1870,12 @@
       _closeMenus();
       return;
     }
+    if (e.target.classList.contains('act-unevict')) {  // r-053: before the header's collapse toggle
+      const t = e.target.closest('.tool');
+      if (t && window._bridgeCall) window._bridgeCall('restore_evicted_tool', [t.id]);
+      e.target.textContent = 'restoring\u2026';
+      return;
+    }
     const toolHeader = e.target.closest('.tool-header');
     if (toolHeader) {
       const t = toolHeader.closest('.tool');
@@ -2003,6 +2012,24 @@
   window.endBatch             = endBatch;
   window.startTool            = startTool;
   window.updateToolArgs       = updateToolArgs;
+  // r-053: an evicted container wears a badge naming what it freed, with a restore action
+  function evictedBadge(el, stub) {
+    var hdr = el && el.querySelector('.tool-header');
+    if (!hdr) return;
+    clearEvictedBadge(el);
+    var m = /~?(\d+k?) tok reclaimed/.exec(String(stub || ''));
+    var b = document.createElement('span');
+    b.className = 'evicted-badge';
+    b.innerHTML = 'evicted' + (m ? ' \u00b7 ' + m[1] + ' tok reclaimed' : '') +
+      ' <button class="cbtn act-unevict" title="Put the full output back into the model\u2019s context;' +
+      ' the next send pays its tokens.">restore</button>';
+    hdr.appendChild(b);
+  }
+  function clearEvictedBadge(el) {
+    var b = el && el.querySelector('.evicted-badge');
+    if (b) b.remove();
+  }
+  window.evictedBadge = evictedBadge;
   function markToolEvicted(id, stub) {
     var el = document.getElementById(id);
     if (!el) return;
@@ -2013,6 +2040,7 @@
     if (outNode) { outNode.textContent = String(stub || '[evicted]'); }
     el.classList.add('tool-evicted');
     el.classList.add('collapsed');
+    evictedBadge(el, stub);
   }
   window.markToolEvicted      = markToolEvicted;
   function markToolRestored(id, content) {
@@ -2022,6 +2050,7 @@
     if (outNode) { outNode.textContent = String(content || ''); }
     el.classList.remove('tool-evicted');
     el.classList.add('collapsed');
+    clearEvictedBadge(el);
   }
   window.markToolRestored     = markToolRestored;
   function clearChat() {

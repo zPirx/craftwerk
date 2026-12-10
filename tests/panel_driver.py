@@ -282,7 +282,31 @@ def case_undo_compaction(project):
     return {"res": res, "before": before, "after": after}
 
 
-CASES = {"undo_compaction": case_undo_compaction, "highlight": case_highlight,
+def case_badge_restore(project):
+    """Store a read_file call and its result, evict it, restore it as the badge does, and read the context."""
+    from agentkern import session_store as store
+    from agentkern.agent_types import AssistantMessage, ToolCall, ToolResultMessage, UserMessage
+    from agentkern.store_files import evict_turns
+    app, window = open_window(project)
+    ctrl = window.agent_controller
+    sid = ctrl.chat_session_id
+    call = ToolCall(id="call-read-1", name="read_file", args={"path": "big.py"})
+    result = ToolResultMessage(tool_call_id="call-read-1", content="FULL FILE BYTES")
+    store.save_turns([UserMessage(content="read it"), AssistantMessage(content="", tool_calls=[call]), result], sid)
+    evict_turns([result.id], sid, stub="[evicted big.py \u2014 ~3k tok reclaimed]")
+
+    def tool_text():
+        return [m.content for m in store.load_active_context(sid) if getattr(m, "role", "") == "tool_result"]
+    evicted = tool_text()
+    missing = ctrl.restore_evicted_tool("no-such-call")
+    n = ctrl.restore_evicted_tool("call-read-1")
+    restored = tool_text()
+    in_memory = [m.content for m in ctrl.chat_history if getattr(m, "role", "") == "tool_result"]
+    close(app, window)
+    return {"evicted": evicted, "missing": missing, "n": n, "restored": restored, "in_memory": in_memory}
+
+
+CASES = {"badge_restore": case_badge_restore, "undo_compaction": case_undo_compaction, "highlight": case_highlight,
          "terminal_history": case_terminal_history, "supersede_matrix": case_supersede_matrix,
          "build": case_build, "chat_turn": case_chat_turn, "quit_after_turn": case_quit_after_turn,
          "fold_in_window": case_fold_in_window, "compaction_limit": case_compaction_limit}
