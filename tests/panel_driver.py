@@ -500,7 +500,39 @@ def case_spine_refresh(project):
     return {"after_create": after_create, "after_switch": after_switch, "hidden": hidden, "shown": shown}
 
 
-CASES = {"spine_refresh": case_spine_refresh,
+def case_reload_newest(project):
+    """Three reads of one file, all evicted: reload brings back the newest only; a second reload changes nothing."""
+    app, window = open_window(project)
+    from agentkern import session_store as _store
+    from agentkern.agent_types import AssistantMessage, ToolCall, ToolResultMessage, UserMessage
+    ctrl = window.agent_controller
+    sid = ctrl.chat_session_id
+    msgs = [UserMessage(content="read it")]
+    for i in range(3):
+        msgs.append(AssistantMessage(tool_calls=[ToolCall(id="c%d" % i, name="read_file", args={"path": "a.py"})]))
+        msgs.append(ToolResultMessage(tool_call_id="c%d" % i, content="version %d" % i))
+    _store.save_turns(msgs, sid)
+    results = [m for m in msgs if m.role == "tool_result"]
+    from agentkern.store_files import evict_turns
+    evict_turns([m.id for m in results], sid)
+
+    def state():
+        c = _store.connect()
+        try:
+            return [c.execute("SELECT COALESCE(in_context,1) FROM chat_turns WHERE event_id=?", (m.id,)).fetchone()[0]
+                    for m in results]
+        finally:
+            c.close()
+    ctrl.reload_file_manual("a.py")
+    first = state()
+    ctrl.reload_file_manual("a.py")
+    second = state()
+    close(app, window)
+    return {"first": first, "second": second}
+
+
+CASES = {"reload_newest": case_reload_newest,
+         "spine_refresh": case_spine_refresh,
          "preset_combo": case_preset_combo,
          "image_attach": case_image_attach,
          "new_chat": case_new_chat,

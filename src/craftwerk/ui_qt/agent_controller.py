@@ -1177,9 +1177,11 @@ class AgentSessionController(QObject):
                     tcid = None
                 if id_to_path.get(tcid) == path:
                     targets.append(eid)
+            newest = self._newest_result_for_path(path)  # r-100: only the newest copy of the file returns
+            targets = [newest] if newest in targets else []
             if not targets:
                 global_logs.append("System Log",
-                    f"[RELOAD] nothing out-of-context for {path}.")
+                    f"[RELOAD] the newest read of {path} is already in context, or there is none.")
                 return
             import time as _t544
             _t0544 = _t544.monotonic()
@@ -1191,7 +1193,8 @@ class AgentSessionController(QObject):
             except Exception:
                 pass
             global_logs.append("System Log",
-                f"[RELOAD] restored {len(targets)} result(s) for {path}.")
+                f"[RELOAD] restored {_n544} result(s) for {path}"
+                + ("" if _n544 else " - its newest read is folded under a summary") + ".")
             self._on_tool_end_refresh("")  # patch533: manual curation -> debounce (525 mid-span skill legs)
             self.refresh_active_files()
             try:
@@ -1384,6 +1387,40 @@ class AgentSessionController(QObject):
             global_logs.append("System Log",
                 f"[EVICT] manual evict failed for {path}: {_e}")
 
+    def _newest_result_for_path(self, path):
+        """The event id of this chat's newest tool result that read path, in context or not; None if none did.
+        An older read shows the file as it was before later edits, so reload and restore bring back this one only."""
+        from agentkern import session_store as _store
+        import json as _j
+        c = _store.connect()
+        try:
+            calls = c.execute(
+                "SELECT t.tool_calls_json FROM chat_turns t JOIN events e ON e.id=t.event_id "
+                "WHERE e.session_id=? AND t.role='assistant' AND t.tool_calls_json IS NOT NULL",
+                (self.chat_session_id,)).fetchall()
+            results = c.execute(
+                "SELECT t.event_id, t.tool_calls_json FROM chat_turns t JOIN events e ON e.id=t.event_id "
+                "WHERE e.session_id=? AND t.role='tool_result' ORDER BY e.seq DESC",
+                (self.chat_session_id,)).fetchall()
+        finally:
+            c.close()
+        ids = set()
+        for (tcj,) in calls:
+            try:
+                for tc in _j.loads(tcj or "[]"):
+                    a = tc.get("args", {}) or {}
+                    if (a.get("path") or a.get("directory")) == path and tc.get("id"):
+                        ids.add(tc["id"])
+            except ValueError:
+                continue
+        for eid, payload in results:
+            try:
+                if _j.loads(payload or "{}").get("tool_call_id") in ids:
+                    return eid
+            except ValueError:
+                continue
+        return None
+
     def restore_file_manual(self, path):
         from agentkern import session_store as _store
         from craftwerk.ui_qt.shared import global_logs
@@ -1430,6 +1467,8 @@ class AgentSessionController(QObject):
                     tcid = None
                 if id_to_path.get(tcid) == path:
                     targets.append(eid)
+            newest = self._newest_result_for_path(path)  # r-100: only the newest copy of the file returns
+            targets = [newest] if newest in targets else []
             if not targets:
                 return
             import time as _t544
