@@ -10,6 +10,8 @@ from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import (
     QMenu, QMessageBox, QInputDialog,
 )
+from pathlib import Path
+
 from craftwerk.ui_qt.shared import theme
 
 from .panel_base import FileTreePanelBase

@@ -18,6 +18,7 @@ from PySide6.QtWebEngineCore import QWebEnginePage
 
 from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
+from craftwerk.ui_qt.shared.defaults import STRIP_THINKING_DEFAULT
 
 class ChatPage(QWebEnginePage):
     # patch30a: a callback (set by the controller) invoked with
