@@ -122,13 +122,13 @@ def build_command(preset, overrides=None, port=PORT):
 
 def build_of(argv, work_dir):
     exe = argv[0] if Path(argv[0]).is_absolute() else str(Path(work_dir) / argv[0])
-    m = re.search(r"version:\s*(\d+)", _out([exe, "--version"]))
+    m = re.search(r"build (\d+)", _out([exe, "--version"]))
     return m.group(1) if m else ""
 
 
 def live_servers():
     """Process ids of llama-server processes running now: a run beside one measures a shared GPU."""
-    return [int(p) for p in _out(["pgrep", "-f", "llama-server"]).split() if p.isdigit()]
+    return [int(p) for p in _out(["pgrep", "-x", "llama-server"]).split() if p.isdigit()]
 
 
 def _http(port, path, body=None, timeout=1800):
@@ -152,18 +152,25 @@ def _wait(proc, port, timeout=900):
     return False
 
 
+FILLER = Path(__file__).parent / "ui_qt" / "agent_controller.py"
+ASK = "\n\nSummarize the code above in three sentences."
+
+
 def _filler(port):
-    """A long token list to prefill: craftwerk's own source, tokenized by the server under test."""
-    text = "\n".join(p.read_text(encoding="utf-8", errors="replace")
-                     for p in sorted(Path(__file__).parent.rglob("*.py"))[:200])
-    return _http(port, "/tokenize", {"content": text[:400000]})["tokens"]
+    """One source file of craftwerk tokenized by the server under test: the text every row of the store prefilled."""
+    return _http(port, "/tokenize", {"content": FILLER.read_text(encoding="utf-8", errors="replace")})["tokens"]
+
+
+def _complete(port, toks):
+    prompt = _http(port, "/detokenize", {"tokens": toks})["content"] + ASK
+    return _http(port, "/completion", {"prompt": prompt, "n_predict": 256, "temperature": 0.6, "cache_prompt": False})
 
 
 def measure(preset, overrides=None, fills=FILLS, image=None, port=PORT, log=print):
     """Start the preset's server with --fit, read the context it chose, prefill each fill and decode 256 tokens."""
     argv, work_dir, params = build_command(preset, overrides, port)
     m = machine()
-    row = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "machine": m["id"],
+    row = {"ts": datetime.now().astimezone().isoformat(timespec="seconds"), "machine": m["id"],
            "build": build_of(argv, work_dir), "preset": preset, "settings": settings_of(params),
            "n_ctx_fit": None, "vision": None, "vram_mib": None, "fills": [], "image": None, "error": None}
     with socket.socket() as s:
@@ -188,13 +195,14 @@ def measure(preset, overrides=None, fills=FILLS, image=None, port=PORT, log=prin
                                .strip().splitlines() or [None])[0]
             log(f"fits {row['n_ctx_fit']} tokens")
             base = _filler(port) if fills else []
+            if base:
+                _complete(port, base[:2000])  # warm-up: a cold first prefill read 589 t/s where the next read 1547
             for want in fills:
                 n = min(int(want), (row["n_ctx_fit"] or 0) - 600)
                 if n < 1000 or not base:
                     continue
                 toks = (base * (n // len(base) + 1))[:n]
-                r = _http(port, "/completion", {"prompt": toks, "n_predict": 256, "temperature": 0.6,
-                                                "cache_prompt": False})
+                r = _complete(port, toks)
                 t = r.get("timings") or {}
                 fill = {"tokens": t.get("prompt_n"), "pp_tps": round(t.get("prompt_per_second") or 0, 1),
                         "tg_tps": round(t.get("predicted_per_second") or 0, 1),
