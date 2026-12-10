@@ -27,13 +27,15 @@ def load_preset_from_favorites(window, json_path: str):
             # Use the pattern path for patterns
             for pat in patterns:
                 ctx.select_files_by_pattern(pat, "add")
-        if files:
+        present = [f for f in files if (_P(ctx.project_root) / f).exists()]
+        if present:
             # Apply explicit files via the internal helper
-            ctx._apply_selection(files, "add")
+            ctx._apply_selection(present, "add")
         from craftwerk.ui_qt.shared import global_logs
         global_logs.append("System Log",
             f"[FAVORITES] loaded preset {_P(json_path).name} "
-            f"({len(files)} files + {len(patterns)} patterns)")
+            f"({len(present)} files + {len(patterns)} patterns"
+            + (f", {len(files) - len(present)} missing" if len(files) > len(present) else "") + ")")
         # hotfix52: reflect solo preset in context panel so the
         # checkbox matches what was just loaded into the explorer.
         try:

@@ -79,6 +79,11 @@ class FavoritesPanel(QWidget):
             pass
         return "file", entry
 
+    def _exists(self, entry):
+        """Does the path a favorite names exist - relative to the project, or absolute?"""
+        p = Path(entry[4:] if entry.startswith("dir:") else entry)
+        return (p if p.is_absolute() else Path(self.project_path) / p).exists()
+
     # ── Render ────────────────────────────────────────────────────────
 
     def refresh(self):
@@ -114,6 +119,10 @@ class FavoritesPanel(QWidget):
                     "preset_dir": "  📁 ",
                 }[kind]
                 item = QListWidgetItem(icon_prefix + name)
+                if not self._exists(raw_entry):  # a renamed or deleted path stays listed, marked, until removed
+                    item.setText(icon_prefix + name + "  (missing)")
+                    item.setForeground(QColor(theme.FG_DISABLED))
+                    item.setToolTip(display_path + " does not exist - right-click to remove it")
                 item.setData(Qt.UserRole, raw_entry)
                 item.setData(Qt.UserRole + 1, kind)
                 self.list.addItem(item)

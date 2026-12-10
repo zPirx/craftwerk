@@ -142,7 +142,9 @@ class SimpleProjectContext:
         # 're:' for explicit regex. See hotfix51. hotfix53: refresh cache
         # first so newly-dropped files are visible to patterns.
         self._refresh_file_cache_if_stale()
-        resolved = set(explicit)
+        present = [f for f in explicit if (Path(self.project_root) / f).exists()]
+        missing = len(explicit) - len(present)
+        resolved = set(present)
         for pat in patterns:
             for rel in self.file_cache:
                 if _match_glob_or_regex(str(rel), pat):
@@ -152,7 +154,8 @@ class SimpleProjectContext:
         self._apply_selection(sorted(resolved), "replace")
         return (f"Loaded preset '{target.stem}': "
                 f"{len(explicit)} explicit + {len(patterns)} patterns "
-                f"→ {len(resolved)} files selected in explorer.")
+                f"→ {len(resolved)} files selected in explorer."
+                + (f" {missing} explicit file(s) no longer exist." if missing else ""))
 
     def _apply_selection(self, paths, action="replace"):
         """Batch-mutate with signal storm suppressed."""
