@@ -376,6 +376,8 @@ def main():
         if "picker" in dir():
             picker.deleteLater()  # patch667: a live accepted dialog holds WM activation
         window.show()
+        from craftwerk import qt_probe
+        window._qt_probe = qt_probe.start(window)  # --debug only: tools/qtprobe.py reads the live widgets
         from PySide6.QtCore import QTimer
         QTimer.singleShot(0, lambda: (window.raise_(), window.activateWindow()))  # patch667: WM grants only post-loop
         app.exec()
