@@ -180,13 +180,35 @@ def _wait(proc, port, timeout=900):
     return False
 
 
-FILLER = Path(__file__).parent / "ui_qt" / "agent_controller.py"
+PROMPT = "distinct"  # rows filled from text that never repeats carry this; older rows repeated one file
 ASK = "\n\nSummarize the code above in three sentences."
 
 
-def _filler(port):
-    """One source file of craftwerk tokenized by the server under test: the text every row of the store prefilled."""
-    return _http(port, "/tokenize", {"content": FILLER.read_text(encoding="utf-8", errors="replace")})["tokens"]
+def _sources():
+    """Text that never repeats, in a fixed order: craftwerk's own source, then the Python standard library. One file
+    repeated kept the embedding and expert rows it touched cached and let the draft head guess the answer, so it
+    read prefill up to seven times and decode up to twice what a real chat reads."""
+    import sysconfig
+    for root in (Path(__file__).parent, Path(sysconfig.get_paths()["stdlib"])):
+        yield from sorted(root.rglob("*.py"))
+
+
+def _filler(port, want):
+    """At least want tokens of distinct text, tokenized by the server under test in chunks of about 200 KB."""
+    toks, chunk = [], []
+    for f in _sources():
+        if len(toks) >= want:
+            break
+        try:
+            chunk.append(f.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            continue
+        if sum(map(len, chunk)) > 200_000:
+            toks += _http(port, "/tokenize", {"content": "\n".join(chunk)})["tokens"]
+            chunk = []
+    if chunk and len(toks) < want:
+        toks += _http(port, "/tokenize", {"content": "\n".join(chunk)})["tokens"]
+    return toks
 
 
 def _complete(port, toks):
@@ -200,7 +222,8 @@ def measure(preset, overrides=None, fills=FILLS, image=None, port=PORT, log=prin
     m = machine()
     row = {"ts": datetime.now().astimezone().isoformat(timespec="seconds"), "machine": m["id"],
            "build": build_of(argv, work_dir), "preset": preset, "settings": settings_of(params),
-           "n_ctx_fit": None, "vision": None, "vram_mib": None, "fills": [], "image": None, "error": None}
+           "n_ctx_fit": None, "vision": None, "vram_mib": None, "fills": [], "image": None, "error": None,
+           "prompt": PROMPT}
     with socket.socket() as s:
         if s.connect_ex(("127.0.0.1", port)) == 0:
             row["error"] = f"port {port} is in use"
@@ -222,14 +245,16 @@ def measure(preset, overrides=None, fills=FILLS, image=None, port=PORT, log=prin
             row["vram_mib"] = (_out(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"])
                                .strip().splitlines() or [None])[0]
             log(f"fits {row['n_ctx_fit']} tokens")
-            base = _filler(port) if fills else []
+            sizes = [min(int(want), (row["n_ctx_fit"] or 0) - 600) for want in fills]
+            sizes = [n for n in sizes if n >= 1000]
+            base = _filler(port, sum(sizes) + 2000) if sizes else []
             if base:
-                _complete(port, base[:2000])  # warm-up: a cold first prefill read 589 t/s where the next read 1547
-            for want in fills:
-                n = min(int(want), (row["n_ctx_fit"] or 0) - 600)
-                if n < 1000 or not base:
-                    continue
-                toks = (base * (n // len(base) + 1))[:n]
+                _complete(port, base[-2000:])  # warm-up on text no fill reads, so no fill finds its rows cached
+            at = 0
+            for n in sizes:
+                if len(base) < at + n:
+                    break
+                toks, at = base[at:at + n], at + n  # each fill its own stretch of the text
                 r = _complete(port, toks)
                 t = r.get("timings") or {}
                 fill = {"tokens": t.get("prompt_n"), "pp_tps": round(t.get("prompt_per_second") or 0, 1),
@@ -333,10 +358,10 @@ COLUMN_TIPS = ("The preset; the full name is in the tooltip.", "Expert layers ke
                "Further settings that differ from the default.",
                "The context --fit reached on the newest run, in k of 1024 tokens; in brackets the range over "
                "every run, since desktop apps holding VRAM move it.",
-               "Tokens per second with an 8000-token prompt: reading the prompt / writing the answer. Sorts by "
-               "the second.",
-               "Tokens per second with the long prompt, @ naming its size: reading the prompt / writing the answer. "
-               "Sorts by the second.", "Runs behind this row.",
+               "Tokens per second with an 8000-token prompt: reading the prompt / writing the answer, then the "
+               "share of drafted tokens accepted. A * marks a run of the old repeated prompt, which read both "
+               "speeds far too high: measure again. Sorts by the answer.",
+               "The same with the long prompt, @ naming its size.", "Runs behind this row.",
                "The newest run.")
 LONG = 30000  # a fill of this many tokens or more is the long prompt; below it the ~8k one
 
@@ -358,7 +383,7 @@ def configs(rs):
             for f in reversed(r.get("fills") or []):
                 kind = "long" if (f.get("tokens") or 0) >= LONG else "short"
                 if f.get("tokens") and kind not in fill:
-                    fill[kind] = f
+                    fill[kind] = dict(f, repeated=r.get("prompt") != PROMPT)
         out.append({"preset": preset, "settings": dict(runs[-1].get("settings") or {}), "runs": runs,
                     "row": ok[-1] if ok else None, "fit": fits[-1] if fits else None,
                     "fit_range": (min(fits), max(fits)) if fits else None, "short": fill.get("short"),
@@ -383,9 +408,18 @@ def cells(c, exact=False):
     when = _when(c["runs"][-1]).astimezone().strftime(stamp) if c["runs"][-1].get("ts") else "-"
     return [c["preset"] or "-", "all" if layers.isdigit() and int(layers) >= MAX_LAYERS else layers,
             s.get("vision", "-"), kt if kt == kv else f"{kt}/{kv}", other or "-", ctx,
-            f"{short['pp_tps']:.0f} / {short['tg_tps']:.1f}" if short else "-",
-            f"{long_['pp_tps']:.0f} / {long_['tg_tps']:.1f} @{round(long_['tokens'] / 1000)}k" if long_ else "-",
+            _speeds(short), _speeds(long_, at=True),
             str(len(c["runs"])), when]
+
+
+def _speeds(f, at=False):
+    """prefill / decode of a fill, the draft acceptance, its size when at, and a * for the old repeated prompt."""
+    if not f:
+        return "-"
+    acc, drafted = (f.get("draft") or [None, None])[:2]
+    share = f" {acc / drafted:.0%}" if acc is not None and drafted else ""
+    size = f" @{round(f['tokens'] / 1000)}k" if at else ""
+    return f"{f['pp_tps']:.0f} / {f['tg_tps']:.1f}{share}{size}" + ("*" if f.get("repeated") else "")
 
 
 def table_text(cs, exact=True):

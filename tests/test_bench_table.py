@@ -19,10 +19,14 @@ def test_runs_of_one_setting_combination_make_one_row():
     first = cs[0]
     assert len(first["runs"]) == 2 and first["fit"] == 109056 and first["fit_range"] == (109056, 121088)
     assert first["short"]["pp_tps"] == 1650.4 and first["long"]["tokens"] == 100011  # newest of each size
-    assert bench.cells(first)[1:8] == ["0", "off", "-", "-", "106k (106k-118k)", "1650 / 125.2",
-                                       "1500 / 110.0 @100k"]
+    assert bench.cells(first)[1:8] == ["0", "off", "-", "-", "106k (106k-118k)", "1650 / 125.2*",
+                                       "1500 / 110.0 @100k*"]  # no prompt field: the old repeated prompt
     assert bench.cells(cs[2])[1] == "all" and bench.cells(cs[2])[4] == "expert cache MiB 6144"
     assert bench.cells(cs[1])[5] == "error" and cs[1]["row"] is None
+    fresh = bench.configs([dict(_row("2026-12-12T00:00:00+01:00", {}, 9000, [(8000, 900.0, 120.0)]),
+                                prompt=bench.PROMPT)])
+    fresh[0]["short"]["draft"] = [64, 100]
+    assert bench.cells(fresh[0])[6] == "900 / 120.0 64%"
     text = bench.table_text(cs)
     assert text.splitlines()[0].startswith("| preset | experts in RAM |") and "| 109056 (109056-121088) |" in text
     assert text.splitlines()[0].endswith("| measured | build |") and text.splitlines()[2].endswith("| 13180 |")
