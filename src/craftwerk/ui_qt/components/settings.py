@@ -20,6 +20,14 @@ from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
 from craftwerk.ui_qt.shared.swallowed import swallowed
 from .monaco import MONACO_EDITOR_TEMPLATE, WheelDelayFilter
+from qtflex import FlowGrid, cap_widths
+
+
+class _FlowCells(FlowGrid):
+    """A launch-parameter group: cells wrap from three columns down to one as the panel narrows."""
+
+    def addLayout(self, layout, *_position):  # the old grid's call shape; the flow decides row and column
+        return self.add_layout(layout)
 
 from craftwerk.monaco_assets import MONACO_TIMEOUT_S, MONACO_URL, install_monaco  # noqa: F401 - one fetch, shared
 
@@ -94,6 +102,7 @@ class SettingsPanel(QWidget):
         self.build_debug_section()
 
         self.layout.addStretch()
+        self._fit_widths()
         # patch432: guard EVERY wheel-hijacking child (the old two-class
         # whitelist missed sliders + the command preview). StrongFocus =
         # the wheel can never grab focus; a click engages the widget.
@@ -158,12 +167,30 @@ class SettingsPanel(QWidget):
         except Exception:
             pass
 
+    def _fit_widths(self):
+        """Cap inputs so none stretches across a wide panel, wrap long notes, and let the preset combo shrink below
+        its longest preset name: the panel then narrows to its narrowest grid instead of its widest row."""
+        from PySide6.QtWidgets import QComboBox, QSlider, QAbstractSpinBox, QLineEdit
+        cap_widths(self.container, {QComboBox: 380, QSlider: 360, QAbstractSpinBox: 150, QLineEdit: 480})
+        for cls, floor in ((QSlider, 180), (QLineEdit, 240)):  # aligned left, a widget takes its own size hint
+            for w in self.container.findChildren(cls):
+                if isinstance(w.parentWidget(), (QAbstractSpinBox, QComboBox)):
+                    continue  # the editor inside a spin box or a combo follows its control
+                if w.minimumWidth() < floor <= w.maximumWidth():
+                    w.setMinimumWidth(floor)
+        self.model_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.model_combo.setMinimumContentsLength(20)
+        for lab in self.container.findChildren(QLabel):
+            if len(lab.text()) > 60 and not lab.wordWrap():
+                lab.setWordWrap(True)
+
     def build_user_interface_section(self):
         sec = self.create_section("User Interface")
         self.wheel_filter = WheelDelayFilter(self.app_config)
 
-        grid = QGridLayout()
-        grid.setSpacing(10)
+        _ui_holder = QWidget()  # the checkboxes wrap to fewer columns as the panel narrows
+        grid = FlowGrid(_ui_holder, max_columns=3, hspacing=10, vspacing=10)
+        grid.setContentsMargins(0, 0, 0, 0)
 
         self.cb_auto = QCheckBox("Auto expand folders")
         self.cb_auto.setChecked(self.app_config.settings.get("auto_expand_presets", True))
@@ -231,16 +258,16 @@ class SettingsPanel(QWidget):
         self.cb_minimap.setChecked(self.app_config.settings.get("editor_minimap", True))
         self.cb_minimap.toggled.connect(self._on_minimap_toggled)
 
-        grid.addWidget(self.cb_auto, 0, 0)
-        grid.addWidget(self.cb_monaco, 0, 1)
-        grid.addWidget(self.cb_live_diff, 0, 2)
-        grid.addWidget(self.cb_explorer_icons, 1, 0)
-        grid.addWidget(self.cb_dim_term, 1, 1)
-        grid.addWidget(self.cb_live_hl, 1, 2)
-        grid.addWidget(self.cb_context_icons, 2, 0)
-        grid.addWidget(self.cb_minimap, 2, 1)
-        grid.addWidget(self.cb_export_ext, 2, 2)
-        grid.addWidget(self.cb_term_echo, 3, 0)
+        grid.addWidget(self.cb_auto)
+        grid.addWidget(self.cb_monaco)
+        grid.addWidget(self.cb_live_diff)
+        grid.addWidget(self.cb_explorer_icons)
+        grid.addWidget(self.cb_dim_term)
+        grid.addWidget(self.cb_live_hl)
+        grid.addWidget(self.cb_context_icons)
+        grid.addWidget(self.cb_minimap)
+        grid.addWidget(self.cb_export_ext)
+        grid.addWidget(self.cb_term_echo)
         self.cb_pp_gauge = QCheckBox("Show PP gauge")
         self.cb_pp_gauge.setChecked(self.app_config.settings.get("pp_show_gauge", True))
         self.cb_pp_gauge.toggled.connect(lambda v: [
@@ -248,9 +275,10 @@ class SettingsPanel(QWidget):
             self.app_config.save(),
             (self.window.chat_panel.set_pp_show_gauge(bool(v))
              if getattr(getattr(self, "window", None), "chat_panel", None) else None)])
-        grid.addWidget(self.cb_pp_gauge, 3, 1)
-        grid.addWidget(self._lbl_live_speed, 8, 0)
-        grid.addWidget(self.sld_live_speed, 8, 1, 1, 2)
+        grid.addWidget(self.cb_pp_gauge)
+        _speed_row = QHBoxLayout()  # the live-diff speed: its label, then the slider
+        _speed_row.addWidget(self._lbl_live_speed)
+        _speed_row.addWidget(self.sld_live_speed, 1)
         # patch350: restore all suppressed confirmation dialogs.
         from craftwerk.ui_qt.shared.confirm import reset_suppressed as _reset_dlg
         from PySide6.QtWidgets import QPushButton as _QPB, QMessageBox as _QMB
@@ -284,10 +312,13 @@ class SettingsPanel(QWidget):
         spin_scroll.setValue(self.app_config.settings.get("scroll_delay_ms", 150))
         spin_scroll.valueChanged.connect(lambda v: [self.app_config.settings.update({"scroll_delay_ms": v}), self.app_config.save()])
 
+        _d_holder = QWidget()  # the three delays wrap like the checkboxes above
+        dgrid = FlowGrid(_d_holder, max_columns=3, hspacing=10, vspacing=6)
+        dgrid.setContentsMargins(0, 0, 0, 0)
         d_lay1 = QHBoxLayout(); d_lay1.addWidget(lbl_search); d_lay1.addWidget(spin_search)
         d_lay2 = QHBoxLayout(); d_lay2.addWidget(lbl_scroll); d_lay2.addWidget(spin_scroll)
-        grid.addLayout(d_lay1, 7, 0)
-        grid.addLayout(d_lay2, 7, 1)
+        dgrid.add_layout(d_lay1)
+        dgrid.add_layout(d_lay2)
 
         lbl_tt = QLabel("Tooltip Delay (ms):")  # patch621
         spin_tt = QSpinBox()
@@ -296,9 +327,11 @@ class SettingsPanel(QWidget):
         spin_tt.setValue(self.app_config.settings.get("tooltip_delay_ms", 700))
         spin_tt.valueChanged.connect(lambda v: [self.app_config.settings.update({"tooltip_delay_ms": v}), self.app_config.save()])
         d_lay3 = QHBoxLayout(); d_lay3.addWidget(lbl_tt); d_lay3.addWidget(spin_tt)
-        grid.addLayout(d_lay3, 7, 2)  # patch625: (8,0) collided with live-speed label
+        dgrid.add_layout(d_lay3)
 
-        sec.addLayout(grid)
+        sec.addWidget(_ui_holder)
+        sec.addWidget(_d_holder)
+        sec.addLayout(_speed_row)
 
         self.btn_update_monaco = QPushButton("⬇ Download Offline Monaco")
         self.btn_update_monaco.setStyleSheet(f'background: transparent; border: none; color: {theme.GOOD}; font-weight: bold; font-size: 11px; padding: 4px 8px;')
@@ -859,6 +892,9 @@ class SettingsPanel(QWidget):
         self.model_combo.currentTextChanged.connect(
             lambda t: self._load_params_1041(t.removesuffix(" *")) if getattr(self, "_p1041", None) else None)
         row.addWidget(self.model_combo)
+        _acts_w = QWidget()  # the preset actions flow onto a second line when the panel narrows
+        _acts = FlowGrid(_acts_w, hspacing=6, vspacing=2, uniform=False)
+        _acts.setContentsMargins(0, 0, 0, 0)
         from PySide6.QtCore import QTimer as _QT777
         _QT777.singleShot(0, self._ensure_models_watcher)  # patch777 (s16: never at import time)
 
@@ -871,24 +907,25 @@ class SettingsPanel(QWidget):
         btn_save1041 = QPushButton("save")
         btn_save1041.setStyleSheet(f'background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: {theme.GOOD_HOVER};')
         btn_save1041.clicked.connect(self._save_preset_1041)
-        row.addWidget(btn_save1041)
+        _acts.addWidget(btn_save1041)
         btn_load1041 = QPushButton("load")
         btn_load1041.setStyleSheet(f'background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: {theme.LINK_ALT};')
         btn_load1041.setToolTip("restore preset defaults (discard edits)")
         btn_load1041.clicked.connect(self._restore_preset_1041)
-        row.addWidget(btn_load1041)
+        _acts.addWidget(btn_load1041)
         btn_del1041 = QPushButton("delete")
         btn_del1041.setStyleSheet(f'background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: {theme.BAD};')
         btn_del1041.clicked.connect(self._delete_preset_1041)
-        row.addWidget(btn_del1041)
+        _acts.addWidget(btn_del1041)
         btn_save_as = QPushButton("save as")
         btn_save_as.setStyleSheet(f'background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: {theme.GOOD_HOVER};')
         btn_save_as.setStyleSheet(f'background: transparent; color: {theme.LINK_ALT}; font-weight: bold; border: none; font-size: 11px;')
         btn_save_as.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_save_as.clicked.connect(self._save_as_model_yaml)
 
-        row.addWidget(btn_open)
-        row.addWidget(btn_save_as)
+        _acts.addWidget(btn_open)
+        _acts.addWidget(btn_save_as)
+        row.addWidget(_acts_w, 1)
         row.addStretch()
         sec.addLayout(row)
 
@@ -931,7 +968,7 @@ class SettingsPanel(QWidget):
 
         for _grp, _key, _wt, _cfg in _mo.PARAM_SPECS:
             if _grp not in _groups:
-                _gb = QGroupBox(_grp); _gl = QGridLayout(_gb)
+                _gb = QGroupBox(_grp); _gl = _FlowCells(_gb, max_columns=3, hspacing=16, vspacing=6)
                 _gb.setStyleSheet(f'QGroupBox{{border:none; margin-top:14px; color:{theme.FG_MUTE}; font-size:12px;}} QGroupBox::title{{subcontrol-origin: margin; left:0;}}')  # 1044 frameless
                 _groups[_grp] = (_gl, [0]); params_v.addWidget(_gb)
             _gl, _cnt = _groups[_grp]
@@ -1984,6 +2021,8 @@ class SettingsPanel(QWidget):
         finally:
             self._p1041_loading = False
         self._mark_edited_1041(_mo.has_override(model_name))
+        if getattr(self, "bench_section", None) is not None:  # the preview compares the values just loaded
+            self.bench_section.refresh()
 
     def _on_param_edit_1041(self):
         if getattr(self, "_p1041_loading", False): return

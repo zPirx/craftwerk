@@ -3,6 +3,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit,
                                QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
+from qtflex import FlowGrid
+
 from craftwerk import bench
 from craftwerk.ui_qt.shared import theme
 from craftwerk.ui_qt.shared.bench_runner import runner
@@ -38,12 +40,15 @@ class BenchSection(QWidget):
         v.setContentsMargins(15, 0, 5, 5)
         self.machine_lbl = QLabel()
         self.machine_lbl.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 11px;")
+        self.machine_lbl.setWordWrap(True)
         v.addWidget(self.machine_lbl)
         self.rows = QListWidget()
         self.rows.setMinimumHeight(90)
         self.rows.setWordWrap(True)
         v.addWidget(self.rows)
-        bar = QHBoxLayout()
+        bar_w = QWidget()  # the run buttons flow onto more lines when the panel narrows
+        bar = FlowGrid(bar_w, hspacing=4, vspacing=2, uniform=False)
+        bar.setContentsMargins(0, 0, 0, 0)
         self.btn_measure = QPushButton("measure these settings")
         self.btn_measure.setToolTip("One server start with --fit on: the context that fits, prefill and decode.")
         self.btn_measure.clicked.connect(lambda: self._run("measure"))
@@ -69,10 +74,14 @@ class BenchSection(QWidget):
                      (self.btn_cancel, theme.BAD)):
             b.setStyleSheet(LINK.format(c))
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-        for w in (self.btn_measure, self.btn_target, self.target, self.btn_ladder, self.btn_apply, self.btn_cancel):
+        target_cell = QHBoxLayout()  # the target button and its value stay on one line
+        target_cell.addWidget(self.btn_target)
+        target_cell.addWidget(self.target)
+        bar.addWidget(self.btn_measure)
+        bar.add_layout(target_cell)
+        for w in (self.btn_ladder, self.btn_apply, self.btn_cancel):
             bar.addWidget(w)
-        bar.addStretch(1)
-        v.addLayout(bar)
+        v.addWidget(bar_w)
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumHeight(110)

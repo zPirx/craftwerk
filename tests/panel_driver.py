@@ -602,7 +602,43 @@ def case_bench_section(project):
             "sent": sent}
 
 
-CASES = {"bench_section": case_bench_section, "moe_params": case_moe_params,
+def case_settings_scale(project):
+    """The Settings panel shrinks to its narrowest grid, wraps its grids as it narrows, and never stretches inputs."""
+    from PySide6.QtWidgets import QComboBox, QScrollArea, QSlider, QAbstractSpinBox, QWidget
+    home = Path.home() / ".config" / "craftwerk" / "models"
+    home.mkdir(parents=True, exist_ok=True)
+    for name, ctx in (("scale-big", 600000), ("scale-small", 100000)):
+        (home / (name + ".yaml")).write_text("model_name: %s\nserver_command_template: 'srv --ctx-size {n_ctx}'\n"
+                                             "server_parameters: {n_ctx: {default: %d}}\n" % (name, ctx))
+    app, window = open_window(project)
+    sp = window.settings_panel
+    from craftwerk import bench
+    bench.append({"machine": bench.machine()["id"], "preset": "scale-small", "settings": {}, "n_ctx_fit": 120000,
+                  "fills": [], "ts": "2026-12-11T01:00:00+01:00"})
+    sp.model_combo.setCurrentText("scale-big")
+    sp.model_combo.setCurrentText("scale-small")
+    switched = [sp.ctx_fit_lbl.text(), sp.ctx_fit_lbl.property("over")]
+    area = sp.findChild(QScrollArea)
+    sp.setParent(None)
+    out = {"min_width": area.widget().minimumSizeHint().width(), "switched": switched}
+    grids = [g.layout() for g in sp.findChildren(QWidget) if type(g.layout()).__name__ == "_FlowCells"]
+    for width in (1900, 1000, 700):
+        sp.resize(width, 900)
+        sp.show()
+        spin(app, lambda: False, timeout=0.5)
+        widest = {}
+        for cls in (QComboBox, QSlider, QAbstractSpinBox):
+            widest[cls.__name__] = max(w.width() for w in area.widget().findChildren(cls) if w.isVisibleTo(sp))
+        out[str(width)] = {"hbar": area.horizontalScrollBar().maximum(), "widest": widest,
+                           "columns": sorted({g.columns(g.geometry().width()) for g in grids})}
+    from PySide6.QtWidgets import QLineEdit
+    out["inner_editors_fit"] = all(e.width() <= e.parentWidget().width() for e in area.widget().findChildren(QLineEdit)
+                                   if isinstance(e.parentWidget(), QAbstractSpinBox))
+    close(app, window)
+    return out
+
+
+CASES = {"settings_scale": case_settings_scale, "bench_section": case_bench_section, "moe_params": case_moe_params,
          "reload_newest": case_reload_newest,
          "spine_refresh": case_spine_refresh,
          "preset_combo": case_preset_combo,
