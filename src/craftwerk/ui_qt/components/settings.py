@@ -976,7 +976,8 @@ class SettingsPanel(QWidget):
                 _groups[_grp] = (_gl, [0]); params_v.addWidget(_gb)
             _gl, _cnt = _groups[_grp]
             _r, _c = divmod(_cnt[0], 3); _cnt[0] += 1
-            _cell = QHBoxLayout(); _cell.addWidget(QLabel(_key))
+            _cell = QHBoxLayout(); _klbl = QLabel(_key); _klbl.setToolTip(_mo.PARAM_TIPS.get(_key, ""))
+            _cell.addWidget(_klbl)
             if _wt == "flag":
                 _w = QCheckBox(); _w.stateChanged.connect(lambda *_: self._on_param_edit_1041())
             elif _wt == "spin":

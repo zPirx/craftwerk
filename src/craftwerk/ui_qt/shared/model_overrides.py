@@ -7,6 +7,15 @@ import yaml
 MODELS_DIR = Path.home() / ".config/craftwerk/models"
 TMP_DIR = MODELS_DIR / "tmp"
 
+# what a launch parameter's label says on hover, where its llama.cpp name alone does not
+PARAM_TIPS = {
+    "vision": "Load the image encoder (--mmproj), so the agent reads images.",
+    "mmproj_offload": "The vision encoder on the GPU: an image reads in about a second instead of half a minute "
+                      "on the CPU, but its weights take VRAM the context would use.",
+    "lazy_mode": "off keeps a CPU tensor over 4 GiB, such as a per-layer embedding, in RAM; auto reads its rows "
+                 "from disk per token.",
+}
+
 # group, key, widget, (min, max, step) or choices
 PARAM_SPECS = [
     ("Model and Runtime", "n_ctx",        "slider", (4096, 1048576, 1024)),
@@ -15,6 +24,7 @@ PARAM_SPECS = [
     ("Model and Runtime", "fit",          "flag",   None),
     ("Model and Runtime", "flash_attn",   "flag",   None),
     ("Model and Runtime", "vision",       "flag",   None),  # off drops --mmproj: one preset serves both
+    ("Model and Runtime", "mmproj_offload", "flag", None),  # the vision encoder on the GPU: fast images, less context
     ("Model and Runtime", "n_cpu_moe",    "spin",   (0, 99, 1)),  # MoE expert layers kept in RAM: more context, slower
     ("Model and Runtime", "moe_cache_mib", "slider", (0, 16384, 512)),  # GPU cache for the experts in RAM
     # llama.cpp --lazy-mode: auto reads the rows of a CPU tensor over 4 GiB (a per-layer embedding) from disk per
@@ -53,8 +63,11 @@ def base_defaults(data):
     out = {}
     for k, v in (data.get("server_parameters") or {}).items():
         out[k] = v.get("default") if isinstance(v, dict) else v
-    if "vision" not in out and "--mmproj" in str(data.get("server_command_template") or ""):
+    tpl = str(data.get("server_command_template") or "")
+    if "vision" not in out and "--mmproj" in tpl:
         out["vision"] = "on"  # a preset loading an image encoder has the switch without declaring it
+    if "mmproj_offload" not in out and "--mmproj" in tpl:  # where its template puts the encoder; llama.cpp: GPU
+        out["mmproj_offload"] = "off" if "--no-mmproj-offload" in tpl else "on"
     return out
 
 def load_override(name):
@@ -117,4 +130,8 @@ def render_command(name, data=None, params=None):
         cmd = cmd.replace(" " + f, "")
     if vision_off(params):
         cmd = re.sub(r"\s--(?:no-)?mmproj-offload\b", "", re.sub(r"\s--mmproj\s+\S+", "", cmd))
+    elif params.get("mmproj_offload") is not None and "--mmproj" in cmd:
+        cmd = re.sub(r"\s--(?:no-)?mmproj-offload\b", "", cmd)
+        if str(params["mmproj_offload"]).strip().lower() in ("off", "false", "0", "no"):
+            cmd = re.sub(r"(--mmproj\s+\S+)", r"\1 --no-mmproj-offload", cmd, count=1)
     return " ".join(cmd.split())

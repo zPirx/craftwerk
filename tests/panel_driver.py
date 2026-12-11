@@ -657,6 +657,8 @@ def case_vision_toggle(project):
     (home / "txt.yaml").write_text("model_name: txt\nserver_command_template: 'srv --ctx-size {n_ctx}'\n"
                                    "server_parameters: {n_ctx: {default: 8192}}\n")
     app, window = open_window(project)
+    from craftwerk import bench
+    bench.live_servers = lambda: []  # a server running on this machine would open the restart question
     from craftwerk.ui_qt.shared import model_overrides as mo
     sp = window.settings_panel
     head, row, src = window.vision_toggle, sp.vision_toggle, sp._p1041["vision"][1]

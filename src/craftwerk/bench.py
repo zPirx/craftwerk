@@ -29,7 +29,7 @@ LADDER = (0, 6, 12, 99)
 FILLS = (8000, 100000)
 MAX_LAYERS = 64            # past every MoE model's layer count: n_cpu_moe at this value keeps all experts in RAM
 SETTING_KEYS = ("n_cpu_moe", "moe_cache_mib", "cache_type_k", "cache_type_v", "vision", "spec_type", "n_ubatch",
-                "lazy_mode")
+                "lazy_mode", "mmproj_offload")
 _DROP = {"--ctx-size": 1, "-c": 1, "--host": 1, "--port": 1, "--log-file": 1, "--fit": 1}
 
 
@@ -94,7 +94,10 @@ def rows(preset=None, machine_id=None):
 
 def settings_of(params):
     """The parameters that change what fits, as strings, so a row matches the Settings it was measured with."""
-    return {k: str(params[k]) for k in SETTING_KEYS if params.get(k) is not None}
+    out = {k: str(params[k]) for k in SETTING_KEYS if params.get(k) is not None}
+    if str(out.get("mmproj_offload", "")).lower() in ("off", "false", "0") or out.get("vision") == "off":
+        out.pop("mmproj_offload", None)  # the encoder on the CPU, as every row before zpi-0107 ran, or none at all
+    return out
 
 
 def fitted_ctx(preset, params, machine_id=None):
