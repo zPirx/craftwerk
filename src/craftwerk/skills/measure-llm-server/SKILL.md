@@ -17,7 +17,7 @@ A benchmark needs the GPU alone, so it stops the llama-server that you are runni
 
 ## Workflow
 
-1. Run `read_llm_benchmarks` first. It names this machine, the active preset and its settings, every preset on disk and the rows already measured. Answer from these rows when they cover the question; a run costs the user minutes.
+1. Run `read_llm_benchmarks` first. It names this machine, the active preset and its settings, every preset on disk and a table of what is already measured: one row per preset and setting combination, with the newest values, the context range over its runs and the llama.cpp build. Answer from this table when it covers the question; a run costs the user minutes.
 2. When a measurement is missing, say which run you would queue, how long it takes (measure about 3 minutes, target about 8, ladder about 12) and that the server stops meanwhile. Queue it only when the user asked for a measurement or agrees.
 3. Call `queue_llm_benchmark` with one mode:
    - `measure`: the preset with its current Settings values, optionally changed for this run by `settings`, e.g. `{"n_cpu_moe": "6", "vision": "off"}`.
@@ -28,11 +28,11 @@ A benchmark needs the GPU alone, so it stops the llama-server that you are runni
 
 ## Reading the numbers
 
-- `fits N tokens` is the context llama-server's `--fit` chose with everything else fixed. It varies by about 3k between starts, so a preset should ask for a few thousand tokens less; `apply` does this for you.
+- `max context` in the table, and `fits N tokens` in a result message, is the context llama-server's `--fit` chose with everything else fixed; the table shows the newest run's, the range over every run in brackets. It varies by about 3k between starts, so a preset should ask for a few thousand tokens less; `apply` does this for you.
 - Prefill (t/s) is how fast a prompt is read and decode (t/s) how fast the answer is written. Moving expert layers into RAM raises the context and lowers both, prefill the most. The prompt cache means only new tokens are prefilled, so a slow prefill hurts mostly the first long prompt of a chat.
 - Vision on loads the image encoder. With the encoder on the CPU it costs only 2-3k tokens of context.
 - A row whose build differs from the current llama.cpp build may be out of date; offer to measure again.
-- `layers in RAM` above the model's layer count (shown as 99 or 64) means every expert layer is in RAM.
+- `experts in RAM` reads `all` when every expert layer is in RAM; a result message shows it as `layers in RAM 99`.
 
 ## Gotchas
 

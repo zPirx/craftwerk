@@ -25,3 +25,4 @@ def test_runs_of_one_setting_combination_make_one_row():
     assert bench.cells(cs[1])[5] == "error" and cs[1]["row"] is None
     text = bench.table_text(cs)
     assert text.splitlines()[0].startswith("| preset | experts in RAM |") and "| 109056 (109056-121088) |" in text
+    assert text.splitlines()[0].endswith("| measured | build |") and text.splitlines()[2].endswith("| 13180 |")

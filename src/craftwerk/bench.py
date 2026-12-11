@@ -389,9 +389,11 @@ def cells(c, exact=False):
 
 
 def table_text(cs, exact=True):
-    """The combinations as a markdown table, as the agent and the terminal read them."""
-    lines = ["| " + " | ".join(COLUMNS) + " |", "|" + "---|" * len(COLUMNS)]
-    lines += ["| " + " | ".join(cells(c, exact)) + " |" for c in cs]
+    """The combinations as a markdown table, as the agent and the terminal read them, with the llama.cpp build of
+    each row's newest run, which the panel shows in its tooltip instead."""
+    cols = COLUMNS + ("build",)
+    lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    lines += ["| " + " | ".join(cells(c, exact) + [str(c["runs"][-1].get("build") or "?")]) + " |" for c in cs]
     return "\n".join(lines)
 
 
