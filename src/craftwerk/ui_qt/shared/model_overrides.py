@@ -17,6 +17,9 @@ PARAM_SPECS = [
     ("Model and Runtime", "vision",       "flag",   None),  # off drops --mmproj: one preset serves both
     ("Model and Runtime", "n_cpu_moe",    "spin",   (0, 99, 1)),  # MoE expert layers kept in RAM: more context, slower
     ("Model and Runtime", "moe_cache_mib", "slider", (0, 16384, 512)),  # GPU cache for the experts in RAM
+    # llama.cpp --lazy-mode: auto reads the rows of a CPU tensor over 4 GiB (a per-layer embedding) from disk per
+    # token; off keeps it in RAM - on a slow disk auto read 834 t/s of prefill where off read 6275
+    ("Model and Runtime", "lazy_mode",    "combo",  ["auto", "on", "off"]),
     ("Sampling", "temp",             "dspin", (0.0, 2.0, 0.05)),
     ("Sampling", "top_p",            "dspin", (0.0, 1.0, 0.01)),
     ("Sampling", "min_p",            "dspin", (0.0, 1.0, 0.01)),

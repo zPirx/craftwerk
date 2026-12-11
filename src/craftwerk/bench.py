@@ -28,7 +28,8 @@ PORT = 8091
 LADDER = (0, 6, 12, 99)
 FILLS = (8000, 100000)
 MAX_LAYERS = 64            # past every MoE model's layer count: n_cpu_moe at this value keeps all experts in RAM
-SETTING_KEYS = ("n_cpu_moe", "moe_cache_mib", "cache_type_k", "cache_type_v", "vision", "spec_type", "n_ubatch")
+SETTING_KEYS = ("n_cpu_moe", "moe_cache_mib", "cache_type_k", "cache_type_v", "vision", "spec_type", "n_ubatch",
+                "lazy_mode")
 _DROP = {"--ctx-size": 1, "-c": 1, "--host": 1, "--port": 1, "--log-file": 1, "--fit": 1}
 
 
@@ -333,7 +334,8 @@ def run(preset, mode="measure", target=None, overrides=None, fills=FILLS, image=
     return [measure(preset, overrides, fills, image, log=log)]
 
 
-EXTRA = (("moe_cache_mib", "expert cache MiB"), ("n_ubatch", "ubatch"), ("mmproj_offload", "vision encoder on GPU"))
+EXTRA = (("moe_cache_mib", "expert cache MiB"), ("n_ubatch", "ubatch"), ("mmproj_offload", "vision encoder on GPU"),
+         ("lazy_mode", "lazy mode"))
 
 
 def describe(r):

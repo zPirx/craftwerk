@@ -30,6 +30,7 @@ A benchmark needs the GPU alone, so it stops the llama-server that you are runni
 
 - `max context` in the table, and `fits N tokens` in a result message, is the context llama-server's `--fit` chose with everything else fixed; the table shows the newest run's, the range over every run in brackets. It varies by about 3k between starts, so a preset should ask for a few thousand tokens less; `apply` does this for you.
 - Prefill (t/s) is how fast a prompt is read and decode (t/s) how fast the answer is written. Moving expert layers into RAM raises the context and lowers both, prefill the most. The prompt cache means only new tokens are prefilled, so a slow prefill hurts mostly the first long prompt of a chat.
+- `lazy mode off` keeps a CPU tensor over 4 GiB, such as a per-layer embedding, in RAM; the llama.cpp default reads its rows from disk per token, which on a slow disk cut prefill from about 6000 to about 800 t/s. A row without it ran the default.
 - Vision on loads the image encoder. With the encoder on the CPU it costs only 2-3k tokens of context.
 - A row whose build differs from the current llama.cpp build may be out of date; offer to measure again.
 - `experts in RAM` reads `all` when every expert layer is in RAM; a result message shows it as `layers in RAM 99`.
