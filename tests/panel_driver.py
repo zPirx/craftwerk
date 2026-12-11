@@ -646,7 +646,34 @@ def case_settings_scale(project):
     return out
 
 
-CASES = {"settings_scale": case_settings_scale, "bench_section": case_bench_section, "moe_params": case_moe_params,
+def case_vision_toggle(project):
+    """A vision switch beside both preset dropdowns mirrors the Settings vision parameter both ways; a preset that
+    loads an image encoder gets the switch without declaring it, and one that loads none greys it out."""
+    home = Path.home() / ".config" / "craftwerk" / "models"
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "vis.yaml").write_text("model_name: vis\n"
+                                   "server_command_template: 'srv --mmproj /m.gguf --ctx-size {n_ctx}'\n"
+                                   "server_parameters: {n_ctx: {default: 8192}}\n")
+    (home / "txt.yaml").write_text("model_name: txt\nserver_command_template: 'srv --ctx-size {n_ctx}'\n"
+                                   "server_parameters: {n_ctx: {default: 8192}}\n")
+    app, window = open_window(project)
+    from craftwerk.ui_qt.shared import model_overrides as mo
+    sp = window.settings_panel
+    head, row, src = window.vision_toggle, sp.vision_toggle, sp._p1041["vision"][1]
+    sp.model_combo.setCurrentText("vis")
+    shown = [head.isEnabled(), row.isEnabled(), head.isChecked(), row.isChecked()]
+    head.click()  # off from the agent header
+    off = [src.isChecked(), row.isChecked(), mo.render_command("vis").count("--mmproj"), sp.model_combo.currentText()]
+    src.setChecked(True)  # on again from Launch parameters
+    back = [head.isChecked(), row.isChecked(), mo.render_command("vis").count("--mmproj")]
+    sp.model_combo.setCurrentText("txt")
+    none = [head.isEnabled(), row.isEnabled(), head.toolTip()]
+    close(app, window)
+    return {"shown": shown, "off": off, "back": back, "none": none}
+
+
+CASES = {"vision_toggle": case_vision_toggle,
+         "settings_scale": case_settings_scale, "bench_section": case_bench_section, "moe_params": case_moe_params,
          "reload_newest": case_reload_newest,
          "spine_refresh": case_spine_refresh,
          "preset_combo": case_preset_combo,

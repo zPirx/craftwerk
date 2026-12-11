@@ -892,6 +892,9 @@ class SettingsPanel(QWidget):
         self.model_combo.currentTextChanged.connect(
             lambda t: self._load_params_1041(t.removesuffix(" *")) if getattr(self, "_p1041", None) else None)
         row.addWidget(self.model_combo)
+        from craftwerk.ui_qt.components.vision_toggle import VisionToggle
+        self.vision_toggle = VisionToggle(self)  # mirrors Launch parameters > vision, bound once that is built
+        row.addWidget(self.vision_toggle)
         _acts_w = QWidget()  # the preset actions flow onto a second line when the panel narrows
         _acts = FlowGrid(_acts_w, hspacing=6, vspacing=2, uniform=False)
         _acts.setContentsMargins(0, 0, 0, 0)
@@ -998,6 +1001,7 @@ class SettingsPanel(QWidget):
             _cell.addStretch(1)
             _gl.addLayout(_cell, _r, _c)
             self._p1041[_key] = (_wt, _w)
+        self.vision_toggle.sync()
         # compaction limit: a percent of n_ctx; the label shows the point the engine will use (compaction_trigger)
         from agentkern.compaction import compaction_trigger
         _mgl, _mcnt = _groups['Model and Runtime']

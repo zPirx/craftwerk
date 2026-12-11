@@ -50,6 +50,8 @@ def base_defaults(data):
     out = {}
     for k, v in (data.get("server_parameters") or {}).items():
         out[k] = v.get("default") if isinstance(v, dict) else v
+    if "vision" not in out and "--mmproj" in str(data.get("server_command_template") or ""):
+        out["vision"] = "on"  # a preset loading an image encoder has the switch without declaring it
     return out
 
 def load_override(name):

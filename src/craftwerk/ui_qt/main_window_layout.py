@@ -153,6 +153,9 @@ def make_agent_titlebar(window):
         _sp.model_combo.currentTextChanged.connect(lambda t: window.preset_combo.refresh(t.removesuffix(" *")))
     rbar.add_widget(window.preset_combo)
     rbar.layout().setStretchFactor(window.preset_combo, 1)
+    if getattr(_sp, "model_combo", None) is not None:  # the active preset's vision switch, beside its dropdown
+        from craftwerk.ui_qt.components.vision_toggle import VisionToggle
+        window.vision_toggle = rbar.add_widget(VisionToggle(_sp))
     def _do_start():
         model = window.app_config.settings.get("llm_model", "")
         if not model:
