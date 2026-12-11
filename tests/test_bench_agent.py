@@ -33,7 +33,7 @@ def test_the_read_tool_names_the_machine_the_preset_and_the_rows(home):
     bench.append(ROW)
     out = bench_tools.ReadLlmBenchmarksTool().execute(bench_tools.ReadLlmBenchmarksArgs()).content
     assert "machine: GPU X 24GB, 64GB RAM" in out and "active preset: p" in out
-    assert "fits 236288 tokens" in out and "presets: p" in out
+    assert "| 236288 |" in out and "presets: p" in out and "| experts in RAM |" in out
 
 
 def test_the_queue_tool_refuses_what_cannot_run_and_queues_the_rest(home):

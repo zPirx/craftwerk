@@ -326,6 +326,75 @@ def describe(r):
     return head + f" | fits {r.get('n_ctx_fit')} tokens" + (" | " + fills if fills else " | context probe") + img
 
 
+COLUMNS = ("preset", "experts in RAM", "vision", "KV", "other", "max context", "8k prompt: prefill / decode",
+           "long prompt: prefill / decode", "runs", "measured")
+COLUMN_TIPS = ("The preset; the full name is in the tooltip.", "Expert layers kept in system RAM (--n-cpu-moe).",
+               "The vision encoder loaded or not.", "The KV cache type, keys/values when they differ.",
+               "Further settings that differ from the default.",
+               "The context --fit reached on the newest run, in k of 1024 tokens; in brackets the range over "
+               "every run, since desktop apps holding VRAM move it.",
+               "Tokens per second with an 8000-token prompt: reading the prompt / writing the answer. Sorts by "
+               "the second.",
+               "Tokens per second with the long prompt, @ naming its size: reading the prompt / writing the answer. "
+               "Sorts by the second.", "Runs behind this row.",
+               "The newest run.")
+LONG = 30000  # a fill of this many tokens or more is the long prompt; below it the ~8k one
+
+
+def configs(rs):
+    """Rows grouped by preset and settings, one entry per combination, newest first. Each carries its runs, the
+    newest row with a fitted context, that context and its range over the runs, the newest ~8k and long fill, and
+    the newest run's error."""
+    groups = {}
+    for r in rs:
+        groups.setdefault((r.get("preset"), tuple(sorted((r.get("settings") or {}).items()))), []).append(r)
+    out = []
+    for (preset, _s), runs in groups.items():
+        runs = sorted(runs, key=_when)
+        ok = [r for r in runs if r.get("n_ctx_fit") and not r.get("error")]
+        fits = [r["n_ctx_fit"] for r in ok]
+        fill = {}
+        for r in reversed(ok):
+            for f in reversed(r.get("fills") or []):
+                kind = "long" if (f.get("tokens") or 0) >= LONG else "short"
+                if f.get("tokens") and kind not in fill:
+                    fill[kind] = f
+        out.append({"preset": preset, "settings": dict(runs[-1].get("settings") or {}), "runs": runs,
+                    "row": ok[-1] if ok else None, "fit": fits[-1] if fits else None,
+                    "fit_range": (min(fits), max(fits)) if fits else None, "short": fill.get("short"),
+                    "long": fill.get("long"), "error": runs[-1].get("error")})
+    return sorted(out, key=lambda c: _when(c["runs"][-1]), reverse=True)
+
+
+def cells(c, exact=False):
+    """A combination as text, in COLUMNS order: the panel shows contexts in k, the agent and the terminal exact."""
+    s = c["settings"]
+    k = (lambda n: str(n)) if exact else (lambda n: f"{n // 1024}k")
+    layers = str(s.get("n_cpu_moe", "0"))
+    kt, kv = s.get("cache_type_k", "-"), s.get("cache_type_v", "-")
+    other = ", ".join(f"{label} {s[key]}" for key, label in EXTRA if str(s.get(key, "0")) not in ("0", ""))
+    if c["fit"]:
+        lo, hi = c["fit_range"]
+        ctx = k(c["fit"]) + (f" ({k(lo)}-{k(hi)})" if hi - lo > 2048 else "")
+    else:
+        ctx = "error" if c["error"] else "-"
+    short, long_ = c["short"], c["long"]
+    stamp = "%Y-%m-%d %H:%M" if exact else "%m-%d %H:%M"
+    when = _when(c["runs"][-1]).astimezone().strftime(stamp) if c["runs"][-1].get("ts") else "-"
+    return [c["preset"] or "-", "all" if layers.isdigit() and int(layers) >= MAX_LAYERS else layers,
+            s.get("vision", "-"), kt if kt == kv else f"{kt}/{kv}", other or "-", ctx,
+            f"{short['pp_tps']:.0f} / {short['tg_tps']:.1f}" if short else "-",
+            f"{long_['pp_tps']:.0f} / {long_['tg_tps']:.1f} @{round(long_['tokens'] / 1000)}k" if long_ else "-",
+            str(len(c["runs"])), when]
+
+
+def table_text(cs, exact=True):
+    """The combinations as a markdown table, as the agent and the terminal read them."""
+    lines = ["| " + " | ".join(COLUMNS) + " |", "|" + "---|" * len(COLUMNS)]
+    lines += ["| " + " | ".join(cells(c, exact)) + " |" for c in cs]
+    return "\n".join(lines)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m craftwerk.bench", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -347,8 +416,8 @@ def main(argv=None):
         print(json.dumps(machine()))
         return 0
     if a.cmd == "show":
-        rs = rows(a.preset)
-        print("\n".join(describe(r) for r in rs) if rs else "no measurements on this machine yet")
+        cs = configs(rows(a.preset))
+        print(table_text(cs) if cs else "no measurements on this machine yet")
         return 0
     over = dict(kv.split("=", 1) for kv in a.set)
     fills = tuple(int(x) for x in a.fills.split(",") if x.strip())

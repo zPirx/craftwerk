@@ -559,7 +559,8 @@ def case_moe_params(project):
 
 
 def case_bench_section(project):
-    """Settings shows the measured max beside n_ctx and applies a row; an agent-queued run continues the chat."""
+    """Settings shows every measured combination in a table, the selected preset's first, the measured max beside
+    n_ctx, and applies a row; an agent-queued run continues the chat."""
     home = Path.home() / ".config" / "craftwerk" / "models"
     home.mkdir(parents=True, exist_ok=True)
     (home / "bench-a.yaml").write_text("model_name: bench-a\nserver_command_template: 'srv --ctx-size {n_ctx} "
@@ -569,21 +570,28 @@ def case_bench_section(project):
     from craftwerk import bench  # importable once open_window put src on the path
     mid = bench.machine()["id"]
     row = {"machine": mid, "preset": "bench-a", "settings": {"n_cpu_moe": "6"}, "n_ctx_fit": 236288,
-           "fills": [{"tokens": 8000, "pp_tps": 1546.7, "tg_tps": 91.8}], "build": "13180"}
+           "fills": [{"tokens": 8000, "pp_tps": 1546.7, "tg_tps": 91.8}], "build": "13180",
+           "ts": "2026-12-11T02:00:00+01:00"}
     sp = window.settings_panel
+    sec = sp.bench_section
     sp.model_combo.setCurrentText("bench-a")
-    unmeasured = sp.ctx_fit_lbl.text()
-    bench.append(dict(row, settings={"n_cpu_moe": "0"}, n_ctx_fit=121088))
+    unmeasured = (sp.ctx_fit_lbl.text(), sec.status_lbl.text(), sec.table.isVisibleTo(sec))
+    bench.append(dict(row, preset="bench-b", ts="2026-12-11T03:00:00+01:00"))
+    bench.append(dict(row, settings={"n_cpu_moe": "0"}, n_ctx_fit=121088, ts="2026-12-11T01:00:00+01:00"))
     bench.append(row)
     sp.on_model_changed("bench-a")
     initial = sp.ctx_fit_lbl.text()
+    table = [[sec.table.item(r, c).text() for c in (0, 1, 5)] for r in range(sec.table.rowCount())]
+    sec.only_mine.setChecked(True)
+    only = sec.table.rowCount()
+    sec.only_mine.setChecked(False)
     sp._p1041["n_ctx"][1].setValue(150000)
     over = (sp.ctx_fit_lbl.text(), sp.ctx_fit_lbl.property("over"))
-    rows = sp.bench_section.rows.count()
-    sp.bench_section.rows.setCurrentRow(0)
-    sp.bench_section._apply_selected()
+    apply_before = sec.btn_apply.isEnabled()
+    sec.table.selectRow(0)
+    sec._apply_selected()
     applied = (sp._p1041["n_ctx"][1].value(), sp._p1041["n_cpu_moe"][1].value(), sp.ctx_fit_lbl.text(),
-               sp.ctx_fit_lbl.property("over"))
+               sp.ctx_fit_lbl.property("over"), sec.table.item(0, 0).text(), sec.status_lbl.text())
     from craftwerk.ui_qt.shared.bench_runner import runner
     started, sent = [], []
     runner().start = lambda req: started.append(req) or True
@@ -597,9 +605,9 @@ def case_bench_section(project):
     ctl._on_bench_finished({"request": started[0], "rows": [row], "error": None, "applied": None,
                             "server_ready": True})
     close(app, window)
-    return {"unmeasured": unmeasured, "initial": initial, "over": over, "rows": rows, "applied": applied,
-            "restart_model": started[0].get("restart_model"), "send_enabled_while_running": running,
-            "sent": sent}
+    return {"unmeasured": unmeasured, "initial": initial, "table": table, "only": only, "over": over,
+            "apply_before": apply_before, "applied": applied, "restart_model": started[0].get("restart_model"),
+            "send_enabled_while_running": running, "sent": sent}
 
 
 def case_settings_scale(project):

@@ -36,7 +36,7 @@ class ReadLlmBenchmarksTool(Tool):
     def execute(self, args, context=None):
         preset = getattr(args, "preset", None)
         m = bench.machine()
-        rows = bench.rows(preset, m["id"])[-30:]
+        combos = bench.configs(bench.rows(preset, m["id"]))
         live = _live()
         from craftwerk.ui_qt.shared.bench_runner import runner
         out = [f"machine: {m['id']} ({m.get('cpu', '')})",
@@ -44,8 +44,11 @@ class ReadLlmBenchmarksTool(Tool):
                f"its settings: {live.get('settings') or {}}",
                "presets: " + "; ".join(_presets()),
                f"queued runs: {len(runner().pending())}; a run in progress: {runner().busy()}",
-               f"measurements ({len(rows)}):" if rows else "measurements: none on this machine yet"]
-        out += ["- " + bench.describe(r) for r in rows]
+               (f"measurements: {len(combos)} setting combination(s), {sum(len(c['runs']) for c in combos)} "
+                "run(s), newest first; max context is the newest run's, with the range over its runs"
+                if combos else "measurements: none on this machine yet")]
+        if combos:
+            out.append(bench.table_text(combos))
         return ToolResult(content="\n".join(out))
 
 
