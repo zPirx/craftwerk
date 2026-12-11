@@ -29,7 +29,7 @@ LADDER = (0, 6, 12, 99)
 FILLS = (8000, 100000)
 MAX_LAYERS = 64            # past every MoE model's layer count: n_cpu_moe at this value keeps all experts in RAM
 SETTING_KEYS = ("n_cpu_moe", "moe_cache_mib", "cache_type_k", "cache_type_v", "vision", "spec_type", "n_ubatch",
-                "lazy_mode", "mmproj_offload")
+                "lazy_mode", "mmproj_offload", "image_max_tokens")
 _DROP = {"--ctx-size": 1, "-c": 1, "--host": 1, "--port": 1, "--log-file": 1, "--fit": 1}
 
 
@@ -97,6 +97,8 @@ def settings_of(params):
     out = {k: str(params[k]) for k in SETTING_KEYS if params.get(k) is not None}
     if str(out.get("mmproj_offload", "")).lower() in ("off", "false", "0") or out.get("vision") == "off":
         out.pop("mmproj_offload", None)  # the encoder on the CPU, as every row before zpi-0107 ran, or none at all
+    if out.get("image_max_tokens") in ("0", "0.0") or out.get("vision") == "off":
+        out.pop("image_max_tokens", None)  # the model's own cap, as every row before zpi-0108 ran
     return out
 
 
@@ -338,7 +340,7 @@ def run(preset, mode="measure", target=None, overrides=None, fills=FILLS, image=
 
 
 EXTRA = (("moe_cache_mib", "expert cache MiB"), ("n_ubatch", "ubatch"), ("mmproj_offload", "vision encoder on GPU"),
-         ("lazy_mode", "lazy mode"))
+         ("lazy_mode", "lazy mode"), ("image_max_tokens", "image tokens max"))
 
 
 def describe(r):

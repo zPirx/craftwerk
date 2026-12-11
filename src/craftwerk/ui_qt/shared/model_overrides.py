@@ -12,6 +12,8 @@ PARAM_TIPS = {
     "vision": "Load the image encoder (--mmproj), so the agent reads images.",
     "mmproj_offload": "The vision encoder on the GPU: an image reads in about a second instead of half a minute "
                       "on the CPU, but its weights take VRAM the context would use.",
+    "image_max_tokens": "The most tokens one image may take (--image-max-tokens); 0 keeps the model's own cap. "
+                        "Fewer tokens read an image faster, with less detail.",
     "lazy_mode": "off keeps a CPU tensor over 4 GiB, such as a per-layer embedding, in RAM; auto reads its rows "
                  "from disk per token.",
 }
@@ -25,6 +27,7 @@ PARAM_SPECS = [
     ("Model and Runtime", "flash_attn",   "flag",   None),
     ("Model and Runtime", "vision",       "flag",   None),  # off drops --mmproj: one preset serves both
     ("Model and Runtime", "mmproj_offload", "flag", None),  # the vision encoder on the GPU: fast images, less context
+    ("Model and Runtime", "image_max_tokens", "spin", (0, 4096, 256)),  # 0: the model's own cap
     ("Model and Runtime", "n_cpu_moe",    "spin",   (0, 99, 1)),  # MoE expert layers kept in RAM: more context, slower
     ("Model and Runtime", "moe_cache_mib", "slider", (0, 16384, 512)),  # GPU cache for the experts in RAM
     # llama.cpp --lazy-mode: auto reads the rows of a CPU tensor over 4 GiB (a per-layer embedding) from disk per
@@ -68,6 +71,8 @@ def base_defaults(data):
         out["vision"] = "on"  # a preset loading an image encoder has the switch without declaring it
     if "mmproj_offload" not in out and "--mmproj" in tpl:  # where its template puts the encoder; llama.cpp: GPU
         out["mmproj_offload"] = "off" if "--no-mmproj-offload" in tpl else "on"
+    if "image_max_tokens" not in out and "--mmproj" in tpl:
+        out["image_max_tokens"] = 0
     return out
 
 def load_override(name):
@@ -134,4 +139,7 @@ def render_command(name, data=None, params=None):
         cmd = re.sub(r"\s--(?:no-)?mmproj-offload\b", "", cmd)
         if str(params["mmproj_offload"]).strip().lower() in ("off", "false", "0", "no"):
             cmd = re.sub(r"(--mmproj\s+\S+)", r"\1 --no-mmproj-offload", cmd, count=1)
+    cap = str(params.get("image_max_tokens") or "0").strip()
+    if not vision_off(params) and "--mmproj" in cmd and cap not in ("0", "") and "--image-max-tokens" not in cmd:
+        cmd += " --image-max-tokens " + str(int(float(cap)))
     return " ".join(cmd.split())
