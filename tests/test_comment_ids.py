@@ -15,7 +15,7 @@ ID = re.compile(r"\bpatch\s?\d+|\br-\d{2,4}\b|\bzpi-\d+|\bwg-\d+|\[[a-z0-9-]+-v\
 ALIAS = re.compile(r"\bas _[A-Za-z]*\d{2,4}[a-z]?\b")
 # breaks per file: comments with an id + docstrings with an id + docstrings over three lines + id-suffixed aliases
 CEILING = {"agent_controller.py": 0, "bench.py": 0, "skills.py": 0, "common.py": 0, "__init__.py": 0,
-           "chats.py": 62, "compaction.py": 0, "events.py": 0, "files.py": 0, "tokens.py": 0}
+           "chats.py": 0, "compaction.py": 0, "events.py": 0, "files.py": 0, "tokens.py": 0}
 
 
 def breaks(path):
