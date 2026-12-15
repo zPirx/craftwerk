@@ -96,9 +96,9 @@ class TokensMixin:
                 global_logs.append("System Log",
                     f"[PANELS] span edge '{name}' -> skill panels refreshed")
             except Exception:
-                import traceback as _tb507b
+                import traceback
                 global_logs.append("System Log",
-                    "[PANELS] span-edge refresh FAILED: " + _tb507b.format_exc(limit=3))
+                    "[PANELS] span-edge refresh FAILED: " + traceback.format_exc(limit=3))
             return
         if not hasattr(self, "_panel_debounce"):
             from PySide6.QtCore import QTimer

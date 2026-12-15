@@ -10,10 +10,8 @@ class CompactionMixin:
     """The compaction part of AgentSessionController."""
 
     def expand_folded_range(self, from_seq, to_seq, bar_id):
-        # Called from JS (via the bridge) when the user expands a compaction
-        # bar. Reads the folded raw turns for the seq range and renders them
-        # into the bar's expand area using the SAME JS hooks the live/replay
-        # paths use. Pure read - zero context tokens (section 3.2).
+        # the bridge calls this as a bar expands: the folded turns render with the hooks the live chat uses, and
+        # reading them adds nothing to the context
         from craftwerk.ui_qt.shared import global_logs
         global_logs.append("System Log",
             f"[CHAT] expand_folded_range slot ENTERED "
@@ -29,8 +27,7 @@ class CompactionMixin:
                 f"[CHAT] load_folded_range failed: {_e}")
             msgs = []
         calls = self._messages_to_js(msgs)
-        from craftwerk.ui_qt.shared import global_logs as _gl87
-        _gl87.append("System Log",
+        global_logs.append("System Log",
             f"[CHAT] expand-trace: msgs={len(msgs)} render_calls={len(calls)} "
             f"bar={bar_id} (from={from_seq} to={to_seq}).")
         page = self.window.chat_panel.web_view.page()
@@ -48,7 +45,7 @@ class CompactionMixin:
 
     @staticmethod
     def _fold_preview_text(msgs, limit=6, width=140):
-        """r-057: a bar's hover text - the first folded turns, one line each, and how many more."""
+        """A bar's hover text - the first folded turns, one line each, and how many more."""
         lines = []
         for m in msgs[:limit]:
             text = " ".join(str(getattr(m, "content", "") or "").split())
@@ -60,7 +57,7 @@ class CompactionMixin:
         return "\n".join(lines) or "(no folded turns)"
 
     def preview_folded_range(self, from_seq, to_seq, bar_id):
-        """r-057: read a bar's folded turns once, on hover, and set them as its header tooltip. Returns the text."""
+        """Read a bar's folded turns once, on hover, and set them as its header tooltip. Returns the text."""
         import json as _json
         from agentkern import session_store as _store
         text = self._fold_preview_text(_store.load_folded_range(self.chat_session_id, from_seq, to_seq))
@@ -72,7 +69,7 @@ class CompactionMixin:
         return text
 
     def restore_evicted_tool(self, tool_call_id):
-        """r-053: put one evicted tool result back into the context from its badge, un-grey its container, and
+        """Put one evicted tool result back into the context from its badge, un-grey its container, and
         reload the context. Returns the rows restored, 0 when the container holds no evicted result."""
         import json as _j
         from agentkern import session_store as _store
@@ -108,7 +105,7 @@ class CompactionMixin:
         return n
 
     def undo_compaction(self, from_seq, to_seq, bar_id=""):
-        """r-058: undo the fold covering [from_seq, to_seq] - its turns return to the context, its summary leaves -
+        """Undo the fold covering [from_seq, to_seq] - its turns return to the context, its summary leaves -
         then reload the chat from the store and replay it. Returns the engine's result, {} when nothing matched."""
         from agentkern import store_compaction as _sc
         from agentkern import session_store as _store
@@ -145,11 +142,8 @@ class CompactionMixin:
             self.chat_history = _saved
 
     def export_compaction(self, bar_id, dest, from_seq=None, to_seq=None, summary=""):
-        # patch51: build the export from the STORE (summary + folded raw turns),
-        # never from the bar's rendered innerText (just the header when
-        # collapsed). dest='disk' writes a timestamped markdown file under the
-        # project .agentkern/logs; dest='editor' opens it in the workspace
-        # editor (real API resolved by patch 52), else falls back to disk.
+        # the export reads the store, since a collapsed bar's text is only its header; dest disk writes a markdown
+        # file under .agentkern/logs, dest editor opens it in the workspace and falls back to disk
         from craftwerk.ui_qt.shared import global_logs
         from pathlib import Path
         from datetime import datetime
@@ -220,8 +214,7 @@ class CompactionMixin:
         return chr(10).join(lines)
 
     def _open_in_editor(self, text):
-        # patch51 stub: real editor API wired by patch 52 once confirmed. Probe
-        # the previously-guessed names; returns True only on a real success.
+        # the workspace panel names no open-a-buffer method yet, so each likely name is tried; True on a success only
         ws = getattr(self.window, "workspace_panel", None)
         for meth in ('open_untitled', 'open_buffer', 'new_buffer'):
             fn = getattr(ws, meth, None) if ws else None
@@ -233,13 +226,13 @@ class CompactionMixin:
                     pass
         return False
 
-    def set_turn_pinned(self, turn_id, on):  # 1062a
+    def set_turn_pinned(self, turn_id, on):
         try:
             from agentkern.store_files import set_pinned
             set_pinned([str(turn_id)], self.chat_session_id, pinned=bool(on))
             js = "window.applyPinnedState && window.applyPinnedState(%s, %s);" % (
                 __import__('json').dumps(str(turn_id)), 'true' if on else 'false')
-            self.window.chat_panel.web_view.page().runJavaScript(js)  # 1062c
+            self.window.chat_panel.web_view.page().runJavaScript(js)
         except Exception:
             import traceback; traceback.print_exc()
 
@@ -264,53 +257,53 @@ class CompactionMixin:
         if on:
             lbl.setText(self.thinking_debug_label())
 
-    def set_thinking_kept(self, ids_json):  # 1065
+    def set_thinking_kept(self, ids_json):
         import json as _j
         try:
             ids = set(_j.loads(ids_json or '[]'))
         except Exception:
             ids = set()
-        _prev1072k = set(getattr(self, "_kept_thinking_ids", ()) or ())
+        _prev = set(getattr(self, "_kept_thinking_ids", ()) or ())
         self._kept_thinking_ids = ids
-        try:  # 1072, 1073c: persist deltas in ONE connection
+        try:  # only the changes are written, in one connection
             from agentkern.session_store import set_thinking_states_bulk
-            _st = {t: 1 for t in ids - _prev1072k}
-            _st.update({t: None for t in _prev1072k - ids
+            _st = {t: 1 for t in ids - _prev}
+            _st.update({t: None for t in _prev - ids
                         if t not in getattr(self, "_dropped_thinking_ids", set())})
             set_thinking_states_bulk(_st)
         except Exception:
-            import logging; logging.exception("1072 persist kept failed")
+            import logging; logging.exception("persist kept failed")
         if self.service is not None:
             try:
                 self.service.options['kept_thinking_ids'] = set(ids)
             except Exception:
                 import traceback; traceback.print_exc()
 
-        self._debounced_counter_refresh()  # 1073b
+        self._debounced_counter_refresh()
         self.refresh_thinking_label()
-    def set_thinking_dropped(self, ids_json):  # 1059
+    def set_thinking_dropped(self, ids_json):
         import json as _j
         try:
             ids = set(_j.loads(ids_json or '[]'))
         except Exception:
             ids = set()
-        _prev1072 = set(getattr(self, "_dropped_thinking_ids", ()) or ())
+        _prev = set(getattr(self, "_dropped_thinking_ids", ()) or ())
         self._dropped_thinking_ids = ids
-        try:  # 1072, 1073c: persist deltas in ONE connection
+        try:  # only the changes are written, in one connection
             from agentkern.session_store import set_thinking_states_bulk
-            _st = {t: 0 for t in ids - _prev1072}
-            _st.update({t: None for t in _prev1072 - ids
+            _st = {t: 0 for t in ids - _prev}
+            _st.update({t: None for t in _prev - ids
                         if t not in getattr(self, "_kept_thinking_ids", set())})
             set_thinking_states_bulk(_st)
         except Exception:
-            import logging; logging.exception("1072 persist dropped failed")
+            import logging; logging.exception("persist dropped failed")
         if self.service is not None:
             try:
                 self.service.options['dropped_thinking_ids'] = set(ids)
             except Exception:
                 import traceback; traceback.print_exc()
 
-        self._debounced_counter_refresh()  # 1073b
+        self._debounced_counter_refresh()
         self.refresh_thinking_label()
     def set_compaction_suspended(self, on):
         self._compaction_suspended = bool(on)
@@ -372,7 +365,7 @@ class CompactionMixin:
         self.window.chat_panel.set_running(False)
         try:
             folded = info.get("folded_count", 0)
-            if info.get("error"):  # patch827: server-down; 826 shows the reason
+            if info.get("error"):  # the server was down; the compaction_noop event already said why
                 pass
             elif not folded:
                 global_logs.append("System Log",
@@ -388,41 +381,33 @@ class CompactionMixin:
         except Exception:
             global_logs.append("System Log", "[COMPACT] manual compaction done.")
         try:
-            # patch123: the run is over; self.service holds the PRE-fold
-            # message list. Null it so _refresh_token_counter reads the
-            # folded chat_history (authoritative after a manual fold),
-            # not the stale service.messages. Next send_message rebuilds it.
+            # the service still holds the messages from before the fold; without it the counter reads chat_history,
+            # and the next send builds a new one
             self.service = None
-            # patch97: route through the ONE consolidated counter (messages +
-            # system/skills). The old private sum omitted the ~5k system cost
-            # and overwrote the correct total on every compact-now (10k -> 4k).
             self._refresh_token_counter(use_server_exact=False)
             try:
-                self.refresh_token_inspector()  # patch496
+                self.refresh_token_inspector()
             except Exception:
                 pass
-            # patch234: detach folded turns from the DOM (OOM fix). Remove
-            # exactly the in_context=0 turn nodes by store-resolved id —
-            # idempotent, self-limiting; bars/survivors are never in the set.
+            # the folded turns leave the page, by the ids the store resolves; kept in the page they ran it out of memory
             try:
-                import json as _json234
-                from agentkern import session_store as _store234
-                _ids = _store234.folded_turn_dom_ids(self.chat_session_id)
+                import json
+                from agentkern import session_store
+                _ids = session_store.folded_turn_dom_ids(self.chat_session_id)
                 _rm = list(_ids.get('event_ids', [])) + list(_ids.get('tool_call_ids', []))
                 if _rm:
                     _page = self.window.chat_panel.web_view.page()
                     _page.runJavaScript(
                         'if(window.pruneFoldedTurns) pruneFoldedTurns('
-                        + _json234.dumps(_rm) + ');')
-            except Exception as _e234:
+                        + json.dumps(_rm) + ');')
+            except Exception as _e:
                 global_logs.append('System Log',
-                    f'[COMPACT] prune-folded push failed: {_e234}')
+                    f'[COMPACT] prune-folded push failed: {_e}')
         except Exception:
             pass
 
     def distill_selected(self, ranges_json):
-        """949: resolve checked bars' seq ranges (any level) to summary
-        event_ids, distill via _DistillThread -> documents kind='distillate'."""
+        """Distill the summaries of the checked bars, at any level, into a document of kind distillate."""
         from craftwerk.ui_qt.shared import global_logs
         import json as _json
         try:
@@ -437,8 +422,7 @@ class CompactionMixin:
             c = _db.connect()
             try:
                 for p in pairs:
-                    # 949c: exact match first, else overlap (replayed
-                    # bars can carry ranges the standing rows re-covered)
+                    # an exact range first, else an overlap: a replayed bar can carry a range a later fold re-covered
                     row = c.execute(
                         "SELECT s.event_id FROM summaries s "
                         "JOIN events e ON e.id = s.event_id "
@@ -465,15 +449,14 @@ class CompactionMixin:
                 return
             from craftwerk.ui_qt.shared.threads import _DistillThread
             mc = self._resolve_model_config()
-            self._distill_running = True  # 954b: fork progress to distill legs
+            self._distill_running = True  # progress events go to the distill view while it runs
             _think = bool((self.window.app_config.settings.get("curation_thinking", {}) or {}).get("distill"))
             self._distill_thread = _DistillThread(ids, mc, self.chat_session_id, thinking=_think)
             self._distill_thread.done.connect(self._on_distill_done)
             self._distill_thread.event_emitted.connect(self.handle_agent_event)
             self._distill_thread.start()
-            import json as _j950
-            _js950 = self.window.chat_panel.web_view.page().runJavaScript
-            _js950(f"if(window.distillStart) window.distillStart({_j950.dumps([list(p[:2]) for p in pairs])});")
+            _js = self.window.chat_panel.web_view.page().runJavaScript
+            _js(f"if(window.distillStart) window.distillStart({_json.dumps([list(p[:2]) for p in pairs])});")
             global_logs.append("System Log",
                 f"[DISTILL] distilling {len(ids)} summaries to findings.")
         except Exception as _e:
@@ -490,18 +473,17 @@ class CompactionMixin:
                 global_logs.append("System Log",
                     f"[DISTILL] done: {result.get('distilled_count', 0)} "
                     f"summaries -> digest ({result.get('tokens', 0)} tok).")
-                import json as _j950b
+                import json
                 self.window.chat_panel.web_view.page().runJavaScript(
                     "if(window.distillDone) window.distillDone("
-                    + _j950b.dumps(result.get("ranges") or []) + ", "
-                    + _j950b.dumps(result.get("digest_body") or "") + ", "
-                    + _j950b.dumps(result.get("digest_title") or "") + ");")
+                    + json.dumps(result.get("ranges") or []) + ", "
+                    + json.dumps(result.get("digest_body") or "") + ", "
+                    + json.dumps(result.get("digest_title") or "") + ");")
         except Exception:
             pass
 
     def rollup_selected(self, ranges_json):
-        """patch145: roll up selected level-1 summaries into one level-2.
-        ranges_json = JSON list of [from_seq,to_seq] pairs from checked bars."""
+        """Roll the checked level-1 summaries up into one level-2 summary; ranges_json lists their [from, to] pairs."""
         from craftwerk.ui_qt.shared import global_logs
         import json as _json
         try:
@@ -559,6 +541,6 @@ class CompactionMixin:
         except Exception:
             pass
             try:
-                self.refresh_token_inspector()  # patch496
+                self.refresh_token_inspector()
             except Exception:
                 pass
