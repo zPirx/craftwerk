@@ -1,5 +1,6 @@
 """The one theming home. Pure: constants + QSS strings + widget
 factories reading settings dicts. No store, no controller, no project_path."""
+
 from PySide6.QtWidgets import QPushButton, QWidget
 from PySide6.QtCore import Qt
 import re
@@ -7,62 +8,63 @@ from agentkern.config import key_default, keys_in_group
 from craftwerk.ui_qt.shared import host_keys as _host_keys  # noqa: F401 - declares craftwerk's keys first
 
 # --- palette constants (the de-facto colors swept from the census) ---
-BG          = "#0d1117"
-BG_HEADER   = "#161b22"
-FG          = "#c9d1d9"
-FG_MUTE     = "#8b949e"
-FG_FAINT    = "#6e7681"
-HAIRLINE    = "#2d2d2d"
-LINK        = "#58a6ff"
+BG = "#0d1117"
+BG_HEADER = "#161b22"
+FG = "#c9d1d9"
+FG_MUTE = "#8b949e"
+FG_FAINT = "#6e7681"
+HAIRLINE = "#2d2d2d"
+LINK = "#58a6ff"
 
 # --- 1137 palette step 1 --- (layout s2.2: name the heavy unnamed hexes)
 # DECISION 2026-07-14: FG (#c9d1d9, UI body) and EDITOR_FG kept SPLIT -
 # #d4d4d4/#1e1e1e are the editor/terminal color family, not near-dups of the
 # GitHub-dark UI family. Near-dup greens (#3ddc97/#56d364/#7fe0c3) snap to GOOD
 # at sweep time (step 2).
-WARN          = "#d29922"   # warning/amber            (37 uses at census)
-EDITOR_FG     = "#d4d4d4"   # editor/terminal body text (68)
-EDITOR_BG     = "#1e1e1e"   # editor background         (31)
-HIGHLIGHT     = "#a5d6ff"   # string/highlight          (24)
-BG_DEEP       = "#141414"   # deep background           (11)
-BORDER_RAISED = "#3d3d3d"   # raised border              (7)
+WARN = "#d29922"  # warning/amber            (37 uses at census)
+EDITOR_FG = "#d4d4d4"  # editor/terminal body text (68)
+EDITOR_BG = "#1e1e1e"  # editor background         (31)
+HIGHLIGHT = "#a5d6ff"  # string/highlight          (24)
+BG_DEEP = "#141414"  # deep background           (11)
+BORDER_RAISED = "#3d3d3d"  # raised border              (7)
 # --- 1143 chrome tokens --- (main_window_styles sweep additions)
-FG_BRIGHT     = "#ffffff"   # hover-bright text
-FG_DISABLED   = "#4a4a4a"   # disabled controls
-SCROLL        = "#30363d"   # scrollbar handle
-SCROLL_HOVER  = "#3f4754"   # scrollbar handle hover
+FG_BRIGHT = "#ffffff"  # hover-bright text
+FG_DISABLED = "#4a4a4a"  # disabled controls
+SCROLL = "#30363d"  # scrollbar handle
+SCROLL_HOVER = "#3f4754"  # scrollbar handle hover
 # --- 1144 hover/raised tokens --- (terminal sweep; hover variants are a ROLE, not near-dups)
-GOOD_HOVER    = "#56d364"   # success hover
-BAD_HOVER     = "#ff7b72"   # danger hover
-BG_RAISED     = "#21262d"   # raised control background
+GOOD_HOVER = "#56d364"  # success hover
+BAD_HOVER = "#ff7b72"  # danger hover
+BG_RAISED = "#21262d"  # raised control background
 # --- 1145 tokens --- (skill_panel sweep)
-ACCENT_BLUE   = "#1f6feb"   # read-authority / info accent
-ACCENT_PURPLE = "#a371f7"   # L2/roll-up badge accent
-SELECT_BG     = "#094771"   # list-item selection background; apply_highlight rebinds it to the user's colour
+ACCENT_BLUE = "#1f6feb"  # read-authority / info accent
+ACCENT_PURPLE = "#a371f7"  # L2/roll-up badge accent
+SELECT_BG = "#094771"  # list-item selection background; apply_highlight rebinds it to the user's colour
 SELECT_BG_DEFAULT = SELECT_BG  # the selection colour when highlight_color is unset
-GOOD_DIM      = "#2d4a32"   # success disabled/dim
-BAD_DIM       = "#4a2d2d"   # danger disabled/dim
-LINK_PRESSED  = "#56aef7"   # link pressed
-WARN_HOVER    = "#f0b429"   # warning hover
-FG_DIM        = "#484f58"   # dim control text (near-dup audit: step 5)
-FG_SOFT       = "#bcc4cc"   # secondary text a notch below EDITOR_FG (skill descriptions)
-FG_TERM_DIM   = "#a0a8b0"   # terminal text with the dim-terminal-font setting on
-STALE         = "#e0af68"   # a stale file in the active-files list
-SPLIT_PRESSED = "#3d444d"   # splitter handle while dragged
+GOOD_DIM = "#2d4a32"  # success disabled/dim
+BAD_DIM = "#4a2d2d"  # danger disabled/dim
+LINK_PRESSED = "#56aef7"  # link pressed
+WARN_HOVER = "#f0b429"  # warning hover
+FG_DIM = "#484f58"  # dim control text (near-dup audit: step 5)
+FG_SOFT = "#bcc4cc"  # secondary text a notch below EDITOR_FG (skill descriptions)
+FG_TERM_DIM = "#a0a8b0"  # terminal text with the dim-terminal-font setting on
+STALE = "#e0af68"  # a stale file in the active-files list
+SPLIT_PRESSED = "#3d444d"  # splitter handle while dragged
 # --- 1147 fill tokens --- (workspace sweep; filled hover backgrounds)
-GOOD_FILL     = "#238636"   # success filled hover bg
-BAD_FILL      = "#da3633"   # danger filled hover bg
-BG_HOVER      = "#2d333b"   # neutral hover bg
-LINK_ALT    = "#79c0ff"
-GOOD        = "#3fb950"
-BAD         = "#f85149"
+GOOD_FILL = "#238636"  # success filled hover bg
+BAD_FILL = "#da3633"  # danger filled hover bg
+BG_HOVER = "#2d333b"  # neutral hover bg
+LINK_ALT = "#79c0ff"
+GOOD = "#3fb950"
+BAD = "#f85149"
 
 # --- 1148 button factory probe (step-4 seam; roles -> (fg, hover_bg)) ---
 _BTN_ROLES = {
-    "link":   (LINK, ACCENT_BLUE),
-    "good":   (GOOD, GOOD_FILL),
-    "bad":    (BAD, BAD_FILL),
+    "link": (LINK, ACCENT_BLUE),
+    "good": (GOOD, GOOD_FILL),
+    "bad": (BAD, BAD_FILL),
 }
+
 
 def tab_qss(style="flat", px=11):
     """QTabBar QSS by variant. 'flat' = current (square, top-accent). 'rounded' =
@@ -100,6 +102,7 @@ def btn_qss(role, px=None, settings=None):
         f"padding: 3px 10px; font-weight: bold; font-size: {px}px; }} "
         f"QPushButton:hover {{ background: {hover}; color: {EDITOR_FG}; }}"
     )
+
 
 # --- font scale + element size (layout s1.2 / s7 step 3; 1157) ---
 # The px per role IS the stored value. No base, no multiplier, no offset:
@@ -189,17 +192,20 @@ def step_fonts(settings, delta):
         out[k] = v
     if blocked:
         raise ValueError(
-            "%d role(s) would leave %d..%d px: %s"
-            % (len(blocked), FONT_MIN, FONT_MAX, ", ".join(sorted(blocked))))
+            "%d role(s) would leave %d..%d px: %s" % (len(blocked), FONT_MIN, FONT_MAX, ", ".join(sorted(blocked)))
+        )
     return out
 
 
 # --- density constants ---
-SEC_PAD     = "1px 4px"
+SEC_PAD = "1px 4px"
 
-ARROW_ASC, ARROW_DESC = " \u25b4", " \u25be"   # small up/down triangles
+ARROW_ASC, ARROW_DESC = " \u25b4", " \u25be"  # small up/down triangles
+
+
 def sort_label(text, active, desc):
     return text + ((ARROW_DESC if desc else ARROW_ASC) if active else "")
+
 
 # --- QSS templates ---
 def tree_qss(font_px=None, settings=None):
@@ -210,8 +216,9 @@ def tree_qss(font_px=None, settings=None):
         "QTreeWidget { background: %s; color: %s; font-size: %dpx; border: none; } "
         "QTreeWidget::item { padding: %s; margin: 1px 0; } "
         "QHeaderView::section { background: %s; color: %s; font-size: %dpx; "
-        "border: none; padding: 2px 4px; }"
-        % (BG, FG, font_px, SEC_PAD, BG_HEADER, FG_MUTE, font_px))
+        "border: none; padding: 2px 4px; }" % (BG, FG, font_px, SEC_PAD, BG_HEADER, FG_MUTE, font_px)
+    )
+
 
 def hairline(parent=None):
     """A true 1px line, since QFrame's HLine draws 2."""
@@ -220,9 +227,11 @@ def hairline(parent=None):
     s.setStyleSheet("background: %s;" % HAIRLINE)
     return s
 
+
 def section_color():
     """ctx-files/store section headers: grey, not accent (user req 2026-06-11)."""
     return FG_MUTE
+
 
 def link_button(text, color=LINK, settings=None, px=None):
     """The one button factory. settings['button_style'] is 'text' (default) or 'standard', which is reserved and
@@ -234,8 +243,10 @@ def link_button(text, color=LINK, settings=None, px=None):
     if style == "standard":
         # deliberately same skin for now; real chrome lands in sweep session
         pass
-    b.setStyleSheet("QPushButton { border: none; background: transparent; "
-                    "color: %s; font-size: %dpx; padding: 0px 2px; }" % (color, px))
+    b.setStyleSheet(
+        "QPushButton { border: none; background: transparent; "
+        "color: %s; font-size: %dpx; padding: 0px 2px; }" % (color, px)
+    )
     b.setCursor(Qt.PointingHandCursor)
     # a 16px box CLIPS a bigger font. max() is the whole coupling -
     # the floor holds until the font outgrows it, and never shrinks below it.

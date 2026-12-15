@@ -11,25 +11,37 @@ import base64
 from pathlib import Path
 
 from PySide6.QtCore import (
-    Qt, QTimer, QFileSystemWatcher, QByteArray,
+    Qt,
+    QTimer,
+    QFileSystemWatcher,
+    QByteArray,
 )
 from PySide6.QtGui import QAction, QCursor
 from craftwerk.ui_qt.shared import column_mode
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout,
-    QLineEdit, QPushButton, QMenu, QLabel,
-    QAbstractItemView, QSizePolicy,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLineEdit,
+    QPushButton,
+    QMenu,
+    QLabel,
+    QAbstractItemView,
+    QSizePolicy,
 )
 
 from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
 from .file_tree import (
-    FileTreeModel, FileTreeProxyModel,
+    FileTreeModel,
+    FileTreeProxyModel,
     ShiftClickTreeView,
 )
 
+
 class BaseTreePanel(QWidget):
     """Unified UI Shell for Tree Panels (Search, Toolbars, Layout, Header State)"""
+
     def __init__(self, app_config, panel_id):
         super().__init__()
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
@@ -43,25 +55,37 @@ class BaseTreePanel(QWidget):
 
         self.search_bar = QLineEdit()
         self.search_bar.setPlaceholderText(f"🔍 Search {panel_id}...")
-        self.search_bar.setStyleSheet(f'background: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE}; border-radius: 3px; padding: 4px; margin: 5px;')
+        self.search_bar.setStyleSheet(
+            f"background: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE}; border-radius: 3px; padding: 4px; margin: 5px;"
+        )
         self.lbl_search_count = QLabel("")
-        self.lbl_search_count.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 10px; padding: 0 4px; margin: 5px 0;')
+        self.lbl_search_count.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; padding: 0 4px; margin: 5px 0;")
         self.btn_sel_results = QPushButton("select\nresults")
         self.btn_sel_results.setToolTip("Check all files matching the active search filter")
         self.btn_sel_results.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_sel_results.setStyleSheet(f'QPushButton {{ background: {theme.EDITOR_BG}; color: {theme.FG_FAINT}; font-size: 10px; border: 1px solid {theme.HAIRLINE}; border-radius: 3px; padding: 2px 6px; margin: 5px 5px 5px 0; }} QPushButton:hover {{ color: {theme.LINK_ALT}; }}')
+        self.btn_sel_results.setStyleSheet(
+            f"QPushButton {{ background: {theme.EDITOR_BG}; color: {theme.FG_FAINT}; font-size: 10px; border: 1px solid {theme.HAIRLINE}; border-radius: 3px; padding: 2px 6px; margin: 5px 5px 5px 0; }} QPushButton:hover {{ color: {theme.LINK_ALT}; }}"
+        )
         self.btn_sel_results.clicked.connect(self._select_visible_results)
-        _search_row = QHBoxLayout(); _search_row.setContentsMargins(0, 0, 0, 0); _search_row.setSpacing(0)
-        _search_row.addWidget(self.search_bar); _search_row.addWidget(self.lbl_search_count); _search_row.addWidget(self.btn_sel_results)
-        _search_w = QWidget(); _search_w.setLayout(_search_row)
+        _search_row = QHBoxLayout()
+        _search_row.setContentsMargins(0, 0, 0, 0)
+        _search_row.setSpacing(0)
+        _search_row.addWidget(self.search_bar)
+        _search_row.addWidget(self.lbl_search_count)
+        _search_row.addWidget(self.btn_sel_results)
+        _search_w = QWidget()
+        _search_w.setLayout(_search_row)
         self.main_layout.addWidget(_search_w)
 
         from qtflex.responsive_bar import ResponsiveBar
-        link_style = f'QPushButton {{ background: transparent; color: {theme.FG_FAINT}; font-size: 11px; text-align: left; font-weight: normal; border: none; }} QPushButton:hover {{ color: {theme.LINK_ALT}; text-decoration: none; }}'
+
+        link_style = f"QPushButton {{ background: transparent; color: {theme.FG_FAINT}; font-size: 11px; text-align: left; font-weight: normal; border: none; }} QPushButton:hover {{ color: {theme.LINK_ALT}; text-decoration: none; }}"
         self._top_bar = ResponsiveBar(min_spacing=1, max_spacing=6, margins=(5, 0, 5, 5), spill=False)
         self.btn_sel_all = self._top_bar.add_button(["all"], tooltip="Select all", style=link_style)
         self.btn_clear = self._top_bar.add_button(["none"], tooltip="Clear selection", style=link_style)
-        self.btn_exp_sel = self._top_bar.add_button(["expand selected", "exp selected", "exp sel"], tooltip="Expand selected", style=link_style)
+        self.btn_exp_sel = self._top_bar.add_button(
+            ["expand selected", "exp selected", "exp sel"], tooltip="Expand selected", style=link_style
+        )
         self.btn_expand = self._top_bar.add_button(["expand", "exp"], tooltip="Expand all", style=link_style)
         self.btn_collapse = self._top_bar.add_button(["collapse", "coll"], tooltip="Collapse all", style=link_style)
         self.btn_cols = self._top_bar.add_button(["▦ cols", "▦"], tooltip="Toggle visible columns", style=link_style)
@@ -71,11 +95,11 @@ class BaseTreePanel(QWidget):
         self.main_layout.addWidget(self._top_bar)
 
         self.tree_container = QVBoxLayout()
-        self.tree_container.setContentsMargins(0,0,0,0)
+        self.tree_container.setContentsMargins(0, 0, 0, 0)
         self.main_layout.addLayout(self.tree_container, 1)
 
         self.f_ftr = QWidget()
-        self.f_ftr.setStyleSheet(f'background: {theme.BG_DEEP};')
+        self.f_ftr.setStyleSheet(f"background: {theme.BG_DEEP};")
         self.f_ftr_layout = QHBoxLayout(self.f_ftr)
         self.f_ftr_layout.setContentsMargins(6, 4, 6, 6)
         self.f_ftr_layout.setSpacing(6)
@@ -96,19 +120,22 @@ class BaseTreePanel(QWidget):
 
     def create_action_btn(self, text, color, hover_color):
         btn = QPushButton(text)
-        btn.setStyleSheet(f"QPushButton {{ background: transparent; color: {color}; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {hover_color}; }}")
+        btn.setStyleSheet(
+            f"QPushButton {{ background: transparent; color: {color}; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {hover_color}; }}"
+        )
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.f_ftr_layout.addWidget(btn)
         return btn
 
     def resizeEvent(self, e):  # concert off REAL panel width
         super().resizeEvent(e)
-        for bar in getattr(self, '_concert_bars', []):
+        for bar in getattr(self, "_concert_bars", []):
             bar._driven = True  # ONE width source - silence bar resizeEvent
             bar._apply_layout(bar.width())  # bar's OWN width, not panel width
 
     def _toggle_header(self):
-        if not hasattr(self, 'tree_view'): return
+        if not hasattr(self, "tree_view"):
+            return
         hidden = not self.tree_view.header().isHidden()
         self.tree_view.setHeaderHidden(hidden)
         if self.app_config:
@@ -116,29 +143,38 @@ class BaseTreePanel(QWidget):
             self.app_config.save()
 
     def _persist_header(self, *_):
-        if not getattr(self, "_init_done", False) or not self.app_config: return
+        if not getattr(self, "_init_done", False) or not self.app_config:
+            return
         raw = self.tree_view.header().saveState().data()
         self.app_config.settings[f"{self.panel_id}_header_state"] = base64.b64encode(raw).decode("utf-8")
         self.app_config.save()
 
     def restore_header_state(self):
-        if not self.app_config: return
+        if not self.app_config:
+            return
         state = self.app_config.settings.get(f"{self.panel_id}_header_state")
         if state:
             try:
                 self.tree_view.header().restoreState(QByteArray.fromBase64(state.encode("utf-8")))
-            except Exception: pass
+            except Exception:
+                pass
         hidden = self.app_config.settings.get(f"{self.panel_id}_header_hidden", True)
         self.tree_view.setHeaderHidden(bool(hidden))
         column_mode.start(self.tree_view, self.panel_id, lambda: self.app_config)
 
-    def _execute_search(self): pass
-    def _toggle_excludes(self): pass
-    def _select_visible_results(self, *_): pass
+    def _execute_search(self):
+        pass
+
+    def _toggle_excludes(self):
+        pass
+
+    def _select_visible_results(self, *_):
+        pass
 
 
 class FileTreePanelBase(BaseTreePanel):
     """Data Layer for Panels reading physical files (Explorer & Scripts)"""
+
     def __init__(self, project_path, app_config, panel_id, apply_excludes):
         super().__init__(app_config, panel_id)
         self.project_path = Path(project_path)
@@ -154,8 +190,12 @@ class FileTreePanelBase(BaseTreePanel):
 
         tree = ShiftClickTreeView()
         tree.setModel(self.proxy_model)
-        tree.setStyleSheet(f'QTreeView {{ background-color: {theme.EDITOR_BG}; border: none; color: {theme.EDITOR_FG}; }} QTreeView::item {{ padding: 2px; }} QTreeView::item:hover {{ background-color: {theme.HAIRLINE}; }} QHeaderView::section {{ background-color: {theme.BG_DEEP}; color: {theme.FG_MUTE}; border: none; border-right: 1px solid {theme.HAIRLINE}; border-bottom: 1px solid {theme.HAIRLINE}; padding: 4px; }}')
-        tree.setEditTriggers(QAbstractItemView.EditTrigger.SelectedClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
+        tree.setStyleSheet(
+            f"QTreeView {{ background-color: {theme.EDITOR_BG}; border: none; color: {theme.EDITOR_FG}; }} QTreeView::item {{ padding: 2px; }} QTreeView::item:hover {{ background-color: {theme.HAIRLINE}; }} QHeaderView::section {{ background-color: {theme.BG_DEEP}; color: {theme.FG_MUTE}; border: none; border-right: 1px solid {theme.HAIRLINE}; border-bottom: 1px solid {theme.HAIRLINE}; padding: 4px; }}"
+        )
+        tree.setEditTriggers(
+            QAbstractItemView.EditTrigger.SelectedClicked | QAbstractItemView.EditTrigger.EditKeyPressed
+        )
         tree.setSortingEnabled(True)
         tree.sortByColumn(0, Qt.SortOrder.AscendingOrder)
         self.set_tree_widget(tree)
@@ -179,9 +219,9 @@ class FileTreePanelBase(BaseTreePanel):
 
     def _sync_excl_style(self):
         self.btn_excl.setStyleSheet(
-            f'QPushButton {{ background: transparent; color: {theme.GOOD}; font-size: 11px; text-align: left; font-weight: bold; border: none; }} QPushButton:hover {{ color: {theme.GOOD_HOVER}; text-decoration: none; }}'
-            if self.apply_excludes else
-            f'QPushButton {{ background: transparent; color: {theme.FG_FAINT}; font-size: 11px; text-align: left; font-weight: normal; border: none; }} QPushButton:hover {{ color: {theme.LINK_ALT}; text-decoration: none; }}'
+            f"QPushButton {{ background: transparent; color: {theme.GOOD}; font-size: 11px; text-align: left; font-weight: bold; border: none; }} QPushButton:hover {{ color: {theme.GOOD_HOVER}; text-decoration: none; }}"
+            if self.apply_excludes
+            else f"QPushButton {{ background: transparent; color: {theme.FG_FAINT}; font-size: 11px; text-align: left; font-weight: normal; border: none; }} QPushButton:hover {{ color: {theme.LINK_ALT}; text-decoration: none; }}"
         )
         self.btn_excl.setToolTip("Excluded files: hidden" if self.apply_excludes else "Excluded files: shown")
 
@@ -209,8 +249,10 @@ class FileTreePanelBase(BaseTreePanel):
     def _refresh_watcher_paths(self):
         # the rglob walk runs OFF the GUI thread; only the Qt
         # add/removePaths touch the watcher (main thread, in the callback).
-        if not hasattr(self, "_watcher"): return
+        if not hasattr(self, "_watcher"):
+            return
         from craftwerk.ui_qt.shared.threads import _StoreScanThread
+
         _root = self.project_path
 
         def _walk():
@@ -262,18 +304,25 @@ class FileTreePanelBase(BaseTreePanel):
             # than the DB files changed (names+mtimes signature).
             if _n in (".craftwerk", ".agentkern"):
                 import os
-                sig = tuple(sorted(
-                    (e.name, e.stat().st_mtime_ns)
-                    for e in os.scandir(str(path))
-                    if not (e.name.startswith("session_store.db")
+
+                sig = tuple(
+                    sorted(
+                        (e.name, e.stat().st_mtime_ns)
+                        for e in os.scandir(str(path))
+                        if not (
+                            e.name.startswith("session_store.db")
                             or e.name.startswith("edit_history.db")
-                            or e.name in ("craftwerk_settings.json", "logs"))))  # settings or log churn: no rebuild
+                            or e.name in ("craftwerk_settings.json", "logs")
+                        )
+                    )
+                )  # settings or log churn: no rebuild
                 if sig == getattr(self, "_dc_sig557", None):
                     return
                 self._dc_sig557 = sig
         except Exception:
             pass
         from PySide6.QtCore import QTimer
+
         if not hasattr(self, "_fs_debounce"):
             self._fs_debounce = QTimer(self)
             self._fs_debounce.setSingleShot(True)
@@ -282,18 +331,21 @@ class FileTreePanelBase(BaseTreePanel):
 
     def _do_fs_refresh(self):
         from PySide6.QtCore import Qt
+
         try:
             checked_paths = set(self.file_model.get_selected_files())
         except Exception:
             checked_paths = set()
 
         expanded_paths = set()
-        if hasattr(self, 'tree_view'):
+        if hasattr(self, "tree_view"):
+
             def save_exp(idx):
                 if self.tree_view.isExpanded(idx):
                     expanded_paths.add(self.proxy_model.data(idx, Qt.UserRole))
                 for i in range(self.proxy_model.rowCount(idx)):
                     save_exp(self.proxy_model.index(i, 0, idx))
+
             root_idx = self.proxy_model.index(0, 0)
             if root_idx.isValid():
                 save_exp(root_idx.parent())
@@ -303,9 +355,10 @@ class FileTreePanelBase(BaseTreePanel):
 
         try:
             ctx = self.window().project_context
-            if hasattr(ctx, "_cache_built_at"): ctx._cache_built_at = 0.0
-        except Exception: pass
-
+            if hasattr(ctx, "_cache_built_at"):
+                ctx._cache_built_at = 0.0
+        except Exception:
+            pass
 
         # defer the re-check + expand-restore by one event-loop turn
         # so the proxy has re-mapped/re-sorted to the rebuilt source rows before
@@ -327,16 +380,17 @@ class FileTreePanelBase(BaseTreePanel):
                 # route to on_item_changed UNGUARDED — guarding it makes
                 # the handler early-return and the glyph never repaints.
                 from PySide6.QtCore import Qt, QModelIndex as QModelIndex
+
                 _pm = self.proxy_model
                 _fm = self.file_model
+
                 def _drive(parent):
                     for r in range(_pm.rowCount(parent)):
                         ix = _pm.index(r, 0, parent)
-                        if (_pm.data(ix, Qt.UserRole + 1) == "file"
-                                and _pm.data(ix, Qt.UserRole) in checked_paths):
-                            _pm.setData(ix, Qt.CheckState.Checked,
-                                        Qt.CheckStateRole)
+                        if _pm.data(ix, Qt.UserRole + 1) == "file" and _pm.data(ix, Qt.UserRole) in checked_paths:
+                            _pm.setData(ix, Qt.CheckState.Checked, Qt.CheckStateRole)
                         _drive(ix)
+
                 # model signals stay LIVE so itemChanged ->
                 # on_item_changed paints the glyph (317's blockSignals blocked
                 # THAT too -> blank). Disconnect ONLY the export consumer of
@@ -350,8 +404,8 @@ class FileTreePanelBase(BaseTreePanel):
                     _exp = None
                 _disc = False
                 if _exp is not None and _fm is getattr(
-                        getattr(self.window(), "explorer_panel", None),
-                        "file_model", None):
+                    getattr(self.window(), "explorer_panel", None), "file_model", None
+                ):
                     try:
                         _fm.selectionChanged.disconnect(_exp.update_token_count)
                         _disc = True
@@ -369,29 +423,32 @@ class FileTreePanelBase(BaseTreePanel):
                             _exp.update_token_count()
                         except Exception:
                             pass
-            if hasattr(self, 'tree_view'):
+            if hasattr(self, "tree_view"):
+
                 def restore_exp(idx):
                     if self.proxy_model.data(idx, Qt.UserRole) in expanded_paths:
                         self.tree_view.expand(idx)
                     for i in range(self.proxy_model.rowCount(idx)):
                         restore_exp(self.proxy_model.index(i, 0, idx))
+
                 root_idx = self.proxy_model.index(0, 0)
                 if root_idx.isValid():
                     restore_exp(root_idx.parent())
 
         self.file_model.modelLoaded.connect(_restore_on_loaded)
 
-
     def _toggle_excludes(self):
         from PySide6.QtCore import Qt
 
         expanded_paths = set()
-        if hasattr(self, 'tree_view'):
+        if hasattr(self, "tree_view"):
+
             def save_exp(idx):
                 if self.tree_view.isExpanded(idx):
                     expanded_paths.add(self.proxy_model.data(idx, Qt.UserRole))
                 for i in range(self.proxy_model.rowCount(idx)):
                     save_exp(self.proxy_model.index(i, 0, idx))
+
             root_idx = self.proxy_model.index(0, 0)
             if root_idx.isValid():
                 save_exp(root_idx.parent())
@@ -399,32 +456,38 @@ class FileTreePanelBase(BaseTreePanel):
         self.apply_excludes = not self.apply_excludes
         global_logs.append("System Log", f"[EXCLUDES] Visibility toggled. Filter active: {self.apply_excludes}")
         self.btn_excl.setStyleSheet(
-            f'QPushButton {{ background: transparent; color: {theme.GOOD}; font-size: 11px; text-align: left; font-weight: bold; border: none; }} QPushButton:hover {{ color: {theme.GOOD_HOVER}; text-decoration: none; }}'
-            if self.apply_excludes else
-            f'QPushButton {{ background: transparent; color: {theme.FG_FAINT}; font-size: 11px; text-align: left; font-weight: normal; border: none; }} QPushButton:hover {{ color: {theme.LINK_ALT}; text-decoration: none; }}'
+            f"QPushButton {{ background: transparent; color: {theme.GOOD}; font-size: 11px; text-align: left; font-weight: bold; border: none; }} QPushButton:hover {{ color: {theme.GOOD_HOVER}; text-decoration: none; }}"
+            if self.apply_excludes
+            else f"QPushButton {{ background: transparent; color: {theme.FG_FAINT}; font-size: 11px; text-align: left; font-weight: normal; border: none; }} QPushButton:hover {{ color: {theme.LINK_ALT}; text-decoration: none; }}"
         )
         self.btn_excl.setToolTip("Excluded files: hidden" if self.apply_excludes else "Excluded files: shown")
         self._load_tree()
 
         from PySide6.QtCore import QTimer as _QTimerExcl
+
         def _deferred_restore_excl():
-            if not hasattr(self, 'tree_view'):
+            if not hasattr(self, "tree_view"):
                 return
+
             def restore_exp(idx):
                 if self.proxy_model.data(idx, Qt.UserRole) in expanded_paths:
                     self.tree_view.expand(idx)
                 for i in range(self.proxy_model.rowCount(idx)):
                     restore_exp(self.proxy_model.index(i, 0, idx))
+
             root_idx = self.proxy_model.index(0, 0)
             if root_idx.isValid():
                 restore_exp(root_idx.parent())
+
         _QTimerExcl.singleShot(0, _deferred_restore_excl)
 
     def _select_visible_results(self, *_):
         from PySide6.QtCore import Qt
+
         q = self.search_bar.text().strip().lower()
         src = self.file_model
         n = 0
+
         def walk(idx):
             nonlocal n
             for i in range(self.proxy_model.rowCount(idx)):
@@ -439,6 +502,7 @@ class FileTreePanelBase(BaseTreePanel):
                             it.setCheckState(Qt.CheckState.Checked)
                             n += 1
                 walk(p)
+
         walk(self.proxy_model.index(0, 0).parent())
         if n:
             for i in range(src.invisibleRootItem().rowCount()):
@@ -458,7 +522,11 @@ class FileTreePanelBase(BaseTreePanel):
 
     def _update_search_count(self, q):
         from PySide6.QtCore import Qt
-        ql = q.lower(); src = self.file_model; n = 0
+
+        ql = q.lower()
+        src = self.file_model
+        n = 0
+
         def walk(idx):
             nonlocal n
             for i in range(self.proxy_model.rowCount(idx)):
@@ -469,6 +537,7 @@ class FileTreePanelBase(BaseTreePanel):
                     if not ql or ql in name:
                         n += 1
                 walk(p)
+
         walk(self.proxy_model.index(0, 0).parent())
         self.lbl_search_count.setText("%d" % n)
 
@@ -479,17 +548,22 @@ class FileTreePanelBase(BaseTreePanel):
                 self.tree_view.expand(index)
             for i in range(self.proxy_model.rowCount(index)):
                 traverse(self.proxy_model.index(i, 0, index))
+
         for i in range(self.proxy_model.rowCount()):
             traverse(self.proxy_model.index(i, 0))
 
     def _show_header_menu(self, pos):
         menu = QMenu(self)
-        menu.setStyleSheet(f'background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};')
+        menu.setStyleSheet(
+            f"background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};"
+        )
         for col, name in [(1, "Size"), (2, "Type"), (3, "Date Modified")]:
             action = QAction(name, self)
             action.setCheckable(True)
             action.setChecked(not self.tree_view.isColumnHidden(col))
-            action.toggled.connect(lambda checked, c=col: [self.tree_view.setColumnHidden(c, not checked), self._persist_header()])
+            action.toggled.connect(
+                lambda checked, c=col: [self.tree_view.setColumnHidden(c, not checked), self._persist_header()]
+            )
             menu.addAction(action)
         column_mode.add_mode_actions(menu, self.tree_view, self.panel_id, lambda: self.app_config)
         menu.exec(QCursor.pos())

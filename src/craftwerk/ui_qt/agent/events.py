@@ -21,7 +21,8 @@ class EventsMixin:
         page = self.window.chat_panel.web_view.page()
 
         def js(call):
-            try: page.runJavaScript(call)
+            try:
+                page.runJavaScript(call)
             except Exception as e:
                 global_logs.append("System Log", f"[CHAT JS] {e}")
 
@@ -32,9 +33,10 @@ class EventsMixin:
             _n = d.get("count") or 0
             _first = (d.get("notes") or [""])[0].split("\n")[1:2]
             _head = _first[0].lstrip("- ") if _first else ""
-            global_logs.append("System Log",
-                f"[DISCIPLINE] {_n} advisory gate batch on '{d.get('tool','?')}'"
-                + (f" — {_head}" if _head else ""))
+            global_logs.append(
+                "System Log",
+                f"[DISCIPLINE] {_n} advisory gate batch on '{d.get('tool', '?')}'" + (f" — {_head}" if _head else ""),
+            )
         except Exception as _e:
             global_logs.append("System Log", f"[DISCIPLINE] render failed: {_e}")
 
@@ -45,12 +47,12 @@ class EventsMixin:
             _cnt = d.get("count") or 0
             _det = (d.get("detail") or "").strip()
             if _act == "keep_result":
-                global_logs.append("System Log",
-                    f"[KEEP] pinned {_cnt} result(s) - exempt from auto-evict"
-                    + (f" — {_det}" if _det else ""))
+                global_logs.append(
+                    "System Log",
+                    f"[KEEP] pinned {_cnt} result(s) - exempt from auto-evict" + (f" — {_det}" if _det else ""),
+                )
             elif _cnt:
-                global_logs.append("System Log",
-                    f"[HYGIENE] {_act}: {_cnt}" + (f" — {_det}" if _det else ""))
+                global_logs.append("System Log", f"[HYGIENE] {_act}: {_cnt}" + (f" — {_det}" if _det else ""))
         except Exception:
             pass
         _line = _hygiene_chat_line(d)
@@ -60,9 +62,8 @@ class EventsMixin:
         _stub = HYGIENE_STUBS.get(d.get("action"))
         if _stub is None:
             return
-        for _tcid in (d.get("evicted_tcids") or []):
-            js("if(window.markToolEvicted) markToolEvicted(%s, %s);"
-               % (json.dumps(str(_tcid)), json.dumps(_stub)))
+        for _tcid in d.get("evicted_tcids") or []:
+            js("if(window.markToolEvicted) markToolEvicted(%s, %s);" % (json.dumps(str(_tcid)), json.dumps(_stub)))
 
     def _ev_message_start(self, d, js):
         # d is the AssistantMessage: its id makes the bubble deletable
@@ -98,17 +99,21 @@ class EventsMixin:
         # the panel colours the input against the resolved hard limit
         try:
             self.window.chat_panel._hard_limit_946 = int(
-                (getattr(self, "model_config", None) or {}).get("context_hard_limit") or 0)
+                (getattr(self, "model_config", None) or {}).get("context_hard_limit") or 0
+            )
         except Exception:
             pass
 
     def _ev_l2_suggestion(self, d, js):
-        _n = d.get("l1_count", 0); _tok = d.get("tokens", 0)
+        _n = d.get("l1_count", 0)
+        _tok = d.get("tokens", 0)
         _idx = d.get("candidate_indices", [])
-        global_logs.append("System Log",
+        global_logs.append(
+            "System Log",
             f"[AUTO-L2] {_n} standing L1 summaries (~{_tok} tok) - "
             f"roll-up suggested (indices {_idx}). Use the L2 button or "
-            f"ask the agent to rollup_summaries.")
+            f"ask the agent to rollup_summaries.",
+        )
 
     def _ev_compaction_pp(self, d, js):
         js(f"if(window.compactionPP) window.compactionPP({json.dumps(d)});")
@@ -166,7 +171,7 @@ class EventsMixin:
         if _tn in ("read_file", "search_file_content"):
             _a = d.get("args") or {}
             self._set_reading(_a.get("path") or _a.get("directory"))
-        tid  = d.get("tool_call_id", "")
+        tid = d.get("tool_call_id", "")
         args = d.get("args", {}) or {}
         # At execution, the args are fully parsed. Just update the final state.
         args_json = json.dumps(json.dumps(args, indent=2))
@@ -177,19 +182,18 @@ class EventsMixin:
             self._on_tool_end_refresh(d.get("name", ""))
         except Exception:
             import traceback
-            global_logs.append("System Log",
-                "[PANELS] hook FAILED: " + traceback.format_exc(limit=3))
+
+            global_logs.append("System Log", "[PANELS] hook FAILED: " + traceback.format_exc(limit=3))
         if self._reading_path is not None:
             self._set_reading(None)
         # the skill panel refreshes once per turn in _on_finish: per tool its query cost 130 ms
-        tid   = d.get("tool_call_id", "")
+        tid = d.get("tool_call_id", "")
         is_err = bool(d.get("is_error", False))
         # Prefer the detail-rich version for UI; fall back to content
         output = d.get("details") or d.get("result") or ""
         # the animation reads live_diff, since details is a plain string for the store; the path comes from args
         if not is_err:
-            self._fire_live_diff(d.get("name", ""), d.get("args", {}),
-                                 d.get("live_diff"))
+            self._fire_live_diff(d.get("name", ""), d.get("args", {}), d.get("live_diff"))
         js(f"endTool({json.dumps(tid)}, {str(is_err).lower()}, {json.dumps(output)});")
 
     def _ev_compaction_start(self, d, js):
@@ -202,7 +206,9 @@ class EventsMixin:
         try:
             js(f"if(window.applyThinkingStates) window.applyThinkingStates({json.dumps(d.get('states') or {})});")
         except Exception:
-            import traceback; traceback.print_exc()
+            import traceback
+
+            traceback.print_exc()
         self.refresh_thinking_label()
 
     def _ev_compaction_end(self, d, js):
@@ -225,18 +231,19 @@ class EventsMixin:
     def _ev_compaction_noop(self, d, js):
         _err826 = (d or {}).get("error")
         if _err826:  # the server was down: the chat says so
-            global_logs.append("System Log",
-                f"[COMPACT] fold skipped: {_err826}")
-            _h826 = (f'<div style="color:{theme.WARN};margin-top:6px;'
-                     f'border-left:2px solid {theme.WARN};padding-left:8px">'
-                     '<b>Compaction skipped:</b> LLM server unreachable. '
-                     'Start the server, then Compact now again.</div>')
+            global_logs.append("System Log", f"[COMPACT] fold skipped: {_err826}")
+            _h826 = (
+                f'<div style="color:{theme.WARN};margin-top:6px;'
+                f'border-left:2px solid {theme.WARN};padding-left:8px">'
+                "<b>Compaction skipped:</b> LLM server unreachable. "
+                "Start the server, then Compact now again.</div>"
+            )
             js(f"appendSystem({json.dumps(_h826)});")
         else:
             keep = (d or {}).get("keep_recent_tokens", 0)
-            global_logs.append("System Log",
-                f"[COMPACT] nothing to fold \u2014 context is below the "
-                f"{keep} tok keep-tail.")
+            global_logs.append(
+                "System Log", f"[COMPACT] nothing to fold \u2014 context is below the {keep} tok keep-tail."
+            )
 
     def _ev_compaction_progress(self, d, js):
         if getattr(self, "_distill_running", False):  # a distill streams into its own view
@@ -261,6 +268,7 @@ class EventsMixin:
             pass
         try:
             import json as _j
+
             js(f"if(window.setCompactionStatus) window.setCompactionStatus({_j.dumps(d)});")
             self.window.chat_panel.set_compaction_status(d)
         except Exception:
@@ -269,6 +277,7 @@ class EventsMixin:
     def _ev_compaction_status(self, d, js):
         try:
             import json as _j
+
             js(f"if(window.setCompactionStatus) window.setCompactionStatus({_j.dumps(d)});")
         except Exception:
             pass
@@ -280,9 +289,7 @@ class EventsMixin:
         try:
             if d.get("deferred"):
                 _r = (d.get("defer_reason") or "").strip()
-                global_logs.append("System Log",
-                    "[DEFER] agent deferred compaction"
-                    + (f" — {_r}" if _r else ""))
+                global_logs.append("System Log", "[DEFER] agent deferred compaction" + (f" — {_r}" if _r else ""))
         except Exception:
             pass
 
@@ -290,9 +297,10 @@ class EventsMixin:
         error_msg = d.get("error", "Unknown error")
         global_logs.append("System Log", f"[AGENT ERROR] {error_msg}")
         if "Connection refused" in error_msg:
-            error_msg += ("<br><br><i>Tip: is the LLM server running? "
-                          "Settings → LLM Server → Start Server.</i>")
-        html = (f'<div style="color:{theme.BAD};margin-top:8px;'
-                f'border-left:2px solid {theme.BAD};padding-left:8px">'
-                '<b>Agent Error:</b><br>' + error_msg + '</div>')
+            error_msg += "<br><br><i>Tip: is the LLM server running? Settings → LLM Server → Start Server.</i>"
+        html = (
+            f'<div style="color:{theme.BAD};margin-top:8px;'
+            f'border-left:2px solid {theme.BAD};padding-left:8px">'
+            "<b>Agent Error:</b><br>" + error_msg + "</div>"
+        )
         js(f"appendSystem({json.dumps(html)});")

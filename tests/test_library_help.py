@@ -1,4 +1,5 @@
 """The Library's help pages live in the package, every index link resolves, and none carries the old name."""
+
 import os
 import re
 import sys
@@ -13,6 +14,7 @@ pytest.importorskip("PySide6")
 
 def test_every_index_link_resolves_and_the_old_name_is_gone():
     from craftwerk.ui_qt.components.library import _HELP_DIR
+
     index = (_HELP_DIR / "index.md").read_text(encoding="utf-8")
     links = re.findall(r"\]\(([^)]+\.md)\)", index)
     assert len(links) == 6 and all((_HELP_DIR / name).is_file() for name in links)

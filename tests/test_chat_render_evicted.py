@@ -1,5 +1,6 @@
 """An evicted container wears a badge with the tokens it freed and a restore button that reaches the controller;
 the chat page does not render in the headless driver (w1-h1-g48), so this reads the page script itself."""
+
 import re
 from pathlib import Path
 
@@ -7,10 +8,10 @@ JS = (Path(__file__).resolve().parents[1] / "src" / "craftwerk" / "ui_qt" / "ass
 
 
 def test_badge_is_drawn_on_evict_and_replay_and_cleared_on_restore():
-    body = JS[JS.index("function markToolEvicted("):JS.index("window.markToolEvicted")]
+    body = JS[JS.index("function markToolEvicted(") : JS.index("window.markToolEvicted")]
     assert "evictedBadge(el, stub)" in body
     assert "if (_o.indexOf('[evicted') === 0) evictedBadge(el, _o);" in JS
-    restored = JS[JS.index("function markToolRestored("):JS.index("window.markToolRestored")]
+    restored = JS[JS.index("function markToolRestored(") : JS.index("window.markToolRestored")]
     assert "clearEvictedBadge(el)" in restored
 
 
