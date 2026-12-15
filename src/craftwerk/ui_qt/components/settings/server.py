@@ -20,6 +20,12 @@ class ServerMixin:
 
     def build_llm_server_section(self):
         sec = self.create_section("LLM Server")
+        self._build_preset_row(sec)
+        self._build_launch_params(sec)
+        self._build_preview_and_bench(sec)
+
+    def _build_preset_row(self, sec):
+        """The auto-save hint, the Active Model row with its preset actions, and start and stop."""
         _hint = QLabel("All settings auto-save the moment you change them - no save button needed. "
                        "\n\nThe server log follows ~/.config/craftwerk/logs/llama-server.log, "
                        "so a server left running survives app restarts WITH its log view.")
@@ -110,6 +116,8 @@ class ServerMixin:
         btn_row.addStretch()
         sec.addLayout(btn_row)
 
+    def _build_launch_params(self, sec):
+        """The Launch parameters fold: a control per declared parameter, grouped, saved as edited."""
         # 1044: label removed (fold header owns the title)
 
         # --- 1041: launch parameters (grouped controls, live preview) ---
@@ -255,6 +263,9 @@ class ServerMixin:
         _rgl.addLayout(_scell, _r, _c)
         sec.addWidget(self._mini_fold_1044("Launch parameters", "launch_params", params_box))
         sec.addWidget(params_box)
+
+    def _build_preview_and_bench(self, sec):
+        """The command preview with its drag handle, and the measurements of this machine."""
         prev_box = QWidget()  # 1044: frameless, house fold
         prev_v = QVBoxLayout(prev_box); prev_v.setContentsMargins(15, 0, 5, 5)
         self.cmd_preview = QPlainTextEdit()

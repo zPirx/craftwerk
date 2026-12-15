@@ -21,6 +21,12 @@ class UserInterfaceMixin:
 
     def build_user_interface_section(self):
         sec = self.create_section("User Interface")
+        self._build_ui_options(sec)
+        self._build_monaco_row(sec)
+        self._build_fonts(sec)
+
+    def _build_ui_options(self, sec):
+        """The panel toggles, the delays, the live-diff speed and cap, and the dialog reset."""
         self.wheel_filter = WheelDelayFilter(self.app_config)
 
         _ui_holder = QWidget()  # the checkboxes wrap to fewer columns as the panel narrows
@@ -176,6 +182,8 @@ class UserInterfaceMixin:
         sec.addWidget(self.btn_test_live_diff)
         sec.addWidget(self.btn_reset_dlg)
 
+    def _build_monaco_row(self, sec):
+        """The Monaco status, its help text and the download, reset and wipe buttons."""
         self.monaco_status = QLabel("")
         self.monaco_status.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px;')
         sec.addWidget(self.monaco_status)
@@ -264,7 +272,8 @@ class UserInterfaceMixin:
         sec.addWidget(_row_widget)
         # [/polish-r2]
 
-
+    def _build_fonts(self, sec):
+        """The Fonts fold: the family, a size per surface, element sizes and the highlight colour."""
         font_btn = QPushButton("▼ Fonts")
         font_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         font_btn.setStyleSheet(f'text-align: left; font-weight: normal; color: {theme.FG_MUTE}; border: none; font-size: 13px; padding-top: 10px;')

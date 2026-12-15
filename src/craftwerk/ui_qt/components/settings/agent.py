@@ -16,6 +16,13 @@ class AgentMixin:
 
     def build_agent_section(self):
         sec = self.create_section("Agent")
+        self._build_agent_limits(sec)
+        self._build_write_scope(sec)
+        self._build_docker_row(sec)
+        self._build_curation_matrix(sec)
+
+    def _build_agent_limits(self, sec):
+        """The thinking budget, the compaction sliders, the read cap and the confirm and backup row."""
         b_row = QHBoxLayout()
         b_row.addWidget(QLabel("Thinking budget:"))  # llama-server ends thinking after this many tokens
         self.bgt_lbl = QLabel()
@@ -138,6 +145,8 @@ class AgentMixin:
         _bd_row.addStretch()
         sec.addLayout(_bd_row)
 
+    def _build_write_scope(self, sec):
+        """Which folders the agent may change in this project, saved to .agentkern/agent.json."""
         # which files the agent may change in this project: jail_roots in .agentkern/agent.json, the user's choice
         from craftwerk.ui_qt.shared import write_scope as _ws
         _ws_row = QHBoxLayout()
@@ -164,7 +173,8 @@ class AgentMixin:
             self.write_scope_status.setText("saved - applies from the next message")
         self.write_scope_editor.changed.connect(_save_write_scope)
 
-
+    def _build_docker_row(self, sec):
+        """The Docker sandbox row: daemon and image status with their buttons."""
         # Live Docker daemon status — polled when the section first opens
         # and after the user clicks 'Start daemon'.
         docker_row = QWidget()
@@ -203,6 +213,8 @@ class AgentMixin:
         from PySide6.QtCore import QTimer
         QTimer.singleShot(300, self._refresh_docker_status)
 
+    def _build_curation_matrix(self, sec):
+        """The curation matrix: per-kind thinking and autonomy, its presets and the session grant."""
         # K6(1002r): curation matrix - foldable, below docker. Presets + per-kind
         # {thinking, autonomy} + session grant + legend. _detect_preset re-selects a
         # preset when the grid matches it (revert an edit -> the preset returns).
