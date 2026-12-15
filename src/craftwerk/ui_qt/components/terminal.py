@@ -14,11 +14,11 @@ from PySide6.QtWidgets import (
     QLabel,
     QSizePolicy,
     QCheckBox,
+    QInputDialog,
 )
 
 from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
-from craftwerk.utils.helpers import DarkDialog
 
 HISTORY_RING_SIZE = 50  # sealed commands kept, each {cmd, output, rc}
 
@@ -248,10 +248,10 @@ class TerminalPanel(QWidget):
         self.env_combo.blockSignals(False)
 
     def _add_env(self):
-        text = DarkDialog.askstring(
+        text, ok = QInputDialog.getText(
             self, "Add Environment", "Enter activation command (e.g. source venv/bin/activate):"
         )
-        if text and text.strip():
+        if ok and text.strip():
             envs = self.app_config.settings.get("saved_envs", ["source venv/bin/activate"])
             if text.strip() not in envs:
                 envs.append(text.strip())
