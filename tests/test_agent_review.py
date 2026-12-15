@@ -6,11 +6,9 @@ A change that breaks the bridge's thread affinity fails here, instead of surfaci
 
 import threading
 
-import pytest
 
 from PySide6.QtCore import QThread, QObject, Signal, Slot
 
-from fakes import FakeDiffPanel
 
 
 # Real ReviewBridge shape (mirrors main_window.ReviewBridge).

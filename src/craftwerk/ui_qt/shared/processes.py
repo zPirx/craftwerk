@@ -84,7 +84,6 @@ class LLMProcessManager(QObject):
         self.process = None
         # detached-server file tail. Emits through log_emitted, so
         # every connected view follows a server this app did NOT start.
-        from PySide6.QtCore import QTimer
         self._log_path = Path.home() / ".config" / "craftwerk" / "logs" / "llama-server.log"
         self._tail_offset = None
         self._tail_timer = None   # started lazily via ensure_tail()

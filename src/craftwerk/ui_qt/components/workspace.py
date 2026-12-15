@@ -4,7 +4,7 @@
 import base64
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl, Slot
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QAction
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
@@ -193,7 +193,7 @@ class WorkspaceEditor(QWidget):
         try:
             if str(getattr(self, "_current_path", "")) != str(path):
                 self.load_script(path)  # soft-open, no focus steal beyond setFocus
-            import base64, json
+            import base64
             b64 = base64.b64encode((new_text or "").encode()).decode()
             b64o = base64.b64encode((old_text or "").encode()).decode()
             _sp = int(self.app_config.settings.get("live_diff_speed", 22))

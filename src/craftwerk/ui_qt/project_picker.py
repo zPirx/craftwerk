@@ -1098,7 +1098,7 @@ class WelcomeWindow(QDialog):
 
         # [polish-r3-wheel-pk]
         try:
-            from craftwerk.ui_qt.shared import _install_wheel_filter_globally
+            from craftwerk.ui_qt.shared.wheel_filter import _install_wheel_filter_globally
             _install_wheel_filter_globally(self, self.temp_cfg)
         except Exception:
             pass  # [polish-r3-picker-state]

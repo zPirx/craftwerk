@@ -1,16 +1,10 @@
 import os
-import sys
-import json
 from pathlib import Path
 
-import yaml
 from PySide6.QtCore import Qt, Slot
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QTabWidget, QMainWindow, QDockWidget, QToolBar, QWidget, QSizePolicy, QPushButton, QApplication
 
 from agentkern.config import AppConfig
-from agentkern.agent_service import AgentService
-from craftwerk.ui_qt.agent_thread import AgentWorkerThread
 from craftwerk.ui_qt.shared import ScriptProcessManager, SimpleProjectContext, global_logs
 from craftwerk.ui_qt.components import (
     ExplorerPanel,
@@ -563,7 +557,7 @@ class CraftwerkWindow(QMainWindow):
 
         # [polish-r3-wheel-mw]
         try:
-            from craftwerk.ui_qt.shared import _install_wheel_filter_globally
+            from craftwerk.ui_qt.shared.wheel_filter import _install_wheel_filter_globally
             _install_wheel_filter_globally(self, self.app_config)
         except Exception as _e:
             global_logs.append('System Log', '[WHEEL] install failed: ' + str(_e))
@@ -647,7 +641,6 @@ class CraftwerkWindow(QMainWindow):
         # never poll a socket we still hold). Child waits for the port (main.py).
         from craftwerk.ui_qt.shared import incognito as _incog
         subprocess.Popen(argv, start_new_session=True, env=_incog.child_env())  # a re-open is persistent
-        from PySide6.QtWidgets import QApplication
         QApplication.quit()
 
     def _do_restart(self):

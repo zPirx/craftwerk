@@ -42,7 +42,6 @@ from PySide6.QtWidgets import (
     QInputDialog, QMessageBox, QLabel,
 )
 from craftwerk.ui_qt.shared import theme
-from craftwerk.ui_qt.shared.swallowed import swallowed
 
 from .panel_base import BaseTreePanel
 from .file_tree import ShiftClickTreeWidget, _icon_for_kind, _icon_for_path
@@ -316,7 +315,7 @@ class ContextPanel(FloorCap, BaseTreePanel):
                             if f in explorer_files_set: selected.add(f)
                         patterns = data.get("patterns", [])
                         if patterns and explorer_files:
-                            from craftwerk.ui_qt.shared import _compile_pattern
+                            from craftwerk.ui_qt.shared.patterns import _compile_pattern
                             for pat in patterns:
                                 rx, is_search = _compile_pattern(pat)
                                 if not rx: continue

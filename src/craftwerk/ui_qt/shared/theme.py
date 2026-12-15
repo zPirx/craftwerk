@@ -1,6 +1,6 @@
 """The one theming home. Pure: constants + QSS strings + widget
 factories reading settings dicts. No store, no controller, no project_path."""
-from PySide6.QtWidgets import QPushButton, QWidget, QLabel
+from PySide6.QtWidgets import QPushButton, QWidget
 from PySide6.QtCore import Qt
 import re
 from agentkern.config import key_default, keys_in_group

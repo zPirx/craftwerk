@@ -5,7 +5,6 @@ export_compaction as plain methods to confirm the Python logic is sound.
 If these pass but the live buttons do nothing, the fault is the JS handshake
 (see the System Log lines the bridge writes), NOT these slots.
 """
-import os
 import types
 import pytest
 

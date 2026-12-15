@@ -88,7 +88,7 @@ class SkillStorePanel(QWidget):
         _scr = QScrollArea(); _scr.setWidget(_det); _scr.setWidgetResizable(True)
         _scr.setFrameShape(QScrollArea.Shape.NoFrame)
         _scr.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        from PySide6.QtWidgets import QFrame, QGridLayout as QGridLayout
+        from PySide6.QtWidgets import QGridLayout
         self._d_name = QLabel("")
         self._d_name.setTextFormat(Qt.TextFormat.RichText)
         # list-header grey, header size +2px

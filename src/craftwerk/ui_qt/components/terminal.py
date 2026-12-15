@@ -2,10 +2,10 @@
 import re
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QProcess, QObject, QEvent, Slot
+from PySide6.QtCore import Qt, QObject, QEvent, Slot
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
-    QPlainTextEdit, QComboBox, QLabel, QSizePolicy, QMenu, QCheckBox
+    QPlainTextEdit, QComboBox, QLabel, QSizePolicy, QCheckBox
 )
 
 from craftwerk.ui_qt.shared import global_logs

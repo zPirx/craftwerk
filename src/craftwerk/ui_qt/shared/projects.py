@@ -10,9 +10,6 @@ from agentkern.config import INSTRUCTIONS_FILENAME, project_data_dir as engine_d
 GLOBAL_CONFIG_DIR = Path.home() / ".config" / "craftwerk"
 PROJECTS_FILE = GLOBAL_CONFIG_DIR / "projects.json"
 
-GLOBAL_CONFIG_DIR = Path.home() / ".config" / "craftwerk"
-PROJECTS_FILE = GLOBAL_CONFIG_DIR / "projects.json"
-
 SCAFFOLD_INSTRUCTIONS_TEMPLATE = """# {project_name} — Project Map
 
 This file is the project-local complement to `core.md`. It covers what's

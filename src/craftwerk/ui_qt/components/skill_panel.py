@@ -34,7 +34,6 @@ class SkillSpanPanel(QWidget):
         top = QHBoxLayout()
         self._summary = QLabel("0 skill spans")
         self._summary.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px;')
-        link = (f'QPushButton {{ background: transparent; color: {theme.LINK_ALT}; font-size: 11px; border: none; padding: 2px 6px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}')
         top.addWidget(self._summary)
         top.addStretch()
         # header-click sorting

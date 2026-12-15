@@ -7,7 +7,6 @@ Holds:
   - Native-icon helpers (cached QFileIconProvider)
 """
 
-import os
 import re
 from datetime import datetime
 from functools import partial

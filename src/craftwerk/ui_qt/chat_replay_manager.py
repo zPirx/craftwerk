@@ -58,7 +58,6 @@ def chat_history_to_js(chat_history):
         elif role == "assistant":
             content = getattr(m, "content", "") or ""
             thinking = getattr(m, "thinking", None)
-            tool_calls_pre = getattr(m, "tool_calls", []) or []
             # a tool-only turn (no content, no thinking) must NOT
             # open an assistant bubble — startAssistant() with no appendChunk
             # leaves an empty div that renders as a blank 'Read.' stub. The

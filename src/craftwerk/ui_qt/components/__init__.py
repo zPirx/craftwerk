@@ -4,8 +4,6 @@ from .monaco import (
     WheelDelayFilter,
     MonacoPage,
     MonacoWebView,
-    _load_template_p03,
-    _TemplateString,
     MONACO_EDITOR_TEMPLATE,
     DIFF_EDITOR_TEMPLATE,
 )
@@ -14,16 +12,11 @@ from .file_tree import (
     ShiftClickTreeWidget,
     FileTreeProxyModel,
     FileTreeModel,
-    _ICON_PROVIDER,
-    _icon_for_path,
-    _icon_for_kind,
 )
 from .panel_base import (
     BaseTreePanel,
     FileTreePanelBase,
 )
-
-# === End re-exports ===================================================
 
 from .favorites import FavoritesPanel
 from .explorer import ExplorerPanel
@@ -41,9 +34,7 @@ from .status import StatusLedRow, ServicesButton
 from .logs import LogsPanel, DynamicLogPane, LOG_BUCKETS
 from .terminal import TerminalPanel
 
-# === Public API ========================================================
-# Explicit __all__ so re-exports above are recognized as public by ruff
-# (silences F401) and by `from components import *` if anyone uses it.
+# the names this package offers
 __all__ = [
     # Foundation
     "WheelDelayFilter", "MonacoPage", "MonacoWebView",
@@ -61,26 +52,3 @@ __all__ = [
     "LogsPanel", "DynamicLogPane", "LOG_BUCKETS",
     "TerminalPanel",
 ]
-
-
-
-# =====================================================================
-# FILE EXPLORER MODELS
-# =====================================================================
-
-
-# _match_glob_or_regex was removed. It was never called from this
-# module. The canonical implementation lives in shared.py with an LRU-cached
-# compiler. Import from there if a future call site needs it.
-
-
-# ── Native file/folder icon helpers ──────────────────────────────────
-
-
-# =====================================================================
-# PANELS & COMPONENTS
-# =====================================================================
-
-
-# ── Log line buckets — mutually exclusive, evaluated in order ────────
-

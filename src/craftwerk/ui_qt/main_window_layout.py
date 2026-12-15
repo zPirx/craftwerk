@@ -154,12 +154,18 @@ def make_agent_titlebar(window):
                 "[CHAT] No active model selected — pick one in Settings → LLM Server.")
             return
         llm_manager.start_server(model)
-    btn_start = rbar.add_button(["start", "st"], tooltip="Start the LLM server using the active model", on_click=_do_start, style=link_qss(theme.GOOD, theme.GOOD_HOVER), cursor=Qt.CursorShape.PointingHandCursor)
-    btn_stop = rbar.add_button(["stop", "sp"], tooltip="Stop the LLM server", on_click=llm_manager.stop_server, style=link_qss(theme.BAD, theme.BAD_HOVER), cursor=Qt.CursorShape.PointingHandCursor)
+    rbar.add_button(["start", "st"], tooltip="Start the LLM server using the active model",
+                    on_click=_do_start, style=link_qss(theme.GOOD, theme.GOOD_HOVER),
+                    cursor=Qt.CursorShape.PointingHandCursor)
+    rbar.add_button(["stop", "sp"], tooltip="Stop the LLM server",
+                    on_click=llm_manager.stop_server, style=link_qss(theme.BAD, theme.BAD_HOVER),
+                    cursor=Qt.CursorShape.PointingHandCursor)
     def _do_restart():
         llm_manager.stop_server()
         QTimer.singleShot(500, _do_start)
-    btn_restart = rbar.add_button(["restart", "re"], tooltip="Stop then start the LLM server", on_click=_do_restart, style=link_qss("{theme.LINK_ALT}", "{theme.HIGHLIGHT}"), cursor=Qt.CursorShape.PointingHandCursor)
+    rbar.add_button(["restart", "re"], tooltip="Stop then start the LLM server",
+                    on_click=_do_restart, style=link_qss(theme.LINK_ALT, theme.HIGHLIGHT),
+                    cursor=Qt.CursorShape.PointingHandCursor)
 
     btn_float = QPushButton("⤢")
     btn_float.setCursor(Qt.CursorShape.PointingHandCursor)
