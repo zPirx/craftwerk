@@ -13,7 +13,7 @@ class TokensMixin:
         s = self.window.app_config.settings
         return {"agent_mode": s.get("agent_mode", "agent")}
 
-    def _thinking_opts(self):  # 1073d: the 1064 send-predicate inputs, ONE builder
+    def _thinking_opts(self):  # the one builder of the thinking inputs a send reads
         s = self.window.app_config.settings
         return {
             "strip_thinking_from_history": s.get("strip_thinking_from_history", STRIP_THINKING_DEFAULT),
@@ -27,17 +27,14 @@ class TokensMixin:
 
 
     def context_inspector_data(self):
-        """A2: read-only data for the Token Inspector. Wraps context_manifest
-        (the store keystone) + the SAME system/skills baseline compute_context_tokens
-        adds, via the SAME _context_opts/_project_root the counter uses — so the
-        panel total reconciles to the chat counter by construction (one algorithm,
-        not one call site). Never raises."""
+        """The Token Inspector's data: context_manifest plus the system and skills baseline, built from the options the
+        counter uses, so the panel total equals the chat counter. Never raises."""
         try:
             from agentkern.session_store import context_manifest
             from agentkern.compaction import system_skills_tokens
             manifest = context_manifest(
                 self.chat_session_id,
-                options={**self._context_opts(), **self._thinking_opts()}) or []  # 1073d
+                options={**self._context_opts(), **self._thinking_opts()}) or []
             baseline = int(system_skills_tokens(
                 self._context_opts(), self._project_root()) or 0)
             chat = sum(int(i.get("tokens") or 0) for i in manifest
@@ -69,9 +66,8 @@ class TokensMixin:
             return None
 
     def _warm_tokenizer(self):
-        """patch301: force the tokenizer model load (_ensure_resolved, 263ms)
-        onto a worker thread ONCE at startup, so the first real count on the GUI
-        thread doesn't pay it. Fire-and-forget; result discarded."""
+        """Load the tokenizer model on a worker thread at startup, so the first count on the GUI thread skips its
+        263 ms load."""
         def _warm():
             try:
                 from agentkern.tokenizer import get_counter
@@ -87,9 +83,8 @@ class TokensMixin:
             pass
 
     def _on_tool_end_refresh(self, name):
-        """patch502: per-tool live updates. Skill span edges refresh the
-        skill panels NOW (the stale [active] bug); other tools coalesce
-        into ONE ctx-files+counter refresh via a 300ms debounce."""
+        """Refresh the panels after a tool: a skill start or end refreshes the skill panels at once, so none shows a
+        stale active skill; any other tool joins one debounced refresh of the files and the counter."""
         if name in ("use_skill", "end_skill"):
             from craftwerk.ui_qt.shared import global_logs
             try:
@@ -115,17 +110,16 @@ class TokensMixin:
         self._panel_debounce.start()
 
     def _panel_debounce_fire(self):
-        # patch516: persist completed mid-run turns FIRST so panel refreshes
-        # see them (service.messages holds only completed turns; ai_client 812).
+        # the turns a run completed are saved first, so the panels below read them
         try:
             if (getattr(self, "agent_thread", None) and self.agent_thread.isRunning()
                     and getattr(self, "service", None)
                     and getattr(self.service, "messages", None)):
-                from agentkern import session_store as _store516
-                _n = _store516.save_turns(self.service.messages, self.chat_session_id)
+                from agentkern import session_store
+                _n = session_store.save_turns(self.service.messages, self.chat_session_id)
                 if _n:
-                    from agentkern.debug import log as _dbg516
-                    _dbg516("store", f"midrun persist: {_n} turns")
+                    from agentkern.debug import log
+                    log("store", f"midrun persist: {_n} turns")
         except Exception:
             import logging; logging.exception("midrun persist failed")
         try:
@@ -137,12 +131,9 @@ class TokensMixin:
         except Exception:
             pass
 
-        # patch525: mid-span live detail - skill panels + inspector while a
-        # span is OPEN (516 makes mid-run turns queryable; edges still hit
-        # the immediate path in _on_tool_end_refresh).
+        # while a skill span is open the skill panels and the inspector follow it; the spans query costs 155 ms on the
+        # GUI thread, so it runs only while a run is live
         try:
-            # patch556: spans query (155ms, GUI thread) only while a run is
-            # live - the 525 block exists for OPEN spans mid-run only.
             _run556 = bool(getattr(self, "agent_thread", None)) and self.agent_thread.isRunning()
             _spans525 = (self.skill_spans_rows() or []) if _run556 else []
             if any(sp.get("active") for sp in _spans525):
@@ -151,16 +142,13 @@ class TokensMixin:
                                  "skill_store_panel", None)
                 if _sp525 is not None:
                     _sp525.refresh()
-                self.refresh_token_inspector()  # visibility-gated (280), cheap when closed
+                self.refresh_token_inspector()  # cheap while the panel is hidden
         except Exception:
-            import logging; logging.exception("patch525 midspan refresh failed")
+            import logging; logging.exception("midspan refresh failed")
 
     def refresh_token_inspector(self):
-        """patch301: compute the inspector data (manifest rebuild + per-message
-        tokenize, the Workshop-open freeze) on a worker thread via the 300
-        primitive; render on the queued callback. Latest-wins via _insp_seq so a
-        slow rebuild can't clobber a newer one. The panel still visibility-gates
-        (280) — refresh is a no-op cost when Workshop is closed."""
+        """Compute the inspector data on a worker thread and render it on the GUI thread; _insp_seq drops a slow
+        result a newer one superseded. Computed on the GUI thread it froze the Workshop as it opened."""
         panel = getattr(self, "token_inspector", None)
         if panel is None:
             return
@@ -190,9 +178,7 @@ class TokensMixin:
 
     @Slot(object)
     def _apply_inspector_data(self, data, seq=None):
-        """patch301 main-thread render of inspector data. Drops a stale worker
-        result (seq < latest). Hands pre-computed data to the panel so the panel
-        does NOT recompute on the GUI thread (the freeze)."""
+        """Render worker-computed inspector data on the GUI thread, dropping a result older than the latest request."""
         try:
             if seq is not None and seq < getattr(self, "_insp_seq", 0):
                 return
@@ -207,7 +193,7 @@ class TokensMixin:
             from craftwerk.ui_qt.shared import global_logs
             global_logs.append("System Log", f"[INSPECTOR] apply failed: {_e}")
 
-    def _debounced_counter_refresh(self):  # 1073b: N toggles -> ONE refresh
+    def _debounced_counter_refresh(self):  # many toggles, one refresh
         from PySide6.QtCore import QTimer
         t = getattr(self, "_ctr_debounce", None)
         if t is None:
@@ -218,11 +204,8 @@ class TokensMixin:
             self._ctr_debounce = t
         t.start()
     def _refresh_token_counter(self, use_server_exact=True):
-        """Single writer for the context-size counter. patch299: the compute
-        (estimate_tokens over history, 163ms) runs on a worker thread; the GUI
-        only renders on the queued _apply_token_total slot. Server-exact is a
-        cheap int -> applied inline. Latest-wins: a newer request supersedes a
-        stale in-flight result via a monotonic token."""
+        """The one writer of the context-size counter: the server's exact count applies at once, an estimate is summed
+        on a worker thread and applied on the GUI thread; a newer request supersedes an older one by _tok_seq."""
         try:
             msgs = None
             if getattr(self, "service", None) and getattr(self.service, "messages", None) is not None:
@@ -237,17 +220,16 @@ class TokensMixin:
                     return int(se)
             except Exception:
                 pass
-            # patch785: estimate path now sums manifest in_assembler
-            # tokens + baseline — the SAME algorithm the inspector uses
-            # (2082), so counter == inspector == assembler by construction.
-            try:  # 1073b: manifest sum OFF-thread (s6 invariant; was 180ms GUI blocks)
+            # the estimate sums the manifest as the inspector does, so counter, inspector and assembler agree; on the
+            # GUI thread the sum blocked 180 ms
+            try:
                 from craftwerk.ui_qt.shared.threads import _StoreScanThread
                 self._tok_seq = getattr(self, "_tok_seq", 0) + 1
                 _my1073 = self._tok_seq
                 _sid1073 = self.chat_session_id
-                _opts1073 = {**self._context_opts(), **self._thinking_opts()}  # 1073d
+                _opts1073 = {**self._context_opts(), **self._thinking_opts()}
                 _root1073 = self._project_root()
-                def _sum1073(_seq=_my1073):  # 1073c: seq rides the payload
+                def _sum1073(_seq=_my1073):  # the seq rides the payload
                     from agentkern.session_store import context_manifest
                     from agentkern.compaction import system_skills_tokens
                     _man = context_manifest(_sid1073, options=_opts1073) or []
@@ -255,7 +237,7 @@ class TokensMixin:
                     return (_seq, _base + sum(int(i.get("tokens") or 0) for i in _man
                                               if i.get("in_assembler")))
                 th = _StoreScanThread(_sum1073)
-                th.scanned.connect(self._apply_manifest_total)  # 1073c: BOUND method -> queued to GUI thread
+                th.scanned.connect(self._apply_manifest_total)  # a bound method, so Qt queues it to the GUI thread
                 self._hold_thread("_tok_threads", th)
                 th.start()
                 return None
@@ -278,7 +260,7 @@ class TokensMixin:
             return 0
 
     @Slot(int)
-    def _apply_manifest_total(self, payload):  # 1073c: queued GUI-thread landing
+    def _apply_manifest_total(self, payload):
         try:
             if not payload:
                 return
@@ -288,8 +270,7 @@ class TokensMixin:
             from craftwerk.ui_qt.shared import global_logs
             global_logs.append("System Log", f"[TOKENS] manifest apply failed: {_e}")
     def _apply_token_total(self, tot, seq=None):
-        # 946b: refresh the input-counter hard limit here (fires constantly;
-        # pp_progress-only hand-off left it 0 before the first LLM turn).
+        # the hard limit is set here too: set only on prompt progress it read 0 before the first turn
         try:
             mc = self._resolve_model_config()
             s = self.window.app_config.settings
@@ -297,9 +278,7 @@ class TokensMixin:
                 mc.get("context_hard_limit") or s.get("context_window", 80000))
         except Exception:
             pass
-        """patch299: main-thread render of a token total. Drops a stale worker
-        result (seq < latest requested) so a slow estimate can't clobber a newer
-        count. Never raises into the UI."""
+        # a total older than the latest request is dropped, so a slow estimate never overwrites a newer count
         try:
             if seq is not None and seq < getattr(self, "_tok_seq", 0):
                 return  # superseded by a newer request
@@ -326,8 +305,7 @@ class TokensMixin:
                 "suspended": bool(getattr(self, "_compaction_suspended", False)),
                 "skip_next": bool(getattr(self, "_skip_next_compaction", False)),
                 "over_soft": int(total_tokens) > threshold, "suppressed": False,
-                # patch121: manual fold floor — the button enables
-                # only when context exceeds this (else compaction_noop).
+                # Compact now enables only above this, else the fold is a compaction_noop
                 "manual_keep_tail": int(
                     s.get("manual_compact_keep_tokens", 8000) or 8000),
             }

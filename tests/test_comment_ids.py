@@ -15,7 +15,7 @@ ID = re.compile(r"\bpatch\s?\d+|\br-\d{2,4}\b|\bzpi-\d+|\bwg-\d+|\[[a-z0-9-]+-v\
 ALIAS = re.compile(r"\bas _\w*?\d{2,4}\b")
 # breaks per file: comments with an id + docstrings with an id + docstrings over three lines + id-suffixed aliases
 CEILING = {"agent_controller.py": 0, "bench.py": 0, "skills.py": 0, "common.py": 0, "__init__.py": 0,
-           "chats.py": 60, "compaction.py": 30, "events.py": 25, "files.py": 70, "tokens.py": 26}
+           "chats.py": 60, "compaction.py": 30, "events.py": 0, "files.py": 70, "tokens.py": 0}
 
 
 def breaks(path):
@@ -33,6 +33,10 @@ def breaks(path):
                 out.append(f"{path.name}:{line} docstring with an id")
             if len(d.splitlines()) > limit:
                 out.append(f"{path.name}:{line} docstring of {len(d.splitlines())} lines")
+        body = getattr(n, "body", None)
+        if isinstance(body, list):  # a string statement past the first is no docstring, only dead text
+            out += [f"{path.name}:{st.lineno} string statement" for st in body[1:] if isinstance(st, ast.Expr)
+                    and isinstance(st.value, ast.Constant) and isinstance(st.value.value, str)]
     out += [f"{path.name} alias {m}" for m in ALIAS.findall(src)]
     return out
 

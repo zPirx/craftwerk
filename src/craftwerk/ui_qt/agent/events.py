@@ -13,11 +13,8 @@ class EventsMixin:
 
     @Slot(object)
     def handle_agent_event(self, event):
-        """Route AgentLoop events into the chat HTML. The JS hooks in
-        index.html turn these into structured DOM (thinking blocks, batch
-        containers, tool rows with args/output). Each event type has one
-        _ev_<type> handler taking the event data and the js sender; a type
-        with no handler is ignored."""
+        """Route an AgentLoop event to its _ev_<type> handler, which takes the event data and the js sender; index.html
+        turns the calls into the chat's DOM. A type with no handler is ignored."""
         handler = getattr(self, "_ev_" + str(event.type), None)
         if handler is None:
             return
@@ -31,7 +28,6 @@ class EventsMixin:
         handler(event.data or {}, js)
 
     def _ev_discipline_report(self, d, js):
-        # 1130: discipline render leg (s5.7; mirrors 889 hygiene_report shape)
         try:
             _n = d.get("count") or 0
             _first = (d.get("notes") or [""])[0].split("\n")[1:2]
@@ -43,8 +39,7 @@ class EventsMixin:
             global_logs.append("System Log", f"[DISCIPLINE] render failed: {_e}")
 
     def _ev_hygiene_report(self, d, js):
-        # 889 A4.5: surface the metabolism decision in the System Log (was
-        # silent - only container-greying happened). Feeds the activity feed.
+        # the System Log names each hygiene decision; the chat only greys containers, and the activity feed reads this
         try:
             _act = d.get("action") or "hygiene"
             _cnt = d.get("count") or 0
@@ -61,7 +56,7 @@ class EventsMixin:
         _line = _hygiene_chat_line(d)
         if _line:
             js(f"appendSystem({json.dumps(_line)});")
-        # patch830: grey the containers hygiene evicted (id==tool_call_id); a keep_result id is the PINNED one
+        # grey the containers hygiene evicted, by tool_call_id; a keep_result id is the pinned one
         _stub = HYGIENE_STUBS.get(d.get("action"))
         if _stub is None:
             return
@@ -70,8 +65,7 @@ class EventsMixin:
                % (json.dumps(str(_tcid)), json.dumps(_stub)))
 
     def _ev_message_start(self, d, js):
-        # patch30a: pass the assistant message id so its bubble is
-        # deletable. d is the AssistantMessage for message_start.
+        # d is the AssistantMessage: its id makes the bubble deletable
         _aid = getattr(d, "id", None)
         if _aid:
             js(f"window._pendingAssistantId = {json.dumps(_aid)};")
@@ -100,8 +94,8 @@ class EventsMixin:
     def _ev_pp_progress(self, d, js):
         self.window.chat_panel.update_pp(d)
         if getattr(self, "_distill_running", False):
-            js(f"if(window.distillPP) window.distillPP({json.dumps(d)});")  # 951/954b
-        # 946: hand the panel the resolved hard limit for input coloring
+            js(f"if(window.distillPP) window.distillPP({json.dumps(d)});")
+        # the panel colours the input against the resolved hard limit
         try:
             self.window.chat_panel._hard_limit_946 = int(
                 (getattr(self, "model_config", None) or {}).get("context_hard_limit") or 0)
@@ -120,15 +114,11 @@ class EventsMixin:
         js(f"if(window.compactionPP) window.compactionPP({json.dumps(d)});")
 
     def _ev_turn_end(self, d, js):
-        # patch60: push the TRUE context size (estimate over the full
-        # message list, tool results included) to the bottom counter,
-        # so it stops under-counting tool-heavy turns. Server usage
-        # events still reconcile to exact later.
+        # the counter counts the whole message list, tool results too; a server usage event corrects it later
         self._refresh_token_counter(use_server_exact=True)
 
     def _ev_message_end(self, d, js):
-        # patch30a1: stamp the finished assistant bubble with its
-        # turn id so its hover menu can hide/delete it.
+        # the turn id on the finished bubble lets its hover menu hide or delete it
         _aid = getattr(d, "id", None)
         if _aid:
             js(f"if(window.stampLastAssistant) window.stampLastAssistant({json.dumps(_aid)});")
@@ -183,37 +173,32 @@ class EventsMixin:
         js(f"if(window.updateToolArgs) window.updateToolArgs({json.dumps(tid)}, {args_json});")
 
     def _ev_tool_execution_end(self, d, js):
-        # patch502: live panel feeds (debounced; keeps the 292 economy)
         try:
             self._on_tool_end_refresh(d.get("name", ""))
-        except Exception as _he:
-            import traceback as _tb507
-            from craftwerk.ui_qt.shared import global_logs as _gl507
-            _gl507.append("System Log",
-                "[PANELS] hook FAILED: " + _tb507.format_exc(limit=3))
+        except Exception:
+            import traceback
+            global_logs.append("System Log",
+                "[PANELS] hook FAILED: " + traceback.format_exc(limit=3))
         if self._reading_path is not None:
             self._set_reading(None)
-        # patch292: skill_panel moved to _on_finish (130ms SQL/tool)
+        # the skill panel refreshes once per turn in _on_finish: per tool its query cost 130 ms
         tid   = d.get("tool_call_id", "")
         is_err = bool(d.get("is_error", False))
         # Prefer the detail-rich version for UI; fall back to content
         output = d.get("details") or d.get("result") or ""
-        # patch361: animate from the dedicated live_diff field; details is a
-        # string (DB-safe). path comes from args (now emitted on the event).
+        # the animation reads live_diff, since details is a plain string for the store; the path comes from args
         if not is_err:
             self._fire_live_diff(d.get("name", ""), d.get("args", {}),
                                  d.get("live_diff"))
         js(f"endTool({json.dumps(tid)}, {str(is_err).lower()}, {json.dumps(output)});")
 
     def _ev_compaction_start(self, d, js):
-        # patch41b: open a real .compaction container with the fold
-        # count; the instrumentation spinner runs during summarize.
         fc = int(d.get("folded_count", 0) or 0)
         lv = int(d.get("level", 1) or 1)
         js(f"if(window.startCompaction) window.startCompaction({fc}, {lv});")
-        js(f"if(window.compactionJumpLine) window.compactionJumpLine({fc});")  # r-057: live folds only
+        js(f"if(window.compactionJumpLine) window.compactionJumpLine({fc});")  # live folds only
 
-    def _ev_thinking_state(self, d, js):  # 1064: assembler truth -> render
+    def _ev_thinking_state(self, d, js):  # the assembler's thinking states, rendered
         try:
             js(f"if(window.applyThinkingStates) window.applyThinkingStates({json.dumps(d.get('states') or {})});")
         except Exception:
@@ -221,19 +206,15 @@ class EventsMixin:
         self.refresh_thinking_label()
 
     def _ev_compaction_end(self, d, js):
-        # patch945: server-exact predates the fold - stale until next
-        # LLM turn; invalidate so the counter falls back to the 785
-        # manifest path (store-truth) immediately.
+        # the server's exact count predates the fold, so the counter reads the manifest until the next turn
         self._server_exact_tokens = None
-        # patch41b: close the bar with the summary, seq range,
-        # diagnostics, and accurate summary token count.
         payload = {
             "summary": d.get("summary", "") or "",
             "folded_count": int(d.get("folded_count", 0) or 0),
             "covers_from_seq": d.get("covers_from_seq"),
             "covers_to_seq": d.get("covers_to_seq"),
             "summary_tokens": d.get("summary_tokens"),
-            "tokens_folded": d.get("tokens_folded"),  # 948b
+            "tokens_folded": d.get("tokens_folded"),
             "active_total": d.get("active_total"),
             "in_context": d.get("in_context"),
             "folded": d.get("folded"),
@@ -243,7 +224,7 @@ class EventsMixin:
 
     def _ev_compaction_noop(self, d, js):
         _err826 = (d or {}).get("error")
-        if _err826:  # patch826: server-down abort -> visible in chat
+        if _err826:  # the server was down: the chat says so
             global_logs.append("System Log",
                 f"[COMPACT] fold skipped: {_err826}")
             _h826 = (f'<div style="color:{theme.WARN};margin-top:6px;'
@@ -258,7 +239,7 @@ class EventsMixin:
                 f"{keep} tok keep-tail.")
 
     def _ev_compaction_progress(self, d, js):
-        if getattr(self, "_distill_running", False):  # 954b fork
+        if getattr(self, "_distill_running", False):  # a distill streams into its own view
             _dd = d.get("delta", "") or ""
             if _dd:
                 js(f"if(window.distillDelta) window.distillDelta({json.dumps(_dd)});")
@@ -266,16 +247,13 @@ class EventsMixin:
         try:
             chars = int(d.get("chars", 0) or 0)
             delta = d.get("delta", "") or ""
-            # patch94: forward the streamed delta so the open bar shows the
-            # summary building live (was dropped -> only an ellipsis showed).
+            # the open bar shows the summary as it streams; without the delta it showed an ellipsis
             js(f"if(window.compactionProgress) window.compactionProgress({chars}, {json.dumps(delta)});")
         except Exception:
             pass
 
     def _ev_context_tokens(self, d, js):
-        # patch97: the authoritative context size from the loop's pre-call
-        # check (compute_context_tokens — same fn the UI uses). Mirror it to
-        # the label + status bar directly so display == trigger, always.
+        # the loop's own pre-call count, so the label shows the number the compaction trigger reads
         try:
             _tok = int(d.get("current_tokens") or 0)
             self.window.chat_panel.set_total_tokens(_tok)
@@ -298,8 +276,7 @@ class EventsMixin:
             self.window.chat_panel.set_compaction_status(d)
         except Exception:
             pass
-        # 881 A4.5: a DEFER is otherwise silent (the fold just does not
-        # happen). Surface the agent's decision + reason in the System Log.
+        # a deferred fold is otherwise silent, so the System Log names the agent's reason
         try:
             if d.get("deferred"):
                 _r = (d.get("defer_reason") or "").strip()
