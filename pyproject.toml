@@ -25,57 +25,33 @@ dependencies = [
 [project.scripts]
 craftwerk = "craftwerk.main:main"
 
-# >>> dev-center patch 05: ruff config (start)
-# Added by patches/05_ruff_inventory.py. Report-only — no auto-fix, no
-# enforcement. To remove, run: python patches/05_ruff_inventory.py --revert
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-extend-exclude = [
-    "patches",
-    "exports",
-    "dev_center_export.txt",
-    "*.bak_*",
-    "_pre09_snapshot.py",
-    "_pre10_snapshot.py",
-    "_pre11_snapshot.py",
-    "_pre13_snapshot.py",
-    "_pre13b_snapshot.py",
-]
 
 [tool.ruff.lint]
-# Curated for signal over noise. Add rules cautiously — every rule
-# added here generates work or noise.
 select = [
-    "F",      # pyflakes (unused imports, undefined names, redefs)
+    "F",      # pyflakes: unused imports, undefined names, redefinitions
     "E",      # pycodestyle errors
     "W",      # pycodestyle warnings
-    "B",      # flake8-bugbear (real anti-patterns)
-    "SIM",    # flake8-simplify (clarity issues that often hide bugs)
-    "PIE",    # flake8-pie (small cleanups)
-    "UP",     # pyupgrade (informational, won't auto-apply)
-    "BLE",    # blind except (catches `except: pass` style)
+    "B",      # flake8-bugbear
+    "SIM",    # flake8-simplify
+    "PIE",    # flake8-pie
+    "UP",     # pyupgrade
+    "BLE",    # blind except
 ]
 ignore = [
-    "E501",   # line too long — codebase doesn't enforce
-    "E741",   # ambiguous variable name (`l`, `I`) — too noisy
-    "E722",   # bare except — covered better by BLE001
-    "B008",   # function call in default arg — used intentionally in this codebase
-    "UP015",  # unnecessary mode argument in open() — cosmetic
-    "SIM108", # ternary instead of if-else — sometimes harms readability
-    "SIM117", # nested with statements — sometimes intentional for clarity
-    # patch133: intentional patterns in this codebase — ignore to keep
-    # ruff signal meaningful (these three accounted for ~260/300).
-    "BLE001", # blind except — the deliberate anti-silence pattern
-    "SIM105", # suppressible exception — try/except: pass is intentional
-    "E402",   # import not at top — function-local imports are deliberate
+    "E501",   # line length: the code wraps at 120 by hand
+    "E741",   # ambiguous names such as l
+    "E722",   # bare except, which BLE001 covers
+    "B008",   # a call in a default argument
+    "UP015",  # a redundant open() mode
+    "SIM108", # a ternary for an if-else
+    "SIM117", # nested with statements
+    "BLE001", # a broad except: a panel logs and carries on rather than crash the window
+    "SIM105", # try/except/pass over contextlib.suppress
+    "E402",   # an import inside a function keeps startup and optional dependencies lazy
 ]
-
-[tool.ruff.lint.per-file-ignores]
-# (Previously had a loosened rule for the old components.py; removed
-#  in patch 12 because the file no longer exists — replaced by the
-#  components/ package.)
-# <<< dev-center patch 05: ruff config (end)
 
 [tool.pytest.ini_options]
 # Test suite added in patch 17 (project's first tests).

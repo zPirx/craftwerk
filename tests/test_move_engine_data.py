@@ -4,7 +4,7 @@ import sqlite3
 from pathlib import Path
 
 _SPEC = importlib.util.spec_from_file_location(
-    "move_engine_data", Path(__file__).resolve().parent.parent / "tools" / "move_engine_data.py")
+    "move_engine_data", Path(__file__).resolve().parent.parent / "tools" / "migrate" / "move_engine_data.py")
 med = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(med)
 

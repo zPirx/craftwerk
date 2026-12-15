@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
-    "rsb", Path(__file__).resolve().parents[1] / "tools" / "rename_shadow_branches.py")
+    "rsb", Path(__file__).resolve().parents[1] / "tools" / "migrate" / "rename_shadow_branches.py")
 rsb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rsb)
 
