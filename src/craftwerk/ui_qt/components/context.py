@@ -17,43 +17,58 @@ def _human_size(n):
     try:
         n = float(n)
     except Exception:
-        return ''
-    for unit in ('B', 'KB', 'MB', 'GB'):
-        if n < 1024.0 or unit == 'GB':
-            if unit == 'B':
-                return '%d B' % int(n)
-            return '%.1f %s' % (n, unit)
+        return ""
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024.0 or unit == "GB":
+            if unit == "B":
+                return "%d B" % int(n)
+            return "%.1f %s" % (n, unit)
         n /= 1024.0
-    return ''
+    return ""
 
 
 def _fmt_mtime(epoch):
     try:
-        return datetime.fromtimestamp(epoch).strftime('%Y-%m-%d %H:%M')
+        return datetime.fromtimestamp(epoch).strftime("%Y-%m-%d %H:%M")
     except Exception:
-        return ''
+        return ""
+
 
 from PySide6.QtCore import Qt, QTimer, QFileSystemWatcher, Signal
 from PySide6.QtGui import QAction, QGuiApplication, QDesktopServices, QCursor
 from PySide6.QtCore import QUrl
 from qtflex import FloorCap
 from PySide6.QtWidgets import (
-    QTreeWidgetItem, QAbstractItemView, QMenu,
-    QInputDialog, QMessageBox, QLabel,
+    QTreeWidgetItem,
+    QAbstractItemView,
+    QMenu,
+    QInputDialog,
+    QMessageBox,
+    QLabel,
 )
 from craftwerk.ui_qt.shared import theme
 
 from .panel_base import BaseTreePanel
 from .file_tree import ShiftClickTreeWidget, _icon_for_kind, _icon_for_path
 
+
 class ContextTreeItem(QTreeWidgetItem):
     def __lt__(self, other):
-        try: col = self.treeWidget().sortColumn() if self.treeWidget() else 0
-        except RuntimeError: col = 0  # the tree is being deleted; once per comparison, so no trace
-        def kind_of(it): return (it.data(0, Qt.ItemDataRole.UserRole) or {}).get("kind", "")
+        try:
+            col = self.treeWidget().sortColumn() if self.treeWidget() else 0
+        except RuntimeError:
+            col = 0  # the tree is being deleted; once per comparison, so no trace
+
+        def kind_of(it):
+            return (it.data(0, Qt.ItemDataRole.UserRole) or {}).get("kind", "")
+
         sk, ok = kind_of(self), kind_of(other)
         if sk != ok:
-            desc = self.treeWidget().header().sortIndicatorOrder() == Qt.SortOrder.DescendingOrder if self.treeWidget() else False
+            desc = (
+                self.treeWidget().header().sortIndicatorOrder() == Qt.SortOrder.DescendingOrder
+                if self.treeWidget()
+                else False
+            )
             return (not (sk == "folder")) if desc else (sk == "folder")
         # numeric columns (Size/Date) carry a raw key at
         # _SORT_ROLE; compare those numerically when BOTH rows have one.
@@ -86,9 +101,13 @@ class ContextPanel(FloorCap, BaseTreePanel):
         self.tree_view.setHeaderLabels(["Name", "Size", "Date Modified"])
         self.tree_view.setSortingEnabled(True)
         self.tree_view.sortItems(0, Qt.SortOrder.AscendingOrder)
-        self.tree_view.setStyleSheet(f'QTreeWidget {{ background-color: {theme.EDITOR_BG}; border: none; color: {theme.EDITOR_FG}; }} QTreeWidget::item {{ padding: 2px; }} QTreeWidget::item:hover {{ background-color: {theme.HAIRLINE}; }} QHeaderView::section {{ background-color: {theme.BG_DEEP}; color: {theme.FG_MUTE}; border: none; border-right: 1px solid {theme.HAIRLINE}; border-bottom: 1px solid {theme.HAIRLINE}; padding: 4px; }}')
+        self.tree_view.setStyleSheet(
+            f"QTreeWidget {{ background-color: {theme.EDITOR_BG}; border: none; color: {theme.EDITOR_FG}; }} QTreeWidget::item {{ padding: 2px; }} QTreeWidget::item:hover {{ background-color: {theme.HAIRLINE}; }} QHeaderView::section {{ background-color: {theme.BG_DEEP}; color: {theme.FG_MUTE}; border: none; border-right: 1px solid {theme.HAIRLINE}; border-bottom: 1px solid {theme.HAIRLINE}; padding: 4px; }}"
+        )
 
-        self.tree_view.setEditTriggers(QAbstractItemView.EditTrigger.SelectedClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
+        self.tree_view.setEditTriggers(
+            QAbstractItemView.EditTrigger.SelectedClicked | QAbstractItemView.EditTrigger.EditKeyPressed
+        )
         self.set_tree_widget(self.tree_view)
 
         self.btn_sel_all.clicked.connect(self._check_all)
@@ -104,7 +123,7 @@ class ContextPanel(FloorCap, BaseTreePanel):
         self.ctx_btn_del.clicked.connect(self._delete_selected)
 
         self.lbl_summary = QLabel("0 presets · 0 files")
-        self.lbl_summary.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 10px; font-weight: normal;')
+        self.lbl_summary.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px; font-weight: normal;")
         self.f_ftr_layout.addWidget(self.lbl_summary)
         self.f_ftr_layout.addStretch()
 
@@ -126,8 +145,11 @@ class ContextPanel(FloorCap, BaseTreePanel):
         from PySide6.QtWidgets import QMenu
         from PySide6.QtGui import QAction
         import shutil
+
         menu = QMenu(self)
-        menu.setStyleSheet(f'background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};')
+        menu.setStyleSheet(
+            f"background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};"
+        )
 
         act_new_group = QAction("New Group", self)
         act_new_group.triggered.connect(self._create_new_group)
@@ -140,26 +162,41 @@ class ContextPanel(FloorCap, BaseTreePanel):
                 if meta.get("kind") == "preset":
                     path = Path(meta["path"])
                     act_open = QAction("Open in Editor", self)
-                    act_open.triggered.connect(lambda: [self.window().workspace.load_script(path), self.window().central_tabs.setCurrentWidget(self.window().workspace)])
+                    act_open.triggered.connect(
+                        lambda: [
+                            self.window().workspace.load_script(path),
+                            self.window().central_tabs.setCurrentWidget(self.window().workspace),
+                        ]
+                    )
                     menu.addAction(act_open)
 
                     act_dup = QAction("Duplicate", self)
+
                     def _dup():
-                        new_name, ok = QInputDialog.getText(self, "Duplicate", "New preset name:", text=f"{path.stem}_copy")
+                        new_name, ok = QInputDialog.getText(
+                            self, "Duplicate", "New preset name:", text=f"{path.stem}_copy"
+                        )
                         if ok and new_name:
                             shutil.copy2(path, path.parent / f"{new_name}.json")
                             self.refresh()
+
                     act_dup.triggered.connect(_dup)
                     menu.addAction(act_dup)
 
                 act_del = QAction("Delete", self)
+
                 def _del():
-                    ans = QMessageBox.question(self, "Delete", f"Delete {meta.get('name', Path(meta.get('path', '')).name)}?")
+                    ans = QMessageBox.question(
+                        self, "Delete", f"Delete {meta.get('name', Path(meta.get('path', '')).name)}?"
+                    )
                     if ans == QMessageBox.Yes:
                         target = self.context_dir / meta["name"] if meta.get("kind") == "folder" else Path(meta["path"])
-                        if target.is_dir(): shutil.rmtree(target)
-                        else: target.unlink()
+                        if target.is_dir():
+                            shutil.rmtree(target)
+                        else:
+                            target.unlink()
                         self.refresh()
+
                 act_del.triggered.connect(_del)
                 menu.addAction(act_del)
 
@@ -167,7 +204,11 @@ class ContextPanel(FloorCap, BaseTreePanel):
 
                 target_path = self.context_dir / meta["name"] if meta.get("kind") == "folder" else Path(meta["path"])
                 act_exp = QAction("Show in File Explorer", self)
-                act_exp.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(target_path.parent if target_path.is_file() else target_path))))
+                act_exp.triggered.connect(
+                    lambda: QDesktopServices.openUrl(
+                        QUrl.fromLocalFile(str(target_path.parent if target_path.is_file() else target_path))
+                    )
+                )
                 menu.addAction(act_exp)
 
                 act_copy_path = QAction("Copy File Path", self)
@@ -184,7 +225,9 @@ class ContextPanel(FloorCap, BaseTreePanel):
 
     def _delete_selected(self):
         import shutil
+
         to_delete = []
+
         def walk(node):
             for i in range(node.childCount()):
                 ch = node.child(i)
@@ -194,20 +237,27 @@ class ContextPanel(FloorCap, BaseTreePanel):
                         target = self.context_dir / meta["name"] if meta.get("kind") == "folder" else Path(meta["path"])
                         to_delete.append(target)
                 walk(ch)
+
         walk(self.tree_view.invisibleRootItem())
 
-        if not to_delete: return
+        if not to_delete:
+            return
         ans = QMessageBox.question(self, "Delete", f"Delete {len(to_delete)} selected item(s)?")
         if ans == QMessageBox.Yes:
             for target in to_delete:
                 try:
-                    if target.is_dir(): shutil.rmtree(target)
-                    else: target.unlink()
-                except Exception: pass
+                    if target.is_dir():
+                        shutil.rmtree(target)
+                    else:
+                        target.unlink()
+                except Exception:
+                    pass
             self.refresh()
 
     def refresh(self):
-        saved_state = self.get_state() if self.tree_view.topLevelItemCount() > 0 else getattr(self, "_startup_state", None)
+        saved_state = (
+            self.get_state() if self.tree_view.topLevelItemCount() > 0 else getattr(self, "_startup_state", None)
+        )
         self._suspend_signals = True
         _was_sorting = self.tree_view.isSortingEnabled()
         self.tree_view.setSortingEnabled(False)
@@ -216,7 +266,8 @@ class ContextPanel(FloorCap, BaseTreePanel):
         dir_icon = _icon_for_kind("folder")
         folders = {}
         for d in sorted(self.context_dir.iterdir()):
-            if d.is_dir(): folders.setdefault(d.name, [])
+            if d.is_dir():
+                folders.setdefault(d.name, [])
 
         for json_path in sorted(self.context_dir.rglob("*.json")):
             rel = json_path.relative_to(self.context_dir)
@@ -225,10 +276,16 @@ class ContextPanel(FloorCap, BaseTreePanel):
 
         for folder_key in sorted(folders.keys()):
             presets = folders[folder_key]
-            if folder_key == "": parent = self.tree_view.invisibleRootItem()
+            if folder_key == "":
+                parent = self.tree_view.invisibleRootItem()
             else:
                 parent = ContextTreeItem(self.tree_view, [folder_key])
-                parent.setFlags(parent.flags() | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsAutoTristate | Qt.ItemFlag.ItemIsEditable)
+                parent.setFlags(
+                    parent.flags()
+                    | Qt.ItemFlag.ItemIsUserCheckable
+                    | Qt.ItemFlag.ItemIsAutoTristate
+                    | Qt.ItemFlag.ItemIsEditable
+                )
                 parent.setCheckState(0, Qt.CheckState.Unchecked)
                 parent.setIcon(0, dir_icon)
                 parent.setData(0, Qt.ItemDataRole.UserRole, {"kind": "folder", "name": folder_key})
@@ -236,6 +293,7 @@ class ContextPanel(FloorCap, BaseTreePanel):
                 _badge = ""
                 try:
                     import json as _json
+
                     _d = _json.loads(json_path.read_text(encoding="utf-8"))
                     _nf = len(_d.get("files", []) or [])
                     _np = len(_d.get("patterns", []) or [])
@@ -256,37 +314,53 @@ class ContextPanel(FloorCap, BaseTreePanel):
                 except Exception:
                     pass
 
-        if saved_state: self.restore_state(saved_state)
-        else: self.tree_view.expandAll(); self._suspend_signals = False; self._emit_selection()
+        if saved_state:
+            self.restore_state(saved_state)
+        else:
+            self.tree_view.expandAll()
+            self._suspend_signals = False
+            self._emit_selection()
         if _was_sorting:
             self.tree_view.setSortingEnabled(True)
-            self.tree_view.sortItems(self.tree_view.sortColumn() if self.tree_view.sortColumn() >= 0 else 0, self.tree_view.header().sortIndicatorOrder())
+            self.tree_view.sortItems(
+                self.tree_view.sortColumn() if self.tree_view.sortColumn() >= 0 else 0,
+                self.tree_view.header().sortIndicatorOrder(),
+            )
 
     def get_state(self):
         state = {"checked": [], "expanded": []}
+
         def walk(node):
             for i in range(node.childCount()):
                 ch = node.child(i)
                 meta = ch.data(0, Qt.ItemDataRole.UserRole) or {}
                 key = f"{meta.get('kind')}::{meta.get('path', meta.get('name', ''))}"
-                if ch.checkState(0) == Qt.CheckState.Checked: state["checked"].append(key)
-                if ch.isExpanded(): state["expanded"].append(key)
+                if ch.checkState(0) == Qt.CheckState.Checked:
+                    state["checked"].append(key)
+                if ch.isExpanded():
+                    state["expanded"].append(key)
                 walk(ch)
+
         walk(self.tree_view.invisibleRootItem())
         return state
 
     def restore_state(self, state):
         checked, expanded = set(state.get("checked", [])), set(state.get("expanded", []))
         self._suspend_signals = True
+
         def walk(node):
             for i in range(node.childCount()):
                 ch = node.child(i)
                 meta = ch.data(0, Qt.ItemDataRole.UserRole) or {}
                 key = f"{meta.get('kind')}::{meta.get('path', meta.get('name', ''))}"
-                if key in checked: ch.setCheckState(0, Qt.CheckState.Checked)
-                if meta.get("kind") == "folder": ch.setExpanded(key in expanded)
-                elif key in expanded: ch.setExpanded(True)
+                if key in checked:
+                    ch.setCheckState(0, Qt.CheckState.Checked)
+                if meta.get("kind") == "folder":
+                    ch.setExpanded(key in expanded)
+                elif key in expanded:
+                    ch.setExpanded(True)
                 walk(ch)
+
         walk(self.tree_view.invisibleRootItem())
         self._suspend_signals = False
         self._emit_selection()
@@ -299,7 +373,8 @@ class ContextPanel(FloorCap, BaseTreePanel):
             if hasattr(host, "project_context"):
                 host.project_context._refresh_file_cache_if_stale()
                 explorer_files = [str(p) for p in host.project_context.file_cache]
-        except Exception: pass
+        except Exception:
+            pass
 
         explorer_files_set = set(explorer_files)
 
@@ -310,27 +385,35 @@ class ContextPanel(FloorCap, BaseTreePanel):
                 if meta and meta.get("kind") == "preset" and ch.checkState(0) == Qt.CheckState.Checked:
                     try:
                         import json
+
                         data = json.loads(Path(meta["path"]).read_text(encoding="utf-8"))
                         for f in data.get("files", []):
-                            if f in explorer_files_set: selected.add(f)
+                            if f in explorer_files_set:
+                                selected.add(f)
                         patterns = data.get("patterns", [])
                         if patterns and explorer_files:
                             from craftwerk.ui_qt.shared.patterns import _compile_pattern
+
                             for pat in patterns:
                                 rx, is_search = _compile_pattern(pat)
-                                if not rx: continue
+                                if not rx:
+                                    continue
                                 match_fn = rx.search if is_search else rx.match
                                 selected.update(fp for fp in explorer_files if match_fn(fp))
-                    except Exception: pass
+                    except Exception:
+                        pass
                 walk(ch)
+
         walk(self.tree_view.invisibleRootItem())
         return selected
 
     def _on_item_changed(self, item, col):
-        if self._suspend_signals: return
+        if self._suspend_signals:
+            return
         if col == 0:
             meta = item.data(0, Qt.ItemDataRole.UserRole)
-            if not meta: return
+            if not meta:
+                return
             # strip the file-count badge prefix (`[N] `/`[N+M] `)
             # before the rename compare. itemChanged fires on a
             # checkbox toggle too; without this a toggle looks like a rename
@@ -355,6 +438,7 @@ class ContextPanel(FloorCap, BaseTreePanel):
                         old_path.rename(new_path)
 
                 from PySide6.QtCore import QTimer
+
                 QTimer.singleShot(10, self.refresh)
                 return
             elif new_name != old_name:
@@ -364,6 +448,7 @@ class ContextPanel(FloorCap, BaseTreePanel):
                 return
 
         from PySide6.QtCore import QTimer
+
         if not hasattr(self, "_emit_debounce"):
             self._emit_debounce = QTimer(self)
             self._emit_debounce.setSingleShot(True)
@@ -372,37 +457,56 @@ class ContextPanel(FloorCap, BaseTreePanel):
 
     def _emit_selection(self):
         files = self.get_selected_files()
-        n_checked = sum(1 for i in range(self.tree_view.invisibleRootItem().childCount()) for ch in [self.tree_view.invisibleRootItem().child(i)] if ch.checkState(0) == Qt.CheckState.Checked)
+        n_checked = sum(
+            1
+            for i in range(self.tree_view.invisibleRootItem().childCount())
+            for ch in [self.tree_view.invisibleRootItem().child(i)]
+            if ch.checkState(0) == Qt.CheckState.Checked
+        )
         self.lbl_summary.setText(f"{n_checked} presets · {len(files)} files")
         self.ctx_btn_del.setText(f"delete ({n_checked})")
         self.presets_changed.emit(files)
 
     def _execute_search(self):
         q = self.search_bar.text().strip().lower()
+
         def filter_node(node):
             any_match = False
             for i in range(node.childCount()):
                 ch = node.child(i)
                 visible = (not q) or (q in ch.text(0).lower()) or filter_node(ch)
                 ch.setHidden(not visible)
-                if visible: any_match = True
+                if visible:
+                    any_match = True
             return any_match
+
         filter_node(self.tree_view.invisibleRootItem())
-        if q: self.tree_view.expandAll()
+        if q:
+            self.tree_view.expandAll()
 
     def _check_all(self):
         self._suspend_signals = True
+
         def walk(n):
-            for i in range(n.childCount()): n.child(i).setCheckState(0, Qt.CheckState.Checked); walk(n.child(i))
+            for i in range(n.childCount()):
+                n.child(i).setCheckState(0, Qt.CheckState.Checked)
+                walk(n.child(i))
+
         walk(self.tree_view.invisibleRootItem())
-        self._suspend_signals = False; self._emit_selection()
+        self._suspend_signals = False
+        self._emit_selection()
 
     def clear_all(self):
         self._suspend_signals = True
+
         def walk(n):
-            for i in range(n.childCount()): n.child(i).setCheckState(0, Qt.CheckState.Unchecked); walk(n.child(i))
+            for i in range(n.childCount()):
+                n.child(i).setCheckState(0, Qt.CheckState.Unchecked)
+                walk(n.child(i))
+
         walk(self.tree_view.invisibleRootItem())
-        self._suspend_signals = False; self._emit_selection()
+        self._suspend_signals = False
+        self._emit_selection()
 
     def _expand_selected(self, *_):
         def walk(node):
@@ -411,6 +515,7 @@ class ContextPanel(FloorCap, BaseTreePanel):
                 meta = ch.data(0, Qt.ItemDataRole.UserRole)
                 if meta and meta.get("kind") == "folder":
                     has_checked = False
+
                     def scan(n):
                         nonlocal has_checked
                         for i2 in range(n.childCount()):
@@ -420,10 +525,12 @@ class ContextPanel(FloorCap, BaseTreePanel):
                                 has_checked = True
                                 return
                             scan(c2)
+
                     scan(ch)
                     if has_checked:
                         ch.setExpanded(True)
                 walk(ch)
+
         walk(self.tree_view.invisibleRootItem())
 
     def check_presets_by_paths(self, paths):
@@ -431,24 +538,30 @@ class ContextPanel(FloorCap, BaseTreePanel):
         try:
             import traceback as _tb
             from craftwerk.ui_qt.shared import global_logs as _gl
+
             _stk = "".join(_tb.format_stack(limit=4)[:-1]).strip().replace(chr(10), " <- ")
-            _gl.trace("System Log",
-                f"[SEL-TRACE] check_presets_by_paths n={len(wanted)} "
-                f"caller={_stk[-300:]}")
+            _gl.trace("System Log", f"[SEL-TRACE] check_presets_by_paths n={len(wanted)} caller={_stk[-300:]}")
         except Exception:
             pass
         self._suspend_signals = True
+
         def walk(node):
             for i in range(node.childCount()):
                 ch = node.child(i)
                 meta = ch.data(0, Qt.ItemDataRole.UserRole) or {}
-                if meta.get("kind") == "preset": ch.setCheckState(0, Qt.CheckState.Checked if meta.get("path") in wanted else Qt.CheckState.Unchecked)
+                if meta.get("kind") == "preset":
+                    ch.setCheckState(
+                        0, Qt.CheckState.Checked if meta.get("path") in wanted else Qt.CheckState.Unchecked
+                    )
                 walk(ch)
+
         walk(self.tree_view.invisibleRootItem())
-        self._suspend_signals = False; self._emit_selection()
+        self._suspend_signals = False
+        self._emit_selection()
 
     def _on_double_click(self, item, col):
         from PySide6.QtGui import QCursor
+
         pos = self.tree_view.viewport().mapFromGlobal(QCursor.pos())
         rect = self.tree_view.visualItemRect(item)
         # Checkbox + expand icon width is ~36px. If clicked in that area, abort opening.
@@ -462,16 +575,24 @@ class ContextPanel(FloorCap, BaseTreePanel):
                 self.window().central_tabs.setCurrentWidget(self.window().workspace)
             except Exception as e:
                 from craftwerk.ui_qt.shared import global_logs as _gl
+
                 _gl.append("System Log", f"[CONTEXT] could not open preset {meta.get('path')}: {e}")
 
     def _show_header_menu(self, pos):
         menu = QMenu(self)
-        menu.setStyleSheet(f'background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};')
+        menu.setStyleSheet(
+            f"background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};"
+        )
         for col, name in [(1, "Size"), (2, "Date Modified")]:
-            act = QAction(name, self); act.setCheckable(True); act.setChecked(not self.tree_view.isColumnHidden(col))
-            act.toggled.connect(lambda checked, c=col: [self.tree_view.setColumnHidden(c, not checked), self._persist_header()])
+            act = QAction(name, self)
+            act.setCheckable(True)
+            act.setChecked(not self.tree_view.isColumnHidden(col))
+            act.toggled.connect(
+                lambda checked, c=col: [self.tree_view.setColumnHidden(c, not checked), self._persist_header()]
+            )
             menu.addAction(act)
         from craftwerk.ui_qt.shared import column_mode
+
         column_mode.add_mode_actions(menu, self.tree_view, self.panel_id, lambda: self.app_config)
         menu.exec(QCursor.pos())
 
@@ -482,14 +603,24 @@ class ContextPanel(FloorCap, BaseTreePanel):
         self._watcher.fileChanged.connect(self._on_fs_change)
 
     def _refresh_watcher_paths(self):
-        if not hasattr(self, "_watcher"): return
+        if not hasattr(self, "_watcher"):
+            return
         old_dirs, old_files = self._watcher.directories(), self._watcher.files()
-        if old_dirs: self._watcher.removePaths(old_dirs)
-        if old_files: self._watcher.removePaths(old_files)
-        paths = [str(self.context_dir)] + [str(d) for d in self.context_dir.rglob("*") if d.is_dir()] + [str(f) for f in self.context_dir.rglob("*.json")]
-        if paths: self._watcher.addPaths(paths)
+        if old_dirs:
+            self._watcher.removePaths(old_dirs)
+        if old_files:
+            self._watcher.removePaths(old_files)
+        paths = (
+            [str(self.context_dir)]
+            + [str(d) for d in self.context_dir.rglob("*") if d.is_dir()]
+            + [str(f) for f in self.context_dir.rglob("*.json")]
+        )
+        if paths:
+            self._watcher.addPaths(paths)
 
     def _on_fs_change(self, _path):
         if not hasattr(self, "_fs_debounce"):
-            self._fs_debounce = QTimer(self); self._fs_debounce.setSingleShot(True); self._fs_debounce.timeout.connect(lambda: [self.refresh(), self._refresh_watcher_paths()])
+            self._fs_debounce = QTimer(self)
+            self._fs_debounce.setSingleShot(True)
+            self._fs_debounce.timeout.connect(lambda: [self.refresh(), self._refresh_watcher_paths()])
         self._fs_debounce.start(150)

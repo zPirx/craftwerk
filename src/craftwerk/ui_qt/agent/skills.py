@@ -13,6 +13,7 @@ class SkillsMixin:
             return
         try:
             from PySide6.QtCore import QFileSystemWatcher, QTimer
+
             self._skill_watcher = QFileSystemWatcher(self)
             self._skill_watch_timer = QTimer(self)
             self._skill_watch_timer.setSingleShot(True)
@@ -24,12 +25,14 @@ class SkillsMixin:
             self._rebuild_skill_watch_set()
         except Exception:
             import logging
+
             logging.exception("patch493: skill watcher init failed")
 
     def _skill_watch_roots(self):
         roots = []
         try:
             from agentkern.config import project_data_dir
+
             base = project_data_dir(Path(str(self._project_root())))
             for d in (base / "skills", base / "pending_skills"):
                 if d.is_dir():
@@ -58,6 +61,7 @@ class SkillsMixin:
                 w.addPaths(sorted(want - have))
         except Exception:
             import logging
+
             logging.exception("patch493: skill watch-set rebuild failed")
 
     def _on_skill_fs_changed(self, path):
@@ -67,6 +71,7 @@ class SkillsMixin:
             pass
         try:
             import os
+
             w = self._skill_watcher
             if os.path.exists(path) and path not in (set(w.files()) | set(w.directories())):
                 w.addPath(path)  # replace-on-save re-add
@@ -80,15 +85,17 @@ class SkillsMixin:
     def _skill_watch_fire(self):
         try:
             from craftwerk.ui_qt.shared import global_logs
+
             changed = sorted(getattr(self, "_skill_changed", set()) or [])
             self._skill_changed = set()
-            names = sorted({Path(p).parent.name if p.endswith("SKILL.md")
-                            else Path(p).name for p in changed})
+            names = sorted({Path(p).parent.name if p.endswith("SKILL.md") else Path(p).name for p in changed})
             if names:
-                global_logs.append("System Log",
+                global_logs.append(
+                    "System Log",
                     "[SKILLS] changed on disk: %s - store/panel refreshed. "
                     "Note: an ACTIVE span keeps its injected body; the next "
-                    "use_skill picks up the new bytes." % ", ".join(names))
+                    "use_skill picks up the new bytes." % ", ".join(names),
+                )
             self._rebuild_skill_watch_set()  # new/removed folders + re-adds
             self.refresh_skill_panel()
             sp = getattr(getattr(self, "window", None), "skill_store_panel", None)
@@ -96,6 +103,7 @@ class SkillsMixin:
                 sp.refresh()
         except Exception:
             import logging
+
             logging.exception("patch493: skill watch-fire failed")
 
     def refresh_skill_panel(self):
@@ -109,14 +117,17 @@ class SkillsMixin:
     def skill_meta(self, name):
         """A skill by name -> {warnings, path, has_scripts, write_authority} for the panel's actions; {} when none."""
         from agentkern.skills import discover_skills
+
         try:
             proot = getattr(self.window, "project_path", None)
             for s in discover_skills(Path(proot) if proot else None):
                 if s.name == name:
-                    return {"warnings": list(getattr(s, "warnings", []) or []),
-                            "path": str(s.path),
-                            "has_scripts": bool(getattr(s, "has_scripts", False)),
-                            "write_authority": s.write_authority}
+                    return {
+                        "warnings": list(getattr(s, "warnings", []) or []),
+                        "path": str(s.path),
+                        "has_scripts": bool(getattr(s, "has_scripts", False)),
+                        "write_authority": s.write_authority,
+                    }
         except Exception:
             pass
         return {}
@@ -139,13 +150,10 @@ class SkillsMixin:
         meta = self.skill_meta(name)
         p = meta.get("path", "(unknown path)")
         warns = meta.get("warnings", [])
-        lines = [f"Inspect the skill '{name}' (file: {p}).",
-                 "Explain what it does and how it is meant to be used."]
+        lines = [f"Inspect the skill '{name}' (file: {p}).", "Explain what it does and how it is meant to be used."]
         if warns:
-            lines.append("It has these validation warnings: "
-                         + "; ".join(warns) + ".")
-            lines.append("If I ask you to fix them, FIRST copy the file to "
-                         f"{p}.bak, then edit the original.")
+            lines.append("It has these validation warnings: " + "; ".join(warns) + ".")
+            lines.append(f"If I ask you to fix them, FIRST copy the file to {p}.bak, then edit the original.")
         prompt = " ".join(lines)
         try:
             box = self.window.chat_panel.input_box
@@ -158,6 +166,7 @@ class SkillsMixin:
         """The pending skill installs (pending_tasks of kind skill_install) for the Skill store."""
         from agentkern import store_db as _db
         import json as _j
+
         out = []
         try:
             c = _db.connect()
@@ -176,11 +185,13 @@ class SkillsMixin:
     def install_skill(self, name):
         """Install a pending skill: the button press is the human approval."""
         from agentkern.skills import install_pending_skill
+
         return install_pending_skill(self.window.project_path, name)
 
     def discard_skill_install(self, event_id):
         """Mark a pending install discarded; its staged folder stays, since removing it is the user's act."""
         from agentkern import store_db as _db
+
         c = _db.connect()
         _db.set_pending_task_status(c, event_id, "dismissed")
         c.commit()
@@ -188,6 +199,7 @@ class SkillsMixin:
     def skill_spans_rows(self):
         """session_store.skill_spans for the Workshop skill panel, which never reads the store itself."""
         from agentkern import session_store as _store
+
         try:
             return _store.skill_spans(self.chat_session_id)
         except Exception:
@@ -197,6 +209,7 @@ class SkillsMixin:
         """End the active skill as EndSkillTool does: clear the active_skill marker and append a skill_end event, so
         the span closes. Best effort."""
         from agentkern import session_store as _store
+
         try:
             svc = getattr(getattr(self, "agent_thread", None), "service", None)
             loop = getattr(svc, "loop", None)
@@ -209,16 +222,15 @@ class SkillsMixin:
             spans = _store.skill_spans(self.chat_session_id)
             if not any(s.get("active") for s in (spans or [])):
                 from craftwerk.ui_qt.shared import global_logs
-                global_logs.append("System Log",
-                    "[SKILL] force_fold: no active span; skip skill_end.")
+
+                global_logs.append("System Log", "[SKILL] force_fold: no active span; skip skill_end.")
                 return
         except Exception:
             pass  # if the reader fails, fall through (old behavior)
         try:
             c = _store.connect()
             try:
-                _store.append_event(c, "session", "skill_end",
-                                    self.chat_session_id)
+                _store.append_event(c, "session", "skill_end", self.chat_session_id)
                 c.commit()
             finally:
                 c.close()

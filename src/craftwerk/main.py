@@ -14,18 +14,31 @@ def debug_port(argv, env):
     return int(env.get("CW_DEBUG_PORT") or DEFAULT_DEBUG_PORT)
 
 
-sys.argv.extend(["--enable-features=SmoothScrolling", "--enable-smooth-scrolling", "--disable-web-security", "--allow-file-access-from-files", "--log-level=3"])
+sys.argv.extend(
+    [
+        "--enable-features=SmoothScrolling",
+        "--enable-smooth-scrolling",
+        "--disable-web-security",
+        "--allow-file-access-from-files",
+        "--log-level=3",
+    ]
+)
 _port = debug_port(sys.argv, os.environ)
 if _port:  # single-browser-process CDP, no renderer race
     os.environ["CW_DEBUG_PORT"] = str(_port)  # the debug badge reads it
     # child-side wait for the port to free (parent teardown race after restart)
     import socket, time
+
     for _i in range(40):
-        _sk = socket.socket(); _sk.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        _sk = socket.socket()
+        _sk.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
-            _sk.bind(("127.0.0.1", _port)); _sk.close(); break
+            _sk.bind(("127.0.0.1", _port))
+            _sk.close()
+            break
         except OSError:
-            _sk.close(); time.sleep(0.25)
+            _sk.close()
+            time.sleep(0.25)
     sys.argv.append(f"--remote-debugging-port={_port}")
     sys.argv.append("--single-process")  # one proc = one devtools
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -40,15 +53,17 @@ def _read_current_gpu_state():
     """Returns {'power_w': int|None, 'fan_pct': int|None}; both keys are always present."""
     import shutil
     import subprocess
+
     out = {"power_w": None, "fan_pct": None}
     if not shutil.which("nvidia-smi"):
         return out
     try:
         r = subprocess.run(
-            ["nvidia-smi",
-             "--query-gpu=power.limit,fan.speed",
-             "--format=csv,noheader,nounits"],
-            capture_output=True, text=True, timeout=5)
+            ["nvidia-smi", "--query-gpu=power.limit,fan.speed", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
         if r.returncode == 0:
             first = r.stdout.strip().split("\n")[0]
             cols = [c.strip() for c in first.split(",")]
@@ -70,6 +85,7 @@ def _gpu_log(msg, level="info"):
     """Route GPU output to both the in-app System Log (through the logging QueueHandler) and the launch terminal.
     Before the GUI is up only the print reaches anyone, so every [GPU] line lands where the user can see it."""
     import logging
+
     if level == "warning":
         logging.warning(msg)
     elif level == "error":
@@ -92,6 +108,7 @@ def _apply_gpu_limit(power_watts=None, fix_fans=None, fan_speed_pct=None, force=
     if power_watts is None or fix_fans is None or fan_speed_pct is None:
         try:
             from agentkern.config import AppConfig
+
             cfg = AppConfig()
             if power_watts is None:
                 power_watts = int(cfg.settings.get("gpu_power_limit_w", 350))
@@ -100,9 +117,12 @@ def _apply_gpu_limit(power_watts=None, fix_fans=None, fan_speed_pct=None, force=
             if fan_speed_pct is None:
                 fan_speed_pct = int(cfg.settings.get("gpu_fan_speed_pct", 33))
         except Exception:
-            if power_watts is None: power_watts = 350
-            if fix_fans is None:    fix_fans = True
-            if fan_speed_pct is None: fan_speed_pct = 33
+            if power_watts is None:
+                power_watts = 350
+            if fix_fans is None:
+                fix_fans = True
+            if fan_speed_pct is None:
+                fan_speed_pct = 33
 
     fan_speed_pct = max(0, min(100, int(fan_speed_pct)))
 
@@ -114,15 +134,14 @@ def _apply_gpu_limit(power_watts=None, fix_fans=None, fan_speed_pct=None, force=
     cur_power = cur.get("power_w") if isinstance(cur, dict) else None
 
     need_power = force or cur_power is None or cur_power != int(power_watts)
-    need_fan   = fix_fans
+    need_fan = fix_fans
 
     if not need_power and not need_fan:
-        _gpu_log(f"[GPU] nothing to do (power already {cur_power}W, "
-                 "fans not requested)")
+        _gpu_log(f"[GPU] nothing to do (power already {cur_power}W, fans not requested)")
         return True, f"already at {cur_power}W"
 
     sudo = "pkexec" if shutil.which("pkexec") else "sudo"
-    display    = os.environ.get("DISPLAY", "")
+    display = os.environ.get("DISPLAY", "")
     xauthority = os.environ.get("XAUTHORITY", "")
 
     if need_fan and not display:
@@ -162,26 +181,25 @@ def _apply_gpu_limit(power_watts=None, fix_fans=None, fan_speed_pct=None, force=
     stderr = r.stderr or ""
     combined_out = stdout + ("\n" + stderr if stderr else "")
 
-    ns_errors = [ln for ln in combined_out.splitlines()
-                  if ln.strip().startswith("ERROR:")]
+    ns_errors = [ln for ln in combined_out.splitlines() if ln.strip().startswith("ERROR:")]
 
     if r.returncode != 0:
-        _gpu_log(f"[GPU] ✗ pkexec returned {r.returncode}: "
-                 f"{combined_out.strip()[:300]}", "warning")
+        _gpu_log(f"[GPU] ✗ pkexec returned {r.returncode}: {combined_out.strip()[:300]}", "warning")
         return False, f"pkexec rc={r.returncode}"
 
     if ns_errors:
-        _gpu_log(f"[GPU] ✗ nvidia-settings rejected: "
-                 f"{' | '.join(ln.strip()[7:120] for ln in ns_errors[:3])}",
-                 "warning")
+        _gpu_log(
+            f"[GPU] ✗ nvidia-settings rejected: {' | '.join(ln.strip()[7:120] for ln in ns_errors[:3])}", "warning"
+        )
         return False, "nvidia-settings permission denied"
 
     # Read back to confirm
     import time
+
     time.sleep(0.3)
     after = _read_current_gpu_state()
     actual_power = after.get("power_w") if isinstance(after, dict) else None
-    actual_fan   = after.get("fan_pct") if isinstance(after, dict) else None
+    actual_fan = after.get("fan_pct") if isinstance(after, dict) else None
 
     results = []
     overall_ok = True
@@ -192,8 +210,7 @@ def _apply_gpu_limit(power_watts=None, fix_fans=None, fan_speed_pct=None, force=
             _gpu_log(f"[GPU] ✓ power limit confirmed at {actual_power}W")
         else:
             results.append(f"✗ power={actual_power}W (target {power_watts}W)")
-            _gpu_log(f"[GPU] ✗ power readback {actual_power}W "
-                     f"!= target {power_watts}W", "warning")
+            _gpu_log(f"[GPU] ✗ power readback {actual_power}W != target {power_watts}W", "warning")
             overall_ok = False
     elif actual_power is not None:
         results.append(f"power={actual_power}W")
@@ -204,20 +221,15 @@ def _apply_gpu_limit(power_watts=None, fix_fans=None, fan_speed_pct=None, force=
             _gpu_log("[GPU] ~ fan set but couldn't read back", "warning")
         elif abs(actual_fan - fan_speed_pct) <= 3:
             results.append(f"✓ fan={actual_fan}%")
-            _gpu_log(f"[GPU] ✓ fan speed confirmed at {actual_fan}% "
-                     f"(target {fan_speed_pct}%)")
+            _gpu_log(f"[GPU] ✓ fan speed confirmed at {actual_fan}% (target {fan_speed_pct}%)")
         else:
             results.append(f"✗ fan={actual_fan}% (target {fan_speed_pct}%)")
-            _gpu_log(f"[GPU] ✗ fan readback {actual_fan}% "
-                     f"!= target {fan_speed_pct}%", "warning")
+            _gpu_log(f"[GPU] ✗ fan readback {actual_fan}% != target {fan_speed_pct}%", "warning")
             overall_ok = False
     elif actual_fan is not None:
         results.append(f"fan={actual_fan}%")
 
     return overall_ok, " · ".join(results) if results else "applied"
-
-
-
 
 
 def _gpu_apply_on_startup_enabled() -> bool:
@@ -227,9 +239,8 @@ def _gpu_apply_on_startup_enabled() -> bool:
     try:
         import json as _json
         from pathlib import Path as _P
-        for candidate in (
-            _P.home() / ".config" / "craftwerk" / "settings.json",
-        ):
+
+        for candidate in (_P.home() / ".config" / "craftwerk" / "settings.json",):
             if candidate.exists():
                 data = _json.loads(candidate.read_text(encoding="utf-8"))
                 return bool(data.get("gpu_apply_on_startup", False))
@@ -238,12 +249,12 @@ def _gpu_apply_on_startup_enabled() -> bool:
     return False
 
 
-
 # single-instance guard - one app per project. Two instances share the
 # sqlite store, the git tree, and the CDP port; a restore from either
 # stash-clobbers the other's uncommitted work (2026-07-12 session).
 def _acquire_instance_lock(project_root):
     import os
+
     lock = Path(project_root) / ".craftwerk" / "app.lock"
     lock.parent.mkdir(parents=True, exist_ok=True)
     if lock.exists():
@@ -252,13 +263,13 @@ def _acquire_instance_lock(project_root):
             if pid == os.getpid():
                 raise ProcessLookupError  # own PID (execv restart keeps PID, skips atexit) - take over
             os.kill(pid, 0)  # raises if dead
-            print(f"[GUARD] craftwerk already running for this project "
-                  f"(PID {pid}) - refusing second instance.")
+            print(f"[GUARD] craftwerk already running for this project (PID {pid}) - refusing second instance.")
             return None
         except (ValueError, ProcessLookupError, PermissionError):
             pass  # stale/garbled lock - take over
     lock.write_text(str(os.getpid()))
     import atexit
+
     atexit.register(lambda: lock.unlink(missing_ok=True))
     return lock
 
@@ -266,19 +277,25 @@ def _acquire_instance_lock(project_root):
 def main():
     wire_agentkern()  # before any AppConfig, so the engine reads craftwerk's folders
     parser = argparse.ArgumentParser()
-    parser.add_argument("-gpulimit", action="store_true",
-                        help="Apply nvidia-smi power limit + fan curve at startup")
+    parser.add_argument("-gpulimit", action="store_true", help="Apply nvidia-smi power limit + fan curve at startup")
     # bypass the picker and open a project directly.
-    parser.add_argument("--craftwerk", dest="craftwerk",
-                        action="store_true",
-                        help="Open the craftwerk repo itself "
-                             "(skip the project picker).")
-    parser.add_argument("--incognito", action="store_true",
-                        help="Keep this session's chat store in a temp folder deleted at exit (no shadow commits).")
-    parser.add_argument("--project", dest="project_path",
-                        default=None,
-                        help="Open this project path directly "
-                             "(skip the project picker).")
+    parser.add_argument(
+        "--craftwerk",
+        dest="craftwerk",
+        action="store_true",
+        help="Open the craftwerk repo itself (skip the project picker).",
+    )
+    parser.add_argument(
+        "--incognito",
+        action="store_true",
+        help="Keep this session's chat store in a temp folder deleted at exit (no shadow commits).",
+    )
+    parser.add_argument(
+        "--project",
+        dest="project_path",
+        default=None,
+        help="Open this project path directly (skip the project picker).",
+    )
     args, _ = parser.parse_known_args()
 
     # Apply GPU limits if requested via CLI flag OR via the saved setting.
@@ -291,25 +308,30 @@ def main():
         from PySide6.QtWidgets import QProxyStyle, QStyle
         from agentkern.config import AppConfig
         import json
+
         _tt_file = AppConfig().global_cfg.config_file  # global cfg on disk
+
         class _TooltipStyle(QProxyStyle):
             def styleHint(self, hint, option=None, widget=None, returnData=None):
                 if hint == QStyle.StyleHint.SH_ToolTip_WakeUpDelay:
                     try:
-                        return int(json.loads(_tt_file.read_text(encoding='utf-8')).get('tooltip_delay_ms', 700))
+                        return int(json.loads(_tt_file.read_text(encoding="utf-8")).get("tooltip_delay_ms", 700))
                     except Exception:
                         return 700
                 return super().styleHint(hint, option, widget, returnData)
+
         app.setStyle(_TooltipStyle(app.style()))
     except Exception as _err:
-        import logging; logging.warning('tooltip delay style failed: %s', _err)
+        import logging
+
+        logging.warning("tooltip delay style failed: %s", _err)
 
     selected_path = None
 
     # --craftwerk -> repo root (this file is
     # src/craftwerk/main.py; repo root is three parents up). --project
     # opens an explicit path. Either skips the picker, like -rldeck.
-    if not selected_path and getattr(args, 'craftwerk', False):
+    if not selected_path and getattr(args, "craftwerk", False):
         _repo_root = Path(__file__).resolve().parents[2]
         if _repo_root.exists():
             selected_path = _repo_root
@@ -319,20 +341,23 @@ def main():
         _pf = [a[4:] for a in sys.argv if a.startswith("--p-")]
         if _pf:
             from craftwerk.ui_qt.shared import load_projects
+
             _hit = next((e for e in load_projects() if e.get("flag") == _pf[0]), None)
             if _hit and Path(_hit["path"]).exists():
                 selected_path = Path(_hit["path"])
                 save_project(_hit["name"], str(selected_path))
             else:
                 import logging
+
                 logging.error("[CLI] --p-%s: no project with that flag", _pf[0])
-    if not selected_path and getattr(args, 'project_path', None):
+    if not selected_path and getattr(args, "project_path", None):
         _p = Path(args.project_path).expanduser().resolve()
         if _p.exists():
             selected_path = _p
             save_project(_p.name, str(selected_path))
         else:
             import logging
+
             logging.error("[CLI] --project path not found: %s", _p)
     if not selected_path:
         picker = WelcomeWindow()
@@ -345,29 +370,38 @@ def main():
             sys.exit(1)
         if getattr(args, "incognito", False) or getattr(locals().get("picker"), "incognito", False):
             from craftwerk.ui_qt.shared import incognito
+
             incognito.start(selected_path)  # before the window, so no turn reaches the project store
         initial_prompt = getattr(picker, "initial_prompt", "") if "picker" in dir() else ""
         initial_agent_mode = getattr(picker, "initial_agent_mode", "") if "picker" in dir() else ""
         initial_enable_thinking = getattr(picker, "initial_enable_thinking", None) if "picker" in dir() else None
-        window = CraftwerkWindow(selected_path, initial_prompt=initial_prompt,
-                                  initial_agent_mode=initial_agent_mode,
-                                  initial_enable_thinking=initial_enable_thinking)
+        window = CraftwerkWindow(
+            selected_path,
+            initial_prompt=initial_prompt,
+            initial_agent_mode=initial_agent_mode,
+            initial_enable_thinking=initial_enable_thinking,
+        )
         if "picker" in dir():
             picker.deleteLater()  # a live accepted dialog holds WM activation
         window.show()
         from craftwerk import qt_probe
+
         window._qt_probe = qt_probe.start(window)  # --debug only: tools/qtprobe.py reads the live widgets
         from PySide6.QtCore import QTimer
+
         QTimer.singleShot(0, lambda: (window.raise_(), window.activateWindow()))  # WM grants only post-loop
         app.exec()
         import logging
+
         logging.shutdown()
         import os
+
         try:
             _lock1121.unlink(missing_ok=True)  # atexit skipped by _exit
         except Exception:
             pass
         os._exit(0)
+
 
 if __name__ == "__main__":
     main()

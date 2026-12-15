@@ -20,6 +20,7 @@ from agentkern import debug as _dbg
 CH_MONACO_INPUT = "input"
 _dbg.register_channel(CH_MONACO_INPUT, "wheel/focus event-filter trace (click-to-engage)")
 
+
 def _load_template_p03(name: str) -> str:
     """Read a template file from ui_qt/assets/ once and cache it."""
     tpl_path = _Path_p03(__file__).parent.parent / "assets" / name
@@ -30,6 +31,7 @@ class _TemplateString:
     """Quacks like a str for .format(...). Loads the underlying template
     on first access and caches it. Existing call sites call
     MONACO_EDITOR_TEMPLATE.format(...) -- this preserves that interface."""
+
     __slots__ = ("_name", "_cached")
 
     def __init__(self, name: str):
@@ -62,8 +64,10 @@ class WheelDelayFilter(QObject):
         super().__init__()
         self.cfg = cfg
         self.enter_times = {}
+
     def eventFilter(self, obj, event):
         import time
+
         if event.type() == QEvent.Type.Enter:
             self.enter_times[id(obj)] = time.time()
         elif event.type() == QEvent.Type.Leave:
@@ -78,17 +82,20 @@ class WheelDelayFilter(QObject):
             # findings: WheelFocus let the wheel grab focus; Enter lands on
             # viewports, killing the old hover timer; consume froze the page.
             from PySide6.QtWidgets import QAbstractScrollArea, QApplication
+
             target = obj
             _p = obj.parentWidget() if hasattr(obj, "parentWidget") else None
             if _p is not None and isinstance(_p, QAbstractScrollArea) and _p.viewport() is obj:
                 target = _p
             if _dbg.is_enabled(CH_MONACO_INPUT):  # the message is built only when the channel is on
                 _fw = QApplication.focusWidget()
-                _dbg.log(CH_MONACO_INPUT,
-                         f"wheel obj={type(obj).__name__} target={type(target).__name__} "
-                         f"target.hasFocus={target.hasFocus()} "
-                         f"focusWidget={type(_fw).__name__ if _fw else None} "
-                         f"-> {'engaged (scroll widget)' if target.hasFocus() else 'forward to page'}")
+                _dbg.log(
+                    CH_MONACO_INPUT,
+                    f"wheel obj={type(obj).__name__} target={type(target).__name__} "
+                    f"target.hasFocus={target.hasFocus()} "
+                    f"focusWidget={type(_fw).__name__ if _fw else None} "
+                    f"-> {'engaged (scroll widget)' if target.hasFocus() else 'forward to page'}",
+                )
             _fw2 = QApplication.focusWidget()
             if target.hasFocus() or (_fw2 is not None and target.isAncestorOf(_fw2)):
                 return False
@@ -101,16 +108,18 @@ class WheelDelayFilter(QObject):
                 except Exception:
                     pass
             return True
-            if obj.hasFocus(): return False
+            if obj.hasFocus():
+                return False
             delay = self.cfg.get("scroll_delay_ms", 150)
             enter_t = self.enter_times.get(id(obj), time.time())
             if (time.time() - enter_t) * 1000 < delay:
-                return True # Block scroll
+                return True  # Block scroll
         return False
 
 
 class MonacoPage(QWebEnginePage):
     """Routes JavaScript console messages to the App's System Log"""
+
     def javaScriptConsoleMessage(self, level, message, lineNumber, sourceID):
         level_name = "INFO"
         if level == QWebEnginePage.JavaScriptConsoleMessageLevel.WarningMessageLevel:
@@ -125,6 +134,7 @@ class MonacoWebView(QWebEngineView):
     def __init__(self, parent=None):
         super().__init__(parent)
         from PySide6.QtWebEngineCore import QWebEngineProfile  # shared context
+
         self.setPage(MonacoPage(QWebEngineProfile.defaultProfile(), self))
 
     def contextMenuEvent(self, event):

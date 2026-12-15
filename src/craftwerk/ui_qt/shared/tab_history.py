@@ -1,4 +1,5 @@
 """Mouse thumb buttons step back and forward through the tabs a tab widget showed, like browser history."""
+
 from PySide6.QtCore import QObject, QEvent, Qt
 
 
@@ -11,8 +12,8 @@ class TabHistory:
     def visit(self, index):
         if 0 <= self._pos < len(self._stack) and self._stack[self._pos] == index:
             return
-        self._stack = self._stack[:self._pos + 1] + [index]
-        self._stack = self._stack[-self._limit:]
+        self._stack = self._stack[: self._pos + 1] + [index]
+        self._stack = self._stack[-self._limit :]
         self._pos = len(self._stack) - 1
 
     def back(self):

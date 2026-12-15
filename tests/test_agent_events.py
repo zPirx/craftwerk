@@ -34,12 +34,13 @@ def route_event(event, chat_panel):
     elif t == "message_end":
         js("finishThinking();")
     elif t == "tool_start":
-        js(f"startTool({json.dumps(d.get('id', ''))}, "
-           f"{json.dumps(d.get('name', '?'))}, {{}});")
+        js(f"startTool({json.dumps(d.get('id', ''))}, {json.dumps(d.get('name', '?'))}, {{}});")
     elif t == "tool_execution_end":
-        js(f"endTool({json.dumps(d.get('tool_call_id', ''))}, "
-           f"{str(bool(d.get('is_error', False))).lower()}, "
-           f"{json.dumps(d.get('details') or d.get('result') or '')});")
+        js(
+            f"endTool({json.dumps(d.get('tool_call_id', ''))}, "
+            f"{str(bool(d.get('is_error', False))).lower()}, "
+            f"{json.dumps(d.get('details') or d.get('result') or '')});"
+        )
 
 
 def test_event_stream_routes_to_js(qapp, qtbot, fake_chat_panel):
@@ -68,9 +69,9 @@ def test_tool_events_route_to_js(qapp, qtbot, fake_chat_panel):
     events = [
         AgentEvent(type="message_start", data={}),
         AgentEvent(type="tool_start", data={"id": "t1", "name": "read_file"}),
-        AgentEvent(type="tool_execution_end",
-                   data={"tool_call_id": "t1", "is_error": False,
-                         "result": "file contents"}),
+        AgentEvent(
+            type="tool_execution_end", data={"tool_call_id": "t1", "is_error": False, "result": "file contents"}
+        ),
         AgentEvent(type="message_end", data={}),
     ]
     service = FakeAgentService(scripted_events=events)
@@ -101,9 +102,7 @@ def test_usage_event_sets_tokens(qapp, qtbot, fake_chat_panel):
 
 
 def test_request_stop_halts_stream(qapp, qtbot, fake_chat_panel):
-    events = [AgentEvent(type="message_update",
-                         data={"type": "text", "delta": str(i)})
-              for i in range(100)]
+    events = [AgentEvent(type="message_update", data={"type": "text", "delta": str(i)}) for i in range(100)]
     service = FakeAgentService(scripted_events=events)
     thread = AgentWorkerThread(service, "long", [])
     thread.event_emitted.connect(lambda e: route_event(e, fake_chat_panel))

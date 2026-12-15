@@ -1,5 +1,4 @@
-"""Project list persistence and .craftwerk scaffolding.
-"""
+"""Project list persistence and .craftwerk scaffolding."""
 
 import json
 from datetime import datetime
@@ -75,7 +74,8 @@ every turn._
 
 def _read_projects():
     """Every saved entry, its folder present or not; a file that fails to parse is moved aside, never overwritten."""
-    if not PROJECTS_FILE.exists(): return []
+    if not PROJECTS_FILE.exists():
+        return []
     try:
         data = json.loads(PROJECTS_FILE.read_text())
         if data and isinstance(data[0], str):
@@ -91,6 +91,7 @@ def _read_projects():
         except OSError as e2:
             where = "left in place: " + str(e2)
         from craftwerk.ui_qt.shared import global_logs
+
         global_logs.append("System Log", f"[PROJECTS] {PROJECTS_FILE} could not be read ({e}); {where}")
         return []
 
@@ -106,7 +107,8 @@ def save_project(name, path_str):
     _old = next((p for p in projects if p["path"] == path_str), None)
     projects = [p for p in projects if p["path"] != path_str]
     _entry = {"name": name, "path": path_str, "last_opened": datetime.now().isoformat()}
-    if _old and _old.get("flag"): _entry["flag"] = _old["flag"]
+    if _old and _old.get("flag"):
+        _entry["flag"] = _old["flag"]
     projects.insert(0, _entry)
     PROJECTS_FILE.write_text(json.dumps(projects[:20], indent=2))
 
@@ -115,8 +117,10 @@ def set_project_flag(path_str, flag):  # '' clears
     projects = _read_projects()
     for p in projects:
         if p["path"] == path_str:
-            if flag: p["flag"] = flag
-            else: p.pop("flag", None)
+            if flag:
+                p["flag"] = flag
+            else:
+                p.pop("flag", None)
     PROJECTS_FILE.write_text(json.dumps(projects, indent=2))
 
 
@@ -133,6 +137,7 @@ def scaffold_craftwerk(project_path: Path, agent_name: str = "Agent"):
     """Create the .craftwerk/ and .agentkern/ trees for a new project, with an empty services.json the user fills with
     the project's long-running services; the status LED row reads it."""
     import json
+
     dc_dir = project_path / ".craftwerk"
     engine_dir = engine_dir_of(project_path)
     for folder in HOST_SCAFFOLD_FOLDERS:
@@ -144,11 +149,7 @@ def scaffold_craftwerk(project_path: Path, agent_name: str = "Agent"):
     # Universal operating rules now live in craftwerk/core/prompts/core.md.
     inst_file = engine_dir / INSTRUCTIONS_FILENAME
     if not inst_file.exists():
-        inst_file.write_text(
-            SCAFFOLD_INSTRUCTIONS_TEMPLATE.format(
-                project_name=project_path.name),
-            encoding="utf-8"
-        )
+        inst_file.write_text(SCAFFOLD_INSTRUCTIONS_TEMPLATE.format(project_name=project_path.name), encoding="utf-8")
 
     # Knowledge base index. Empty by default; users (or the bootstrap
     # workflow) append rows as README_*.md / RESEARCH_*.md files appear.
@@ -160,7 +161,7 @@ def scaffold_craftwerk(project_path: Path, agent_name: str = "Agent"):
             "Append rows as docs are added.\n\n"
             "| File | Topic | Type |\n"
             "|------|-------|------|\n",
-            encoding="utf-8"
+            encoding="utf-8",
         )
 
     # services.json — long-running services for the status LED row.
@@ -183,7 +184,7 @@ def scaffold_craftwerk(project_path: Path, agent_name: str = "Agent"):
                 #     "health_url": "http://127.0.0.1:8000/",
                 #     "depends_on": []
                 # }
-            ]
+            ],
         }
         svc_file.write_text(json.dumps(template, indent=2), encoding="utf-8")
 
@@ -192,5 +193,4 @@ def scaffold_craftwerk(project_path: Path, agent_name: str = "Agent"):
     agent_file = engine_dir / "agent.json"
     if not agent_file.exists():
         _nm = (agent_name or "Agent").strip() or "Agent"
-        agent_file.write_text(
-            json.dumps({"agent_name": _nm}, indent=2), encoding="utf-8")
+        agent_file.write_text(json.dumps({"agent_name": _nm}, indent=2), encoding="utf-8")

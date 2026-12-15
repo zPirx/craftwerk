@@ -2,6 +2,7 @@
 
 Qt-free, so a fresh clone can run it before the app starts: python -m craftwerk.monaco_assets
 """
+
 import shutil
 import sys
 import tarfile
@@ -30,7 +31,10 @@ def install_monaco(asset_dir, wrap_initial="'on'", minimap_initial="true", font_
     tar_path.unlink()
     html = TEMPLATE.read_text(encoding="utf-8").format(
         base_url=(monaco_dir / "package" / "min").resolve().as_uri(),
-        wrap_initial=wrap_initial, minimap_initial=minimap_initial, font_size=font_size)
+        wrap_initial=wrap_initial,
+        minimap_initial=minimap_initial,
+        font_size=font_size,
+    )
     html_path = Path(asset_dir) / "monaco.html"
     html_path.write_text(html, encoding="utf-8")
     return html_path

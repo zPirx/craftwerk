@@ -1,18 +1,24 @@
-"""Approval queue panel — pending agent confirmation requests.
-"""
+"""Approval queue panel — pending agent confirmation requests."""
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QScrollArea, QSizePolicy,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
 )
 
 from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
 
+
 class ApprovalQueuePanel(QWidget):
     """Pending agent confirmations: enqueue_confirmation(message, resolve_cb) is called on the main thread, and
     resolve_cb runs exactly once, with True on Allow and False on Deny."""
+
     count_changed = Signal(int)
 
     def __init__(self, parent=None):
@@ -25,16 +31,16 @@ class ApprovalQueuePanel(QWidget):
         root.setSpacing(6)
 
         self.hdr = QLabel("PENDING APPROVALS (0)")
-        self.hdr.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 11px; font-weight: bold;')
+        self.hdr.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-weight: bold;")
         root.addWidget(self.hdr)
         self.hdr.setVisible(False)  # dock title carries the count
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
-        self.scroll.setStyleSheet(f'QScrollArea {{ border: none; background: {theme.EDITOR_BG}; }}')
+        self.scroll.setStyleSheet(f"QScrollArea {{ border: none; background: {theme.EDITOR_BG}; }}")
 
         self.container = QWidget()
-        self.container.setStyleSheet(f'background: {theme.EDITOR_BG};')
+        self.container.setStyleSheet(f"background: {theme.EDITOR_BG};")
         self.items_layout = QVBoxLayout(self.container)
         self.items_layout.setContentsMargins(4, 4, 4, 4)
         self.items_layout.setSpacing(4)
@@ -44,7 +50,7 @@ class ApprovalQueuePanel(QWidget):
         root.addWidget(self.scroll, 1)
 
         self.empty_lbl = QLabel("No pending actions.")
-        self.empty_lbl.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 11px; padding: 8px;')
+        self.empty_lbl.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; padding: 8px;")
         self.empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.items_layout.insertWidget(0, self.empty_lbl)
 
@@ -57,7 +63,7 @@ class ApprovalQueuePanel(QWidget):
 
         row = QWidget()
         row.setStyleSheet(
-            f'QWidget {{ background: {theme.BG_DEEP}; border: 1px solid {theme.HAIRLINE}; border-radius: 3px; }}'
+            f"QWidget {{ background: {theme.BG_DEEP}; border: 1px solid {theme.HAIRLINE}; border-radius: 3px; }}"
         )
         rl = QVBoxLayout(row)
         rl.setContentsMargins(8, 6, 8, 6)
@@ -67,7 +73,7 @@ class ApprovalQueuePanel(QWidget):
         if len(short) > 240:
             short = short[:237] + "..."
         msg_lbl = QLabel(short)
-        msg_lbl.setStyleSheet(f'color: {theme.EDITOR_FG}; font-size: 11px; background: transparent; border: none;')
+        msg_lbl.setStyleSheet(f"color: {theme.EDITOR_FG}; font-size: 11px; background: transparent; border: none;")
         msg_lbl.setWordWrap(True)
         rl.addWidget(msg_lbl)
 
@@ -77,13 +83,13 @@ class ApprovalQueuePanel(QWidget):
 
         btn_allow = QPushButton("✓ Allow")
         btn_allow.setStyleSheet(
-            f'QPushButton {{ background: transparent; color: {theme.GOOD}; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {theme.GOOD_HOVER}; }}'
+            f"QPushButton {{ background: transparent; color: {theme.GOOD}; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {theme.GOOD_HOVER}; }}"
         )
         btn_allow.setCursor(Qt.CursorShape.PointingHandCursor)
 
         btn_deny = QPushButton("✗ Deny")
         btn_deny.setStyleSheet(
-            f'QPushButton {{ background: transparent; color: {theme.BAD}; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {theme.BAD_HOVER}; }}'
+            f"QPushButton {{ background: transparent; color: {theme.BAD}; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {theme.BAD_HOVER}; }}"
         )
         btn_deny.setCursor(Qt.CursorShape.PointingHandCursor)
 
@@ -96,6 +102,7 @@ class ApprovalQueuePanel(QWidget):
         self.items_layout.insertWidget(self.items_layout.count() - 1, row)
 
         resolved = {"done": False}
+
         def _resolve(value: bool):
             if resolved["done"]:
                 return

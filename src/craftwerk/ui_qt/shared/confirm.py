@@ -2,6 +2,7 @@
 
 Honors app_config['suppressed_dialogs'][key]; offers a 'don't ask again' checkbox; renders rich text so a help
 link can ride along. The link target is opened by a callback the host wires (the Library tab)."""
+
 from PySide6.QtWidgets import QMessageBox, QCheckBox
 from PySide6.QtCore import Qt
 
@@ -19,7 +20,7 @@ def confirm(parent, app_config, key, title, body, help_anchor=None):
     """Return True if the user confirms (or the dialog is suppressed).
     key: stable string identifying this dialog (the suppress flag + help anchor).
     help_anchor: a 'file#section' the 'Learn more' link opens in the Library."""
-    suppressed = (app_config.settings.get("suppressed_dialogs", {}) or {})
+    suppressed = app_config.settings.get("suppressed_dialogs", {}) or {}
     if suppressed.get(key):
         return True
 
@@ -40,6 +41,7 @@ def confirm(parent, app_config, key, title, body, help_anchor=None):
     def _on_link(href):
         if href.startswith("help:") and _help_link_handler:
             _help_link_handler(href[5:])
+
     # QMessageBox emits the message-text link via its label; connect defensively
     try:
         box.findChild(type(box.children()[0]))
@@ -48,6 +50,7 @@ def confirm(parent, app_config, key, title, body, help_anchor=None):
     box.setProperty("_help", help_anchor or "")
     # the label is a QLabel child; route its linkActivated
     from PySide6.QtWidgets import QLabel
+
     for lbl in box.findChildren(QLabel):
         try:
             lbl.linkActivated.connect(_on_link)

@@ -1,4 +1,5 @@
 """Per-panel column layout: auto fits columns to contents, manual is the default and leaves widths alone."""
+
 from PySide6.QtWidgets import QHeaderView, QMenu, QTreeWidget
 
 from craftwerk.ui_qt.shared import column_mode

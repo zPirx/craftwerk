@@ -1,4 +1,5 @@
 """The vision encoder's place: mmproj_offload puts it on the GPU or keeps it on the CPU, from Settings."""
+
 from craftwerk import bench
 from craftwerk.ui_qt.shared import model_overrides as mo
 

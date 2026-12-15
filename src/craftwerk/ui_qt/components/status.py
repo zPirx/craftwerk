@@ -1,23 +1,32 @@
-"""Status row — service-health LEDs + services dropdown.
-"""
+"""Status row — service-health LEDs + services dropdown."""
 
 import json
 from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import (
-    Qt, QTimer, QProcess, Signal,
+    Qt,
+    QTimer,
+    QProcess,
+    Signal,
 )
 from PySide6.QtGui import QPainter, QBrush, QColor
 from PySide6.QtWidgets import (
-    QWidget, QHBoxLayout, QLabel, QMenu, QToolButton, QSizePolicy,
+    QWidget,
+    QHBoxLayout,
+    QLabel,
+    QMenu,
+    QToolButton,
+    QSizePolicy,
 )
 
 from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
 
+
 class _StatusLedDot(QWidget):
     """A small painted circle for status indicators."""
+
     def __init__(self, size=7, parent=None):
         super().__init__(parent)
         self.setFixedSize(size, size)
@@ -29,6 +38,7 @@ class _StatusLedDot(QWidget):
 
     def paintEvent(self, event):
         from PySide6.QtCore import Qt
+
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
@@ -49,6 +59,7 @@ class _StatusLedDot(QWidget):
 class StatusLedRow(QWidget):
     """A row of service LEDs, each polling its endpoint on a timer: green reachable, red unreachable, amber
     checking; a click re-checks. Fits QTabWidget.setCornerWidget()."""
+
     # Probe results emitted from background threads. Signals
     # marshal automatically to the receiver's (main) thread,
     # unlike QTimer.singleShot which silently fails when called
@@ -71,7 +82,7 @@ class StatusLedRow(QWidget):
         self._services = [("llm", "LLM", self._resolve_llm_url)]
         for svc in self._load_services_json():
             name = svc.get("name", "service")
-            url  = svc.get("health_url", "")
+            url = svc.get("health_url", "")
             if url:
                 self._services.append((name, name, url))
 
@@ -99,7 +110,7 @@ class StatusLedRow(QWidget):
             led.setToolTip(f"{label}: checking… ({display_url})")
 
             txt = QLabel(label)
-            txt.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 10px;')
+            txt.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 10px;")
             txt.setCursor(Qt.CursorShape.PointingHandCursor)
 
             wl.addWidget(led)
@@ -114,8 +125,10 @@ class StatusLedRow(QWidget):
                 child.installEventFilter(self)
 
         self._timer = QTimer(self)
+
         def _probed_check_all():
             import time as _pt
+
             _s = _pt.time()
             try:
                 self._check_all()
@@ -123,6 +136,7 @@ class StatusLedRow(QWidget):
                 _d = (_pt.time() - _s) * 1000
                 if _d > 60:
                     print(f"[FREEZE-PROBE] status._check_all: {_d:.0f}ms", flush=True)
+
         self._timer.timeout.connect(_probed_check_all)
         self._timer.start(5000)
         QTimer.singleShot(500, self._check_all)
@@ -138,6 +152,7 @@ class StatusLedRow(QWidget):
         led.set_state("checking")
         # Run the actual HTTP check off the UI thread.
         import threading
+
         threading.Thread(target=self._do_check, args=(key, url), daemon=True).start()
 
     def _do_check(self, key, url):
@@ -145,12 +160,12 @@ class StatusLedRow(QWidget):
         QTimer.singleShot here never fires, since this thread has no Qt event loop, and the LEDs would stay grey."""
         import urllib.request
         import urllib.error
+
         if callable(url):
             try:
                 url = url()
             except Exception as e:
-                global_logs.append("System Log",
-                    f"[STATUS] {key} url resolver failed: {e}")
+                global_logs.append("System Log", f"[STATUS] {key} url resolver failed: {e}")
                 url = ""
         ok = False
         err = ""
@@ -171,31 +186,36 @@ class StatusLedRow(QWidget):
 
         if not ok and key not in self._logged_first_failure:
             self._logged_first_failure.add(key)
-            global_logs.append("System Log",
-                f"[STATUS] {key} probe failed at {url} — {err or f'HTTP {code}'}")
+            global_logs.append("System Log", f"[STATUS] {key} probe failed at {url} — {err or f'HTTP {code}'}")
         elif ok and key in self._logged_first_failure:
             self._logged_first_failure.discard(key)
-            global_logs.append("System Log",
-                f"[STATUS] {key} is now reachable at {url}")
+            global_logs.append("System Log", f"[STATUS] {key} is now reachable at {url}")
             try:
                 cfg = self.app_config
                 _mn = cfg.settings.get("llm_model", "") if cfg else ""
                 from pathlib import Path as _P
                 import yaml as _yl
+
                 _md = _P.home() / ".config" / "craftwerk" / "models"
                 _mc = {}
                 if _mn and _md.exists():
                     for _f in _md.glob("*.yaml"):
-                        try: _d = _yl.safe_load(_f.read_text()) or {}
-                        except Exception: continue
-                        if _d.get("model_name") != _mn: continue
+                        try:
+                            _d = _yl.safe_load(_f.read_text()) or {}
+                        except Exception:
+                            continue
+                        if _d.get("model_name") != _mn:
+                            continue
                         _sp = _d.get("server_parameters", {}) or {}
-                        _mc = {"host": str((_sp.get("host", {}) or {}).get("default", "127.0.0.1")),
-                               "port": str((_sp.get("port", {}) or {}).get("default", "8080")),
-                               "context_hard_limit": (_sp.get("n_ctx", {}) or {}).get("default")}
+                        _mc = {
+                            "host": str((_sp.get("host", {}) or {}).get("default", "127.0.0.1")),
+                            "port": str((_sp.get("port", {}) or {}).get("default", "8080")),
+                            "context_hard_limit": (_sp.get("n_ctx", {}) or {}).get("default"),
+                        }
                         break
                 if _mc:
                     from agentkern.compaction import log_window_check
+
                     log_window_check(_mc, lambda m: global_logs.append("System Log", m))
             except Exception:
                 pass
@@ -222,6 +242,7 @@ class StatusLedRow(QWidget):
     def eventFilter(self, obj, event):
         """Catch mouse-press on any child of a wrap row and trigger a recheck."""
         from PySide6.QtCore import QEvent
+
         if event.type() == QEvent.Type.MouseButtonPress:
             # Walk up to find the wrap widget (which carries _led_key)
             w = obj
@@ -236,22 +257,23 @@ class StatusLedRow(QWidget):
         """The active model's /v1/models URL, from the global model YAMLs through the construction-time app_config.
         A host of 0.0.0.0 binds every interface but cannot be connected to, so the probe uses 127.0.0.1."""
         import yaml
+
         host, port = "127.0.0.1", "8080"
         try:
             cfg = self.app_config
             if cfg is None:
-                global_logs.append("System Log",
-                    "[STATUS] LLM resolver: no app_config — falling back to localhost:8080")
+                global_logs.append(
+                    "System Log", "[STATUS] LLM resolver: no app_config — falling back to localhost:8080"
+                )
                 return "http://127.0.0.1:8080/v1/models"
             model_name = cfg.settings.get("llm_model", "")
             from pathlib import Path as _P
+
             models_dir = _P.home() / ".config" / "craftwerk" / "models"
             if not model_name:
-                global_logs.append("System Log",
-                    "[STATUS] LLM resolver: no llm_model selected in settings")
+                global_logs.append("System Log", "[STATUS] LLM resolver: no llm_model selected in settings")
             elif not models_dir.exists():
-                global_logs.append("System Log",
-                    f"[STATUS] LLM resolver: models dir missing at {models_dir}")
+                global_logs.append("System Log", f"[STATUS] LLM resolver: models dir missing at {models_dir}")
             else:
                 found = False
                 for f in models_dir.glob("*.yaml"):
@@ -267,8 +289,9 @@ class StatusLedRow(QWidget):
                     found = True
                     break
                 if not found:
-                    global_logs.append("System Log",
-                        f"[STATUS] LLM resolver: no YAML matches model_name='{model_name}'")
+                    global_logs.append(
+                        "System Log", f"[STATUS] LLM resolver: no YAML matches model_name='{model_name}'"
+                    )
             # Normalize wildcard bind addresses to loopback for probing.
             if host in ("0.0.0.0", "::", ""):
                 host = "127.0.0.1"
@@ -292,8 +315,7 @@ class StatusLedRow(QWidget):
             services = data.get("services", []) or []
             return [s for s in services if isinstance(s, dict) and s.get("name")]
         except Exception as e:
-            global_logs.append("System Log",
-                f"[STATUS] failed to parse services.json: {e}")
+            global_logs.append("System Log", f"[STATUS] failed to parse services.json: {e}")
             return []
 
 
@@ -308,12 +330,12 @@ class ServicesButton(QToolButton):
         self.setText("services ▾")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setStyleSheet(
-            f'QToolButton {{ background: transparent; color: {theme.FG_MUTE}; font-size: 10px; border: none; padding: 2px 6px; }} QToolButton:hover {{ color: {theme.LINK_ALT}; }} QToolButton::menu-indicator {{ image: none; width: 0; }}'
+            f"QToolButton {{ background: transparent; color: {theme.FG_MUTE}; font-size: 10px; border: none; padding: 2px 6px; }} QToolButton:hover {{ color: {theme.LINK_ALT}; }} QToolButton::menu-indicator {{ image: none; width: 0; }}"
         )
         self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self._menu = QMenu(self)
         self._menu.setStyleSheet(
-            f'QMenu {{ background: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE}; }}QMenu::item {{ padding: 4px 18px; }}QMenu::item:selected {{ background: {theme.HAIRLINE}; }}'
+            f"QMenu {{ background: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE}; }}QMenu::item {{ padding: 4px 18px; }}QMenu::item:selected {{ background: {theme.HAIRLINE}; }}"
         )
         self.setMenu(self._menu)
         self._menu.aboutToShow.connect(self._rebuild_menu)
@@ -349,10 +371,11 @@ class ServicesButton(QToolButton):
             is_running = bool(proc and proc.state() == QProcess.ProcessState.Running)
             if is_running:
                 running += 1
-            header = self._menu.addAction(
-                f"{'●' if is_running else '○'}  {name}")
+            header = self._menu.addAction(f"{'●' if is_running else '○'}  {name}")
             header.setEnabled(False)
-            f = header.font(); f.setBold(True); header.setFont(f)
+            f = header.font()
+            f.setBold(True)
+            header.setFont(f)
 
             if not svc.get("command"):
                 disabled = self._menu.addAction("    (no command set)")
@@ -360,15 +383,12 @@ class ServicesButton(QToolButton):
             else:
                 act_start = self._menu.addAction("    ▶ start")
                 act_start.setEnabled(not is_running)
-                act_start.triggered.connect(
-                    lambda _=False, s=svc: self._start_service(s))
+                act_start.triggered.connect(lambda _=False, s=svc: self._start_service(s))
                 act_stop = self._menu.addAction("    ⏹ stop")
                 act_stop.setEnabled(is_running)
-                act_stop.triggered.connect(
-                    lambda _=False, n=name: self._stop_service(n))
+                act_stop.triggered.connect(lambda _=False, n=name: self._stop_service(n))
                 act_restart = self._menu.addAction("    ↻ restart")
-                act_restart.triggered.connect(
-                    lambda _=False, s=svc: self._restart_service(s))
+                act_restart.triggered.connect(lambda _=False, s=svc: self._restart_service(s))
             self._menu.addSeparator()
 
         # Update label to show running count
@@ -386,8 +406,7 @@ class ServicesButton(QToolButton):
             global_logs.append("System Log", f"[SERVICE] {name} already running")
             return
         cmd = self._expand_path(svc.get("command", ""))
-        cwd = self._expand_path(svc.get("cwd", "")) or (
-            str(self.project_root) if self.project_root else None)
+        cwd = self._expand_path(svc.get("cwd", "")) or (str(self.project_root) if self.project_root else None)
         env = svc.get("env", {}) or {}
 
         proc = QProcess(self)
@@ -398,6 +417,7 @@ class ServicesButton(QToolButton):
         proc_env = proc.processEnvironment()
         if proc_env.isEmpty():
             from PySide6.QtCore import QProcessEnvironment
+
             proc_env = QProcessEnvironment.systemEnvironment()
         for k, v in env.items():
             proc_env.insert(str(k), str(v))
@@ -413,9 +433,9 @@ class ServicesButton(QToolButton):
             for line in data.splitlines():
                 if line.strip():
                     global_logs.append(log_name, line)
+
         proc.readyReadStandardOutput.connect(_drain)
-        proc.finished.connect(lambda code, _s: global_logs.append(
-            log_name, f"[exited with code {code}]"))
+        proc.finished.connect(lambda code, _s: global_logs.append(log_name, f"[exited with code {code}]"))
 
         global_logs.append("System Log", f"[SERVICE] starting {name}: {cmd}")
         # the child closes inherited fds, so it holds no CDP socket
@@ -445,4 +465,5 @@ class ServicesButton(QToolButton):
         if name in self._procs:
             self._stop_service(name)
         from PySide6.QtCore import QTimer
+
         QTimer.singleShot(400, lambda: self._start_service(svc))

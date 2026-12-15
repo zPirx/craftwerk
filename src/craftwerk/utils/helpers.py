@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
 
+
 class AutoScrollbar(ttk.Scrollbar):
     """Scrollbar that hides itself when not needed, styled for dark theme."""
 
@@ -12,6 +13,7 @@ class AutoScrollbar(ttk.Scrollbar):
             return
         cls._style_done = True
         import tkinter.ttk as _ttk
+
         s = _ttk.Style()
         for orient in ("Vertical", "Horizontal"):
             name = f"Dark.{orient}.TScrollbar"
@@ -33,11 +35,7 @@ class AutoScrollbar(ttk.Scrollbar):
     def __init__(self, master=None, **kw):
         orient = kw.get("orient", "vertical")
         if "style" not in kw:
-            kw["style"] = (
-                "Dark.Vertical.TScrollbar"
-                if orient == "vertical"
-                else "Dark.Horizontal.TScrollbar"
-            )
+            kw["style"] = "Dark.Vertical.TScrollbar" if orient == "vertical" else "Dark.Horizontal.TScrollbar"
         AutoScrollbar._ensure_style()
         super().__init__(master, **kw)
 
@@ -48,10 +46,12 @@ class AutoScrollbar(ttk.Scrollbar):
             self.grid()
         super().set(lo, hi)
 
+
 def bind_select_all(widget):
     def select_all(event):
         widget.tag_add("sel", "1.0", "end")
         return "break"
+
     widget.bind("<Control-a>", select_all)
     widget.bind("<Command-a>", select_all)
 
@@ -62,7 +62,9 @@ def bind_select_all(widget):
                 widget.delete("sel.first", "sel.last")
         except Exception:
             pass
+
     widget.bind("<<Paste>>", replace_on_paste, add="+")
+
 
 class Debouncer:
     def __init__(self, root):
@@ -87,22 +89,42 @@ class DarkDialog:
         dlg.resizable(False, False)
         dlg.transient(parent)
         dlg.update_idletasks()
-        try: dlg.grab_set()
-        except Exception: pass
+        try:
+            dlg.grab_set()
+        except Exception:
+            pass
 
-        tk.Label(dlg, text=message, bg="#1e1e1e", fg="#d4d4d4",
-                 font=("DejaVu Sans", 8), wraplength=350,
-                 justify="left", padx=16, pady=12).pack(anchor="w")
+        tk.Label(
+            dlg,
+            text=message,
+            bg="#1e1e1e",
+            fg="#d4d4d4",
+            font=("DejaVu Sans", 8),
+            wraplength=350,
+            justify="left",
+            padx=16,
+            pady=12,
+        ).pack(anchor="w")
 
         btn_row = tk.Frame(dlg, bg="#1e1e1e", pady=8)
         btn_row.pack()
 
-        def _ok(): dlg.destroy()
+        def _ok():
+            dlg.destroy()
 
-        b = tk.Label(btn_row, text="Got it", bg="#252526", fg="#0078d4",
-                     font=("DejaVu Sans", 8, "bold"),
-                     padx=16, pady=4, cursor="hand2", relief="flat",
-                     highlightthickness=1, highlightbackground="#2d2d2d")
+        b = tk.Label(
+            btn_row,
+            text="Got it",
+            bg="#252526",
+            fg="#0078d4",
+            font=("DejaVu Sans", 8, "bold"),
+            padx=16,
+            pady=4,
+            cursor="hand2",
+            relief="flat",
+            highlightthickness=1,
+            highlightbackground="#2d2d2d",
+        )
         b.pack()
         b.bind("<Button-1>", lambda e: _ok())
         b.bind("<Enter>", lambda e, w=b: w.config(fg="white"))
@@ -113,8 +135,9 @@ class DarkDialog:
             px, py = parent.winfo_rootx(), parent.winfo_rooty()
             pw, ph = parent.winfo_width(), parent.winfo_height()
             w, h = dlg.winfo_width(), dlg.winfo_height()
-            dlg.geometry(f"+{px + (pw - w)//2}+{py + (ph - h)//2}")
-        except Exception: pass
+            dlg.geometry(f"+{px + (pw - w) // 2}+{py + (ph - h) // 2}")
+        except Exception:
+            pass
         parent.wait_window(dlg)
 
     @staticmethod
@@ -131,9 +154,17 @@ class DarkDialog:
         except Exception:
             pass
 
-        tk.Label(dlg, text=message, bg="#1e1e1e", fg="#d4d4d4",
-                 font=("DejaVu Sans", 8), wraplength=280,
-                 justify="left", padx=16, pady=12).pack()
+        tk.Label(
+            dlg,
+            text=message,
+            bg="#1e1e1e",
+            fg="#d4d4d4",
+            font=("DejaVu Sans", 8),
+            wraplength=280,
+            justify="left",
+            padx=16,
+            pady=12,
+        ).pack()
 
         btn_row = tk.Frame(dlg, bg="#1e1e1e", pady=8)
         btn_row.pack()
@@ -141,14 +172,24 @@ class DarkDialog:
         def _yes():
             result[0] = True
             dlg.destroy()
+
         def _no():
             dlg.destroy()
 
         for text, cmd, fg in [("Delete", _yes, "#f85149"), ("Cancel", _no, "#6e7681")]:
-            b = tk.Label(btn_row, text=text, bg="#252526", fg=fg,
-                         font=("DejaVu Sans", 8, "bold"),
-                         padx=12, pady=4, cursor="hand2", relief="flat",
-                         highlightthickness=1, highlightbackground="#2d2d2d")
+            b = tk.Label(
+                btn_row,
+                text=text,
+                bg="#252526",
+                fg=fg,
+                font=("DejaVu Sans", 8, "bold"),
+                padx=12,
+                pady=4,
+                cursor="hand2",
+                relief="flat",
+                highlightthickness=1,
+                highlightbackground="#2d2d2d",
+            )
             b.pack(side="left", padx=6)
             b.bind("<Button-1>", lambda e, c=cmd: c())
             b.bind("<Enter>", lambda e, w=b: w.config(fg="white"))
@@ -159,7 +200,7 @@ class DarkDialog:
         px, py = parent.winfo_rootx(), parent.winfo_rooty()
         pw, ph = parent.winfo_width(), parent.winfo_height()
         w, h = dlg.winfo_width(), dlg.winfo_height()
-        dlg.geometry(f"+{px + (pw - w)//2}+{py + (ph - h)//2}")
+        dlg.geometry(f"+{px + (pw - w) // 2}+{py + (ph - h) // 2}")
         parent.wait_window(dlg)
         return result[0]
 
@@ -178,15 +219,30 @@ class DarkDialog:
         except Exception:
             pass
 
-        tk.Label(dlg, text=prompt, bg="#1e1e1e", fg="#d4d4d4",
-                 font=("DejaVu Sans", 8), wraplength=280,
-                 justify="left", padx=16, pady=12).pack(anchor="w")
+        tk.Label(
+            dlg,
+            text=prompt,
+            bg="#1e1e1e",
+            fg="#d4d4d4",
+            font=("DejaVu Sans", 8),
+            wraplength=280,
+            justify="left",
+            padx=16,
+            pady=12,
+        ).pack(anchor="w")
 
         var = tk.StringVar()
-        ent_kw = dict(textvariable=var, bg="#141414", fg="#d4d4d4",
-                      insertbackground="#d4d4d4", relief="flat",
-                      font=("DejaVu Sans Mono", 8), width=32,
-                      highlightthickness=1, highlightbackground="#2d2d2d")
+        ent_kw = dict(
+            textvariable=var,
+            bg="#141414",
+            fg="#d4d4d4",
+            insertbackground="#d4d4d4",
+            relief="flat",
+            font=("DejaVu Sans Mono", 8),
+            width=32,
+            highlightthickness=1,
+            highlightbackground="#2d2d2d",
+        )
         if show:
             ent_kw["show"] = show
         ent = tk.Entry(dlg, **ent_kw)
@@ -199,6 +255,7 @@ class DarkDialog:
         def _ok(e=None):
             result[0] = var.get() or None
             dlg.destroy()
+
         def _cancel():
             dlg.destroy()
 
@@ -206,10 +263,19 @@ class DarkDialog:
         ent.bind("<Escape>", lambda e: _cancel())
 
         for text, cmd, fg in [("OK", _ok, "#0078d4"), ("Cancel", _cancel, "#6e7681")]:
-            b = tk.Label(btn_row, text=text, bg="#252526", fg=fg,
-                         font=("DejaVu Sans", 8, "bold"),
-                         padx=12, pady=4, cursor="hand2", relief="flat",
-                         highlightthickness=1, highlightbackground="#2d2d2d")
+            b = tk.Label(
+                btn_row,
+                text=text,
+                bg="#252526",
+                fg=fg,
+                font=("DejaVu Sans", 8, "bold"),
+                padx=12,
+                pady=4,
+                cursor="hand2",
+                relief="flat",
+                highlightthickness=1,
+                highlightbackground="#2d2d2d",
+            )
             b.pack(side="left", padx=6)
             b.bind("<Button-1>", lambda e, c=cmd: c())
             b.bind("<Enter>", lambda e, w=b: w.config(fg="white"))
@@ -220,10 +286,8 @@ class DarkDialog:
             px, py = parent.winfo_rootx(), parent.winfo_rooty()
             pw, ph = parent.winfo_width(), parent.winfo_height()
             w, h = dlg.winfo_width(), dlg.winfo_height()
-            dlg.geometry(f"+{px + (pw - w)//2}+{py + (ph - h)//2}")
+            dlg.geometry(f"+{px + (pw - w) // 2}+{py + (ph - h) // 2}")
         except Exception:
             pass
         parent.wait_window(dlg)
         return result[0]
-
-

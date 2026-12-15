@@ -1,11 +1,21 @@
-"""Logs panel — multi-pane scrolling log viewer.
-"""
+"""Logs panel — multi-pane scrolling log viewer."""
 
 from PySide6.QtCore import Qt, Slot, Signal, QTimer
 from qtflex import FloorCap
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox, QCheckBox, QLabel,
-    QPlainTextEdit, QSplitter, QToolButton, QMenu, QApplication, QSizePolicy,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QPushButton,
+    QComboBox,
+    QCheckBox,
+    QLabel,
+    QPlainTextEdit,
+    QSplitter,
+    QToolButton,
+    QMenu,
+    QApplication,
+    QSizePolicy,
 )
 
 from craftwerk.ui_qt.shared import global_logs
@@ -13,13 +23,13 @@ from craftwerk.ui_qt.shared import theme
 
 LOG_BUCKETS = [
     # (key, label, regex matched against line; first match wins)
-    ("status",  "Status",     r"\[STATUS\]"),
-    ("tools",   "Tools",      r"\[TOOL [A-Z]+\]"),
-    ("agent",   "Agent",      r"\[(AGENT|ARCHITECT)( [A-Z]+)?\]"),
-    ("js",      "JS Console", r"\[(Monaco JS|Chat UI JS)"),
-    ("system",  "System",     r"\[(SYSTEM|SETTINGS|CHAT|CLIPBOARD|CONTEXT)\]"),
-    ("errors",  "Errors",     r"\[(ERROR|WARNING)\]|Traceback|Uncaught exception"),
-    ("other",   "Other",      r".*"),  # catch-all
+    ("status", "Status", r"\[STATUS\]"),
+    ("tools", "Tools", r"\[TOOL [A-Z]+\]"),
+    ("agent", "Agent", r"\[(AGENT|ARCHITECT)( [A-Z]+)?\]"),
+    ("js", "JS Console", r"\[(Monaco JS|Chat UI JS)"),
+    ("system", "System", r"\[(SYSTEM|SETTINGS|CHAT|CLIPBOARD|CONTEXT)\]"),
+    ("errors", "Errors", r"\[(ERROR|WARNING)\]|Traceback|Uncaught exception"),
+    ("other", "Other", r".*"),  # catch-all
 ]
 
 
@@ -31,11 +41,12 @@ class DynamicLogPane(FloorCap, QWidget):
     FLOOR_W = 60
 
     close_requested = Signal(QWidget)
+
     def __init__(self, initial_log="System Log", app_config=None):
         super().__init__()
         self._app_config = app_config
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0,0,0,0)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
         hdr = QHBoxLayout()
@@ -52,12 +63,12 @@ class DynamicLogPane(FloorCap, QWidget):
         self.filter_btn.setToolTip("Filter visible buckets (System Log only)")
         self.filter_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.filter_btn.setStyleSheet(
-            f'QToolButton {{ background: transparent; color: {theme.FG_MUTE}; font-size: 11px; border: none; padding: 2px 6px; }} QToolButton:hover {{ color: {theme.LINK_ALT}; }} QToolButton::menu-indicator {{ image: none; width: 0; }}'
+            f"QToolButton {{ background: transparent; color: {theme.FG_MUTE}; font-size: 11px; border: none; padding: 2px 6px; }} QToolButton:hover {{ color: {theme.LINK_ALT}; }} QToolButton::menu-indicator {{ image: none; width: 0; }}"
         )
         self.filter_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self._filter_menu = QMenu(self.filter_btn)
         self._filter_menu.setStyleSheet(
-            f'QMenu {{ background: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE}; }}QMenu::item {{ padding: 4px 18px 4px 8px; }}QMenu::item:selected {{ background: {theme.HAIRLINE}; }}'
+            f"QMenu {{ background: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE}; }}QMenu::item {{ padding: 4px 18px 4px 8px; }}QMenu::item:selected {{ background: {theme.HAIRLINE}; }}"
         )
         self._filter_actions = {}
         for key, label, _ in LOG_BUCKETS:
@@ -73,7 +84,7 @@ class DynamicLogPane(FloorCap, QWidget):
         self.copy_btn.setToolTip("Copy this terminal's contents to clipboard")
         self.copy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.copy_btn.setStyleSheet(
-            f'QPushButton {{ background: transparent; border: none; color: {theme.LINK_ALT}; font-weight: bold; font-size: 11px; padding: 2px 6px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}'
+            f"QPushButton {{ background: transparent; border: none; color: {theme.LINK_ALT}; font-weight: bold; font-size: 11px; padding: 2px 6px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}"
         )
         self.copy_btn.clicked.connect(self._copy_to_clipboard)
         self.clear_btn = QPushButton("clear")
@@ -83,23 +94,28 @@ class DynamicLogPane(FloorCap, QWidget):
         self.clear_btn.clicked.connect(self._clear_current)
         self.autocopy_cb = QCheckBox("auto copy")
         self.autocopy_cb.setToolTip("Auto-copy each execution's output to the clipboard.")
-        self.autocopy_cb.setStyleSheet(f'QCheckBox {{ color: {theme.FG_MUTE}; font-size: 11px; spacing: 4px; }} QCheckBox:hover {{ color: {theme.LINK_ALT}; }}')
-        self._auto_copy_enabled = bool(self._app_config.settings.get("exec_auto_copy", False)) if self._app_config else False
+        self.autocopy_cb.setStyleSheet(
+            f"QCheckBox {{ color: {theme.FG_MUTE}; font-size: 11px; spacing: 4px; }} QCheckBox:hover {{ color: {theme.LINK_ALT}; }}"
+        )
+        self._auto_copy_enabled = (
+            bool(self._app_config.settings.get("exec_auto_copy", False)) if self._app_config else False
+        )
         self.autocopy_cb.setChecked(self._auto_copy_enabled)
         self.autocopy_cb.setVisible(False)
         self.autocopy_cb.toggled.connect(self._set_auto_copy)
         from PySide6.QtWidgets import QLabel as _QLabel
+
         # copy_led removed
         from PySide6.QtCore import QTimer as _QTimer
+
         self._led_timer = _QTimer(self)
         self._led_timer.setSingleShot(True)
-        self._led_timer.timeout.connect(
-            lambda: None)  # copy_led removed
+        self._led_timer.timeout.connect(lambda: None)  # copy_led removed
 
         self.close_btn = QPushButton("✕")
         self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.close_btn.setStyleSheet(
-            f'QPushButton {{ background: transparent; border: none; color: {theme.FG_MUTE}; font-size: 13px; padding: 2px 6px; }} QPushButton:hover {{ color: {theme.BAD}; }}'
+            f"QPushButton {{ background: transparent; border: none; color: {theme.FG_MUTE}; font-size: 13px; padding: 2px 6px; }} QPushButton:hover {{ color: {theme.BAD}; }}"
         )
         self.close_btn.clicked.connect(lambda: self.close_requested.emit(self))
 
@@ -115,6 +131,7 @@ class DynamicLogPane(FloorCap, QWidget):
                 # it; sever the stale connection and bail.
                 try:
                     from craftwerk.ui_qt.shared import llm_manager as _lmx
+
                     _lmx.status_changed.disconnect(self._update_src_lbl)
                 except Exception:
                     pass
@@ -124,43 +141,49 @@ class DynamicLogPane(FloorCap, QWidget):
                 return
             try:
                 from craftwerk.ui_qt.shared import llm_manager as _lm
+
                 _st = _lm.tail_source_state()
             except Exception:
                 _st = "none"
-            _txt = {"live": "live stream", "file": "streaming from log file",
-                    "none": "no log source yet"}[_st]
+            _txt = {"live": "live stream", "file": "streaming from log file", "none": "no log source yet"}[_st]
             _col = {"live": theme.GOOD, "file": theme.LINK_ALT, "none": theme.FG_FAINT}[_st]
             self.src_lbl.setText(_txt)
             self.src_lbl.setStyleSheet(f"color: {_col}; font-size: 9px; padding: 0 4px;")
+
         self._update_src_lbl = _update_src_lbl
 
         hdr.addWidget(self.combo)
         hdr.addWidget(self.src_lbl)
         self.term_led = QLabel("\u25cf")
         self.term_led.setToolTip("terminal: green = idle, red = running")
-        self.term_led.setStyleSheet(f'color: {theme.GOOD}; font-size: 12px; padding: 0 4px;')
+        self.term_led.setStyleSheet(f"color: {theme.GOOD}; font-size: 12px; padding: 0 4px;")
         self.pager_prev = QPushButton("\u2039")
         self.pager_next = QPushButton("\u203a")
         self.pager_lbl = QLabel("live")
-        self.pager_lbl.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 10px; padding: 0 2px;')
+        self.pager_lbl.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 10px; padding: 0 2px;")
         for _b in (self.pager_prev, self.pager_next):
             _b.setFixedSize(20, 18)
-            _b.setStyleSheet(f'QPushButton {{ background: {theme.BG_RAISED}; color: {theme.FG_MUTE}; border: none; padding: 0px; }} QPushButton:hover {{ color: {theme.LINK_ALT}; }}')
+            _b.setStyleSheet(
+                f"QPushButton {{ background: {theme.BG_RAISED}; color: {theme.FG_MUTE}; border: none; padding: 0px; }} QPushButton:hover {{ color: {theme.LINK_ALT}; }}"
+            )
         self._pager_idx = None  # None = live tail; int = history position
         self.pager_prev.clicked.connect(lambda: self._pager_nav(-1))
         self.pager_next.clicked.connect(lambda: self._pager_nav(+1))
         hdr.addSpacing(8)
         for _w in (self.pager_prev, self.pager_lbl, self.pager_next, self.term_led):
             hdr.addWidget(_w, 0, Qt.AlignmentFlag.AlignVCenter)
+
         def _pager_vis():
             _on = self.combo.currentText() == "Execution Output"
             for _w in (self.term_led, self.pager_prev, self.pager_lbl, self.pager_next):
                 _w.setVisible(_on)
+
         self._pager_vis = _pager_vis
         self.combo.currentTextChanged.connect(lambda _t: self._pager_vis())
         self.combo.currentTextChanged.connect(self._update_src_lbl)
         try:
             from craftwerk.ui_qt.shared import llm_manager as _lm0
+
             _lm0.status_changed.connect(self._update_src_lbl)
         except Exception:
             pass
@@ -182,6 +205,7 @@ class DynamicLogPane(FloorCap, QWidget):
         self.text.customContextMenuRequested.connect(self._show_text_menu)
         self._auto_clear_enabled = True
         from PySide6.QtCore import QTimer
+
         self._autocopy_timer = QTimer(self)
         self._autocopy_timer.setSingleShot(True)
         self._autocopy_timer.timeout.connect(self._auto_copy_fire)
@@ -194,6 +218,7 @@ class DynamicLogPane(FloorCap, QWidget):
     def _term(self):
         try:
             from craftwerk.ui_qt.components import terminal as _t
+
             return _t._active_terminal
         except Exception:
             return None
@@ -205,10 +230,10 @@ class DynamicLogPane(FloorCap, QWidget):
             return
         cur = len(hist) - 1 if self._pager_idx is None else self._pager_idx
         nxt = cur + step
-        if nxt >= len(hist):          # stepped past newest -> back to live
+        if nxt >= len(hist):  # stepped past newest -> back to live
             self._pager_idx = None
             self.pager_lbl.setText("live")
-            self.switch("Execution Output")   # re-render the live buffer
+            self.switch("Execution Output")  # re-render the live buffer
             return
         if nxt < 0:
             return
@@ -216,7 +241,8 @@ class DynamicLogPane(FloorCap, QWidget):
         e = hist[nxt]
         self.pager_lbl.setText(f"{nxt + 1}/{len(hist)}")
         self.text.setPlainText(
-            f"\u2039history {nxt + 1}/{len(hist)}\u203a $ {e['cmd']}\n{e['output']}\n[exit {e['rc']}]")
+            f"\u2039history {nxt + 1}/{len(hist)}\u203a $ {e['cmd']}\n{e['output']}\n[exit {e['rc']}]"
+        )
 
     def _pager_term_state(self, state):
         # hist: events carry pager info, NOT run state - skip color
@@ -229,13 +255,12 @@ class DynamicLogPane(FloorCap, QWidget):
         col = {"busy": theme.BAD, "long": theme.WARN}.get(state, theme.GOOD)
         self.term_led.setStyleSheet(f"color: {col}; font-size: 12px; padding: 0 4px;")
         if state == "busy" and self._pager_idx is not None:
-            self._pager_idx = None      # new command -> snap back to live
+            self._pager_idx = None  # new command -> snap back to live
         # label always reflects reality (live + current ring size)
         if self._pager_idx is None:
             t = self._term()
             n = len(getattr(t, "_history_ring", []) or []) if t else 0
             self.pager_lbl.setText(f"live ({n})" if n else "live")
-
 
     def _clear_current(self):
         """Empty the shown log's buffer and this view."""
@@ -250,8 +275,7 @@ class DynamicLogPane(FloorCap, QWidget):
             self._flash_led()
             log_name = self.combo.currentText()
             lines = text.count("\n")
-            global_logs.append("System Log",
-                f"[CLIPBOARD] Copied '{log_name}' ({lines} lines, {len(text):,} chars).")
+            global_logs.append("System Log", f"[CLIPBOARD] Copied '{log_name}' ({lines} lines, {len(text):,} chars).")
 
     def _set_auto_copy(self, v):
         v = bool(v)
@@ -284,8 +308,7 @@ class DynamicLogPane(FloorCap, QWidget):
         if text:
             QApplication.clipboard().setText(text)
             self._flash_led()
-            global_logs.append("System Log",
-                f"[CLIPBOARD] Auto-copied execution output ({len(text):,} chars).")
+            global_logs.append("System Log", f"[CLIPBOARD] Auto-copied execution output ({len(text):,} chars).")
 
     def _show_text_menu(self, pos):
         menu = self.text.createStandardContextMenu(pos)
@@ -300,7 +323,7 @@ class DynamicLogPane(FloorCap, QWidget):
             actc.setCheckable(True)
             actc.setChecked(getattr(self, "_auto_copy_enabled", False))
             actc.toggled.connect(self._set_auto_copy)
-            
+
             try:
                 app_cfg = self._app_config
                 act2 = menu.addAction("Echo input commands")
@@ -310,16 +333,21 @@ class DynamicLogPane(FloorCap, QWidget):
             except Exception:
                 pass
         menu.exec(self.text.mapToGlobal(pos))
+
     @Slot(str)
     @Slot(str)
     def switch(self, name):
         # Filter UI is only meaningful for the multi-source System Log.
         self.filter_btn.setVisible(name == "System Log")
-        _is_exec = (name == "Execution Output")
+        _is_exec = name == "Execution Output"
         self.autocopy_cb.setVisible(_is_exec)
         if _is_exec:
             try:
-                _pref = bool(self._app_config.settings.get("exec_auto_copy", False)) if self._app_config else self._auto_copy_enabled
+                _pref = (
+                    bool(self._app_config.settings.get("exec_auto_copy", False))
+                    if self._app_config
+                    else self._auto_copy_enabled
+                )
                 if _pref != self._auto_copy_enabled:
                     self._auto_copy_enabled = _pref
                     self.autocopy_cb.blockSignals(True)
@@ -375,7 +403,7 @@ class DynamicLogPane(FloorCap, QWidget):
             # we don't yank them down — but if they're at the tail (the
             # normal case), we keep them pinned to the live tail.
             sb = self.text.verticalScrollBar()
-            at_bottom = (sb.value() >= sb.maximum() - 4)
+            at_bottom = sb.value() >= sb.maximum() - 4
             self.text.appendPlainText(txt)
             if name == "Execution Output" and getattr(self, "_auto_copy_enabled", False):
                 self._autocopy_timer.start(500)
@@ -384,12 +412,10 @@ class DynamicLogPane(FloorCap, QWidget):
 
     def _on_filter_toggled(self, _checked):
         """Recompute enabled_buckets from the menu and re-render."""
-        self._enabled_buckets = {
-            k for k, act in self._filter_actions.items() if act.isChecked()
-        }
+        self._enabled_buckets = {k for k, act in self._filter_actions.items() if act.isChecked()}
         # Update label so the count is visible
         active = len(self._enabled_buckets)
-        total  = len(self._filter_actions)
+        total = len(self._filter_actions)
         if active == total:
             self.filter_btn.setText("filters ▾")
         else:
@@ -403,6 +429,7 @@ class DynamicLogPane(FloorCap, QWidget):
         """Classify a line into exactly one bucket. The catch-all 'other'
         bucket ensures every line gets a home."""
         import re
+
         for key, _, pat in LOG_BUCKETS:
             if re.search(pat, line):
                 return key
@@ -422,8 +449,7 @@ class DynamicLogPane(FloorCap, QWidget):
             return raw
         if not getattr(self, "_enabled_buckets", None):
             return raw
-        return "\n".join(line for line in raw.split("\n")
-                          if self._bucket_for(line) in self._enabled_buckets)
+        return "\n".join(line for line in raw.split("\n") if self._bucket_for(line) in self._enabled_buckets)
 
 
 class LogsPanel(FloorCap, QWidget):
@@ -436,7 +462,7 @@ class LogsPanel(FloorCap, QWidget):
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.window = window
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(0,0,0,0)
+        layout.setContentsMargins(0, 0, 0, 0)
 
         btn_add = QPushButton("＋")
         btn_add.setFixedWidth(24)
@@ -450,6 +476,7 @@ class LogsPanel(FloorCap, QWidget):
 
     def add_pane(self):
         from craftwerk.ui_qt.shared import global_logs
+
         all_logs = list(global_logs.buffers.keys())
         current_logs = [p.combo.currentText() for p in self.panes]
         avail = [l for l in all_logs if l not in current_logs]
@@ -468,13 +495,11 @@ class LogsPanel(FloorCap, QWidget):
         pane.deleteLater()
 
     def get_state(self):
-        return {
-            "panes": [p.combo.currentText() for p in self.panes],
-            "sizes": self.splitter.sizes()
-        }
+        return {"panes": [p.combo.currentText() for p in self.panes], "sizes": self.splitter.sizes()}
 
     def restore_state(self, state):
-        if not state: return
+        if not state:
+            return
         for p in list(self.panes):
             self.remove_pane(p)
         for log_name in state.get("panes", []):

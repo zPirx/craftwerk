@@ -1,4 +1,5 @@
 """The file tree stats and scans on a worker thread; the GUI thread only builds items from plain rows."""
+
 import os
 import sys
 from pathlib import Path
@@ -21,6 +22,7 @@ def _project(tmp_path):
 
 def test_rows_put_each_folder_before_what_it_holds(tmp_path):
     from craftwerk.ui_qt.components.file_tree import tree_rows
+
     rows = tree_rows(_project(tmp_path), apply_excludes=False)
     seen = {""}
     for kind, parent, rel, name, size, typ, date in rows:
@@ -36,6 +38,7 @@ def test_rows_put_each_folder_before_what_it_holds(tmp_path):
 def test_the_gui_build_makes_no_file_system_call(tmp_path, monkeypatch):
     from PySide6.QtWidgets import QApplication
     from craftwerk.ui_qt.components import file_tree
+
     QApplication.instance() or QApplication([])
     proj = _project(tmp_path)
     rows = file_tree.tree_rows(proj, apply_excludes=False)
@@ -44,6 +47,7 @@ def test_the_gui_build_makes_no_file_system_call(tmp_path, monkeypatch):
 
     def refuse(*a, **k):
         raise AssertionError("a file system call on the GUI thread")
+
     monkeypatch.setattr(os, "stat", refuse)
     model._build_tree(rows)
     monkeypatch.undo()
@@ -56,6 +60,7 @@ def test_the_gui_build_makes_no_file_system_call(tmp_path, monkeypatch):
 def test_load_runs_on_the_tree_build_thread(tmp_path):
     from PySide6.QtWidgets import QApplication
     from craftwerk.ui_qt.components import file_tree
+
     app = QApplication.instance() or QApplication([])
     model = file_tree.FileTreeModel(_project(tmp_path))
     done = []

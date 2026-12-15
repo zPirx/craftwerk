@@ -1,4 +1,5 @@
 """The benchmark's fills never repeat a text, so neither a page cache nor a draft head reads them faster than a chat."""
+
 from craftwerk import bench
 
 
@@ -8,6 +9,7 @@ def test_the_filler_takes_distinct_text_until_it_has_enough(monkeypatch):
     def http(port, path, body=None, timeout=0):
         sent.append(body["content"])
         return {"tokens": list(range(len(sent) * 10**6, len(sent) * 10**6 + len(body["content"]) // 4))}
+
     monkeypatch.setattr(bench, "_http", http)
     toks = bench._filler(8091, 120_000)
     assert len(toks) >= 120_000 and len(set(toks)) == len(toks)

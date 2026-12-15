@@ -1,4 +1,5 @@
 """The highlight colour: a craftwerk-owned global key; one call recolours the palette and every stylesheet."""
+
 from agentkern.config import GLOBAL_KEYS, key_default
 
 from craftwerk.ui_qt.shared import theme
@@ -18,6 +19,7 @@ def test_highlight_color_reads_only_a_hex():
 
 def test_apply_recolours_everything_and_back(qapp):
     from PySide6.QtWidgets import QWidget
+
     styled = QWidget()
     styled.setStyleSheet(f"QTreeWidget::item:selected {{ background: {theme.SELECT_BG}; }}")
     try:

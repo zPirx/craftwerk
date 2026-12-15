@@ -1,4 +1,5 @@
 """Log buffers and views are capped, a pane can clear its log, and the server-log source label takes real colours."""
+
 import os
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ pytest.importorskip("PySide6")
 
 def test_a_buffer_keeps_its_newest_lines_under_the_cap(monkeypatch):
     from craftwerk.ui_qt.shared import logs
+
     monkeypatch.setattr(logs, "MAX_BUFFER_CHARS", 1000)
     m = logs.LogManager()
     for i in range(500):
@@ -27,6 +29,7 @@ def test_a_pane_caps_its_view_and_clears_its_log():
     from PySide6.QtWidgets import QApplication
     from craftwerk.ui_qt.components import logs as panel
     from craftwerk.ui_qt.shared import global_logs, theme
+
     QApplication.instance() or QApplication([])
     pane = panel.DynamicLogPane("LLM Server Log")
     assert pane.text.maximumBlockCount() == panel.MAX_VIEW_LINES

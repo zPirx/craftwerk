@@ -1,11 +1,15 @@
 """Every hand-written width cap on a panel is qtflex FloorCap, so a child can never floor the window edge."""
+
 import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "src" / "craftwerk" / "ui_qt"
-CAPPED = {"components/context.py": {"ContextPanel": 120}, "components/scripts.py": {"ScriptsPanel": 120},
-          "components/logs.py": {"DynamicLogPane": 60, "LogsPanel": 200},
-          "main_window_layout.py": {"_TitleBar": 60}}
+CAPPED = {
+    "components/context.py": {"ContextPanel": 120},
+    "components/scripts.py": {"ScriptsPanel": 120},
+    "components/logs.py": {"DynamicLogPane": 60, "LogsPanel": 200},
+    "main_window_layout.py": {"_TitleBar": 60},
+}
 
 
 def _classes(rel):
@@ -31,13 +35,16 @@ def test_no_hand_cap_remains():
 
 def test_floorcap_lowers_and_never_raises():
     import os
+
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication, QWidget, QHBoxLayout, QPushButton
     from qtflex import FloorCap
+
     app = QApplication.instance() or QApplication([])
 
     class Wide(FloorCap, QWidget):
         FLOOR_W = 60
+
     w = Wide()
     lay = QHBoxLayout(w)
     for i in range(6):

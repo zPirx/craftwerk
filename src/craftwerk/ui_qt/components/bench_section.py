@@ -1,10 +1,23 @@
 """Settings > LLM Server > Measured on this machine: a table of every preset and setting combination measured here,
 what each reached, and the buttons that measure the selected preset or apply a row."""
+
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
-                               QPlainTextEdit, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QCheckBox,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
 from qtflex import FlowGrid
 
@@ -12,11 +25,11 @@ from craftwerk import bench
 from craftwerk.ui_qt.shared import theme
 from craftwerk.ui_qt.shared.bench_runner import runner
 
-LINK = 'background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: {};'
-MARK = "▶ "        # the row holding the settings the selected preset has now
+LINK = "background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: {};"
+MARK = "▶ "  # the row holding the settings the selected preset has now
 SORT = Qt.ItemDataRole.UserRole + 1
 BOLD = Qt.ItemDataRole.UserRole + 2
-MAX_ROWS_SHOWN = 10     # past this the table scrolls instead of growing
+MAX_ROWS_SHOWN = 10  # past this the table scrolls instead of growing
 
 
 def fit_text(fit, n_ctx):
@@ -40,13 +53,16 @@ def status_text(preset, combos, current):
     """The line above the table: whether the selected preset, with the settings it has now, is in it."""
     mine = [c for c in combos if c["preset"] == preset]
     if not mine:
-        return (f"{preset} is not measured on this machine yet - press measure these settings. "
-                "The table lists what is measured here.")
+        return (
+            f"{preset} is not measured on this machine yet - press measure these settings. "
+            "The table lists what is measured here."
+        )
     if any(c["settings"] == current for c in mine):
-        return (f"{preset}: {len(mine)} setting combination(s) measured; {MARK.strip()} marks the settings it "
-                "has now.")
-    return (f"{preset}: measured with other settings, not with the ones it has now - press measure these "
-            "settings to add them.")
+        return f"{preset}: {len(mine)} setting combination(s) measured; {MARK.strip()} marks the settings it has now."
+    return (
+        f"{preset}: measured with other settings, not with the ones it has now - press measure these "
+        "settings to add them."
+    )
 
 
 def sort_keys(c):
@@ -56,9 +72,18 @@ def sort_keys(c):
     short, long_ = c["short"] or {}, c["long"] or {}
     ts = bench._when(c["runs"][-1]).timestamp() if c["runs"][-1].get("ts") else 0.0
     texts = bench.cells(c)
-    return [c["preset"] or "", int(layers) if str(layers).isdigit() else 0, s.get("vision", ""),
-            texts[3], texts[4], c["fit"] or 0, short.get("tg_tps") or 0, long_.get("tg_tps") or 0, len(c["runs"]),
-            ts]
+    return [
+        c["preset"] or "",
+        int(layers) if str(layers).isdigit() else 0,
+        s.get("vision", ""),
+        texts[3],
+        texts[4],
+        c["fit"] or 0,
+        short.get("tg_tps") or 0,
+        long_.get("tg_tps") or 0,
+        len(c["runs"]),
+        ts,
+    ]
 
 
 class _Cell(QTableWidgetItem):
@@ -73,6 +98,7 @@ class _Cell(QTableWidgetItem):
 class _Table(QTableWidget):
     """The preset column takes the width the others leave, so a wide panel shows whole names and a narrow one
     elides them before the table scrolls sideways."""
+
     FIRST_MIN = 180
 
     def refit(self):
@@ -123,8 +149,13 @@ class _Table(QTableWidget):
         shown = min(self.rowCount(), MAX_ROWS_SHOWN)
         wide = sum(self.columnWidth(c) for c in range(self.columnCount())) > self.viewport().width()
         bar = self.horizontalScrollBar().sizeHint().height() if wide else 0
-        self.setFixedHeight(self.horizontalHeader().sizeHint().height() + sum(self.rowHeight(r) for r in range(shown))
-                            + 2 * self.frameWidth() + bar + 2)
+        self.setFixedHeight(
+            self.horizontalHeader().sizeHint().height()
+            + sum(self.rowHeight(r) for r in range(shown))
+            + 2 * self.frameWidth()
+            + bar
+            + 2
+        )
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -172,7 +203,8 @@ class BenchSection(QWidget):
             f"QTableWidget::item {{ padding: 0px 4px; }}"
             f"QTableWidget::item:selected {{ background: {theme.SELECT_BG}; color: {theme.FG_BRIGHT}; }}"
             f"QHeaderView::section {{ background: {theme.BG_HEADER}; color: {theme.FG_MUTE}; border: none; "
-            f"border-right: 1px solid {theme.HAIRLINE}; padding: 2px 4px; }}")
+            f"border-right: 1px solid {theme.HAIRLINE}; padding: 2px 4px; }}"
+        )
         font = self.table.font()  # set in code, not in the style sheet, so a measured width is the drawn one
         font.setPixelSize(11)
         self.table.setFont(font)
@@ -184,8 +216,9 @@ class BenchSection(QWidget):
         bar = FlowGrid(bar_w, hspacing=4, vspacing=2, uniform=False)
         bar.setContentsMargins(0, 0, 0, 0)
         self.btn_measure = QPushButton("measure these settings")
-        self.btn_measure.setToolTip("One server start of the selected preset with --fit on: the context that "
-                                    "fits, prefill and decode.")
+        self.btn_measure.setToolTip(
+            "One server start of the selected preset with --fit on: the context that fits, prefill and decode."
+        )
         self.btn_measure.clicked.connect(lambda: self._run("measure"))
         self.target = QSpinBox()
         self.target.setRange(16, 1024)
@@ -193,21 +226,28 @@ class BenchSection(QWidget):
         self.target.setSuffix("k")
         self.target.setValue(256)
         self.btn_target = QPushButton("find layers for")
-        self.btn_target.setToolTip("The fewest expert layers in RAM whose context reaches the target: about seven "
-                                   "context probes, then one full measure.")
+        self.btn_target.setToolTip(
+            "The fewest expert layers in RAM whose context reaches the target: about seven "
+            "context probes, then one full measure."
+        )
         self.btn_target.clicked.connect(lambda: self._run("target"))
         self.btn_ladder = QPushButton("measure the ladder")
         self.btn_ladder.setToolTip("0, 6, 12 and all expert layers in RAM, one full measure each.")
         self.btn_ladder.clicked.connect(lambda: self._run("ladder"))
         self.btn_apply = QPushButton("apply selected row")
-        self.btn_apply.setToolTip("Select the row's preset, set its settings, and set a context a little below "
-                                  "its measured max.")
+        self.btn_apply.setToolTip(
+            "Select the row's preset, set its settings, and set a context a little below its measured max."
+        )
         self.btn_apply.clicked.connect(self._apply_selected)
         self.btn_cancel = QPushButton("cancel")
         self.btn_cancel.clicked.connect(lambda: runner().cancel())
-        for b, c in ((self.btn_measure, theme.LINK_ALT), (self.btn_target, theme.LINK_ALT),
-                     (self.btn_ladder, theme.LINK_ALT), (self.btn_apply, theme.GOOD_HOVER),
-                     (self.btn_cancel, theme.BAD)):
+        for b, c in (
+            (self.btn_measure, theme.LINK_ALT),
+            (self.btn_target, theme.LINK_ALT),
+            (self.btn_ladder, theme.LINK_ALT),
+            (self.btn_apply, theme.GOOD_HOVER),
+            (self.btn_cancel, theme.BAD),
+        ):
             b.setStyleSheet(LINK.format(c))
             b.setCursor(Qt.CursorShape.PointingHandCursor)
         target_cell = QHBoxLayout()  # the target button and its value stay on one line
@@ -236,6 +276,7 @@ class BenchSection(QWidget):
         """The table of every combination measured here, the selected preset's first, and the max-context preview
         beside the n_ctx slider."""
         from craftwerk.ui_qt.shared import model_overrides as mo
+
         if self._machine is None:
             self._machine = bench.machine()
         self.machine_lbl.setText(f"{self._machine['id']} - measurements are kept per machine")
@@ -325,14 +366,24 @@ class BenchSection(QWidget):
         name = self.preset()
         live = bool(bench.live_servers())
         mins = {"measure": 3, "target": 8, "ladder": 12}[mode]
-        ask = (f"Benchmark {name} ({mode})? It takes about {mins} minutes or more" +
-               (" and stops the running LLM server, then starts it again." if live else "."))
+        ask = f"Benchmark {name} ({mode})? It takes about {mins} minutes or more" + (
+            " and stops the running LLM server, then starts it again." if live else "."
+        )
         if QMessageBox.question(self, "Benchmark", ask) != QMessageBox.StandardButton.Yes:
             return
         self.log.clear()
         target = self.target.value() * 1024 if mode == "target" else None
-        runner().start({"preset": name, "mode": mode, "target": target, "settings": {}, "apply": False,
-                        "source": "user", "restart_model": self.panel.app_config.settings.get("llm_model")})
+        runner().start(
+            {
+                "preset": name,
+                "mode": mode,
+                "target": target,
+                "settings": {},
+                "apply": False,
+                "source": "user",
+                "restart_model": self.panel.app_config.settings.get("llm_model"),
+            }
+        )
 
     def _apply_selected(self):
         c = self._selected()

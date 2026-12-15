@@ -16,6 +16,7 @@ if str(SRC) not in sys.path:
 
 # Every test runs on a throwaway engine root unless it sets its own, so none opens the cwd store.
 import tempfile
+
 os.environ["AGENTKERN_PROJECT_ROOT"] = tempfile.mkdtemp(prefix="craftwerk-tests-")
 
 
@@ -23,6 +24,7 @@ os.environ["AGENTKERN_PROJECT_ROOT"] = tempfile.mkdtemp(prefix="craftwerk-tests-
 def qapp():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
+
     app = QApplication.instance() or QApplication([])
     yield app
 
@@ -30,12 +32,14 @@ def qapp():
 @pytest.fixture
 def fake_chat_panel():
     from fakes import FakeChatPanel
+
     return FakeChatPanel()
 
 
 @pytest.fixture
 def fake_diff_panel():
     from fakes import FakeDiffPanel
+
     return FakeDiffPanel()
 
 
@@ -45,18 +49,23 @@ import sqlite3
 
 _REAL_DB = Path(__file__).resolve().parent.parent / ".agentkern" / "session_store.db"
 
+
 def _real_counts():
     if not _REAL_DB.exists():
         return None
     c = sqlite3.connect(f"file:{_REAL_DB}?mode=ro", uri=True)
     try:
-        return tuple(c.execute(
-            "SELECT (SELECT COUNT(*) FROM chat_turns),"
-            "(SELECT COUNT(*) FROM events),"
-            "(SELECT COUNT(*) FROM summaries),"
-            "(SELECT COUNT(*) FROM findings)").fetchone())
+        return tuple(
+            c.execute(
+                "SELECT (SELECT COUNT(*) FROM chat_turns),"
+                "(SELECT COUNT(*) FROM events),"
+                "(SELECT COUNT(*) FROM summaries),"
+                "(SELECT COUNT(*) FROM findings)"
+            ).fetchone()
+        )
     finally:
         c.close()
+
 
 @pytest.fixture(scope="session", autouse=True)
 def _real_store_leak_guard():
@@ -65,4 +74,5 @@ def _real_store_leak_guard():
     after = _real_counts()
     assert after == before, (
         f"REAL STORE LEAK: a test wrote {_REAL_DB} "
-        f"(before={before}, after={after}) - fixture tmp-redirect inert (977 class)")
+        f"(before={before}, after={after}) - fixture tmp-redirect inert (977 class)"
+    )

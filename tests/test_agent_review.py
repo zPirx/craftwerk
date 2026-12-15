@@ -10,7 +10,6 @@ import threading
 from PySide6.QtCore import QThread, QObject, Signal, Slot
 
 
-
 # Real ReviewBridge shape (mirrors main_window.ReviewBridge).
 class ReviewBridge(QObject):
     review_requested = Signal(str, str, str, str, object)
@@ -41,9 +40,7 @@ class _EmitterThread(QThread):
 
     def run(self):
         self.emit_thread_id = threading.get_ident()
-        self.bridge.review_requested.emit(
-            "src/foo.py", "old code", "new code", "apply_patch",
-            lambda v: None)
+        self.bridge.review_requested.emit("src/foo.py", "old code", "new code", "apply_patch", lambda v: None)
 
 
 def test_review_marshals_to_main_thread(qapp, qtbot, fake_diff_panel):
@@ -65,8 +62,7 @@ def test_review_marshals_to_main_thread(qapp, qtbot, fake_diff_panel):
 
     # The diff panel got exactly one review...
     assert len(fake_diff_panel.enqueued) == 1
-    assert fake_diff_panel.enqueued[0] == (
-        "src/foo.py", "old code", "new code", "apply_patch")
+    assert fake_diff_panel.enqueued[0] == ("src/foo.py", "old code", "new code", "apply_patch")
 
     # ...and the handler ran on the MAIN thread, not the emitter thread.
     assert receiver.handler_thread_id == main_thread_id
@@ -81,6 +77,7 @@ def test_resolve_callback_passes_through(qapp, qtbot, fake_diff_panel):
     bridge.review_requested.connect(receiver.handle)
 
     resolved = {}
+
     def resolve_cb(v):
         resolved["value"] = v
 

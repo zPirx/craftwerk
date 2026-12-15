@@ -4,6 +4,7 @@ Plans by default and prints one line per row; moves only under --apply. A target
 each session store is copied with sqlite's backup before anything moves, and a project whose craftwerk
 lock names a live process is refused. Paths are absolute, one per project.
 """
+
 import argparse
 import os
 import shutil
@@ -15,15 +16,27 @@ from pathlib import Path
 HOST = ".craftwerk"
 ENGINE = ".agentkern"
 # Rows the engine alone reads or writes; every other row stays with craftwerk.
-ENGINE_ROWS = ("edit_history.db", "agent.json", "agent_instructions.md", "skills", "pending_skills",
-               "hooks", "ignore", "reference", "prompts")
+ENGINE_ROWS = (
+    "edit_history.db",
+    "agent.json",
+    "agent_instructions.md",
+    "skills",
+    "pending_skills",
+    "hooks",
+    "ignore",
+    "reference",
+    "prompts",
+)
 STORE = "session_store.db"
 
 
 def _store_rows(src):
     """The session store, its sqlite side files and its backups, in name order."""
-    return sorted(p.name for p in src.iterdir() if p.name == STORE or p.name.startswith(STORE + "-")
-                  or p.name.startswith(STORE + "."))
+    return sorted(
+        p.name
+        for p in src.iterdir()
+        if p.name == STORE or p.name.startswith(STORE + "-") or p.name.startswith(STORE + ".")
+    )
 
 
 def _lock_pid(src):

@@ -5,6 +5,7 @@ size-hint propagation.
 Requests are one JSON line each, from a fixed set: window, widget, tree, shot and resize. The probe runs no code it
 is sent, and listens on the loopback address alone.
 """
+
 import json
 import os
 from pathlib import Path
@@ -13,8 +14,8 @@ from PySide6.QtCore import QObject
 from PySide6.QtNetwork import QHostAddress, QTcpServer
 from PySide6.QtWidgets import QAbstractScrollArea, QScrollArea, QWidget
 
-DEFAULT_PORT = 9224     # beside CDP's 9223
-SLICE = 1400            # a shot taller than this is saved as several PNG slices
+DEFAULT_PORT = 9224  # beside CDP's 9223
+SLICE = 1400  # a shot taller than this is saved as several PNG slices
 
 
 def probe_port(env=None):
@@ -37,14 +38,22 @@ def resolve(window, path):
 
 def describe(w):
     g = w.geometry()
-    out = {"class": type(w).__name__, "object_name": w.objectName(), "visible": w.isVisible(),
-           "geometry": [g.x(), g.y(), g.width(), g.height()],
-           "size_hint": [w.sizeHint().width(), w.sizeHint().height()],
-           "min_size_hint": [w.minimumSizeHint().width(), w.minimumSizeHint().height()],
-           "min": [w.minimumWidth(), w.minimumHeight()], "max": [w.maximumWidth(), w.maximumHeight()]}
+    out = {
+        "class": type(w).__name__,
+        "object_name": w.objectName(),
+        "visible": w.isVisible(),
+        "geometry": [g.x(), g.y(), g.width(), g.height()],
+        "size_hint": [w.sizeHint().width(), w.sizeHint().height()],
+        "min_size_hint": [w.minimumSizeHint().width(), w.minimumSizeHint().height()],
+        "min": [w.minimumWidth(), w.minimumHeight()],
+        "max": [w.maximumWidth(), w.maximumHeight()],
+    }
     if isinstance(w, QAbstractScrollArea):
-        out["scroll"] = {"h_max": w.horizontalScrollBar().maximum(), "v_max": w.verticalScrollBar().maximum(),
-                         "viewport": [w.viewport().width(), w.viewport().height()]}
+        out["scroll"] = {
+            "h_max": w.horizontalScrollBar().maximum(),
+            "v_max": w.verticalScrollBar().maximum(),
+            "viewport": [w.viewport().width(), w.viewport().height()],
+        }
     return out
 
 
@@ -124,6 +133,7 @@ class Probe(QObject):
                 sock.setProperty("answered", True)
                 sock.write((json.dumps(handle(self.window, bytes(buf).split(b"\n", 1)[0])) + "\n").encode())
                 sock.disconnectFromHost()
+
             sock.readyRead.connect(read)
             sock.disconnected.connect(sock.deleteLater)
 
@@ -134,6 +144,10 @@ def start(window, port=None):
     if port is None:
         return None
     probe = Probe(window, port)
-    print(f">> Qt probe on 127.0.0.1:{probe.port()} (tools/qtprobe.py)" if probe.listening
-          else f">> Qt probe: port {port} is taken", flush=True)
+    print(
+        f">> Qt probe on 127.0.0.1:{probe.port()} (tools/qtprobe.py)"
+        if probe.listening
+        else f">> Qt probe: port {port} is taken",
+        flush=True,
+    )
     return probe

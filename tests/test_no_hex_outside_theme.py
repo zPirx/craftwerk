@@ -1,4 +1,5 @@
 """No hard-coded hex colour is left in craftwerk's Qt code outside theme.py; each lives in one theme token."""
+
 import re
 from pathlib import Path
 

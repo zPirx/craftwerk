@@ -17,15 +17,19 @@ from PySide6.QtCore import QObject, Signal, QProcess
 class _LazyLogs:
     """Deferred proxy for the global_logs singleton, resolved on first use: the package __init__ imports this module
     before it creates the singleton."""
+
     _real = None
+
     def append(self, *a, **k):
         if _LazyLogs._real is None:
             from craftwerk.ui_qt.shared import global_logs as _g
+
             _LazyLogs._real = _g
         return _LazyLogs._real.append(*a, **k)
 
 
 global_logs = _LazyLogs()
+
 
 class ScriptProcessManager(QObject):
     def __init__(self):
@@ -58,20 +62,25 @@ class ScriptProcessManager(QObject):
             self.process.kill()
             global_logs.append("Execution Output", "\n[❌ Process forcefully stopped]\n")
             if self._cleanup_path and self._cleanup_path.exists():
-                try: self._cleanup_path.unlink()
-                except OSError as e: swallowed("temp script cleanup", e)
+                try:
+                    self._cleanup_path.unlink()
+                except OSError as e:
+                    swallowed("temp script cleanup", e)
                 self._cleanup_path = None
 
     def handle_stdout(self):
         data = self.process.readAllStandardOutput().data().decode("utf-8", errors="replace")
-        if data.endswith("\n"): data = data[:-1]
+        if data.endswith("\n"):
+            data = data[:-1]
         global_logs.append("Execution Output", data)
 
     def handle_finished(self, exit_code, exit_status):
         global_logs.append("Execution Output", "\n[🏁 Process finished with code " + str(exit_code) + "]\n")
         if self._cleanup_path and self._cleanup_path.exists():
-            try: self._cleanup_path.unlink()
-            except OSError as e: swallowed("temp script cleanup", e)
+            try:
+                self._cleanup_path.unlink()
+            except OSError as e:
+                swallowed("temp script cleanup", e)
             self._cleanup_path = None
 
 
@@ -86,7 +95,7 @@ class LLMProcessManager(QObject):
         # every connected view follows a server this app did NOT start.
         self._log_path = Path.home() / ".config" / "craftwerk" / "logs" / "llama-server.log"
         self._tail_offset = None
-        self._tail_timer = None   # started lazily via ensure_tail()
+        self._tail_timer = None  # started lazily via ensure_tail()
 
     @staticmethod
     def _redact446(line):
@@ -94,6 +103,7 @@ class LLMProcessManager(QObject):
         # the spine but lands in a log is still leaked). Pure core, shared.
         try:
             from agentkern.secret_scan import redact
+
             return redact(line)[0]
         except Exception:
             return line
@@ -101,6 +111,7 @@ class LLMProcessManager(QObject):
     def tail_source_state(self):
         """'live' | 'file' | 'none': one decision, read by every label."""
         from PySide6.QtCore import QProcess as _QP
+
         if self.process is not None and self.process.state() == _QP.ProcessState.Running:
             return "live"
         if self._log_path.exists():
@@ -114,6 +125,7 @@ class LLMProcessManager(QObject):
         if self._tail_timer is not None:
             return
         from PySide6.QtCore import QTimer
+
         self._tail_timer = QTimer(self)
         self._tail_timer.setInterval(1500)  # 500ms tick ate ~40% of the GUI loop
         self._tail_timer.timeout.connect(self._tail_tick)
@@ -122,7 +134,7 @@ class LLMProcessManager(QObject):
     def _tail_tick(self):
         # Attached process already streams stdout; tail only when detached.
         if self.process and self.process.state() == QProcess.ProcessState.Running:
-            self._tail_offset = None      # re-seek to end on next detach
+            self._tail_offset = None  # re-seek to end on next detach
             return
         try:
             if not self._log_path.exists():
@@ -140,8 +152,8 @@ class LLMProcessManager(QObject):
                         lines = f.read().splitlines()[-200:]
                     if lines:
                         self.log_emitted.emit(
-                            "[SYSTEM] re-attached to llama-server.log; replaying last "
-                            + str(len(lines)) + " lines\n")
+                            "[SYSTEM] re-attached to llama-server.log; replaying last " + str(len(lines)) + " lines\n"
+                        )
                         for line in lines:
                             if line.strip():
                                 self.log_emitted.emit(line + "\n")
@@ -168,9 +180,12 @@ class LLMProcessManager(QObject):
             return
 
         import socket
+
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            if s.connect_ex(('127.0.0.1', 8080)) == 0:
-                self.log_emitted.emit("\n[SYSTEM] ⚠️ WARNING: Port 8080 is already in use!\n[SYSTEM] The LLM Server is likely running in the background from a previous session.\n[SYSTEM] Following its --log-file instead (new lines appear below; works across app restarts).\n")
+            if s.connect_ex(("127.0.0.1", 8080)) == 0:
+                self.log_emitted.emit(
+                    "\n[SYSTEM] ⚠️ WARNING: Port 8080 is already in use!\n[SYSTEM] The LLM Server is likely running in the background from a previous session.\n[SYSTEM] Following its --log-file instead (new lines appear below; works across app restarts).\n"
+                )
                 return
 
         models_dir = Path.home() / ".config" / "craftwerk" / "models"
@@ -181,7 +196,8 @@ class LLMProcessManager(QObject):
                 if data and data.get("model_name") == model_name:
                     yaml_path = p
                     break
-            except Exception as e: swallowed(f"preset {p.name}", e)
+            except Exception as e:
+                swallowed(f"preset {p.name}", e)
 
         if not yaml_path:
             self.log_emitted.emit(f"[ERROR] Could not find YAML for model: {model_name}\n")
@@ -192,15 +208,18 @@ class LLMProcessManager(QObject):
         # layer tmp override over base defaults
         try:
             from craftwerk.ui_qt.shared import model_overrides as _mo
-            _m = _mo.merged_params(model_name, data)
-            sp = data.setdefault('server_parameters', {})
-            for _k, _v in _m.items():
-                sp[_k] = {'default': _v}
-        except Exception as _e:
-            import logging; logging.getLogger(__name__).warning('override merge failed: %s', _e)
 
+            _m = _mo.merged_params(model_name, data)
+            sp = data.setdefault("server_parameters", {})
+            for _k, _v in _m.items():
+                sp[_k] = {"default": _v}
+        except Exception as _e:
+            import logging
+
+            logging.getLogger(__name__).warning("override merge failed: %s", _e)
 
         from craftwerk.ui_qt.shared import model_overrides as _mo_r
+
         cmd = _mo_r.render_command(model_name, data)  # one renderer: overrides, flags_off and the vision switch
         params = data.get("server_parameters", {})
 
@@ -229,7 +248,7 @@ class LLMProcessManager(QObject):
         # (log tail 425-430 is the log source). handle_stdout/state stay wired
         # but silent for the detached path.
         # close inherited fds
-        _cmd1026 = "for fd in $(ls /proc/self/fd); do [ $fd -gt 2 ] && eval \"exec $fd>&-\" 2>/dev/null; done; " + cmd
+        _cmd1026 = 'for fd in $(ls /proc/self/fd); do [ $fd -gt 2 ] && eval "exec $fd>&-" 2>/dev/null; done; ' + cmd
         _ok934, _pid934 = QProcess.startDetached("/bin/bash", ["-c", _cmd1026], str(work_dir))
         self._detached_pid = _pid934 if _ok934 else None
         self.process = None
@@ -243,6 +262,7 @@ class LLMProcessManager(QObject):
         _pid934 = getattr(self, "_detached_pid", None)
         if _pid934:
             import os, signal as signal, time as time
+
             try:
                 os.kill(_pid934, signal.SIGTERM)
                 time.sleep(1.5)
@@ -270,7 +290,8 @@ class LLMProcessManager(QObject):
     def handle_stdout(self):
         data = self.process.readAllStandardOutput().data().decode("utf-8", errors="replace")
         for line in data.splitlines():
-            if line.strip(): self.log_emitted.emit(line + "\n")
+            if line.strip():
+                self.log_emitted.emit(line + "\n")
 
     def handle_state(self, state):
         self.status_changed.emit(state == QProcess.ProcessState.Running)

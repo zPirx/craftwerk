@@ -1,4 +1,5 @@
 """A deferred diff answers the agent, survives a new panel, applies only onto its original text, and discards."""
+
 import os
 import sys
 from pathlib import Path
@@ -21,6 +22,7 @@ def _panel():
     from PySide6.QtWidgets import QApplication
     from craftwerk.ui_qt.components.diff import DiffPanel
     from types import SimpleNamespace
+
     QApplication.instance() or QApplication([])
     return DiffPanel(SimpleNamespace(settings={}, save=lambda: None))
 
@@ -28,6 +30,7 @@ def _panel():
 def test_defer_restart_apply(project):
     from agentkern.session_store import deferred_diffs
     from craftwerk.ui_qt.shared.deferred_diffs import DEFER_REASON
+
     (project / "a.py").write_text("old\n")
     answers = []
     p = _panel()
@@ -44,6 +47,7 @@ def test_defer_restart_apply(project):
 
 def test_a_changed_file_refuses_and_discard_closes(project):
     from agentkern.session_store import deferred_diffs
+
     (project / "b.py").write_text("old\n")
     p = _panel()
     p.enqueue_diff("b.py", "old\n", "new\n", "write_file", lambda *a: None)
@@ -58,5 +62,6 @@ def test_a_changed_file_refuses_and_discard_closes(project):
 
 def test_a_path_outside_the_project_is_refused(project):
     from craftwerk.ui_qt.shared.deferred_diffs import target
+
     assert target("../x.py", project) is None and target("/etc/passwd", project) is None
     assert target("sub/x.py", project) == project / "sub" / "x.py"

@@ -3,6 +3,7 @@
 Registered on import (theme imports this) and again by engine_host.wire_agentkern, before any AppConfig is built;
 agentkern.config.register_host_keys makes a repeat a no-op.
 """
+
 from agentkern.config import Key, register_host_keys
 
 HOST_KEYS = {

@@ -3,15 +3,30 @@
 The store is opened with SQLite's read-only mode, never through agentkern's connect(), which migrates on every
 open; nothing here can write.
 """
+
 import html
 import json
 import sqlite3
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QSplitter,
-                               QStackedWidget, QTableWidget, QTableWidgetItem, QTextBrowser, QTreeWidget,
-                               QTreeWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QComboBox,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QSplitter,
+    QStackedWidget,
+    QTableWidget,
+    QTableWidgetItem,
+    QTextBrowser,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
 from craftwerk.ui_qt.shared import theme
 
@@ -24,6 +39,7 @@ _OPTIONAL = ("skill", "source_from_seq", "source_to_seq", "supersedes")
 def store_path():
     """The store file the engine uses for this project."""
     from agentkern.store_db import db_path
+
     return Path(db_path())
 
 
@@ -75,8 +91,12 @@ def list_findings(conn, status="active", query=""):
 
 
 def table_names(conn):
-    return [r[0] for r in conn.execute(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").fetchall()]
+    return [
+        r[0]
+        for r in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        ).fetchall()
+    ]
 
 
 def table_counts(conn):
@@ -93,15 +113,22 @@ def table_rows(conn, name, limit=ROW_LIMIT):
 def provenance_html(f):
     """The finding's body and where it came from, as HTML."""
     e = html.escape
-    rows = [("paths", ", ".join(f["paths"]) or "-"), ("tags", ", ".join(f["tags"]) or "-"),
-            ("status", f["status"]), ("skill", f.get("skill") or "-"), ("session", f.get("session_id") or "-"),
-            ("event", f"{f['event_id']} · seq {f.get('seq')} · {f.get('ts') or '-'}")]
+    rows = [
+        ("paths", ", ".join(f["paths"]) or "-"),
+        ("tags", ", ".join(f["tags"]) or "-"),
+        ("status", f["status"]),
+        ("skill", f.get("skill") or "-"),
+        ("session", f.get("session_id") or "-"),
+        ("event", f"{f['event_id']} · seq {f.get('seq')} · {f.get('ts') or '-'}"),
+    ]
     if f.get("source_from_seq") is not None:
         rows.append(("source turns", f"seq {f['source_from_seq']} to {f.get('source_to_seq')}"))
     if f.get("supersedes"):
         rows.append(("supersedes", f["supersedes"]))
-    meta = "".join(f"<tr><td style='color:{theme.FG_MUTE}; padding-right:10px'>{e(k)}</td>"
-                   f"<td>{e(str(v))}</td></tr>" for k, v in rows)
+    meta = "".join(
+        f"<tr><td style='color:{theme.FG_MUTE}; padding-right:10px'>{e(k)}</td><td>{e(str(v))}</td></tr>"
+        for k, v in rows
+    )
     body = e(f["body"] or "").replace("\n", "<br>")
     return f"<h3>{e(f['title'] or '(untitled)')}</h3><p>{body}</p><hr><table>{meta}</table>"
 
@@ -126,19 +153,29 @@ class StoreBrowserPanel(QWidget):
         self.btn_refresh = QPushButton("Refresh")
         self.count_lbl = QLabel()
         self.count_lbl.setStyleSheet(f"color: {theme.FG_MUTE};")
-        for w, stretch in ((QLabel("Lens:"), 0), (self.lens, 0), (self.status, 0), (self.filter, 1),
-                           (self.btn_refresh, 0), (self.count_lbl, 0)):
+        for w, stretch in (
+            (QLabel("Lens:"), 0),
+            (self.lens, 0),
+            (self.status, 0),
+            (self.filter, 1),
+            (self.btn_refresh, 0),
+            (self.count_lbl, 0),
+        ):
             bar.addWidget(w, stretch)
         lay.addLayout(bar)
         self.split = QSplitter(Qt.Orientation.Horizontal)
         self.list = QTreeWidget()
         self.list.setRootIsDecorated(False)
-        self.list.setStyleSheet(f"QTreeWidget {{ background:{theme.BG}; color:{theme.FG}; "
-                                f"border:1px solid {theme.HAIRLINE}; }} QTreeWidget::item:selected "
-                                f"{{ background:{theme.SELECT_BG}; color:{theme.FG_BRIGHT}; }}")
+        self.list.setStyleSheet(
+            f"QTreeWidget {{ background:{theme.BG}; color:{theme.FG}; "
+            f"border:1px solid {theme.HAIRLINE}; }} QTreeWidget::item:selected "
+            f"{{ background:{theme.SELECT_BG}; color:{theme.FG_BRIGHT}; }}"
+        )
         self.detail = QTextBrowser()
-        self.detail.setStyleSheet(f"QTextBrowser {{ background:{theme.BG}; color:{theme.FG}; "
-                                  f"border:1px solid {theme.HAIRLINE}; padding:8px; }}")
+        self.detail.setStyleSheet(
+            f"QTextBrowser {{ background:{theme.BG}; color:{theme.FG}; "
+            f"border:1px solid {theme.HAIRLINE}; padding:8px; }}"
+        )
         self.rows = QTableWidget()
         self.rows.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.right = QStackedWidget()
@@ -154,6 +191,7 @@ class StoreBrowserPanel(QWidget):
         self.btn_refresh.clicked.connect(self.refresh)
         self.list.currentItemChanged.connect(self._show_current)
         from craftwerk.ui_qt.shared import column_mode
+
         self._app_config = app_config
         column_mode.install_column_mode(self.list, "store", lambda: self._app_config)
 
@@ -200,6 +238,7 @@ class StoreBrowserPanel(QWidget):
             self.list.blockSignals(False)
         self.list.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         from craftwerk.ui_qt.shared import column_mode
+
         column_mode.start(self.list, "store", lambda: self._app_config)  # a lens change rebuilds the columns
         if self.list.topLevelItemCount():
             self.list.setCurrentItem(self.list.topLevelItem(0))

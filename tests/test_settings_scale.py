@@ -1,4 +1,5 @@
 """The Settings panel scales: a narrow panel wraps its grids instead of scrolling sideways, a wide one caps inputs."""
+
 from panel_driver import run_case
 
 

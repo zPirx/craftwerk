@@ -3,6 +3,7 @@
 A copy lives under .craftwerk/attachments/<chat>/ so a turn keeps its image after the original moves; PNG and JPEG
 are copied byte for byte and any other format is re-encoded as PNG, which every llama-server build decodes. The
 chat view shows a PNG thumbnail as a data URI, so the page never loads a file."""
+
 import hashlib
 import json
 import urllib.request
@@ -18,6 +19,7 @@ def is_image(path) -> bool:
 
 def _png_bytes(qimage) -> bytes:
     from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+
     ba = QByteArray()
     buf = QBuffer(ba)
     buf.open(QIODevice.OpenModeFlag.WriteOnly)
@@ -28,6 +30,7 @@ def _png_bytes(qimage) -> bytes:
 def store(project_root, session_id, item) -> dict:
     """Copy one pending image - {"path", "name"} or {"qimage", "name"} - under the chat's folder -> its image_ref."""
     from agentkern.agent_types import image_ref
+
     folder = Path(project_root) / ".craftwerk" / "attachments" / str(session_id)
     folder.mkdir(parents=True, exist_ok=True)
     name = Path(item.get("name") or "image.png").name
@@ -37,6 +40,7 @@ def store(project_root, session_id, item) -> dict:
         data = Path(item["path"]).read_bytes()
     else:
         from PySide6.QtGui import QImage
+
         data, name = _png_bytes(QImage(str(item["path"]))), Path(name).stem + ".png"
     dest = folder / (hashlib.sha256(data).hexdigest()[:12] + "-" + name)
     if not dest.exists():
@@ -49,6 +53,7 @@ def thumbnail_data_uri(path, size=200) -> str:
     import base64
     from PySide6.QtCore import Qt
     from PySide6.QtGui import QImage
+
     img = QImage(str(path))
     if img.isNull():
         return ""
@@ -70,6 +75,9 @@ def no_vision_line(model_name) -> str:
     """The chat system line refusing images for a server without vision."""
     import html
     from craftwerk.ui_qt.shared import theme
-    return (f'<div style="color:{theme.FG_MUTE};margin-top:6px;border-left:2px solid {theme.WARN};padding-left:8px">'
-            f'Not sent: {html.escape(str(model_name))} has no vision. Start a vision preset, or remove the images - '
-            f'your text and images stay in the input.</div>')
+
+    return (
+        f'<div style="color:{theme.FG_MUTE};margin-top:6px;border-left:2px solid {theme.WARN};padding-left:8px">'
+        f"Not sent: {html.escape(str(model_name))} has no vision. Start a vision preset, or remove the images - "
+        f"your text and images stay in the input.</div>"
+    )

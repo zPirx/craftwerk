@@ -1,4 +1,5 @@
 """Images in the chat: stored under .craftwerk, thumbnailed, refused without vision, sent with it."""
+
 from pathlib import Path
 
 from panel_driver import run_case
@@ -6,6 +7,7 @@ from panel_driver import run_case
 
 def _png(path, w=64, h=48):
     from PySide6.QtGui import QColor, QImage
+
     img = QImage(w, h, QImage.Format.Format_RGB32)
     img.fill(QColor("blue"))
     img.save(str(path))
@@ -14,6 +16,7 @@ def _png(path, w=64, h=48):
 
 def test_store_copies_and_thumbnails(qapp, tmp_path):
     from craftwerk.ui_qt.shared import attachments
+
     src = _png(tmp_path / "a.png")
     ref = attachments.store(tmp_path, "chat-1", {"path": str(src), "name": "a.png"})
     assert Path(ref["path"]).parent == tmp_path / ".craftwerk" / "attachments" / "chat-1"
@@ -27,6 +30,7 @@ def test_store_copies_and_thumbnails(qapp, tmp_path):
 
 def test_vision_is_read_from_the_server():
     from craftwerk.ui_qt.shared import attachments
+
     assert attachments.server_has_vision({"host": "127.0.0.1", "port": "9"}, timeout=0.2) is None
     assert attachments.is_image("x.PNG") and not attachments.is_image("x.txt")
 

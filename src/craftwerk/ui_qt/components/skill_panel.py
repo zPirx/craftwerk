@@ -9,8 +9,14 @@ ends the skill (same effect as the agent's end_skill — one algorithm).
 
 from pathlib import Path  # files loop was dead pre-503
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTreeWidget,
-    QTreeWidgetItem, QSizePolicy,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QSizePolicy,
 )
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
@@ -33,7 +39,7 @@ class SkillSpanPanel(QWidget):
 
         top = QHBoxLayout()
         self._summary = QLabel("0 skill spans")
-        self._summary.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px;')
+        self._summary.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 11px;")
         top.addWidget(self._summary)
         top.addStretch()
         # header-click sorting
@@ -51,11 +57,14 @@ class SkillSpanPanel(QWidget):
         self._tree.setColumnCount(2)
         self._tree.setHeaderLabels(["skill", "spans"])
         self._tree.setStyleSheet(
-            f'QTreeWidget {{ background: {theme.BG}; color: {theme.FG}; border: 1px solid {theme.HAIRLINE}; font-size: 12px; }}QHeaderView::section {{ background: {theme.BG_HEADER}; color: {theme.FG_MUTE}; border: none; padding: 4px; font-size: 11px; }}')
+            f"QTreeWidget {{ background: {theme.BG}; color: {theme.FG}; border: 1px solid {theme.HAIRLINE}; font-size: 12px; }}QHeaderView::section {{ background: {theme.BG_HEADER}; color: {theme.FG_MUTE}; border: none; padding: 4px; font-size: 11px; }}"
+        )
         self._tree.setColumnWidth(0, 320)
         from craftwerk.ui_qt.shared import column_mode
-        column_mode.install_column_mode(self._tree, "skills",
-                                        lambda: getattr(getattr(self._c, "window", None), "app_config", None))
+
+        column_mode.install_column_mode(
+            self._tree, "skills", lambda: getattr(getattr(self._c, "window", None), "app_config", None)
+        )
         hdr = self._tree.header()  # text-glyph arrows
         hdr.setSectionsClickable(True)
         hdr.sectionClicked.connect(self._on_header_sort)
@@ -68,9 +77,7 @@ class SkillSpanPanel(QWidget):
         self._save_timer.setInterval(400)
         self._save_timer.timeout.connect(self._persist_columns)
         self._restore_columns()
-        self._tree.header().sectionResized.connect(
-            lambda *_: self._save_timer.start())
-
+        self._tree.header().sectionResized.connect(lambda *_: self._save_timer.start())
 
     def _restore_columns(self):
         try:
@@ -87,8 +94,7 @@ class SkillSpanPanel(QWidget):
             ac = self._c.window.app_config
         except Exception:
             return
-        widths = [self._tree.columnWidth(i)
-                  for i in range(self._tree.columnCount())]
+        widths = [self._tree.columnWidth(i) for i in range(self._tree.columnCount())]
         try:
             ac.settings["skill_panel_columns"] = widths
             ac.save()
@@ -117,30 +123,29 @@ class SkillSpanPanel(QWidget):
             act = any(bool(s.get("active")) for s in g)
             sec = len(g) if self._sort_col == 1 else n.lower()
             return (0 if act else 1, sec)
+
         order.sort(key=_g_key)
         if self._sort_desc:  # flip, active stays pinned
             pin = [n for n in order if any(s.get("active") for s in groups[n])]
             rest = [n for n in order if n not in pin]
             order = pin + rest[::-1]
         try:
-            collapsed = set(self._c.window.app_config.settings.get(
-                "skill_log_groups_collapsed", []) or [])
+            collapsed = set(self._c.window.app_config.settings.get("skill_log_groups_collapsed", []) or [])
         except Exception:
             collapsed = set()
 
         for gname in order:
             g = groups[gname]
             g_active = any(bool(s.get("active")) for s in g)
-            grp = QTreeWidgetItem([gname, "%d span%s%s" % (
-                len(g), "" if len(g) == 1 else "s",
-                " · active" if g_active else "")])
+            grp = QTreeWidgetItem(
+                [gname, "%d span%s%s" % (len(g), "" if len(g) == 1 else "s", " · active" if g_active else "")]
+            )
             grp.setData(0, Qt.ItemDataRole.UserRole, "grp:" + gname)
             if g_active:
                 grp.setForeground(0, QColor(theme.GOOD))
                 grp.setForeground(1, QColor(theme.GOOD))
 
-            for sp in sorted(g, key=lambda s: (
-                    0 if s.get("active") else 1, -(s.get("from_seq") or 0))):
+            for sp in sorted(g, key=lambda s: (0 if s.get("active") else 1, -(s.get("from_seq") or 0))):
                 name = sp.get("name", "(unnamed)")
                 auth = sp.get("write_authority", "read")
                 frm = sp.get("from_seq")
@@ -169,8 +174,7 @@ class SkillSpanPanel(QWidget):
                     counts[tn] = counts.get(tn, 0) + 1
                 t_parent = QTreeWidgetItem(["tools run", str(len(tools))])
                 for tn, cnt in counts.items():
-                    t_parent.addChild(QTreeWidgetItem(
-                        [tn, f"\u00d7{cnt}" if cnt > 1 else ""]))
+                    t_parent.addChild(QTreeWidgetItem([tn, f"\u00d7{cnt}" if cnt > 1 else ""]))
                 head.addChild(t_parent)
 
                 meta = {}
@@ -198,13 +202,15 @@ class SkillSpanPanel(QWidget):
                 ah = QHBoxLayout(act_holder)
                 ah.setContentsMargins(0, 0, 0, 0)
                 ah.setSpacing(12)
-                _link = (f'QPushButton {{ background: transparent; color: {theme.LINK}; border: none; padding: 0; font-size: 11px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}')
+                _link = f"QPushButton {{ background: transparent; color: {theme.LINK}; border: none; padding: 0; font-size: 11px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}"
                 b_inspect = QPushButton("inspect")
                 b_inspect.setStyleSheet(_link)
                 b_inspect.setCursor(Qt.CursorShape.PointingHandCursor)
-                b_inspect.setToolTip("Ask the agent how this skill works,\n"
-                                     "and to repair it if it has warnings\n"
-                                     "(it backs up the original first).")
+                b_inspect.setToolTip(
+                    "Ask the agent how this skill works,\n"
+                    "and to repair it if it has warnings\n"
+                    "(it backs up the original first)."
+                )
                 b_inspect.clicked.connect(lambda _=0, n=name: self._inspect(n))
                 b_open = QPushButton("open")
                 b_open.setStyleSheet(_link)
@@ -214,17 +220,17 @@ class SkillSpanPanel(QWidget):
                 b_end = QPushButton("end")
                 if is_active:
                     b_end.setStyleSheet(
-                        f'QPushButton {{ background: transparent; color: {theme.WARN}; border: none; padding: 0; font-size: 11px; font-weight: bold; }} QPushButton:hover {{ color: {theme.WARN_HOVER}; }}')
+                        f"QPushButton {{ background: transparent; color: {theme.WARN}; border: none; padding: 0; font-size: 11px; font-weight: bold; }} QPushButton:hover {{ color: {theme.WARN_HOVER}; }}"
+                    )
                     b_end.setCursor(Qt.CursorShape.PointingHandCursor)
-                    b_end.setToolTip("Force-fold (end) this active skill,\n"
-                                     "releasing its write_authority lock.")
+                    b_end.setToolTip("Force-fold (end) this active skill,\nreleasing its write_authority lock.")
                     b_end.clicked.connect(self._force_fold)
                 else:
                     b_end.setStyleSheet(
-                        f'QPushButton {{ background: transparent; color: {theme.FG_DIM}; border: none; padding: 0; font-size: 11px; }}')
+                        f"QPushButton {{ background: transparent; color: {theme.FG_DIM}; border: none; padding: 0; font-size: 11px; }}"
+                    )
                     b_end.setEnabled(False)
-                    b_end.setToolTip("No active skill to end.\n"
-                                     "Active only while a skill span is open.")
+                    b_end.setToolTip("No active skill to end.\nActive only while a skill span is open.")
                 ah.addWidget(b_inspect)
                 ah.addWidget(b_open)
                 ah.addWidget(b_end)
@@ -249,7 +255,8 @@ class SkillSpanPanel(QWidget):
         self._summary.setText(
             f"{len(spans)} skill span{'s' if len(spans) != 1 else ''}"
             + f" \u00b7 {len(order)} skill{'s' if len(order) != 1 else ''}"
-            + (f" \u00b7 {active_n} active" if active_n else ""))
+            + (f" \u00b7 {active_n} active" if active_n else "")
+        )
 
     def _on_header_sort(self, col):
         # same-col click flips, new col starts ascending
@@ -271,8 +278,7 @@ class SkillSpanPanel(QWidget):
         # same glyph logic as store 467
         hi = self._tree.headerItem()
         for i, base in ((0, "skill"), (1, "spans")):
-            arrow = ((" \u25b4" if self._sort_desc else " \u25be")
-                     if i == self._sort_col else "")
+            arrow = (" \u25b4" if self._sort_desc else " \u25be") if i == self._sort_col else ""
             hi.setText(i, base + arrow)
 
     def _grp_state(self, item, expanded):

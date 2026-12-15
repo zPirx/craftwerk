@@ -1,4 +1,5 @@
 """Every settings fold opens through _fold_guarded: painting held off until the relayout lands, state saved by key."""
+
 import os
 import sys
 import time
@@ -16,6 +17,7 @@ pytest.importorskip("PySide6")
 def test_a_fold_holds_painting_then_releases_it_and_saves_its_state():
     from PySide6.QtWidgets import QApplication, QPushButton, QWidget
     from craftwerk.ui_qt.components.settings import SettingsPanel
+
     app = QApplication.instance() or QApplication([])
     top = QWidget()
     body, btn = QWidget(top), QPushButton(top)
@@ -35,7 +37,8 @@ def test_a_fold_holds_painting_then_releases_it_and_saves_its_state():
 
 
 def test_no_fold_toggles_visibility_bare():
-    text = "\n".join(p.read_text(encoding="utf-8")
-                     for p in sorted((ROOT / "src/craftwerk/ui_qt/components/settings").glob("*.py")))
+    text = "\n".join(
+        p.read_text(encoding="utf-8") for p in sorted((ROOT / "src/craftwerk/ui_qt/components/settings").glob("*.py"))
+    )
     assert text.count("setVisible(checked)") == 1
     assert text.count("self._fold_guarded(") == 7  # the section restore calls it too

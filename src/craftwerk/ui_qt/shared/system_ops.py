@@ -1,4 +1,5 @@
 """Run system commands - docker, pkexec, systemctl - on a worker thread with a timeout; results reach the GUI thread."""
+
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -68,6 +69,7 @@ class _Relay(QObject):
             self._on_done(result)
         except Exception as e:
             from craftwerk.ui_qt.shared import global_logs
+
             global_logs.append("System Log", f"[SYSTEM] system op callback failed: {e}")
 
     @Slot()
@@ -118,5 +120,6 @@ def show_op_result(button, res, ok_text, idle_text):
     button.setEnabled(True)
     if not res.ok:
         from craftwerk.ui_qt.shared import global_logs
+
         global_logs.append("System Log", f"[SYSTEM] {idle_text} failed: {res.message()}")
     QTimer.singleShot(2000, lambda: button.setText(idle_text))

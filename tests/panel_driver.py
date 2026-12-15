@@ -3,6 +3,7 @@
 Each case runs in a child process whose HOME and AGENTKERN_PROJECT_ROOT are temporary, since craftwerk reads its global
 folder at import; run_case starts that child, and the child runs a case of CASES and prints its result as JSON.
 """
+
 import json
 import os
 import subprocess
@@ -21,6 +22,7 @@ def _guard_network():
     def refuse(url, *a, **k):
         NETWORK_CALLS.append(str(getattr(url, "full_url", url)))
         raise OSError("the panel driver refuses the network")
+
     urllib.request.urlopen = refuse
 
 
@@ -29,10 +31,13 @@ def open_window(project):
     _guard_network()
     sys.path.insert(0, str(ROOT / "src"))
     from craftwerk.engine_host import wire_agentkern
+
     wire_agentkern()
     from PySide6.QtWidgets import QApplication
+
     app = QApplication.instance() or QApplication([])
     from craftwerk.ui_qt.main_window import CraftwerkWindow
+
     return app, CraftwerkWindow(Path(project))
 
 
@@ -51,6 +56,7 @@ def close(app, window, timeout_ms=10000):
     """Close window and wait until no QThread has run for 0.3 s, since Qt aborts a process exiting under a live one."""
     import gc
     from PySide6.QtCore import QThread
+
     window.close()
     end, quiet_since = time.time() + timeout_ms / 1000, None
     while time.time() < end:
@@ -72,22 +78,32 @@ def chat_turn(app, window, text, turns):
     """Send text through the chat panel with the model scripted by turns -> whether the agent thread finished."""
     from agentkern import ai_client
     from agentkern.harness.driver import ScriptedLLM
+
     ai_client.stream_llama = ScriptedLLM([[tuple(ev) for ev in turn] for turn in turns])
     window.chat_panel.input_box.setPlainText(text)
     window.send_message()
     ctrl = window.agent_controller
     # the finish slot runs after the thread ends and saves the turns; Stop disabled is its first act
-    return spin(app, lambda: getattr(ctrl, "agent_thread", None) is not None and ctrl.agent_thread.isFinished()
-                and not window.chat_panel.stop_btn.isEnabled())
+    return spin(
+        app,
+        lambda: (
+            getattr(ctrl, "agent_thread", None) is not None
+            and ctrl.agent_thread.isFinished()
+            and not window.chat_panel.stop_btn.isEnabled()
+        ),
+    )
 
 
 def _stored_turns(project):
     import sqlite3
+
     db = Path(project) / ".agentkern" / "session_store.db"
     if not db.exists():
         return []
     with sqlite3.connect("file:" + str(db) + "?mode=ro", uri=True) as c:
-        return [r[0] for r in c.execute("select c.role from chat_turns c join events e on e.id = c.event_id order by e.seq")]
+        return [
+            r[0] for r in c.execute("select c.role from chat_turns c join events e on e.id = c.event_id order by e.seq")
+        ]
 
 
 def case_build(project):
@@ -123,7 +139,8 @@ def use_server(window, home, host, port, n_ctx):
     (models / "driver.yaml").write_text(
         "model_name: driver\nserver_parameters:\n"
         "  host: {default: " + host + "}\n  port: {default: " + str(port) + "}\n"
-        "  n_ctx: {default: " + str(n_ctx) + "}\n")
+        "  n_ctx: {default: " + str(n_ctx) + "}\n"
+    )
     window.app_config.settings["llm_model"] = "driver"
 
 
@@ -135,17 +152,26 @@ def send(app, window, text, timeout=30.0):
     window.send_message()
     # done is what a user sees: the thread finished and Send enabled again, which the queued finish slot does
     # after it stores the turn in chat_history - a send before that slot builds on the old history
-    return spin(app, lambda: getattr(ctrl, "agent_thread", None) not in (None, before)
-                and ctrl.agent_thread.isFinished() and window.chat_panel.send_btn.isEnabled(), timeout)
+    return spin(
+        app,
+        lambda: (
+            getattr(ctrl, "agent_thread", None) not in (None, before)
+            and ctrl.agent_thread.isFinished()
+            and window.chat_panel.send_btn.isEnabled()
+        ),
+        timeout,
+    )
 
 
 def case_fold_in_window(project):
     """Long prompts through the window on the fake llama.cpp server until the context folds."""
     import os
     from agentkern.harness.fake_server import FakeLlamaServer
+
     app, window = open_window(project)
-    with FakeLlamaServer(turns=[[("text", "ok %d" % i)] for i in range(40)], n_ctx=16000,
-                         summary_title="Early prompts") as fake:
+    with FakeLlamaServer(
+        turns=[[("text", "ok %d" % i)] for i in range(40)], n_ctx=16000, summary_title="Early prompts"
+    ) as fake:
         use_server(window, os.environ["HOME"], fake.host, fake.port, 16000)
         sent = 0
         while fake.summaries == 0 and sent < 12:
@@ -163,6 +189,7 @@ from agentkern.harness.fake_server import FakeLlamaServer  # noqa: E402
 def case_compaction_limit(project):
     """Move the compaction-limit slider, change n_ctx, send one turn, and read what the engine received."""
     import os
+
     app, window = open_window(project)
     sp = window.settings_panel
     with FakeLlamaServer(turns=[[("text", "ok")]], n_ctx=16000) as fake:
@@ -185,6 +212,7 @@ def case_supersede_matrix(project):
     from PySide6.QtCore import QThread
     from PySide6.QtWidgets import QPushButton
     from agentkern.tool_registry import registry
+
     app, window = open_window(project)
     sp, panel, out = window.settings_panel, window.approval_panel, {}
 
@@ -195,9 +223,11 @@ def case_supersede_matrix(project):
         class T(QThread):
             def run(self):
                 out[key] = str(registry.execute("apply_supersede", {"eids": ["x"]}, ctx).content)
+
         th = T()
         th.start()
         return th
+
     with FakeLlamaServer(turns=[[("text", "ok")], [("text", "ok")]], n_ctx=16000) as fake:
         use_server(window, os.environ["HOME"], fake.host, fake.port, 16000)
         sp._supersede_row.setCurrentText("confirm")
@@ -222,6 +252,7 @@ def case_terminal_history(project):
     """Run three commands in the real terminal, then page Execution Output back through them."""
     app, window = open_window(project)
     from craftwerk.ui_qt.components.logs import DynamicLogPane  # importable once the window set the path
+
     term = window.terminal_panel
     spin(app, lambda: term.process is not None and term.process.alive, timeout=10)
     for word in ("one", "two", "three"):
@@ -246,12 +277,16 @@ def case_terminal_history(project):
 def case_highlight(project):
     """Set the highlight colour, restyle the real window, read where it landed, and close cleanly."""
     from PySide6.QtWidgets import QApplication
+
     app, window = open_window(project)
     window.settings_panel._set_highlight("#aa3311")
     nav = window.library_panel.nav.styleSheet()
-    out = {"window": "selection-background-color: #aa3311" in window.styleSheet(), "library": "#aa3311" in nav,
-           "swatch": "#aa3311" in window.settings_panel.highlight_btn.styleSheet(),
-           "stored": window.app_config.settings.get("highlight_color")}
+    out = {
+        "window": "selection-background-color: #aa3311" in window.styleSheet(),
+        "library": "#aa3311" in nav,
+        "swatch": "#aa3311" in window.settings_panel.highlight_btn.styleSheet(),
+        "stored": window.app_config.settings.get("highlight_color"),
+    }
     window.settings_panel._set_highlight("")
     out["reset"] = "#aa3311" not in window.library_panel.nav.styleSheet()
     assert QApplication.instance() is app
@@ -264,9 +299,11 @@ def case_undo_compaction(project):
     import os
     from agentkern.harness.fake_server import FakeLlamaServer
     from agentkern.store_db import connect
+
     app, window = open_window(project)
-    with FakeLlamaServer(turns=[[("text", "ok %d" % i)] for i in range(40)], n_ctx=16000,
-                         summary_title="Early prompts") as fake:
+    with FakeLlamaServer(
+        turns=[[("text", "ok %d" % i)] for i in range(40)], n_ctx=16000, summary_title="Early prompts"
+    ) as fake:
         use_server(window, os.environ["HOME"], fake.host, fake.port, 16000)
         sent = 0
         while fake.summaries == 0 and sent < 12:
@@ -289,6 +326,7 @@ def case_badge_restore(project):
     from agentkern import session_store as store
     from agentkern.agent_types import AssistantMessage, ToolCall, ToolResultMessage, UserMessage
     from agentkern.store_files import evict_turns
+
     app, window = open_window(project)
     ctrl = window.agent_controller
     sid = ctrl.chat_session_id
@@ -299,6 +337,7 @@ def case_badge_restore(project):
 
     def tool_text():
         return [m.content for m in store.load_active_context(sid) if getattr(m, "role", "") == "tool_result"]
+
     evicted = tool_text()
     missing = ctrl.restore_evicted_tool("no-such-call")
     n = ctrl.restore_evicted_tool("call-read-1")
@@ -313,9 +352,11 @@ def case_ledger_fold(project):
     import os
     from agentkern.harness.fake_server import FakeLlamaServer
     from agentkern.store_ledger import prompt_ledger
+
     app, window = open_window(project)
-    with FakeLlamaServer(turns=[[("text", "ok %d" % i)] for i in range(40)], n_ctx=16000,
-                         summary_title="Early prompts") as fake:
+    with FakeLlamaServer(
+        turns=[[("text", "ok %d" % i)] for i in range(40)], n_ctx=16000, summary_title="Early prompts"
+    ) as fake:
         use_server(window, os.environ["HOME"], fake.host, fake.port, 16000)
         sent = 0
         while fake.summaries == 0 and sent < 12:
@@ -332,20 +373,28 @@ def case_incognito(project):
     """Open incognito, chat a turn, close; report where the turns went and what is left on disk."""
     sys.path.insert(0, str(ROOT / "src"))
     from craftwerk.ui_qt.shared import incognito
+
     d = incognito.start(project)
     app, window = open_window(project)
     title = window.windowTitle()
     finished = chat_turn(app, window, "a private question", [[["text", "a private answer"]]])
     close(app, window)
     from agentkern.store_db import connect
+
     c = connect()
     turns = c.execute("SELECT COUNT(*) FROM chat_turns").fetchone()[0]
     c.close()
     held = (d / "session_store.db").exists()
     incognito.end()
     left = sorted(str(p.relative_to(project)) for p in Path(project).rglob("session_store.db*"))
-    return {"title": title, "finished": finished, "turns": turns, "held": held, "gone": not d.exists(),
-            "project_stores": left}
+    return {
+        "title": title,
+        "finished": finished,
+        "turns": turns,
+        "held": held,
+        "gone": not d.exists(),
+        "project_stores": left,
+    }
 
 
 def case_fold_preview(project):
@@ -353,9 +402,11 @@ def case_fold_preview(project):
     import os
     from agentkern.harness.fake_server import FakeLlamaServer
     from agentkern.store_db import connect
+
     app, window = open_window(project)
-    with FakeLlamaServer(turns=[[("text", "ok %d" % i)] for i in range(40)], n_ctx=16000,
-                         summary_title="Early prompts") as fake:
+    with FakeLlamaServer(
+        turns=[[("text", "ok %d" % i)] for i in range(40)], n_ctx=16000, summary_title="Early prompts"
+    ) as fake:
         use_server(window, os.environ["HOME"], fake.host, fake.port, 16000)
         sent = 0
         while fake.summaries == 0 and sent < 12:
@@ -378,6 +429,7 @@ def case_fold_preview(project):
 def case_new_chat(project):
     """Chat, start a new chat, chat again, switch back, reopen: each chat keeps its own turns."""
     from agentkern.store_db import connect
+
     app, window = open_window(project)
     ctrl = window.agent_controller
     first = ctrl.chat_session_id
@@ -392,15 +444,26 @@ def case_new_chat(project):
     window.chat_panel.switch_chat_requested.emit(first)
     back = [getattr(m, "content", "") for m in ctrl.chat_history]
     c = connect()
-    by_session = dict(c.execute("SELECT e.session_id, COUNT(*) FROM chat_turns t JOIN events e ON e.id = t.event_id "
-                                "GROUP BY e.session_id").fetchall())
+    by_session = dict(
+        c.execute(
+            "SELECT e.session_id, COUNT(*) FROM chat_turns t JOIN events e ON e.id = t.event_id GROUP BY e.session_id"
+        ).fetchall()
+    )
     c.close()
     close(app, window)
     app2, window2 = open_window(project)
     reopened = window2.agent_controller.chat_session_id
     close(app2, window2)
-    return {"first": first, "second": second, "emptied": emptied, "chats": chats, "menu": menu, "back": back,
-            "by_session": by_session, "reopened": reopened}
+    return {
+        "first": first,
+        "second": second,
+        "emptied": emptied,
+        "chats": chats,
+        "menu": menu,
+        "back": back,
+        "by_session": by_session,
+        "reopened": reopened,
+    }
 
 
 def case_image_attach(project):
@@ -409,8 +472,10 @@ def case_image_attach(project):
     from PySide6.QtGui import QColor, QDragEnterEvent, QDropEvent, QImage
     from agentkern import ai_client
     from agentkern.harness.driver import ScriptedLLM
+
     app, window = open_window(project)
     from craftwerk.ui_qt.shared import attachments
+
     png = Path(project) / "drop.png"
     img = QImage(64, 48, QImage.Format.Format_RGB32)
     img.fill(QColor("red"))
@@ -421,10 +486,18 @@ def case_image_attach(project):
     window.show()
     spin(app, lambda: panel.input_box.isVisible(), 5)
     vp = panel.input_box.viewport()  # Qt delivers a drop only after the widget accepted the enter of the drag
-    app.sendEvent(vp, QDragEnterEvent(QPoint(5, 5), Qt.DropAction.CopyAction, md,
-                                      Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
-    app.sendEvent(vp, QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, md,
-                                 Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
+    app.sendEvent(
+        vp,
+        QDragEnterEvent(
+            QPoint(5, 5), Qt.DropAction.CopyAction, md, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier
+        ),
+    )
+    app.sendEvent(
+        vp,
+        QDropEvent(
+            QPointF(5, 5), Qt.DropAction.CopyAction, md, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier
+        ),
+    )
     dropped = [p["name"] for p in panel.pending_images]
     panel.input_box.setPlainText("what colour?")
     attachments.server_has_vision = lambda mc, timeout=2.0: False
@@ -436,20 +509,33 @@ def case_image_attach(project):
     def capture(mc, sp, msgs, tools, opts):
         seen.append(msgs)
         yield from script(mc, sp, msgs, tools, opts)
+
     ai_client.stream_llama = capture
     window.send_message()
     ctrl = window.agent_controller
-    spin(app, lambda: getattr(ctrl, "agent_thread", None) is not None and ctrl.agent_thread.isFinished()
-         and not panel.stop_btn.isEnabled())
+    spin(
+        app,
+        lambda: (
+            getattr(ctrl, "agent_thread", None) is not None
+            and ctrl.agent_thread.isFinished()
+            and not panel.stop_btn.isEnabled()
+        ),
+    )
     user = [m for m in seen[0] if m["role"] == "user"][-1] if seen else {}
     parts = user.get("content") if isinstance(user.get("content"), list) else []
     stored = sorted(p.name for p in (Path(project) / ".craftwerk" / "attachments").rglob("*.png"))
     history = [len(getattr(m, "images", None) or []) for m in ctrl.chat_history if getattr(m, "role", "") == "user"]
     after = {"pending": len(panel.pending_images), "strip": panel.attach_strip.isVisible()}
     close(app, window)
-    return {"dropped": dropped, "refused": refused, "parts": [p.get("type") for p in parts],
-            "url": (parts[1]["image_url"]["url"][:22] if len(parts) > 1 and parts[1].get("image_url") else ""),
-            "stored": stored, "history": history, "after": after}
+    return {
+        "dropped": dropped,
+        "refused": refused,
+        "parts": [p.get("type") for p in parts],
+        "url": (parts[1]["image_url"]["url"][:22] if len(parts) > 1 and parts[1].get("image_url") else ""),
+        "stored": stored,
+        "history": history,
+        "after": after,
+    }
 
 
 def case_preset_combo(project):
@@ -505,6 +591,7 @@ def case_reload_newest(project):
     app, window = open_window(project)
     from agentkern import session_store as _store
     from agentkern.agent_types import AssistantMessage, ToolCall, ToolResultMessage, UserMessage
+
     ctrl = window.agent_controller
     sid = ctrl.chat_session_id
     msgs = [UserMessage(content="read it")]
@@ -514,15 +601,19 @@ def case_reload_newest(project):
     _store.save_turns(msgs, sid)
     results = [m for m in msgs if m.role == "tool_result"]
     from agentkern.store_files import evict_turns
+
     evict_turns([m.id for m in results], sid)
 
     def state():
         c = _store.connect()
         try:
-            return [c.execute("SELECT COALESCE(in_context,1) FROM chat_turns WHERE event_id=?", (m.id,)).fetchone()[0]
-                    for m in results]
+            return [
+                c.execute("SELECT COALESCE(in_context,1) FROM chat_turns WHERE event_id=?", (m.id,)).fetchone()[0]
+                for m in results
+            ]
         finally:
             c.close()
+
     ctrl.reload_file_manual("a.py")
     first = state()
     ctrl.reload_file_manual("a.py")
@@ -536,13 +627,18 @@ def case_moe_params(project):
     home = Path.home() / ".config" / "craftwerk" / "models"
     home.mkdir(parents=True, exist_ok=True)
     tpl = "server_command_template: 'srv --ctx-size {n_ctx} --temp {temp}%s'\n"
-    (home / "moe-a.yaml").write_text("model_name: moe-a\n" + tpl % " --n-cpu-moe {n_cpu_moe}" +
-                                 "server_parameters: {n_ctx: {default: 100000}, temp: {default: 0.6}, "
-                                 "n_cpu_moe: {default: 0}}\n")
-    (home / "moe-b.yaml").write_text("model_name: moe-b\n" + tpl % "" +
-                                 "server_parameters: {n_ctx: {default: 50000}, temp: {default: 0.6}}\n")
+    (home / "moe-a.yaml").write_text(
+        "model_name: moe-a\n"
+        + tpl % " --n-cpu-moe {n_cpu_moe}"
+        + "server_parameters: {n_ctx: {default: 100000}, temp: {default: 0.6}, "
+        "n_cpu_moe: {default: 0}}\n"
+    )
+    (home / "moe-b.yaml").write_text(
+        "model_name: moe-b\n" + tpl % "" + "server_parameters: {n_ctx: {default: 50000}, temp: {default: 0.6}}\n"
+    )
     app, window = open_window(project)
     from craftwerk.ui_qt.shared import model_overrides as _mo
+
     sp = window.settings_panel
     sp.model_combo.setCurrentText("moe-a")
     moe = sp._p1041["n_cpu_moe"][1]
@@ -563,15 +659,24 @@ def case_bench_section(project):
     n_ctx, and applies a row; an agent-queued run continues the chat."""
     home = Path.home() / ".config" / "craftwerk" / "models"
     home.mkdir(parents=True, exist_ok=True)
-    (home / "bench-a.yaml").write_text("model_name: bench-a\nserver_command_template: 'srv --ctx-size {n_ctx} "
-                                       "--n-cpu-moe {n_cpu_moe}'\nserver_parameters: {n_ctx: {default: 100000}, "
-                                       "n_cpu_moe: {default: 0}, port: {default: 8080}}\n")
+    (home / "bench-a.yaml").write_text(
+        "model_name: bench-a\nserver_command_template: 'srv --ctx-size {n_ctx} "
+        "--n-cpu-moe {n_cpu_moe}'\nserver_parameters: {n_ctx: {default: 100000}, "
+        "n_cpu_moe: {default: 0}, port: {default: 8080}}\n"
+    )
     app, window = open_window(project)
     from craftwerk import bench  # importable once open_window put src on the path
+
     mid = bench.machine()["id"]
-    row = {"machine": mid, "preset": "bench-a", "settings": {"n_cpu_moe": "6"}, "n_ctx_fit": 236288,
-           "fills": [{"tokens": 8000, "pp_tps": 1546.7, "tg_tps": 91.8}], "build": "13180",
-           "ts": "2026-12-11T02:00:00+01:00"}
+    row = {
+        "machine": mid,
+        "preset": "bench-a",
+        "settings": {"n_cpu_moe": "6"},
+        "n_ctx_fit": 236288,
+        "fills": [{"tokens": 8000, "pp_tps": 1546.7, "tg_tps": 91.8}],
+        "build": "13180",
+        "ts": "2026-12-11T02:00:00+01:00",
+    }
     sp = window.settings_panel
     sec = sp.bench_section
     sp.model_combo.setCurrentText("bench-a")
@@ -590,39 +695,74 @@ def case_bench_section(project):
     apply_before = sec.btn_apply.isEnabled()
     sec.table.selectRow(0)
     sec._apply_selected()
-    applied = (sp._p1041["n_ctx"][1].value(), sp._p1041["n_cpu_moe"][1].value(), sp.ctx_fit_lbl.text(),
-               sp.ctx_fit_lbl.property("over"), sec.table.item(0, 0).text(), sec.status_lbl.text())
+    applied = (
+        sp._p1041["n_ctx"][1].value(),
+        sp._p1041["n_cpu_moe"][1].value(),
+        sp.ctx_fit_lbl.text(),
+        sp.ctx_fit_lbl.property("over"),
+        sec.table.item(0, 0).text(),
+        sec.status_lbl.text(),
+    )
     from craftwerk.ui_qt.shared.bench_runner import runner
+
     started, sent = [], []
     runner().start = lambda req: started.append(req) or True
     ctl = window.agent_controller
     ctl.send_message = lambda: sent.append(window.chat_panel.input_box.toPlainText())
-    runner().queue({"preset": "bench-a", "mode": "measure", "settings": {}, "apply": False, "source": "agent",
-                    "chat_session_id": ctl.chat_session_id})
+    runner().queue(
+        {
+            "preset": "bench-a",
+            "mode": "measure",
+            "settings": {},
+            "apply": False,
+            "source": "agent",
+            "chat_session_id": ctl.chat_session_id,
+        }
+    )
     ctl._start_queued_bench()
     ctl._on_bench_started(started[0])
     running = window.chat_panel.send_btn.isEnabled()
-    ctl._on_bench_finished({"request": started[0], "rows": [row], "error": None, "applied": None,
-                            "server_ready": True})
+    ctl._on_bench_finished({"request": started[0], "rows": [row], "error": None, "applied": None, "server_ready": True})
     close(app, window)
-    return {"unmeasured": unmeasured, "initial": initial, "table": table, "only": only, "over": over,
-            "apply_before": apply_before, "applied": applied, "restart_model": started[0].get("restart_model"),
-            "send_enabled_while_running": running, "sent": sent}
+    return {
+        "unmeasured": unmeasured,
+        "initial": initial,
+        "table": table,
+        "only": only,
+        "over": over,
+        "apply_before": apply_before,
+        "applied": applied,
+        "restart_model": started[0].get("restart_model"),
+        "send_enabled_while_running": running,
+        "sent": sent,
+    }
 
 
 def case_settings_scale(project):
     """The Settings panel shrinks to its narrowest grid, wraps its grids as it narrows, and never stretches inputs."""
     from PySide6.QtWidgets import QComboBox, QScrollArea, QSlider, QAbstractSpinBox, QWidget
+
     home = Path.home() / ".config" / "craftwerk" / "models"
     home.mkdir(parents=True, exist_ok=True)
     for name, ctx in (("scale-big", 600000), ("scale-small", 100000)):
-        (home / (name + ".yaml")).write_text("model_name: %s\nserver_command_template: 'srv --ctx-size {n_ctx}'\n"
-                                             "server_parameters: {n_ctx: {default: %d}}\n" % (name, ctx))
+        (home / (name + ".yaml")).write_text(
+            "model_name: %s\nserver_command_template: 'srv --ctx-size {n_ctx}'\n"
+            "server_parameters: {n_ctx: {default: %d}}\n" % (name, ctx)
+        )
     app, window = open_window(project)
     sp = window.settings_panel
     from craftwerk import bench
-    bench.append({"machine": bench.machine()["id"], "preset": "scale-small", "settings": {}, "n_ctx_fit": 120000,
-                  "fills": [], "ts": "2026-12-11T01:00:00+01:00"})
+
+    bench.append(
+        {
+            "machine": bench.machine()["id"],
+            "preset": "scale-small",
+            "settings": {},
+            "n_ctx_fit": 120000,
+            "fills": [],
+            "ts": "2026-12-11T01:00:00+01:00",
+        }
+    )
     sp.model_combo.setCurrentText("scale-big")
     sp.model_combo.setCurrentText("scale-small")
     switched = [sp.ctx_fit_lbl.text(), sp.ctx_fit_lbl.property("over")]
@@ -637,11 +777,18 @@ def case_settings_scale(project):
         widest = {}
         for cls in (QComboBox, QSlider, QAbstractSpinBox):
             widest[cls.__name__] = max(w.width() for w in area.widget().findChildren(cls) if w.isVisibleTo(sp))
-        out[str(width)] = {"hbar": area.horizontalScrollBar().maximum(), "widest": widest,
-                           "columns": sorted({g.columns(g.geometry().width()) for g in grids})}
+        out[str(width)] = {
+            "hbar": area.horizontalScrollBar().maximum(),
+            "widest": widest,
+            "columns": sorted({g.columns(g.geometry().width()) for g in grids}),
+        }
     from PySide6.QtWidgets import QLineEdit
-    out["inner_editors_fit"] = all(e.width() <= e.parentWidget().width() for e in area.widget().findChildren(QLineEdit)
-                                   if isinstance(e.parentWidget(), QAbstractSpinBox))
+
+    out["inner_editors_fit"] = all(
+        e.width() <= e.parentWidget().width()
+        for e in area.widget().findChildren(QLineEdit)
+        if isinstance(e.parentWidget(), QAbstractSpinBox)
+    )
     close(app, window)
     return out
 
@@ -651,15 +798,21 @@ def case_vision_toggle(project):
     loads an image encoder gets the switch without declaring it, and one that loads none greys it out."""
     home = Path.home() / ".config" / "craftwerk" / "models"
     home.mkdir(parents=True, exist_ok=True)
-    (home / "vis.yaml").write_text("model_name: vis\n"
-                                   "server_command_template: 'srv --mmproj /m.gguf --ctx-size {n_ctx}'\n"
-                                   "server_parameters: {n_ctx: {default: 8192}}\n")
-    (home / "txt.yaml").write_text("model_name: txt\nserver_command_template: 'srv --ctx-size {n_ctx}'\n"
-                                   "server_parameters: {n_ctx: {default: 8192}}\n")
+    (home / "vis.yaml").write_text(
+        "model_name: vis\n"
+        "server_command_template: 'srv --mmproj /m.gguf --ctx-size {n_ctx}'\n"
+        "server_parameters: {n_ctx: {default: 8192}}\n"
+    )
+    (home / "txt.yaml").write_text(
+        "model_name: txt\nserver_command_template: 'srv --ctx-size {n_ctx}'\n"
+        "server_parameters: {n_ctx: {default: 8192}}\n"
+    )
     app, window = open_window(project)
     from craftwerk import bench
+
     bench.live_servers = lambda: []  # a server running on this machine would open the restart question
     from craftwerk.ui_qt.shared import model_overrides as mo
+
     sp = window.settings_panel
     head, row, src = window.vision_toggle, sp.vision_toggle, sp._p1041["vision"][1]
     sp.model_combo.setCurrentText("vis")
@@ -674,20 +827,30 @@ def case_vision_toggle(project):
     return {"shown": shown, "off": off, "back": back, "none": none}
 
 
-CASES = {"vision_toggle": case_vision_toggle,
-         "settings_scale": case_settings_scale, "bench_section": case_bench_section, "moe_params": case_moe_params,
-         "reload_newest": case_reload_newest,
-         "spine_refresh": case_spine_refresh,
-         "preset_combo": case_preset_combo,
-         "image_attach": case_image_attach,
-         "new_chat": case_new_chat,
-         "incognito": case_incognito,
-         "fold_preview": case_fold_preview,
-         "ledger_fold": case_ledger_fold,
-         "badge_restore": case_badge_restore, "undo_compaction": case_undo_compaction, "highlight": case_highlight,
-         "terminal_history": case_terminal_history, "supersede_matrix": case_supersede_matrix,
-         "build": case_build, "chat_turn": case_chat_turn, "quit_after_turn": case_quit_after_turn,
-         "fold_in_window": case_fold_in_window, "compaction_limit": case_compaction_limit}
+CASES = {
+    "vision_toggle": case_vision_toggle,
+    "settings_scale": case_settings_scale,
+    "bench_section": case_bench_section,
+    "moe_params": case_moe_params,
+    "reload_newest": case_reload_newest,
+    "spine_refresh": case_spine_refresh,
+    "preset_combo": case_preset_combo,
+    "image_attach": case_image_attach,
+    "new_chat": case_new_chat,
+    "incognito": case_incognito,
+    "fold_preview": case_fold_preview,
+    "ledger_fold": case_ledger_fold,
+    "badge_restore": case_badge_restore,
+    "undo_compaction": case_undo_compaction,
+    "highlight": case_highlight,
+    "terminal_history": case_terminal_history,
+    "supersede_matrix": case_supersede_matrix,
+    "build": case_build,
+    "chat_turn": case_chat_turn,
+    "quit_after_turn": case_quit_after_turn,
+    "fold_in_window": case_fold_in_window,
+    "compaction_limit": case_compaction_limit,
+}
 
 
 def run_case(name, tmp):
@@ -696,8 +859,13 @@ def run_case(name, tmp):
     home.mkdir(parents=True, exist_ok=True)
     project.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, HOME=str(home), AGENTKERN_PROJECT_ROOT=str(project), QT_QPA_PLATFORM="offscreen")
-    r = subprocess.run([sys.executable, str(Path(__file__).resolve()), name, str(project)], env=env,
-                       capture_output=True, text=True, timeout=120)
+    r = subprocess.run(
+        [sys.executable, str(Path(__file__).resolve()), name, str(project)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
     lines = [ln for ln in r.stdout.splitlines() if ln.startswith("{")]
     if r.returncode != 0 or not lines:
         raise AssertionError("case " + name + " exited " + str(r.returncode) + ": " + r.stderr[-800:])

@@ -26,5 +26,7 @@ def _hygiene_chat_line(d):
         return None
     tok = int(d.get("tokens") or 0)
     size = (f" ({tok / 1000:.1f}k tokens)" if tok >= 1000 else f" ({tok} tokens)") if tok else ""
-    return (f'<div style="color:{theme.FG_MUTE};margin-top:6px;border-left:2px solid {theme.WARN};'
-            f'padding-left:8px">Context hygiene: {count} {label}{size} - restore_evicted reloads them.</div>')
+    return (
+        f'<div style="color:{theme.FG_MUTE};margin-top:6px;border-left:2px solid {theme.WARN};'
+        f'padding-left:8px">Context hygiene: {count} {label}{size} - restore_evicted reloads them.</div>'
+    )

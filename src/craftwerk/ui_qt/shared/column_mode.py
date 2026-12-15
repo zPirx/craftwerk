@@ -1,6 +1,7 @@
 """Per-panel column layout: auto fits every column to its contents and stretches the first; manual leaves the
 widths to the user (the default, and what every panel did before). One header menu entry pair, one stored dict.
 """
+
 from PySide6.QtGui import QActionGroup, QCursor
 from PySide6.QtWidgets import QHeaderView, QMenu
 
@@ -21,8 +22,9 @@ def apply_column_mode(tree, mode):
     hh = tree.header()
     for i in range(hh.count()):
         if mode == "auto":
-            hh.setSectionResizeMode(i, QHeaderView.ResizeMode.Stretch if i == 0
-                                    else QHeaderView.ResizeMode.ResizeToContents)
+            hh.setSectionResizeMode(
+                i, QHeaderView.ResizeMode.Stretch if i == 0 else QHeaderView.ResizeMode.ResizeToContents
+            )
         else:
             hh.setSectionResizeMode(i, QHeaderView.ResizeMode.Interactive)
 
@@ -66,9 +68,11 @@ def install_column_mode(tree, panel_id, config_fn):
 
     def _menu(_pos):
         m = QMenu(tree)
-        m.setStyleSheet(f"background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; "
-                        f"border: 1px solid {theme.HAIRLINE};")
+        m.setStyleSheet(
+            f"background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};"
+        )
         add_mode_actions(m, tree, panel_id, config_fn)
         m.exec(QCursor.pos())
+
     hh.customContextMenuRequested.connect(_menu)
     start(tree, panel_id, config_fn)

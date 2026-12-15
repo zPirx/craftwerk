@@ -1,4 +1,5 @@
 """The store browser lists findings with provenance, reads any table, and cannot write the store."""
+
 import sqlite3
 
 import pytest
@@ -10,6 +11,7 @@ def store(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTKERN_PROJECT_ROOT", str(tmp_path))
     monkeypatch.setenv("AGENTKERN_DB_PATH", str(db))
     from agentkern.store_files import save_finding
+
     save_finding("src/a.py", "old fact", "the first body", "s1", tags=["parser"], skill="probe")
     save_finding("src/a.py", "new fact", "line one\nline two", "s1", source_from_seq=1, source_to_seq=3)
     save_finding("docs/b.md", "doc fact", "about docs", "s2")
@@ -18,6 +20,7 @@ def store(tmp_path, monkeypatch):
 
 def test_findings_with_provenance(store):
     from craftwerk.ui_qt.components.store_browser import open_ro, list_findings
+
     conn = open_ro(store)
     active = list_findings(conn)
     assert [f["title"] for f in active] == ["doc fact", "new fact"]
@@ -30,6 +33,7 @@ def test_findings_with_provenance(store):
 
 def test_read_only_and_tables(store):
     from craftwerk.ui_qt.components.store_browser import open_ro, table_counts, table_rows
+
     conn = open_ro(store)
     assert dict(table_counts(conn))["findings"] == 3
     cols, rows = table_rows(conn, "findings", limit=2)
@@ -42,11 +46,13 @@ def test_read_only_and_tables(store):
 
 def test_no_store_yet(tmp_path):
     from craftwerk.ui_qt.components.store_browser import open_ro
+
     assert open_ro(tmp_path / "absent.db") is None
 
 
 def test_the_panel_shows_both_lenses(qapp, store):
     from craftwerk.ui_qt.components.store_browser import StoreBrowserPanel
+
     p = StoreBrowserPanel(db_file=store)
     p.refresh()
     assert p.list.topLevelItemCount() == 2 and p.count_lbl.text() == "2 finding(s)"

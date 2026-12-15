@@ -1,4 +1,5 @@
 """The controller's worker-thread lists drop finished threads, so a long session does not hold one per turn."""
+
 import os
 import sys
 from pathlib import Path
@@ -20,6 +21,7 @@ class _Thread:
 
 def test_twenty_refreshes_leave_only_the_running_thread():
     from craftwerk.ui_qt.agent_controller import AgentSessionController
+
     holder = type("Holder", (), {})()
     threads = [_Thread(False) for _ in range(20)]
     for th in threads:

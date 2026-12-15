@@ -1,5 +1,4 @@
-"""Export panel — export selected files as txt/folder/zip.
-"""
+"""Export panel — export selected files as txt/folder/zip."""
 
 import shutil
 from pathlib import Path
@@ -7,12 +6,22 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QCheckBox,
-    QLabel, QFileDialog, QMessageBox, QSizePolicy, QMenu, QToolButton,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QPushButton,
+    QCheckBox,
+    QLabel,
+    QFileDialog,
+    QMessageBox,
+    QSizePolicy,
+    QMenu,
+    QToolButton,
 )
 
 from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
+
 
 class ExportPanel(QWidget):
     def __init__(self, main_window):
@@ -24,7 +33,7 @@ class ExportPanel(QWidget):
         # hotfix52: top row merges counter + first checkbox so the
         # previously empty top row disappears.
         self.lbl_tokens = QLabel("0 files (~ 0 tok)")
-        self.lbl_tokens.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 11px;')
+        self.lbl_tokens.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
 
         self.window.explorer_panel.file_model.selectionChanged.connect(self.update_token_count)
 
@@ -42,7 +51,9 @@ class ExportPanel(QWidget):
         self.cb_sel.toggled.connect(lambda v: [cfg.update({"export_cb_sel": v}), self.window.app_config.save()])
         self.cb_whole.toggled.connect(lambda v: [cfg.update({"export_cb_whole": v}), self.window.app_config.save()])
         self.cb_struct.toggled.connect(lambda v: [cfg.update({"export_cb_struct": v}), self.window.app_config.save()])
-        self.cb_apply_excludes.toggled.connect(lambda v: [cfg.update({"export_cb_excludes": v}), self.window.app_config.save()])
+        self.cb_apply_excludes.toggled.connect(
+            lambda v: [cfg.update({"export_cb_excludes": v}), self.window.app_config.save()]
+        )
 
         # token counter on its OWN always-visible row.
         self._counter_row = QHBoxLayout()
@@ -55,14 +66,23 @@ class ExportPanel(QWidget):
         self.btn_select_folder = QPushButton("select export folder")
         self.btn_select_folder.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
         self.btn_select_folder.setStyleSheet(
-            f'background: transparent; border: none; color: {theme.FG_FAINT}; font-weight: normal; text-align: left;')
+            f"background: transparent; border: none; color: {theme.FG_FAINT}; font-weight: normal; text-align: left;"
+        )
         self.btn_select_folder.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_select_folder.clicked.connect(self.browse)
         self.btn_open_excludes = QPushButton("open excludes")
         self.btn_open_excludes.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
-        self.btn_open_excludes.setStyleSheet(f'background: transparent; border: none; color: {theme.FG_MUTE}; font-weight: normal; text-align: left; ')
+        self.btn_open_excludes.setStyleSheet(
+            f"background: transparent; border: none; color: {theme.FG_MUTE}; font-weight: normal; text-align: left; "
+        )
         self.btn_open_excludes.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_open_excludes.clicked.connect(lambda: [Path(self.window.project_path / ".craftwerk" / "excludes.txt").touch(exist_ok=True), self.window.workspace.load_script(self.window.project_path / ".craftwerk" / "excludes.txt"), self.window.central_tabs.setCurrentWidget(self.window.workspace)])
+        self.btn_open_excludes.clicked.connect(
+            lambda: [
+                Path(self.window.project_path / ".craftwerk" / "excludes.txt").touch(exist_ok=True),
+                self.window.workspace.load_script(self.window.project_path / ".craftwerk" / "excludes.txt"),
+                self.window.central_tabs.setCurrentWidget(self.window.workspace),
+            ]
+        )
 
         # each control GROUP is a reparentable QWidget. It can live in
         # the always-visible 'outside' row OR inside the collapsible container.
@@ -94,7 +114,8 @@ class ExportPanel(QWidget):
         self.btn_export_toggle.setCheckable(True)
         self.btn_export_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_export_toggle.setStyleSheet(
-            f'QToolButton {{ color: {theme.FG_MUTE}; font-size: 11px; border: none; padding: 0 2px; }}QToolButton:hover {{ color: {theme.LINK_ALT}; }}')
+            f"QToolButton {{ color: {theme.FG_MUTE}; font-size: 11px; border: none; padding: 0 2px; }}QToolButton:hover {{ color: {theme.LINK_ALT}; }}"
+        )
         self.btn_export_toggle.setToolTip("Show/hide export options")
         _open = bool(self.window.app_config.settings.get("export_container_open", False))
         self.btn_export_toggle.setChecked(_open)
@@ -109,7 +130,7 @@ class ExportPanel(QWidget):
         self._container_layout.setSpacing(0)
         # faint hint INSIDE the container so the right-click menu is discoverable
         self.lbl_export_hint = QLabel("\u22ef right-click for options")
-        self.lbl_export_hint.setStyleSheet(f'color: {theme.FG_DIM}; font-size: 10px;')
+        self.lbl_export_hint.setStyleSheet(f"color: {theme.FG_DIM}; font-size: 10px;")
         self._container_layout.addWidget(self.lbl_export_hint)
         layout.addWidget(self._export_container)
         self._export_container.setVisible(_open)
@@ -121,14 +142,20 @@ class ExportPanel(QWidget):
         self.customContextMenuRequested.connect(self._show_export_groups_menu)
 
         btn_row = QHBoxLayout()
-        btn_txt = QPushButton("↓ .txt"); btn_txt.clicked.connect(self.export_txt)
-        btn_struct = QPushButton("↓ struct"); btn_struct.clicked.connect(self.export_struct)
-        btn_folder = QPushButton("↓ folder"); btn_folder.clicked.connect(self.export_folder)
-        btn_zip = QPushButton("↓ zip"); btn_zip.clicked.connect(self.export_zip)
+        btn_txt = QPushButton("↓ .txt")
+        btn_txt.clicked.connect(self.export_txt)
+        btn_struct = QPushButton("↓ struct")
+        btn_struct.clicked.connect(self.export_struct)
+        btn_folder = QPushButton("↓ folder")
+        btn_folder.clicked.connect(self.export_folder)
+        btn_zip = QPushButton("↓ zip")
+        btn_zip.clicked.connect(self.export_zip)
 
         for b in [btn_txt, btn_struct, btn_folder, btn_zip]:
             b.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
-            b.setStyleSheet(f'background: transparent; color: {theme.GOOD}; font-weight: bold; border: none; padding: 2px 5px;')
+            b.setStyleSheet(
+                f"background: transparent; color: {theme.GOOD}; font-weight: bold; border: none; padding: 2px 5px;"
+            )
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_row.addWidget(b)
         btn_row.addStretch()
@@ -161,7 +188,7 @@ class ExportPanel(QWidget):
             if w is None:
                 continue
             dest = self._outside_layout if key in outside else self._container_layout
-            dest.addWidget(w)        # addWidget reparents; removes from old layout
+            dest.addWidget(w)  # addWidget reparents; removes from old layout
             w.setVisible(True)
 
     def _on_export_toggle(self, on):
@@ -180,7 +207,9 @@ class ExportPanel(QWidget):
     def _show_export_groups_menu(self, pos):
         outside = self._groups_outside()
         m = QMenu(self)
-        m.setStyleSheet(f'background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};')
+        m.setStyleSheet(
+            f"background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};"
+        )
         m.addAction("show outside the panel:").setEnabled(False)
         for key, label in self._EXPORT_GROUP_LABELS:
             a = m.addAction(label)
@@ -192,9 +221,11 @@ class ExportPanel(QWidget):
     def update_token_count(self, count=0):
         files = self.window.explorer_panel.file_model.get_selected_files()
         from agentkern.tokenizer import get_counter
+
         _counter = get_counter()
         try:
             from craftwerk.ui_qt.shared import read_cap as _read_cap
+
             _cap = _read_cap.cap_chars(self.window.app_config.settings)
         except Exception:
             _cap = 80000
@@ -246,6 +277,7 @@ class ExportPanel(QWidget):
             return
         try:
             from PySide6.QtCore import QTimer, Qt as _Qt, QModelIndex
+
             model = self.window.explorer_panel.file_model
             want = set(snapshot)
 
@@ -266,14 +298,14 @@ class ExportPanel(QWidget):
                             ix = proxy.index(r, 0, parent)
                             if proxy.data(ix, _Qt.UserRole + 1) == "file":
                                 if proxy.data(ix, _Qt.UserRole) in want:
-                                    proxy.setData(ix, _Qt.CheckState.Checked,
-                                                  _Qt.CheckStateRole)
+                                    proxy.setData(ix, _Qt.CheckState.Checked, _Qt.CheckStateRole)
                             walk(ix)
+
                     walk(QModelIndex())
                 except Exception as _e:
                     from craftwerk.ui_qt.shared import global_logs
-                    global_logs.append(
-                        "System Log", f"[EXPORT] selection restore failed: {_e}")
+
+                    global_logs.append("System Log", f"[EXPORT] selection restore failed: {_e}")
 
             def _on_loaded():
                 # Defer one turn so the view finishes processing the reset.
@@ -290,6 +322,7 @@ class ExportPanel(QWidget):
                     model.modelLoaded.disconnect(_on_loaded)
                 except Exception:
                     pass
+
             QTimer.singleShot(1500, _stop)
             QTimer.singleShot(450, _apply)
         except Exception:
@@ -297,7 +330,8 @@ class ExportPanel(QWidget):
 
     def export_txt(self):
         files = self.window.explorer_panel.file_model.get_selected_files()
-        if not files: return QMessageBox.warning(self, "Export", "No files selected.")
+        if not files:
+            return QMessageBox.warning(self, "Export", "No files selected.")
         _sel_snapshot = self._snapshot_selection()
         eid = self._get_export_id()
         export_dir = self.window.app_config.settings.get("export_dir", str(self.window.project_path / "exports"))
@@ -309,6 +343,7 @@ class ExportPanel(QWidget):
             if self.cb_whole.isChecked():
                 from agentkern.scanner import build_tree_text, scan_files
                 import os
+
                 if getattr(self, "cb_apply_excludes", None) and self.cb_apply_excludes.isChecked():
                     self.window.project_context._refresh_file_cache_if_stale()
                     all_paths = [Path(p) for p in self.window.project_context.file_cache]
@@ -323,19 +358,21 @@ class ExportPanel(QWidget):
                 out.write(f"PROJECT TREE:\n{tree_str}\n\n")
             elif self.cb_struct.isChecked():
                 from agentkern.scanner import build_tree_text
+
                 tree_str = build_tree_text([Path(p) for p in files], self.window.project_path.name)
                 out.write(f"SELECTED FILES TREE:\n{tree_str}\n\n")
 
             for f in sorted(files):
                 try:
                     content = (self.window.project_path / f).read_text(encoding="utf-8", errors="ignore")
-                    out.write(f"FILE: {f}\n{'='*80}\n{content}\n\n")
+                    out.write(f"FILE: {f}\n{'=' * 80}\n{content}\n\n")
                 except Exception:
-                    out.write(f"FILE: {f}\n{'='*80}\n[Binary or Unreadable File]\n\n")
+                    out.write(f"FILE: {f}\n{'=' * 80}\n[Binary or Unreadable File]\n\n")
 
         if self.window.app_config.settings.get("export_open_external", False):
             from PySide6.QtGui import QDesktopServices
             from PySide6.QtCore import QUrl
+
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(out_path)))
         else:
             self.window.workspace.load_script(out_path)
@@ -344,13 +381,15 @@ class ExportPanel(QWidget):
 
     def export_folder(self):
         files = self.window.explorer_panel.file_model.get_selected_files()
-        if not files: return QMessageBox.warning(self, "Export", "No files selected.")
+        if not files:
+            return QMessageBox.warning(self, "Export", "No files selected.")
         _sel_snapshot = self._snapshot_selection()
         eid = self._get_export_id()
         export_dir = self.window.app_config.settings.get("export_dir", str(self.window.project_path / "exports"))
         out_dir = Path(export_dir) / f"export_dir_{eid}"
         try:
-            if out_dir.exists(): shutil.rmtree(out_dir)
+            if out_dir.exists():
+                shutil.rmtree(out_dir)
             out_dir.mkdir(parents=True)
             include = self.cb_struct.isChecked()
             for f in sorted(files):
@@ -359,8 +398,12 @@ class ExportPanel(QWidget):
                 shutil.copy2(self.window.project_path / f, dest)
             global_logs.append("System Log", f"[SUCCESS] Exported folder to {out_dir}")
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(out_dir)))
-        except Exception as e: QMessageBox.critical(self, "Error", str(e))
+        except Exception as e:
+            QMessageBox.critical(self, "Error", str(e))
         self._restore_selection(_sel_snapshot)
 
-    def export_struct(self): pass
-    def export_zip(self): pass
+    def export_struct(self):
+        pass
+
+    def export_zip(self):
+        pass

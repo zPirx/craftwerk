@@ -5,6 +5,7 @@ Settings values), apply (save the chosen row's settings and safe context as the 
 agent), chat_session_id, restart_model. The agent's tool queues a request from its worker thread; the controller
 starts it once the turn ends, since a run stops the server that turn talks to.
 """
+
 import json
 import os
 import sys
@@ -64,12 +65,21 @@ class BenchRunner(QObject):
         if self.busy():
             return False
         from craftwerk.ui_qt.shared import llm_manager
+
         self._req = dict(req)
         self._req["was_live"] = bool(bench.live_servers())
         if self._req["was_live"]:
             llm_manager.stop_server()
-        args = ["-m", "craftwerk.bench", "run", "--preset", req["preset"], "--mode", req.get("mode") or "measure",
-                "--json"]
+        args = [
+            "-m",
+            "craftwerk.bench",
+            "run",
+            "--preset",
+            req["preset"],
+            "--mode",
+            req.get("mode") or "measure",
+            "--json",
+        ]
         if req.get("target"):
             args += ["--target", str(int(req["target"]))]
         for k, v in (req.get("settings") or {}).items():
@@ -106,14 +116,21 @@ class BenchRunner(QObject):
     def _done(self, code, _status):
         self._read()
         req, res = self._req, self._result or {"error": f"the benchmark exited {code} with no result", "rows": []}
-        out = {"request": req, "rows": res.get("rows") or [], "error": res.get("error"), "applied": None,
-               "server_ready": None}
+        out = {
+            "request": req,
+            "rows": res.get("rows") or [],
+            "error": res.get("error"),
+            "applied": None,
+            "server_ready": None,
+        }
         if req.get("apply") and not out["error"]:
             row = chosen_row(req, out["rows"])
             if row is not None:
                 out["applied"] = bench.apply_row(req["preset"], row)
-                self.line.emit(f"applied to {req['preset']}: n_ctx {out['applied']['n_ctx']}, "
-                               f"layers in RAM {out['applied'].get('n_cpu_moe', '-')}")
+                self.line.emit(
+                    f"applied to {req['preset']}: n_ctx {out['applied']['n_ctx']}, "
+                    f"layers in RAM {out['applied'].get('n_cpu_moe', '-')}"
+                )
         self._proc = None
         if req.get("was_live") and req.get("restart_model"):
             self._restart(out)
@@ -122,6 +139,7 @@ class BenchRunner(QObject):
 
     def _restart(self, out):
         from craftwerk.ui_qt.shared import llm_manager, read_cap
+
         model = out["request"]["restart_model"]
         port = read_cap.active_model_server({"llm_model": model}).get("port", "8080")
         self.line.emit(f"starting {model} again")
@@ -139,6 +157,7 @@ class BenchRunner(QObject):
                 self._poll.stop()
                 out["server_ready"] = ok
                 self._finish(out)
+
         self._poll = QTimer(self)
         self._poll.timeout.connect(_tick)
         self._poll.start(2000)
@@ -169,8 +188,10 @@ def summary(out):
         lines = [head + ":"] + ["- " + bench.describe(r) for r in out.get("rows") or []]
     a = out.get("applied")
     if a:
-        lines.append(f"Applied to the preset: n_ctx {a.get('n_ctx')}, layers in RAM {a.get('n_cpu_moe', '-')}, "
-                     f"vision {a.get('vision', '-')}.")
+        lines.append(
+            f"Applied to the preset: n_ctx {a.get('n_ctx')}, layers in RAM {a.get('n_cpu_moe', '-')}, "
+            f"vision {a.get('vision', '-')}."
+        )
     if out.get("server_ready") is False:
         lines.append("The LLM server did not answer within 15 minutes of its restart; check the server log.")
     return "\n".join(lines)

@@ -8,13 +8,17 @@ from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication
 from craftwerk.ui_qt.shared import theme
 
+
 def elem_qss(settings):
     """Min-height floors for the four font-coupled element roles (0 = no floor, the font decides) and the
     scrollbar width; appended LAST in the window stylesheet, since a later rule of equal specificity wins."""
     rules = []
-    for key, selector in (("button_size", "QPushButton"), ("tab_size", "QTabBar::tab"),
-                          ("header_size", "QHeaderView::section"),
-                          ("tree_row_size", "QTreeView::item, QListView::item")):
+    for key, selector in (
+        ("button_size", "QPushButton"),
+        ("tab_size", "QTabBar::tab"),
+        ("header_size", "QHeaderView::section"),
+        ("tree_row_size", "QTreeView::item, QListView::item"),
+    ):
         px = theme.elem_px(key, settings)
         if px:
             rules.append(f"{selector} {{ min-height: {px}px; }}")
@@ -110,20 +114,28 @@ def apply_global_styles(window):
         theme.apply_highlight(app, theme.highlight_color(_s))
 
     # Instant Effect Applications
-    if hasattr(window, 'workspace'):
+    if hasattr(window, "workspace"):
         s_ed = theme.px_for("editor_font_size", window.app_config.settings)
-        if hasattr(window.workspace, 'editor_native'):
-            window.workspace.editor_native.setStyleSheet(f"font-family: 'DejaVu Sans Mono', monospace; font-size: {s_ed}px; background-color: {theme.BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};")
-        if hasattr(window.workspace, 'editor_monaco'):
-            window.workspace.editor_monaco.page().runJavaScript(f"if(window.editor) window.editor.updateOptions({{fontSize: {s_ed}}});")
-        if hasattr(window, 'diff_panel') and hasattr(window.diff_panel, 'editor'):
-            window.diff_panel.editor.page().runJavaScript(f"if(window.editor) window.editor.updateOptions({{fontSize: {s_ed}}});")
+        if hasattr(window.workspace, "editor_native"):
+            window.workspace.editor_native.setStyleSheet(
+                f"font-family: 'DejaVu Sans Mono', monospace; font-size: {s_ed}px; background-color: {theme.BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};"
+            )
+        if hasattr(window.workspace, "editor_monaco"):
+            window.workspace.editor_monaco.page().runJavaScript(
+                f"if(window.editor) window.editor.updateOptions({{fontSize: {s_ed}}});"
+            )
+        if hasattr(window, "diff_panel") and hasattr(window.diff_panel, "editor"):
+            window.diff_panel.editor.page().runJavaScript(
+                f"if(window.editor) window.editor.updateOptions({{fontSize: {s_ed}}});"
+            )
 
-    if hasattr(window, 'chat_panel'):
+    if hasattr(window, "chat_panel"):
         lines = window.app_config.settings.get("chat_input_lines", 3)
         window.chat_panel.input_box.setFixedHeight(max(30, (lines * (s_in + 6)) + 12))
-        window.chat_panel.input_box.setStyleSheet(f"background-color: {theme.EDITOR_BG}; border: 1px solid {theme.HAIRLINE}; border-radius: 4px; font-size: {s_in}px;")
-        if getattr(window.chat_panel, 'web_view', None):
+        window.chat_panel.input_box.setStyleSheet(
+            f"background-color: {theme.EDITOR_BG}; border: 1px solid {theme.HAIRLINE}; border-radius: 4px; font-size: {s_in}px;"
+        )
+        if getattr(window.chat_panel, "web_view", None):
             window.chat_panel.web_view.page().runJavaScript(f"document.body.style.fontSize = '{s_chat}px';")
 
     # the settings_font_size override block lived here. It APPENDED onto
@@ -132,20 +144,25 @@ def apply_global_styles(window):
     # startup storm calls it ~20x. Settings now reads the same role tokens as
     # every other panel.
 
-    if hasattr(window, 'logs_panel'):
+    if hasattr(window, "logs_panel"):
         dim = bool(window.app_config.settings.get("dim_terminal_font", False))
         # Off = normal foreground matching the rest of the UI (EDITOR_FG).
         # On  = a hair darker (theme.FG_TERM_DIM) — clearly different but not muddy.
         color = theme.FG_TERM_DIM if dim else theme.EDITOR_FG
         for pane in window.logs_panel.panes:
-            pane.text.setStyleSheet(f"font-family: 'DejaVu Sans Mono', monospace; background: {theme.BG}; color: {color}; font-size: {s_term}px;")
+            pane.text.setStyleSheet(
+                f"font-family: 'DejaVu Sans Mono', monospace; background: {theme.BG}; color: {color}; font-size: {s_term}px;"
+            )
 
     if hasattr(window, "terminal_panel") and hasattr(window.terminal_panel, "input_view"):
         window.terminal_panel.input_view.setMinimumHeight(max(60, int(s_term) * 3 + 12))
-        window.terminal_panel.input_view.setStyleSheet(f"background: {theme.BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE}; border-radius: 3px; font-family: 'DejaVu Sans Mono', monospace; font-size: {s_term}px;")
+        window.terminal_panel.input_view.setStyleSheet(
+            f"background: {theme.BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE}; border-radius: 3px; font-family: 'DejaVu Sans Mono', monospace; font-size: {s_term}px;"
+        )
 
     if hasattr(window, "_title_bars"):
         from PySide6.QtWidgets import QLabel
+
         for bar in window._title_bars:
             for lbl in bar.findChildren(QLabel):
                 lbl.setStyleSheet(f"color: {theme.FG_MUTE}; font-weight: bold; font-size: {s_titles}px;")

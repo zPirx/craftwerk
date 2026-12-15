@@ -1,4 +1,5 @@
 """A proposed edit the user deferred: kept in the engine's pending_diffs, applied later only onto the text it was made from."""
+
 import os
 from pathlib import Path
 
@@ -20,14 +21,25 @@ def target(path, root=None):
 def defer(path, orig, prop, tool):
     """Store a diff the user deferred -> its event id."""
     from agentkern.session_store import defer_diff
+
     return defer_diff(str(path), orig, prop, tool)
 
 
 def load():
     """Every deferred diff of this project as a diff-panel item, oldest first."""
     from agentkern.session_store import deferred_diffs
-    return [{"path": r["file_path"], "orig": r["original"] or "", "prop": r["proposed"] or "",
-             "tool": r["tool"] or "", "cb": None, "deferred_id": r["event_id"]} for r in deferred_diffs()]
+
+    return [
+        {
+            "path": r["file_path"],
+            "orig": r["original"] or "",
+            "prop": r["proposed"] or "",
+            "tool": r["tool"] or "",
+            "cb": None,
+            "deferred_id": r["event_id"],
+        }
+        for r in deferred_diffs()
+    ]
 
 
 def apply(item, root=None):
@@ -41,10 +53,12 @@ def apply(item, root=None):
     fp.parent.mkdir(parents=True, exist_ok=True)
     fp.write_text(item["prop"], encoding="utf-8")
     from agentkern.session_store import resolve_deferred_diff
+
     resolve_deferred_diff(item["deferred_id"], "applied")
     return True, f"applied the deferred diff to {fp.name}"
 
 
 def discard(item):
     from agentkern.session_store import resolve_deferred_diff
+
     resolve_deferred_diff(item["deferred_id"], "discarded")

@@ -1,4 +1,5 @@
 """System commands run off the GUI thread with a timeout, and their results arrive on the GUI thread."""
+
 import os
 import sys
 import threading
@@ -15,6 +16,7 @@ pytest.importorskip("PySide6")
 
 def _app():
     from PySide6.QtWidgets import QApplication
+
     return QApplication.instance() or QApplication([])
 
 
@@ -30,6 +32,7 @@ def _wait(app, results, seconds=10.0):
 
 def test_a_result_arrives_on_the_gui_thread():
     from craftwerk.ui_qt.shared import system_ops
+
     app = _app()
     got = []
     system_ops.run_system_op(["cat"], 5, lambda r: got.append((r, threading.current_thread())), stdin="hello")
@@ -40,6 +43,7 @@ def test_a_result_arrives_on_the_gui_thread():
 
 def test_a_hung_command_reports_a_timeout_without_blocking():
     from craftwerk.ui_qt.shared import system_ops
+
     app = _app()
     got = []
     t0 = time.time()
@@ -51,12 +55,14 @@ def test_a_hung_command_reports_a_timeout_without_blocking():
 
 def test_a_missing_program_reports_its_error():
     from craftwerk.ui_qt.shared import system_ops
+
     res = system_ops.run_blocking(["no-such-program-zz"], 1)
     assert not res.ok and res.error
 
 
 def test_the_threads_are_released_once_finished():
     from craftwerk.ui_qt.shared import system_ops
+
     app = _app()
     got = []
     for _ in range(5):

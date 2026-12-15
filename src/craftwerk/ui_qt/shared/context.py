@@ -1,5 +1,4 @@
-"""Per-project file context with preset resolution.
-"""
+"""Per-project file context with preset resolution."""
 
 import threading
 from pathlib import Path
@@ -10,15 +9,19 @@ from .patterns import _match_glob_or_regex
 
 class _LazyLogs:
     """Deferred proxy for the global_logs singleton (see processes.py)."""
+
     _real = None
+
     def append(self, *a, **k):
         if _LazyLogs._real is None:
             from craftwerk.ui_qt.shared import global_logs as _g
+
             _LazyLogs._real = _g
         return _LazyLogs._real.append(*a, **k)
 
 
 global_logs = _LazyLogs()
+
 
 class SimpleProjectContext:
     """Project context for the agent's tool registry; it fills file_cache on init with core.scanner.scan_files, the
@@ -45,6 +48,7 @@ class SimpleProjectContext:
         Thread-safe: concurrent callers in the same parallel batch all
         see the cache as fresh after the first one finishes scanning."""
         import time
+
         now = time.monotonic()
         # Fast path — no lock needed if cache is still fresh.
         if now - self._cache_built_at < self._CACHE_TTL_SECONDS:
@@ -63,14 +67,14 @@ class SimpleProjectContext:
         import os
         import time
         from agentkern.scanner import scan_files
+
         old_cwd = os.getcwd()
         try:
             os.chdir(self.project_root)
             self.file_cache = list(scan_files(apply_excludes=True))
             self._cache_built_at = time.monotonic()
         except Exception as e:
-            global_logs.append("System Log",
-                f"[CONTEXT] file scan failed: {e}")
+            global_logs.append("System Log", f"[CONTEXT] file scan failed: {e}")
             self.file_cache = []
         finally:
             os.chdir(old_cwd)
@@ -100,6 +104,7 @@ class SimpleProjectContext:
         read its files and patterns, and apply them to the explorer's
         selection. Returns a human-readable status string for the agent."""
         import json as _json
+
         ctx_dir = self.project_root / ".craftwerk" / "context"
         if not ctx_dir.exists():
             return f"Error: context directory does not exist at {ctx_dir}"
@@ -145,10 +150,12 @@ class SimpleProjectContext:
 
         # Apply to explorer
         self._apply_selection(sorted(resolved), "replace")
-        return (f"Loaded preset '{target.stem}': "
-                f"{len(explicit)} explicit + {len(patterns)} patterns "
-                f"→ {len(resolved)} files selected in explorer."
-                + (f" {missing} explicit file(s) no longer exist." if missing else ""))
+        return (
+            f"Loaded preset '{target.stem}': "
+            f"{len(explicit)} explicit + {len(patterns)} patterns "
+            f"→ {len(resolved)} files selected in explorer."
+            + (f" {missing} explicit file(s) no longer exist." if missing else "")
+        )
 
     def _apply_selection(self, paths, action="replace"):
         """Batch-mutate with signal storm suppressed."""
@@ -156,10 +163,13 @@ class SimpleProjectContext:
             try:
                 import traceback as _tb
                 from craftwerk.ui_qt.shared import global_logs as _gl
+
                 _stk = "".join(_tb.format_stack(limit=4)[:-1]).strip().replace(chr(10), " <- ")
-                _gl.trace("System Log",
+                _gl.trace(
+                    "System Log",
                     f"[SEL-TRACE] _apply_selection action={action} "
-                    f"n={len(list(paths) if paths else [])} caller={_stk[-300:]}")
+                    f"n={len(list(paths) if paths else [])} caller={_stk[-300:]}",
+                )
             except Exception:
                 pass
             host = getattr(self, "host", None)
@@ -188,8 +198,8 @@ class SimpleProjectContext:
                     return False
                 item.setCheckState(new_state)
                 base_name = item.data(_Qt.UserRole).split("/")[-1] if item.data(_Qt.UserRole) else item.text()
-                base_name = _re.sub(r' \(\d+\)$', '', base_name)
-                base_color = theme.FG_FAINT if base_name.startswith('.') else theme.EDITOR_FG
+                base_name = _re.sub(r" \(\d+\)$", "", base_name)
+                base_color = theme.FG_FAINT if base_name.startswith(".") else theme.EDITOR_FG
                 if new_state == _Qt.CheckState.Checked:
                     item.setForeground(_QColor("{theme.LINK_ALT}"))
                 else:
@@ -254,10 +264,7 @@ class SimpleProjectContext:
                     p = p.parent()
                 return d
 
-            fix_items = sorted(
-                (model._hf61_parent_index[pid] for pid in to_fix),
-                key=depth, reverse=True
-            )
+            fix_items = sorted((model._hf61_parent_index[pid] for pid in to_fix), key=depth, reverse=True)
             for parent in fix_items:
                 total = parent.rowCount()
                 checked = 0
@@ -269,8 +276,8 @@ class SimpleProjectContext:
                     elif cs == _Qt.CheckState.PartiallyChecked:
                         partial += 1
                 base_name = parent.data(_Qt.UserRole).split("/")[-1] if parent.data(_Qt.UserRole) else parent.text()
-                base_name = _re.sub(r' \(\d+\)$', '', base_name)
-                base_color = theme.FG_FAINT if base_name.startswith('.') else theme.EDITOR_FG
+                base_name = _re.sub(r" \(\d+\)$", "", base_name)
+                base_color = theme.FG_FAINT if base_name.startswith(".") else theme.EDITOR_FG
                 if checked == total and total > 0:
                     state = _Qt.CheckState.Checked
                     color = _QColor("{theme.LINK_ALT}")
@@ -305,13 +312,12 @@ class SimpleProjectContext:
                             ix = proxy.index(r, 0, parent)
                             if proxy.data(ix, _Qt.UserRole + 1) == "file":
                                 if proxy.data(ix, _Qt.UserRole) in target:
-                                    proxy.setData(ix, _Qt.CheckState.Checked,
-                                                  _Qt.CheckStateRole)
+                                    proxy.setData(ix, _Qt.CheckState.Checked, _Qt.CheckStateRole)
                             _repaint(ix)
+
                     _repaint(_QMI())
             except Exception as _e:
-                global_logs.append("System Log",
-                    f"[CONTEXT] _apply_selection proxy repaint failed: {_e}")
+                global_logs.append("System Log", f"[CONTEXT] _apply_selection proxy repaint failed: {_e}")
 
             # source-of-truth rebuild. set_state/setCheckState
             # ran under _is_updating (no on_item_changed -> no _sync_checked)
@@ -319,6 +325,7 @@ class SimpleProjectContext:
             # reached model.checked. Authoritatively rebuild from real checkstate.
             try:
                 _ck = set()
+
                 def _collect(node):
                     for i in range(node.rowCount()):
                         ch = node.child(i, 0)
@@ -327,6 +334,7 @@ class SimpleProjectContext:
                                 _ck.add(ch.data(_Qt.UserRole))
                         else:
                             _collect(ch)
+
                 _collect(model.invisibleRootItem())
                 model.checked = _ck
             except Exception as _e:

@@ -3,8 +3,16 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QTreeWidget,
-    QTreeWidgetItem, QHeaderView, QSizePolicy, QApplication, QCheckBox,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QHeaderView,
+    QSizePolicy,
+    QApplication,
+    QCheckBox,
 )
 from craftwerk.ui_qt.shared import theme  # ONE theming home
 
@@ -42,9 +50,9 @@ class ActiveFilesPanel(QWidget):
         self._cb_fullpath = QCheckBox("full path")
         self._cb_fullpath.setStyleSheet(
             f"QCheckBox {{ color: {theme.FG_MUTE}; font-size: 11px; spacing: 4px; }}"
-            f" QCheckBox:hover {{ color: {theme.EDITOR_FG}; }}")
-        self._cb_fullpath.setChecked(bool(self._cfg.get(
-            "ctxfiles_full_path", False)) if self._cfg else False)
+            f" QCheckBox:hover {{ color: {theme.EDITOR_FG}; }}"
+        )
+        self._cb_fullpath.setChecked(bool(self._cfg.get("ctxfiles_full_path", False)) if self._cfg else False)
         self._cb_fullpath.toggled.connect(self._on_fullpath_toggled)
         # stale legend + batch re-read (stale rows only)
         self._stale_lbl = QLabel("")
@@ -61,8 +69,16 @@ class ActiveFilesPanel(QWidget):
         top.addWidget(self._cb_fullpath)
         lay.addLayout(top)
 
-        self._cols = ["file", "status", "tokens", "reads", "rating",
-                      "finding", "re-read", "evict"]  # dedicated action cols
+        self._cols = [
+            "file",
+            "status",
+            "tokens",
+            "reads",
+            "rating",
+            "finding",
+            "re-read",
+            "evict",
+        ]  # dedicated action cols
         self._tree = QTreeWidget()
         self._tree.setColumnCount(len(self._cols))
         self._tree.setHeaderLabels(self._cols)
@@ -70,8 +86,7 @@ class ActiveFilesPanel(QWidget):
         self._tree.setEditTriggers(QTreeWidget.NoEditTriggers)
         self._tree.setSelectionBehavior(QTreeWidget.SelectRows)
         self._tree.setSortingEnabled(False)  # Python sorts the rows, never the view
-        self._tree.setStyleSheet(theme.tree_qss(11) +
-                                 "QTreeWidget { border: 1px solid %s; }" % theme.HAIRLINE)
+        self._tree.setStyleSheet(theme.tree_qss(11) + "QTreeWidget { border: 1px solid %s; }" % theme.HAIRLINE)
         hh = self._tree.header()
         hh.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         hh.setStretchLastSection(False)
@@ -109,6 +124,7 @@ class ActiveFilesPanel(QWidget):
             pass
         hh.sectionResized.connect(self._on_section_resized)
         from craftwerk.ui_qt.shared import column_mode
+
         column_mode.start(self._tree, "active_files", self._app_config)
         self._tree.itemDoubleClicked.connect(self._on_dbl)
         self._tree.itemExpanded.connect(lambda it: self._on_fold(it, False))
@@ -142,8 +158,9 @@ class ActiveFilesPanel(QWidget):
         # glyph-arrow sort convention in the template
         out = []
         for i, c in enumerate(self._cols):
-            out.append(theme.sort_label(c, i == getattr(self, "_sort_col", -1),
-                                        getattr(self, "_sort_desc", False)) if c else c)
+            out.append(
+                theme.sort_label(c, i == getattr(self, "_sort_col", -1), getattr(self, "_sort_desc", False)) if c else c
+            )
         return out
 
     def refresh(self, rows=None):
@@ -161,20 +178,29 @@ class ActiveFilesPanel(QWidget):
             if _hit is not None:
                 _hit["status"] = "reading"
             else:
-                rows = [{"path": _reading, "status": "reading", "tokens": 0,
-                         "orig_tokens": 0, "reads": 0, "has_finding": False}] + rows
+                rows = [
+                    {
+                        "path": _reading,
+                        "status": "reading",
+                        "tokens": 0,
+                        "orig_tokens": 0,
+                        "reads": 0,
+                        "has_finding": False,
+                    }
+                ] + rows
             rows = sorted(rows, key=lambda x: 0 if x.get("status") == "reading" else 1)
 
         _act = [x for x in rows if x.get("status") in ("active", "reading")]
         _rest = [x for x in rows if x.get("status") not in ("active", "reading")]
         _full = bool(self._cb_fullpath.isChecked())
-        _keys = {0: lambda x: (x.get("path", "") if _full
-                               else Path(x.get("path", "")).name).lower(),
-                 1: lambda x: x.get("status", ""),
-                 2: lambda x: int(x.get("tokens", 0) or 0),
-                 3: lambda x: int(x.get("reads", 0) or 0),
-                 4: lambda x: (x.get("car") or {}).get("rating", ""),
-                 5: lambda x: bool(x.get("has_finding"))}
+        _keys = {
+            0: lambda x: (x.get("path", "") if _full else Path(x.get("path", "")).name).lower(),
+            1: lambda x: x.get("status", ""),
+            2: lambda x: int(x.get("tokens", 0) or 0),
+            3: lambda x: int(x.get("reads", 0) or 0),
+            4: lambda x: (x.get("car") or {}).get("rating", ""),
+            5: lambda x: bool(x.get("has_finding")),
+        }
         _sc = getattr(self, "_sort_col", 1)
         if _sc in _keys:
             _act.sort(key=_keys[_sc], reverse=bool(getattr(self, "_sort_desc", False)))
@@ -183,9 +209,11 @@ class ActiveFilesPanel(QWidget):
         desired = (("Active", theme.GOOD, _act), ("Folded", theme.section_color(), _rest))
         _cols_sig = tuple(self._header_labels())
         _paths = {x.get("path") for x in _act + _rest}
-        fast = (getattr(self, "_sig549", None) == (_cols_sig, _full)
-                and getattr(self, "_paths549", None) == _paths
-                and self._tree.topLevelItemCount() == len(desired))
+        fast = (
+            getattr(self, "_sig549", None) == (_cols_sig, _full)
+            and getattr(self, "_paths549", None) == _paths
+            and self._tree.topLevelItemCount() == len(desired)
+        )
 
         self._building = True
         self._tree.setUpdatesEnabled(False)  # paint fence
@@ -196,17 +224,18 @@ class ActiveFilesPanel(QWidget):
         finally:
             self._building = False
             from PySide6.QtCore import QTimer
+
             QTimer.singleShot(0, lambda: self._tree.setUpdatesEnabled(True))
         self._sig549 = (_cols_sig, _full)
         self._paths549 = _paths
 
-        active_tok = sum(int(x.get("tokens", 0) or 0) for x in rows
-                         if x.get("status") == "active")
+        active_tok = sum(int(x.get("tokens", 0) or 0) for x in rows if x.get("status") == "active")
         active_count = sum(1 for x in rows if x.get("status") == "active")
         self._total.setText(
             f"{len(_act) + len(_rest)} files \u00b7 "
             f"<span style='color:{theme.GOOD}'>{active_count} active</span> \u00b7 "
-            f"{active_tok:,} tokens")
+            f"{active_tok:,} tokens"
+        )
         self._total.setTextFormat(Qt.RichText)
         _n_stale = sum(1 for x in (_act + _rest) if x.get("stale"))
         self._stale_lbl.setText("%d stale" % _n_stale)  # glyph off
@@ -240,9 +269,8 @@ class ActiveFilesPanel(QWidget):
 
     def _attach549(self, it, rec):
         path = rec.get("path", "")
-        evicted = (rec.get("status") == "evicted")
-        btn = theme.link_button("\u21ba" if evicted else "\u00d7",
-                                color=(theme.GOOD if evicted else theme.BAD), px=11)
+        evicted = rec.get("status") == "evicted"
+        btn = theme.link_button("\u21ba" if evicted else "\u00d7", color=(theme.GOOD if evicted else theme.BAD), px=11)
         if evicted:
             btn.setToolTip("Restore this file's evicted bytes into context.")
             btn.clicked.connect(lambda _=False, p=path: self._reload(p))
@@ -250,10 +278,12 @@ class ActiveFilesPanel(QWidget):
             btn.setToolTip("Evict this file's bytes (reclaim tokens; recoverable).")
             btn.clicked.connect(lambda _=False, p=path: self._unload(p))
         rb = theme.link_button("\u21bb", color=theme.FG_MUTE, px=11)
-        rb.setToolTip("Re-read this file from disk (replaces the in-context "
-                      "copy with current bytes; the old copy is kept, recoverable).")
+        rb.setToolTip(
+            "Re-read this file from disk (replaces the in-context "
+            "copy with current bytes; the old copy is kept, recoverable)."
+        )
         rb.clicked.connect(lambda _=False, p=path: self._refresh_file(p))
-        self._tree.setItemWidget(it, 6, rb)   # own column
+        self._tree.setItemWidget(it, 6, rb)  # own column
         self._tree.setItemWidget(it, 7, btn)  # own column
         if not hasattr(self, "_btnstat549"):
             self._btnstat549 = {}
@@ -285,8 +315,7 @@ class ActiveFilesPanel(QWidget):
                     if getattr(self, "_btnstat549", {}).get(p) != (rec.get("status") == "evicted"):
                         self._attach549(ch, rec)
                 else:
-                    if any(((sec.child(k).data(0, _UR) or (0, 0))[1] == p)
-                           for k in range(j, sec.childCount())):
+                    if any(((sec.child(k).data(0, _UR) or (0, 0))[1] == p) for k in range(j, sec.childCount())):
                         return False  # in-section reorder -> full rebuild
                     it = QTreeWidgetItem()
                     it.setData(0, _UR, ("__row__", p))
@@ -354,9 +383,12 @@ class ActiveFilesPanel(QWidget):
 
     def _col_menu(self, pos):
         from PySide6.QtWidgets import QMenu
+
         m = QMenu(self)
-        m.setStyleSheet(f'background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}' + "; "
-                        "border: 1px solid %s;" % theme.HAIRLINE)
+        m.setStyleSheet(
+            f"background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}" + "; "
+            "border: 1px solid %s;" % theme.HAIRLINE
+        )
         for ci, cn in self._optional_cols.items():
             a = m.addAction(cn)
             a.setCheckable(True)
@@ -366,14 +398,13 @@ class ActiveFilesPanel(QWidget):
         m.addAction("fit columns to content").triggered.connect(self._fit_cols)
         m.addAction("stretch to panel width").triggered.connect(self._stretch_cols)
         from craftwerk.ui_qt.shared import column_mode
+
         column_mode.add_mode_actions(m, self._tree, "active_files", self._app_config)
-        m.exec(self.sender().mapToGlobal(pos) if self.sender() else
-               self._tree.mapToGlobal(pos))
+        m.exec(self.sender().mapToGlobal(pos) if self.sender() else self._tree.mapToGlobal(pos))
 
     def _toggle_col(self, ci, on):
         self._tree.setColumnHidden(ci, not on)
-        hidden = [cn for c, cn in self._optional_cols.items()
-                  if self._tree.isColumnHidden(c)]
+        hidden = [cn for c, cn in self._optional_cols.items() if self._tree.isColumnHidden(c)]
         if self._cfg is not None:
             self._cfg["ctxfiles_hidden_cols"] = hidden
             self._save_cfg()

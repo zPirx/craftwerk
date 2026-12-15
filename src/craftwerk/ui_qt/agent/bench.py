@@ -12,12 +12,14 @@ class BenchMixin:
         """The active preset and its benchmark-relevant Settings values, for the agent's benchmark tools."""
         from craftwerk import bench
         from craftwerk.ui_qt.shared import model_overrides as _mo
+
         name = self.window.app_config.settings.get("llm_model") or ""
         return {"preset": name, "settings": bench.settings_of(_mo.merged_params(name)) if name else {}}
 
     def _start_queued_bench(self):
         """Start a run the agent queued during the turn that just ended; it restarts the active model after."""
         from craftwerk.ui_qt.shared.bench_runner import runner
+
         r = runner()
         if r.busy():
             return
@@ -34,18 +36,25 @@ class BenchMixin:
 
     def _on_bench_started(self, req):
         self.window.chat_panel.set_running(True)
-        self._bench_system(f"Benchmark of {req.get('preset')} ({req.get('mode') or 'measure'}) is running; "
-                           "the LLM server is stopped until it ends.")
+        self._bench_system(
+            f"Benchmark of {req.get('preset')} ({req.get('mode') or 'measure'}) is running; "
+            "the LLM server is stopped until it ends."
+        )
 
     def _on_bench_finished(self, out):
         """Show the result; an agent's run whose chat is open and idle goes back to the agent as the next message."""
         from craftwerk.ui_qt.shared.bench_runner import summary
+
         self.window.chat_panel.set_running(False)
         text = summary(out)
         self._bench_system(text)
         req = out.get("request") or {}
-        if (req.get("source") == "agent" and req.get("chat_session_id") in (None, self.chat_session_id)
-                and out.get("server_ready") is not False and not self._turn_running()
-                and not self.window.chat_panel.input_box.toPlainText().strip()):
+        if (
+            req.get("source") == "agent"
+            and req.get("chat_session_id") in (None, self.chat_session_id)
+            and out.get("server_ready") is not False
+            and not self._turn_running()
+            and not self.window.chat_panel.input_box.toPlainText().strip()
+        ):
             self.window.chat_panel.input_box.setPlainText("[benchmark result]\n" + text)
             self.send_message()

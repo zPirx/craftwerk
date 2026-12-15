@@ -8,8 +8,7 @@ from agentkern.agent_types import AgentEvent
 class FakeAgentService:
     """Drop-in for AgentService that plays scripted events."""
 
-    def __init__(self, scripted_events=None, review_request=None,
-                 confirm_request=None):
+    def __init__(self, scripted_events=None, review_request=None, confirm_request=None):
         self.subscribers = []
         self.messages = []
         self._scripted = list(scripted_events or [])
@@ -35,14 +34,12 @@ class FakeAgentService:
             self._emit(event)
         if self._confirm_request is not None and self.confirm_ui_callback:
             approved = self.confirm_ui_callback(self._confirm_request)
-            self._emit(AgentEvent(type="message_update",
-                                  data={"type": "text",
-                                        "delta": f"[confirm={approved}]"}))
+            self._emit(AgentEvent(type="message_update", data={"type": "text", "delta": f"[confirm={approved}]"}))
         if self._review_request is not None and self.review_ui_callback:
             r = self._review_request
             self.review_ui_callback(
-                r["path"], r["orig"], r["prop"], r["tool_name"],
-                r.get("resolve_cb", lambda v: None))
+                r["path"], r["orig"], r["prop"], r["tool_name"], r.get("resolve_cb", lambda v: None)
+            )
 
     def request_stop(self):
         self._stop_requested = True

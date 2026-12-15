@@ -1,4 +1,5 @@
 """No bare except in craftwerk, and the projects list survives a corrupt file and an unmounted drive."""
+
 import ast
 import json
 from pathlib import Path
@@ -17,6 +18,7 @@ def test_no_bare_except_in_the_source():
 
 def _point(monkeypatch, tmp_path):
     from craftwerk.ui_qt.shared import projects
+
     monkeypatch.setattr(projects, "GLOBAL_CONFIG_DIR", tmp_path)
     monkeypatch.setattr(projects, "PROJECTS_FILE", tmp_path / "projects.json")
     return projects

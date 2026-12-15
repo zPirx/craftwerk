@@ -1,4 +1,5 @@
 """The thinking state line names what a send uses, shows only while its debug channel is on, and one default rules."""
+
 import os
 import sys
 from pathlib import Path
@@ -15,6 +16,7 @@ pytest.importorskip("PySide6")
 def _ctrl(settings):
     from PySide6.QtWidgets import QApplication, QLabel
     from craftwerk.ui_qt.agent_controller import AgentSessionController
+
     QApplication.instance() or QApplication([])
     win = SimpleNamespace(app_config=SimpleNamespace(settings=settings), thinking_lbl=QLabel())
     c = SimpleNamespace(window=win, _dropped_thinking_ids={"a", "b"}, _kept_thinking_ids={"c"})
@@ -31,6 +33,7 @@ def test_the_label_names_the_state():
 
 def test_the_label_follows_the_debug_channel(monkeypatch):
     from agentkern import debug
+
     c, cls = _ctrl({})
     monkeypatch.setattr(debug, "is_enabled", lambda ch: False)
     cls.refresh_thinking_label(c)

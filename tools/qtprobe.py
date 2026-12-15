@@ -8,6 +8,7 @@ A PATH is a dotted attribute path from the window, as settings_panel.bench_secti
 tall into DIR (a new temporary folder by default); --content shoots a scroll area's whole content instead of the
 part in view. CW_QT_PROBE_PORT overrides the port. Standard library only.
 """
+
 import argparse
 import json
 import os

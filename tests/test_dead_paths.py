@@ -1,4 +1,5 @@
 """A favorite or a preset naming a path that no longer exists says so instead of passing as live."""
+
 import json
 
 
@@ -12,6 +13,7 @@ class _Cfg:
 
 def test_a_missing_favorite_is_marked(qapp, tmp_path):
     from craftwerk.ui_qt.components.favorites import FavoritesPanel
+
     (tmp_path / "here.py").write_text("")
     panel = FavoritesPanel(tmp_path, _Cfg(["here.py", "src/dev_center/gone.py"]))
     texts = [panel.list.item(i).text() for i in range(panel.list.count())]
@@ -21,6 +23,7 @@ def test_a_missing_favorite_is_marked(qapp, tmp_path):
 
 def test_a_preset_load_counts_only_files_that_exist(tmp_path):
     from craftwerk.ui_qt.shared.context import SimpleProjectContext as ProjectContext
+
     (tmp_path / "here.py").write_text("")
     ctx_dir = tmp_path / ".craftwerk" / "context"
     ctx_dir.mkdir(parents=True)

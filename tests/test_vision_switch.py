@@ -1,19 +1,24 @@
 """The vision switch, the one command renderer, and Settings overrides reaching the engine's server view."""
+
 import yaml
 
 
 def _home(monkeypatch, tmp_path):
     from craftwerk.ui_qt.shared import model_overrides as mo, read_cap
+
     d = tmp_path / "models"
     d.mkdir()
     monkeypatch.setattr(mo, "MODELS_DIR", d)
     monkeypatch.setattr(mo, "TMP_DIR", d / "tmp")
     monkeypatch.setattr(read_cap, "MODELS_DIR", d)
     read_cap._cache.clear()
-    data = {"model_name": "p", "mmproj_path": "/m/mm.gguf",
-            "server_command_template": "srv --model x --mmproj {mmproj_path} --no-mmproj-offload --ctx-size {n_ctx} "
-                                       "--port {port}",
-            "server_parameters": {"n_ctx": {"default": 1000}, "port": {"default": 8080}, "vision": {"default": "on"}}}
+    data = {
+        "model_name": "p",
+        "mmproj_path": "/m/mm.gguf",
+        "server_command_template": "srv --model x --mmproj {mmproj_path} --no-mmproj-offload --ctx-size {n_ctx} "
+        "--port {port}",
+        "server_parameters": {"n_ctx": {"default": 1000}, "port": {"default": 8080}, "vision": {"default": "on"}},
+    }
     (d / "p.yaml").write_text(yaml.safe_dump(data))
     return mo, read_cap
 

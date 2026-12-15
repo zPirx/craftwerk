@@ -1,5 +1,4 @@
-"""Scripts panel — project-local executable scripts.
-"""
+"""Scripts panel — project-local executable scripts."""
 
 from pathlib import Path
 
@@ -11,6 +10,7 @@ from PySide6.QtWidgets import QMenu
 from craftwerk.ui_qt.shared import theme
 
 from .panel_base import FileTreePanelBase
+
 
 class ScriptsPanel(FloorCap, FileTreePanelBase):
     # WHY: 317px min-hint floored the left dock column (737-744 class)
@@ -31,7 +31,14 @@ class ScriptsPanel(FloorCap, FileTreePanelBase):
         self.f_ftr_layout.addStretch()
 
         self.btn_run.clicked.connect(self._run_selected)
-        self.file_model.selectionChanged.connect(lambda c: [self.btn_run.setText(f"run ({c})"), self.btn_dup.setText(f"duplicate ({c})"), self.btn_del.setText(f"delete ({c})"), self.btn_fav.setText(f"favorite ({c})")])
+        self.file_model.selectionChanged.connect(
+            lambda c: [
+                self.btn_run.setText(f"run ({c})"),
+                self.btn_dup.setText(f"duplicate ({c})"),
+                self.btn_del.setText(f"delete ({c})"),
+                self.btn_fav.setText(f"favorite ({c})"),
+            ]
+        )
 
         self.tree_view.doubleClicked.connect(self._on_double_click)
         self.tree_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -41,10 +48,12 @@ class ScriptsPanel(FloorCap, FileTreePanelBase):
         return [self.project_path / p for p in self.file_model.get_selected_files()]
 
     def _run_selected(self):
-        for p in self._selected_full_paths(): self.script_selected.emit(p)
+        for p in self._selected_full_paths():
+            self.script_selected.emit(p)
 
     def _on_double_click(self, index):
         from PySide6.QtGui import QCursor
+
         pos = self.tree_view.viewport().mapFromGlobal(QCursor.pos())
         rect = self.tree_view.visualRect(index)
         if index.column() == 0 and (pos.x() - rect.x() < 40):
@@ -60,7 +69,9 @@ class ScriptsPanel(FloorCap, FileTreePanelBase):
     def show_item_menu(self, pos):
         index = self.tree_view.indexAt(pos)
         menu = QMenu(self)
-        menu.setStyleSheet(f'background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};')
+        menu.setStyleSheet(
+            f"background-color: {theme.EDITOR_BG}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE};"
+        )
         if index.isValid() and self.proxy_model.data(index, Qt.UserRole + 1) != "dir":
             full = self.project_path / self.proxy_model.data(index, Qt.UserRole)
             act_open = QAction("Open in Editor", self)

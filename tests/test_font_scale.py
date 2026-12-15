@@ -1,6 +1,7 @@
 """The font-scale pure layer - resolver, link membership, global stepper.
 Headless: theme.py imports PySide6 but constructs nothing at module level, so no
 QApplication is needed."""
+
 import pytest
 
 from agentkern.config import key_default
@@ -57,8 +58,7 @@ def test_step_moves_every_linked_role_by_the_same_integer():
 
 
 def test_step_skips_unlinked():
-    s = {"ui_font_size": 11, "editor_font_size": 11,
-         "font_unlinked": ["editor_font_size"]}
+    s = {"ui_font_size": 11, "editor_font_size": 11, "font_unlinked": ["editor_font_size"]}
     out = theme.step_fonts(s, +3)
     assert out["ui_font_size"] == 14
     assert "editor_font_size" not in out

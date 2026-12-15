@@ -11,6 +11,7 @@ MAX_BUFFER_CHARS = 2_000_000  # per log; a long session's server log otherwise g
 class LogManager(QObject):
     log_updated = Signal(str, str)
     TRACE_SELECTION = False  # gate [SEL-TRACE] spam
+
     def __init__(self):
         super().__init__()
         self.buffers = {
@@ -19,14 +20,16 @@ class LogManager(QObject):
             "Agent Shell": "",
             "LLM Server Log": "",
             "Frontend (vite)": "",
-            "Backend (uvicorn)": ""
+            "Backend (uvicorn)": "",
         }
+
     def append(self, log_name, text):
-        if log_name not in self.buffers: self.buffers[log_name] = ""
+        if log_name not in self.buffers:
+            self.buffers[log_name] = ""
         buf = self.buffers[log_name] + text + "\n"
         if len(buf) > MAX_BUFFER_CHARS:  # keep the newest three quarters, from a line start
-            tail = buf[-(MAX_BUFFER_CHARS * 3 // 4):]
-            buf = tail[tail.find("\n") + 1:]
+            tail = buf[-(MAX_BUFFER_CHARS * 3 // 4) :]
+            buf = tail[tail.find("\n") + 1 :]
         self.buffers[log_name] = buf
         self.log_updated.emit(log_name, text)
 
@@ -45,6 +48,7 @@ class LogManager(QObject):
             return
         try:
             from agentkern import debug as _dbg
+
             _dbg.log("selection", str(text))
         except Exception:
             pass

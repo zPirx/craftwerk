@@ -3,6 +3,7 @@
 It shares the titlebar row with start, stop and restart: it takes the room the row has free, shrinks with the
 panel and elides the selected name in the middle, so the model and the part that tells two presets apart both stay
 visible; its list always opens wide enough for every full name."""
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QSizePolicy, QStyle, QStyleOptionComboBox, QStylePainter
 
@@ -19,8 +20,10 @@ class PresetCombo(QComboBox):
         self.setMinimumContentsLength(4)  # the server buttons keep their short tier before this shrinks further
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setStyleSheet(f"QComboBox {{ font-size: 11px; padding: 1px 4px; color: {theme.FG_MUTE}; "
-                           f"background: transparent; border: 1px solid {theme.HAIRLINE}; border-radius: 3px; }}")
+        self.setStyleSheet(
+            f"QComboBox {{ font-size: 11px; padding: 1px 4px; color: {theme.FG_MUTE}; "
+            f"background: transparent; border: 1px solid {theme.HAIRLINE}; border-radius: 3px; }}"
+        )
 
     def refresh(self, current=None):
         """Re-read the names and select current - by default the shown one - without emitting a change."""
@@ -49,8 +52,9 @@ class PresetCombo(QComboBox):
         """The selected name as the closed box shows it, elided in the middle to the room its edit field has."""
         opt = QStyleOptionComboBox()
         self.initStyleOption(opt)
-        r = self.style().subControlRect(QStyle.ComplexControl.CC_ComboBox, opt,
-                                        QStyle.SubControl.SC_ComboBoxEditField, self)
+        r = self.style().subControlRect(
+            QStyle.ComplexControl.CC_ComboBox, opt, QStyle.SubControl.SC_ComboBoxEditField, self
+        )
         return self.fontMetrics().elidedText(opt.currentText, Qt.TextElideMode.ElideMiddle, max(r.width(), 0))
 
     def paintEvent(self, e):

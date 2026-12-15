@@ -1,4 +1,5 @@
 """A --debug launch opens CDP on CW_DEBUG_PORT, else 9223 where tools/jseval.py looks; no --debug opens none."""
+
 import os
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ pytest.importorskip("PySide6")
 
 def test_the_debug_port_follows_the_launcher():
     from craftwerk.main import debug_port
+
     assert debug_port(["run.py"], {}) is None
     assert debug_port(["run.py", "--debug"], {}) == 9223
     assert debug_port(["run.py", "--debug"], {"CW_DEBUG_PORT": "9300"}) == 9300

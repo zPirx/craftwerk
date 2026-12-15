@@ -13,11 +13,17 @@ from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import (
-    Qt, QFileInfo, QSortFilterProxyModel, QModelIndex, Signal,
+    Qt,
+    QFileInfo,
+    QSortFilterProxyModel,
+    QModelIndex,
+    Signal,
 )
 from PySide6.QtGui import QStandardItemModel, QStandardItem, QColor
 from PySide6.QtWidgets import (
-    QTreeView, QTreeWidget, QFileIconProvider,
+    QTreeView,
+    QTreeWidget,
+    QFileIconProvider,
 )
 
 from agentkern.scanner import scan_files
@@ -25,16 +31,19 @@ from craftwerk.ui_qt.shared.threads import _StoreScanThread
 from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
 
+
 class ShiftClickTreeView(QTreeView):
     """QTreeView where shift+click anywhere on a row sets every checkable row from the anchor to it to the state a plain
     click would give the target; a plain click keeps Qt's default. Where on the row the click lands is never read,
     since detecting the checkbox rect through QStyle failed across themes."""
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._anchor_index = None
 
     def mousePressEvent(self, event):
         from PySide6.QtCore import Qt as _Qt
+
         index = self.indexAt(event.pos())
         is_shift = bool(event.modifiers() & _Qt.KeyboardModifier.ShiftModifier)
 
@@ -44,9 +53,7 @@ class ShiftClickTreeView(QTreeView):
                 # Determine the target state by what a plain click on
                 # `index` would have produced.
                 current = self.model().data(index, _Qt.CheckStateRole)
-                target_state = (_Qt.CheckState.Unchecked
-                                if current == _Qt.CheckState.Checked
-                                else _Qt.CheckState.Checked)
+                target_state = _Qt.CheckState.Unchecked if current == _Qt.CheckState.Checked else _Qt.CheckState.Checked
                 self._bulk_set_between(self._anchor_index, index, target_state)
                 # Don't move the anchor on shift-click — keeps the range
                 # extensible. (Matches Windows Explorer behavior.)
@@ -61,7 +68,9 @@ class ShiftClickTreeView(QTreeView):
     def _bulk_set_between(self, anchor, target, state):
         """Set every checkable visible row from anchor → target to `state`."""
         from PySide6.QtCore import Qt as _Qt
+
         ordered = []
+
         def walk(parent_index):
             rows = self.model().rowCount(parent_index)
             for r in range(rows):
@@ -69,11 +78,13 @@ class ShiftClickTreeView(QTreeView):
                 ordered.append(idx)
                 if self.isExpanded(idx):
                     walk(idx)
+
         # Root walk: use an invalid QModelIndex (rootIndex() is for sub-trees)
         walk(QModelIndex())
 
         def same(a, b):
-            return (a.row() == b.row() and a.parent() == b.parent())
+            return a.row() == b.row() and a.parent() == b.parent()
+
         try:
             ai = next(i for i, x in enumerate(ordered) if same(x, anchor))
             ti = next(i for i, x in enumerate(ordered) if same(x, target))
@@ -83,7 +94,7 @@ class ShiftClickTreeView(QTreeView):
             self.model().setData(target, state, _Qt.CheckStateRole)
             return
         lo, hi = sorted((ai, ti))
-        for idx in ordered[lo:hi+1]:
+        for idx in ordered[lo : hi + 1]:
             flags = self.model().flags(idx)
             if flags & _Qt.ItemFlag.ItemIsUserCheckable:
                 self.model().setData(idx, state, _Qt.CheckStateRole)
@@ -92,12 +103,14 @@ class ShiftClickTreeView(QTreeView):
 class ShiftClickTreeWidget(QTreeWidget):
     """QTreeWidget twin of ShiftClickTreeView, with the same shift+click range toggle.
     A separate class since a QTreeWidget is walked by item, never by QModelIndex."""
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._anchor_item = None
 
     def mousePressEvent(self, event):
         from PySide6.QtCore import Qt as _Qt
+
         item = self.itemAt(event.pos())
         is_shift = bool(event.modifiers() & _Qt.KeyboardModifier.ShiftModifier)
 
@@ -105,9 +118,7 @@ class ShiftClickTreeWidget(QTreeWidget):
             flags = item.flags()
             if flags & _Qt.ItemFlag.ItemIsUserCheckable:
                 current = item.checkState(0)
-                target_state = (_Qt.CheckState.Unchecked
-                                if current == _Qt.CheckState.Checked
-                                else _Qt.CheckState.Checked)
+                target_state = _Qt.CheckState.Unchecked if current == _Qt.CheckState.Checked else _Qt.CheckState.Checked
                 self._bulk_set_between(self._anchor_item, item, target_state)
                 # Keep the anchor where it is — same as ShiftClickTreeView.
                 event.accept()
@@ -119,8 +130,10 @@ class ShiftClickTreeWidget(QTreeWidget):
 
     def _bulk_set_between(self, anchor, target, state):
         from PySide6.QtCore import Qt as _Qt
+
         # Build the flat visible-order list of items, honoring expansion.
         ordered = []
+
         def walk(parent):
             n = parent.childCount() if parent is not self else self.topLevelItemCount()
             for i in range(n):
@@ -128,6 +141,7 @@ class ShiftClickTreeWidget(QTreeWidget):
                 ordered.append(ch)
                 if ch.isExpanded():
                     walk(ch)
+
         walk(self)
 
         try:
@@ -139,7 +153,7 @@ class ShiftClickTreeWidget(QTreeWidget):
                 target.setCheckState(0, state)
             return
         lo, hi = sorted((ai, ti))
-        for it in ordered[lo:hi+1]:
+        for it in ordered[lo : hi + 1]:
             if it.flags() & _Qt.ItemFlag.ItemIsUserCheckable:
                 it.setCheckState(0, state)
 
@@ -162,8 +176,8 @@ class FileTreeProxyModel(QSortFilterProxyModel):
             l_name = self.sourceModel().data(idx_left, Qt.DisplayRole) or ""
             r_name = self.sourceModel().data(idx_right, Qt.DisplayRole) or ""
             # Strip out file counts like " (3)" so alphabetizing isn't broken
-            l_str = re.sub(r' \(\d+\)$', '', str(l_name)).lower()
-            r_str = re.sub(r' \(\d+\)$', '', str(r_name)).lower()
+            l_str = re.sub(r" \(\d+\)$", "", str(l_name)).lower()
+            r_str = re.sub(r" \(\d+\)$", "", str(r_name)).lower()
             return l_str < r_str
 
         return super().lessThan(left, right)
@@ -203,7 +217,7 @@ def _size_and_date(path):
     if path.is_dir():
         return "", date_str
     size, size_str = st.st_size, ""
-    for unit in ['B', 'KB', 'MB', 'GB']:
+    for unit in ["B", "KB", "MB", "GB"]:
         if size < 1024:
             size_str = f"{size:.1f} {unit}"
             break
@@ -240,12 +254,13 @@ class _TreeBuildThread(_StoreScanThread):
 class FileTreeModel(QStandardItemModel):
     selectionChanged = Signal(int)
     modelLoaded = Signal()
+
     def __init__(self, project_path, parent=None):
         super().__init__(0, 4, parent)
         self.project_path = Path(project_path)
         self.setHorizontalHeaderLabels(["Name", "Size", "Type", "Date Modified"])
         self._is_updating = False
-        self.show_icons = True   # toggled by Settings → show_explorer_icons
+        self.show_icons = True  # toggled by Settings → show_explorer_icons
         self.checked = set()  # mirror of checked file paths (additive; not yet source of truth)
         self.itemChanged.connect(self.on_item_changed)
 
@@ -253,10 +268,11 @@ class FileTreeModel(QStandardItemModel):
         try:
             import traceback as _tb
             from craftwerk.ui_qt.shared import global_logs as _gl
+
             _stk = "".join(_tb.format_stack(limit=4)[:-1]).strip().replace(chr(10), " <- ")
-            _gl.trace("System Log",
-                f"[SEL-TRACE] FileTreeModel.load (WIPE) rows={self.rowCount()} "
-                f"caller={_stk[-300:]}")
+            _gl.trace(
+                "System Log", f"[SEL-TRACE] FileTreeModel.load (WIPE) rows={self.rowCount()} caller={_stk[-300:]}"
+            )
         except Exception:
             pass
         # scan OFF the GUI thread; node-build runs on the main
@@ -286,9 +302,11 @@ class FileTreeModel(QStandardItemModel):
             item.setData(kind, Qt.UserRole + 1)
             if self.show_icons:
                 item.setIcon(_icon_for_path(self.project_path / rel))
-            item.setForeground(QColor(theme.FG_FAINT if name.startswith('.') else theme.EDITOR_FG))
+            item.setForeground(QColor(theme.FG_FAINT if name.startswith(".") else theme.EDITOR_FG))
             if kind == "dir":
-                fnt = item.font(); fnt.setBold(True); item.setFont(fnt)
+                fnt = item.font()
+                fnt.setBold(True)
+                item.setFont(fnt)
             cells = [item, QStandardItem(size_str), QStandardItem(type_str), QStandardItem(date_str)]
             dir_nodes[parent].appendRow(cells)
             if kind == "dir":
@@ -296,16 +314,19 @@ class FileTreeModel(QStandardItemModel):
         self.modelLoaded.emit()
 
     def on_item_changed(self, item):
-        if self._is_updating: return
-        if item.column() != 0: return
+        if self._is_updating:
+            return
+        if item.column() != 0:
+            return
 
         # Handle Inline Rename
         old_path_str = item.data(Qt.UserRole)
         if old_path_str:
             import re
+
             old_base_name = old_path_str.split("/")[-1]
             new_text = item.text()
-            new_base_name = re.sub(r' \(\d+\)$', '', new_text)
+            new_base_name = re.sub(r" \(\d+\)$", "", new_text)
 
             if new_base_name != old_base_name and new_base_name != "":
                 old_path = self.project_path / old_path_str
@@ -317,6 +338,7 @@ class FileTreeModel(QStandardItemModel):
                         return
                     except Exception as e:
                         from craftwerk.ui_qt.shared import global_logs
+
                         global_logs.append("System Log", f"[ERROR] Rename failed: {e}")
 
                 self._is_updating = True
@@ -328,8 +350,8 @@ class FileTreeModel(QStandardItemModel):
         state = item.checkState()
 
         base_name = item.data(Qt.UserRole).split("/")[-1] if item.data(Qt.UserRole) else item.text()
-        base_name = re.sub(r' \(\d+\)$', '', base_name)
-        base_color = theme.FG_FAINT if base_name.startswith('.') else theme.EDITOR_FG
+        base_name = re.sub(r" \(\d+\)$", "", base_name)
+        base_color = theme.FG_FAINT if base_name.startswith(".") else theme.EDITOR_FG
 
         if item.data(Qt.UserRole + 1) == "file":
             color = "{theme.LINK_ALT}" if state == Qt.CheckState.Checked else base_color
@@ -353,36 +375,49 @@ class FileTreeModel(QStandardItemModel):
                 child.setCheckState(state)
                 if child.data(Qt.UserRole + 1) == "file":
                     self._sync_checked(child, state)
-                if state == Qt.CheckState.Checked: child.setForeground(QColor("{theme.LINK_ALT}"))
-                elif state == Qt.CheckState.PartiallyChecked: child.setForeground(QColor(theme.WARN))
+                if state == Qt.CheckState.Checked:
+                    child.setForeground(QColor("{theme.LINK_ALT}"))
+                elif state == Qt.CheckState.PartiallyChecked:
+                    child.setForeground(QColor(theme.WARN))
                 else:
                     base_name = child.data(Qt.UserRole).split("/")[-1] if child.data(Qt.UserRole) else child.text()
-                    base_name = re.sub(r' \(\d+\)$', '', base_name)
-                    base_color = theme.FG_FAINT if base_name.startswith('.') else theme.EDITOR_FG
+                    base_name = re.sub(r" \(\d+\)$", "", base_name)
+                    base_color = theme.FG_FAINT if base_name.startswith(".") else theme.EDITOR_FG
                     child.setForeground(QColor(base_color))
                 if child.data(Qt.UserRole + 1) == "dir":
                     self._set_children_state(child, state)
                     _bn = child.data(Qt.UserRole).split("/")[-1] if child.data(Qt.UserRole) else child.text()
-                    _bn = re.sub(r' \(\d+\)$', '', _bn)
+                    _bn = re.sub(r" \(\d+\)$", "", _bn)
                     _sc = self._count_checked_files(child)
                     child.setText(f"{_bn} ({_sc})" if _sc > 0 else _bn)
 
     def _update_parents_upward(self, item):
         parent = item.parent()
-        if not parent: return
-        total = parent.rowCount(); checked = 0; partial = 0
+        if not parent:
+            return
+        total = parent.rowCount()
+        checked = 0
+        partial = 0
         for i in range(total):
             c_state = parent.child(i, 0).checkState()
-            if c_state == Qt.CheckState.Checked: checked += 1
-            elif c_state == Qt.CheckState.PartiallyChecked: partial += 1
+            if c_state == Qt.CheckState.Checked:
+                checked += 1
+            elif c_state == Qt.CheckState.PartiallyChecked:
+                partial += 1
 
         base_name = parent.data(Qt.UserRole).split("/")[-1] if parent.data(Qt.UserRole) else parent.text()
-        base_name = re.sub(r' \(\d+\)$', '', base_name)
-        base_color = theme.FG_FAINT if base_name.startswith('.') else theme.EDITOR_FG
+        base_name = re.sub(r" \(\d+\)$", "", base_name)
+        base_color = theme.FG_FAINT if base_name.startswith(".") else theme.EDITOR_FG
 
-        if checked == total and total > 0: state = Qt.CheckState.Checked; color = QColor("{theme.LINK_ALT}")
-        elif checked > 0 or partial > 0: state = Qt.CheckState.PartiallyChecked; color = QColor(theme.WARN)
-        else: state = Qt.CheckState.Unchecked; color = QColor(base_color)
+        if checked == total and total > 0:
+            state = Qt.CheckState.Checked
+            color = QColor("{theme.LINK_ALT}")
+        elif checked > 0 or partial > 0:
+            state = Qt.CheckState.PartiallyChecked
+            color = QColor(theme.WARN)
+        else:
+            state = Qt.CheckState.Unchecked
+            color = QColor(base_color)
 
         parent.setCheckState(state)
         sel_count = self._count_checked_files(parent)
@@ -403,14 +438,17 @@ class FileTreeModel(QStandardItemModel):
         count = 0
         for i in range(parent_item.rowCount()):
             child = parent_item.child(i, 0)
-            if child.data(Qt.UserRole + 1) == "file" and child.checkState() == Qt.CheckState.Checked: count += 1
-            elif child.data(Qt.UserRole + 1) == "dir": count += self._count_checked_files(child)
+            if child.data(Qt.UserRole + 1) == "file" and child.checkState() == Qt.CheckState.Checked:
+                count += 1
+            elif child.data(Qt.UserRole + 1) == "dir":
+                count += self._count_checked_files(child)
         return count
 
     def get_selected_files(self):  # set is source of truth
         return sorted(self.checked)
 
-    def get_selected_count(self): return len(self.get_selected_files())
+    def get_selected_count(self):
+        return len(self.get_selected_files())
 
     def select_all(self, state=Qt.CheckState.Checked):
         self._is_updating = True
@@ -435,14 +473,11 @@ class FileTreeModel(QStandardItemModel):
                 kind = child.data(Qt.UserRole + 1)
                 if kind == "file":
                     is_on = child.data(Qt.UserRole) in wanted
-                    child.setCheckState(
-                        Qt.CheckState.Checked if is_on else Qt.CheckState.Unchecked)
-                    base_name = (child.data(Qt.UserRole).split("/")[-1]
-                                 if child.data(Qt.UserRole) else child.text())
-                    base_name = re.sub(r' \(\d+\)$', '', base_name)
-                    base_color = theme.FG_FAINT if base_name.startswith('.') else theme.EDITOR_FG
-                    child.setForeground(
-                        QColor("{theme.LINK_ALT}") if is_on else QColor(base_color))
+                    child.setCheckState(Qt.CheckState.Checked if is_on else Qt.CheckState.Unchecked)
+                    base_name = child.data(Qt.UserRole).split("/")[-1] if child.data(Qt.UserRole) else child.text()
+                    base_name = re.sub(r" \(\d+\)$", "", base_name)
+                    base_color = theme.FG_FAINT if base_name.startswith(".") else theme.EDITOR_FG
+                    child.setForeground(QColor("{theme.LINK_ALT}") if is_on else QColor(base_color))
                 elif kind == "dir":
                     walk(child)
 

@@ -7,6 +7,7 @@ branch. A rename moves the ref only: every commit and every fs_commits sha stays
     python3 tools/rename_shadow_branches.py /abs/repo [/abs/repo ...]          print the plan
     python3 tools/rename_shadow_branches.py --apply /abs/repo [/abs/repo ...]  rename
 """
+
 import subprocess
 import sys
 from pathlib import Path
@@ -29,7 +30,7 @@ def plan_renames(repo):
         prefix = next((p for p in OLD_PREFIXES if old.startswith(p)), None)
         if prefix is None:
             continue
-        new = NEW_PREFIX + old[len(prefix):]
+        new = NEW_PREFIX + old[len(prefix) :]
         status = "target exists" if new in heads else ("duplicate" if new in taken else "rename")
         taken.add(new)
         plan.append((old, new, heads[old], status))
@@ -59,8 +60,9 @@ def main(argv):
             print(f"  {status:13} {old} -> {new} {sha[:8]}{done}")
             totals[status] += 1
     mode = "applied" if apply else "dry run, nothing renamed"
-    print(f"{mode}: {totals['rename']} rename, {totals['target exists']} target exists, "
-          f"{totals['duplicate']} duplicate")
+    print(
+        f"{mode}: {totals['rename']} rename, {totals['target exists']} target exists, {totals['duplicate']} duplicate"
+    )
     return 0
 
 

@@ -9,6 +9,7 @@ needs the GPU alone: the app stops its live server first and starts it again aft
     python -m craftwerk.bench run --preset NAME [--mode measure|target|ladder] [--target TOKENS]
                                   [--set key=value ...] [--fills 8000,100000] [--image PNG] [--force]
 """
+
 import argparse
 import base64
 import json
@@ -27,9 +28,19 @@ BENCH_DIR = Path.home() / ".config" / "craftwerk" / "bench"
 PORT = 8091
 LADDER = (0, 6, 12, 99)
 FILLS = (8000, 100000)
-MAX_LAYERS = 64            # past every MoE model's layer count: n_cpu_moe at this value keeps all experts in RAM
-SETTING_KEYS = ("n_cpu_moe", "moe_cache_mib", "cache_type_k", "cache_type_v", "vision", "spec_type", "n_ubatch",
-                "lazy_mode", "mmproj_offload", "image_max_tokens")
+MAX_LAYERS = 64  # past every MoE model's layer count: n_cpu_moe at this value keeps all experts in RAM
+SETTING_KEYS = (
+    "n_cpu_moe",
+    "moe_cache_mib",
+    "cache_type_k",
+    "cache_type_v",
+    "vision",
+    "spec_type",
+    "n_ubatch",
+    "lazy_mode",
+    "mmproj_offload",
+    "image_max_tokens",
+)
 _DROP = {"--ctx-size": 1, "-c": 1, "--host": 1, "--port": 1, "--log-file": 1, "--fit": 1}
 
 
@@ -44,8 +55,11 @@ def _out(cmd):
 
 def machine():
     """This machine as the store keys it: GPU, VRAM, RAM and CPU; the llama.cpp build rides each row instead."""
-    gpu = [l for l in _out(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"])
-           .splitlines() if "," in l]
+    gpu = [
+        l
+        for l in _out(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"]).splitlines()
+        if "," in l
+    ]
     name, vram = [x.strip() for x in gpu[0].split(",", 1)] if gpu else ("no GPU", "0")
     info = Path("/proc/meminfo").read_text() if Path("/proc/meminfo").exists() else ""
     kb = re.search(r"MemTotal:\s+(\d+)", info)
@@ -53,8 +67,13 @@ def machine():
     cpu = re.search(r"model name\s*:\s*(.+)", cpuinfo)
     ram = round(int(kb.group(1)) / 1024 / 1024) if kb else 0
     vram_gb = round(int(vram) / 1024) if vram.isdigit() else 0
-    return {"id": f"{name} {vram_gb}GB, {ram}GB RAM", "gpu": name, "vram_gb": vram_gb, "ram_gb": ram,
-            "cpu": cpu.group(1).strip() if cpu else ""}
+    return {
+        "id": f"{name} {vram_gb}GB, {ram}GB RAM",
+        "gpu": name,
+        "vram_gb": vram_gb,
+        "ram_gb": ram,
+        "cpu": cpu.group(1).strip() if cpu else "",
+    }
 
 
 def store_path(machine_id):
@@ -119,6 +138,7 @@ def safe_ctx(fit):
 def apply_row(preset, row):
     """Save a measured row's settings and its safe context as the preset's Settings values -> the values saved."""
     from craftwerk.ui_qt.shared import model_overrides as mo
+
     vals = mo.merged_params(preset)
     vals.update(row.get("settings") or {})
     vals["n_ctx"] = safe_ctx(row["n_ctx_fit"])
@@ -131,6 +151,7 @@ def apply_row(preset, row):
 
 def _params(preset, overrides):
     from craftwerk.ui_qt.shared import model_overrides as mo
+
     data = mo.load_base(preset)
     if data is None:
         raise ValueError(f"no preset named {preset!r} in {mo.MODELS_DIR}")
@@ -167,8 +188,9 @@ def live_servers():
 
 def _http(port, path, body=None, timeout=1800):
     url = f"http://127.0.0.1:{port}{path}"
-    req = urllib.request.Request(url, json.dumps(body).encode() if body is not None else None,
-                                 {"Content-Type": "application/json"})
+    req = urllib.request.Request(
+        url, json.dumps(body).encode() if body is not None else None, {"Content-Type": "application/json"}
+    )
     return json.loads(urllib.request.urlopen(req, timeout=timeout).read())
 
 
@@ -195,6 +217,7 @@ def _sources():
     repeated kept the embedding and expert rows it touched cached and let the draft head guess the answer, so it
     read prefill up to seven times and decode up to twice what a real chat reads."""
     import sysconfig
+
     for root in (Path(__file__).parent, Path(sysconfig.get_paths()["stdlib"])):
         yield from sorted(root.rglob("*.py"))
 
@@ -226,10 +249,20 @@ def measure(preset, overrides=None, fills=FILLS, image=None, port=PORT, log=prin
     """Start the preset's server with --fit, read the context it chose, prefill each fill and decode 256 tokens."""
     argv, work_dir, params = build_command(preset, overrides, port)
     m = machine()
-    row = {"ts": datetime.now().astimezone().isoformat(timespec="seconds"), "machine": m["id"],
-           "build": build_of(argv, work_dir), "preset": preset, "settings": settings_of(params),
-           "n_ctx_fit": None, "vision": None, "vram_mib": None, "fills": [], "image": None, "error": None,
-           "prompt": PROMPT}
+    row = {
+        "ts": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "machine": m["id"],
+        "build": build_of(argv, work_dir),
+        "preset": preset,
+        "settings": settings_of(params),
+        "n_ctx_fit": None,
+        "vision": None,
+        "vram_mib": None,
+        "fills": [],
+        "image": None,
+        "error": None,
+        "prompt": PROMPT,
+    }
     with socket.socket() as s:
         if s.connect_ex(("127.0.0.1", port)) == 0:
             row["error"] = f"port {port} is in use"
@@ -238,8 +271,13 @@ def measure(preset, overrides=None, fills=FILLS, image=None, port=PORT, log=prin
     BENCH_DIR.mkdir(parents=True, exist_ok=True)
     logf = BENCH_DIR / "last-server.log"
     log(f"start {preset} {json.dumps(row['settings'])}")
-    proc = subprocess.Popen(argv + ["--log-file", str(logf)], cwd=work_dir, stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL, start_new_session=True)
+    proc = subprocess.Popen(
+        argv + ["--log-file", str(logf)],
+        cwd=work_dir,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
     try:
         if not _wait(proc, port):
             tail = logf.read_text(errors="replace").splitlines()[-3:] if logf.exists() else []
@@ -248,8 +286,10 @@ def measure(preset, overrides=None, fills=FILLS, image=None, port=PORT, log=prin
             props = _http(port, "/props")
             row["n_ctx_fit"] = (props.get("default_generation_settings") or {}).get("n_ctx")
             row["vision"] = bool((props.get("modalities") or {}).get("vision"))
-            row["vram_mib"] = (_out(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"])
-                               .strip().splitlines() or [None])[0]
+            row["vram_mib"] = (
+                _out(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"]).strip().splitlines()
+                or [None]
+            )[0]
             log(f"fits {row['n_ctx_fit']} tokens")
             sizes = [min(int(want), (row["n_ctx_fit"] or 0) - 600) for want in fills]
             sizes = [n for n in sizes if n >= 1000]
@@ -260,19 +300,38 @@ def measure(preset, overrides=None, fills=FILLS, image=None, port=PORT, log=prin
             for n in sizes:
                 if len(base) < at + n:
                     break
-                toks, at = base[at:at + n], at + n  # each fill its own stretch of the text
+                toks, at = base[at : at + n], at + n  # each fill its own stretch of the text
                 r = _complete(port, toks)
                 t = r.get("timings") or {}
-                fill = {"tokens": t.get("prompt_n"), "pp_tps": round(t.get("prompt_per_second") or 0, 1),
-                        "tg_tps": round(t.get("predicted_per_second") or 0, 1),
-                        "draft": [t.get("draft_n_accepted"), t.get("draft_n")]}
+                fill = {
+                    "tokens": t.get("prompt_n"),
+                    "pp_tps": round(t.get("prompt_per_second") or 0, 1),
+                    "tg_tps": round(t.get("predicted_per_second") or 0, 1),
+                    "draft": [t.get("draft_n_accepted"), t.get("draft_n")],
+                }
                 row["fills"].append(fill)
                 log(f"fill {fill['tokens']}: prefill {fill['pp_tps']} t/s, decode {fill['tg_tps']} t/s")
             if image and row["vision"]:
                 b64 = base64.b64encode(Path(image).read_bytes()).decode()
-                r = _http(port, "/v1/chat/completions", {"max_tokens": 2000, "messages": [{"role": "user", "content": [
-                    {"type": "text", "text": "What text is written in this image? Answer with the text only."},
-                    {"type": "image_url", "image_url": {"url": "data:image/png;base64," + b64}}]}]})
+                r = _http(
+                    port,
+                    "/v1/chat/completions",
+                    {
+                        "max_tokens": 2000,
+                        "messages": [
+                            {
+                                "role": "user",
+                                "content": [
+                                    {
+                                        "type": "text",
+                                        "text": "What text is written in this image? Answer with the text only.",
+                                    },
+                                    {"type": "image_url", "image_url": {"url": "data:image/png;base64," + b64}},
+                                ],
+                            }
+                        ],
+                    },
+                )
                 row["image"] = (r["choices"][0]["message"].get("content") or "").strip()[:120]
     except Exception as e:
         row["error"] = repr(e)[:300]
@@ -289,6 +348,7 @@ def measure(preset, overrides=None, fills=FILLS, image=None, port=PORT, log=prin
 
 def _needs_layers(preset):
     from craftwerk.ui_qt.shared import model_overrides as mo
+
     data = mo.load_base(preset) or {}
     if "{n_cpu_moe}" not in str(data.get("server_command_template", "")):
         raise ValueError(f"{preset!r} has no --n-cpu-moe {{n_cpu_moe}} in its template, so layers cannot vary")
@@ -304,6 +364,7 @@ def find_layers(preset, target, overrides=None, fills=FILLS, log=print):
         if n not in probes:
             probes[n] = measure(preset, {**base, "n_cpu_moe": n}, fills=(), log=log)
         return probes[n].get("n_ctx_fit") or 0
+
     if ctx(MAX_LAYERS) < target:
         log(f"even every expert layer in RAM fits {ctx(MAX_LAYERS)}, below {target}")
         return list(probes.values())
@@ -339,8 +400,13 @@ def run(preset, mode="measure", target=None, overrides=None, fills=FILLS, image=
     return [measure(preset, overrides, fills, image, log=log)]
 
 
-EXTRA = (("moe_cache_mib", "expert cache MiB"), ("n_ubatch", "ubatch"), ("mmproj_offload", "vision encoder on GPU"),
-         ("lazy_mode", "lazy mode"), ("image_max_tokens", "image tokens max"))
+EXTRA = (
+    ("moe_cache_mib", "expert cache MiB"),
+    ("n_ubatch", "ubatch"),
+    ("mmproj_offload", "vision encoder on GPU"),
+    ("lazy_mode", "lazy mode"),
+    ("image_max_tokens", "image tokens max"),
+)
 
 
 def describe(r):
@@ -348,28 +414,46 @@ def describe(r):
     s = r.get("settings", {})
     extra = "".join(f" | {label} {s[k]}" for k, label in EXTRA if str(s.get(k, "0")) not in ("0", ""))
     when = _when(r).astimezone().strftime("%Y-%m-%d %H:%M") if r.get("ts") else ""
-    head = (f"{when} {r.get('preset')} | layers in RAM {s.get('n_cpu_moe', '0')}"
-            f" | vision {s.get('vision', '-')}{extra} | build {r.get('build') or '?'}")
+    head = (
+        f"{when} {r.get('preset')} | layers in RAM {s.get('n_cpu_moe', '0')}"
+        f" | vision {s.get('vision', '-')}{extra} | build {r.get('build') or '?'}"
+    )
     if r.get("error"):
         return head + " | ERROR " + r["error"]
-    fills = "; ".join(f"{f['tokens']} tok: prefill {f['pp_tps']} t/s, decode {f['tg_tps']} t/s"
-                      for f in r.get("fills", []))
+    fills = "; ".join(
+        f"{f['tokens']} tok: prefill {f['pp_tps']} t/s, decode {f['tg_tps']} t/s" for f in r.get("fills", [])
+    )
     img = f" | image read: {r['image']}" if r.get("image") else ""
     return head + f" | fits {r.get('n_ctx_fit')} tokens" + (" | " + fills if fills else " | context probe") + img
 
 
-COLUMNS = ("preset", "experts in RAM", "vision", "KV", "other", "max context", "8k prompt: prefill / decode",
-           "long prompt: prefill / decode", "runs", "measured")
-COLUMN_TIPS = ("The preset; the full name is in the tooltip.", "Expert layers kept in system RAM (--n-cpu-moe).",
-               "The vision encoder loaded or not.", "The KV cache type, keys/values when they differ.",
-               "Further settings that differ from the default.",
-               "The context --fit reached on the newest run, in k of 1024 tokens; in brackets the range over "
-               "every run, since desktop apps holding VRAM move it.",
-               "Tokens per second with an 8000-token prompt: reading the prompt / writing the answer, then the "
-               "share of drafted tokens accepted. A * marks a run of the old repeated prompt, which read both "
-               "speeds far too high: measure again. Sorts by the answer.",
-               "The same with the long prompt, @ naming its size.", "Runs behind this row.",
-               "The newest run.")
+COLUMNS = (
+    "preset",
+    "experts in RAM",
+    "vision",
+    "KV",
+    "other",
+    "max context",
+    "8k prompt: prefill / decode",
+    "long prompt: prefill / decode",
+    "runs",
+    "measured",
+)
+COLUMN_TIPS = (
+    "The preset; the full name is in the tooltip.",
+    "Expert layers kept in system RAM (--n-cpu-moe).",
+    "The vision encoder loaded or not.",
+    "The KV cache type, keys/values when they differ.",
+    "Further settings that differ from the default.",
+    "The context --fit reached on the newest run, in k of 1024 tokens; in brackets the range over "
+    "every run, since desktop apps holding VRAM move it.",
+    "Tokens per second with an 8000-token prompt: reading the prompt / writing the answer, then the "
+    "share of drafted tokens accepted. A * marks a run of the old repeated prompt, which read both "
+    "speeds far too high: measure again. Sorts by the answer.",
+    "The same with the long prompt, @ naming its size.",
+    "Runs behind this row.",
+    "The newest run.",
+)
 LONG = 30000  # a fill of this many tokens or more is the long prompt; below it the ~8k one
 
 
@@ -391,10 +475,19 @@ def configs(rs):
                 kind = "long" if (f.get("tokens") or 0) >= LONG else "short"
                 if f.get("tokens") and kind not in fill:
                     fill[kind] = dict(f, repeated=r.get("prompt") != PROMPT)
-        out.append({"preset": preset, "settings": dict(runs[-1].get("settings") or {}), "runs": runs,
-                    "row": ok[-1] if ok else None, "fit": fits[-1] if fits else None,
-                    "fit_range": (min(fits), max(fits)) if fits else None, "short": fill.get("short"),
-                    "long": fill.get("long"), "error": runs[-1].get("error")})
+        out.append(
+            {
+                "preset": preset,
+                "settings": dict(runs[-1].get("settings") or {}),
+                "runs": runs,
+                "row": ok[-1] if ok else None,
+                "fit": fits[-1] if fits else None,
+                "fit_range": (min(fits), max(fits)) if fits else None,
+                "short": fill.get("short"),
+                "long": fill.get("long"),
+                "error": runs[-1].get("error"),
+            }
+        )
     return sorted(out, key=lambda c: _when(c["runs"][-1]), reverse=True)
 
 
@@ -413,10 +506,18 @@ def cells(c, exact=False):
     short, long_ = c["short"], c["long"]
     stamp = "%Y-%m-%d %H:%M" if exact else "%m-%d %H:%M"
     when = _when(c["runs"][-1]).astimezone().strftime(stamp) if c["runs"][-1].get("ts") else "-"
-    return [c["preset"] or "-", "all" if layers.isdigit() and int(layers) >= MAX_LAYERS else layers,
-            s.get("vision", "-"), kt if kt == kv else f"{kt}/{kv}", other or "-", ctx,
-            _speeds(short), _speeds(long_, at=True),
-            str(len(c["runs"])), when]
+    return [
+        c["preset"] or "-",
+        "all" if layers.isdigit() and int(layers) >= MAX_LAYERS else layers,
+        s.get("vision", "-"),
+        kt if kt == kv else f"{kt}/{kv}",
+        other or "-",
+        ctx,
+        _speeds(short),
+        _speeds(long_, at=True),
+        str(len(c["runs"])),
+        when,
+    ]
 
 
 def _speeds(f, at=False):

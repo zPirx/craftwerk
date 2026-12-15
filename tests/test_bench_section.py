@@ -1,5 +1,6 @@
 """Settings > Measured on this machine, in the real window: the table, the preview, apply, and an agent run's
 continuation."""
+
 from panel_driver import run_case
 
 
@@ -22,6 +23,7 @@ def test_the_bench_section_in_the_window(tmp_path):
 
 def test_the_status_line_says_whether_the_preset_and_its_settings_are_measured(qapp):
     from craftwerk.ui_qt.components.bench_section import fit_text, status_text
+
     combos = [{"preset": "q4", "settings": {"n_cpu_moe": "0"}}, {"preset": "q4", "settings": {"n_cpu_moe": "6"}}]
     assert status_text("q3", combos, {}).startswith("q3 is not measured on this machine yet")
     assert status_text("q4", combos, {"n_cpu_moe": "6"}).startswith("q4: 2 setting combination(s) measured")

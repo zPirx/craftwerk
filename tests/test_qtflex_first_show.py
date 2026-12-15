@@ -4,6 +4,7 @@
 def test_first_show_reclassifies(qapp):
     from PySide6.QtWidgets import QPushButton, QVBoxLayout, QWidget
     from qtflex.responsive_container import ResponsiveContainer
+
     outer = QWidget()
     lay = QVBoxLayout(outer)
     c = ResponsiveContainer()

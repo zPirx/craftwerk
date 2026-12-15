@@ -2,6 +2,7 @@
 
 agentkern.compaction.read_token_cap: the user's max_read_tokens dial when set, else half the active model's
 context window. The window is n_ctx in the active model's YAML under ~/.config/craftwerk/models."""
+
 from pathlib import Path
 
 import yaml
@@ -26,6 +27,7 @@ def active_model_server(settings):
             if data.get("model_name") != model_name:
                 continue
             from craftwerk.ui_qt.shared import model_overrides as _mo
+
             sp = _mo.merged_params(model_name, data)  # a Settings override of n_ctx or port counts
             host = sp.get("host", "127.0.0.1")
             port = sp.get("port", "8080")
@@ -43,6 +45,7 @@ def active_model_server(settings):
 def cap_tokens(settings):
     """Tokens one file read may bring into context."""
     from agentkern.compaction import read_token_cap
+
     return read_token_cap(settings, active_model_server(settings).get("context_hard_limit"))
 
 

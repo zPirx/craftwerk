@@ -1,4 +1,5 @@
 """run.sh --detach returns at once and the app's output lands in .craftwerk/logs/last_run.log."""
+
 import os
 import shutil
 import subprocess
@@ -17,8 +18,9 @@ def test_detach_returns_and_the_log_grows(tmp_path):
     fake.chmod(0o755)
     env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", VIRTUAL_ENV="fake")
     t0 = time.monotonic()
-    out = subprocess.run(["bash", "run.sh", "--detach", "--flag"], cwd=tmp_path, env=env,
-                         capture_output=True, text=True, timeout=10)
+    out = subprocess.run(
+        ["bash", "run.sh", "--detach", "--flag"], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=10
+    )
     assert out.returncode == 0 and time.monotonic() - t0 < 1 and "detached: pid" in out.stdout
     log = tmp_path / ".craftwerk" / "logs" / "last_run.log"
     for _ in range(50):

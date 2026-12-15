@@ -2,14 +2,17 @@
 
 Home of _StoreScanThread, the generic off-GUI-thread seam. It lives here rather than in the controller, so
 components (file_tree, panel_base) import it without importing the controller."""
+
 from PySide6.QtCore import QThread, Signal
 
 
 _live_scan_threads = []  # keeps each running thread referenced, since Qt aborts on a QThread destroyed mid-run
 
+
 class _StoreScanThread(QThread):
     """The generic off-GUI-thread seam: scan_fn() runs a pure read on a worker thread and must not touch Qt; the
     caller connects .scanned to a main-thread slot that applies the result. Latest-wins is the caller's concern."""
+
     def start(self, *a, **kw):
         _live_scan_threads.append(self)
         self.finished.connect(self._unregister_1080)  # a bound slot, never a lambda
@@ -39,12 +42,12 @@ class _StoreScanThread(QThread):
 class _IdleCompactionThread(QThread):
     """Runs compact_messages off the GUI thread so the summarize HTTP call
     never freezes the UI. Marshals all UI events back via queued signals."""
+
     event_emitted = Signal(object)
     replaced = Signal(object)
     done = Signal(object)
 
-    def __init__(self, messages, model_config, options, session_id, parent=None,
-                 keep_recent_tokens=None):
+    def __init__(self, messages, model_config, options, session_id, parent=None, keep_recent_tokens=None):
         super().__init__(parent)
         self._messages = messages
         self._mc = model_config
@@ -54,6 +57,7 @@ class _IdleCompactionThread(QThread):
 
     def run(self):
         from agentkern.ai_client import compact_messages
+
         result = {"folded_count": 0}
 
         def _emit(ev):
@@ -72,9 +76,14 @@ class _IdleCompactionThread(QThread):
 
         try:
             new_msgs = compact_messages(
-                self._messages, self._mc, self._opts, self._sid,
-                emit=_emit, on_messages_replaced=_replaced,
-                keep_recent_tokens=self._keep)
+                self._messages,
+                self._mc,
+                self._opts,
+                self._sid,
+                emit=_emit,
+                on_messages_replaced=_replaced,
+                keep_recent_tokens=self._keep,
+            )
             self.replaced.emit(new_msgs)
         except Exception as _e:
             result["error"] = str(_e)
@@ -84,6 +93,7 @@ class _IdleCompactionThread(QThread):
 class _L2RollupThread(QThread):
     """Level-2 selective roll-up off the GUI thread: summarizes built level-1 bodies and supersedes them.
     It emits compaction_* events, so it renders in a normal bar."""
+
     event_emitted = Signal(object)
     done = Signal(object)
 
@@ -104,18 +114,16 @@ class _L2RollupThread(QThread):
                 pass
 
         # the thread owns only the start, progress and end events; session_store.rollup_summaries does the work
-        _emit(AgentEvent(type="compaction_start",
-                         data={"folded_count": len(self._ids), "level": 2}))
+        _emit(AgentEvent(type="compaction_start", data={"folded_count": len(self._ids), "level": 2}))
 
         def _on_delta(piece):
-            _emit(AgentEvent(type="compaction_progress",
-                             data={"chars": len(piece), "delta": piece}))
+            _emit(AgentEvent(type="compaction_progress", data={"chars": len(piece), "delta": piece}))
 
         def _on_pp943(pp):
             _emit(AgentEvent(type="pp_progress", data=pp))
             _emit(AgentEvent(type="compaction_pp", data=pp))
-        result = _store.rollup_summaries(self._ids, self._mc, self._sid,
-                                         on_delta=_on_delta, on_pp=_on_pp943)
+
+        result = _store.rollup_summaries(self._ids, self._mc, self._sid, on_delta=_on_delta, on_pp=_on_pp943)
         # always close the bar, since an error would leave the spinner running
         _emit(AgentEvent(type="compaction_end", data=dict(result)))
         self.done.emit(result)
@@ -123,6 +131,7 @@ class _L2RollupThread(QThread):
 
 class _DistillThread(QThread):
     """Distill the selected summaries into a distillate off the GUI thread, through store_compaction.distill_span."""
+
     event_emitted = Signal(object)
     done = Signal(object)
 
@@ -136,6 +145,7 @@ class _DistillThread(QThread):
     def run(self):
         from agentkern import store_compaction as _sc
         from agentkern.agent_types import AgentEvent
+
         result = {"distilled_count": 0}
 
         def _on_pp(pp):  # the gauge during the digest's prefill
@@ -143,14 +153,16 @@ class _DistillThread(QThread):
                 self.event_emitted.emit(AgentEvent(type="pp_progress", data=pp))
             except Exception:
                 pass
+
         def _on_delta(piece):  # the live token count on the bar
             try:
-                self.event_emitted.emit(AgentEvent(
-                    type="compaction_progress", data={"delta": piece}))
+                self.event_emitted.emit(AgentEvent(type="compaction_progress", data={"delta": piece}))
             except Exception:
                 pass
+
         try:
             import inspect
+
             kw = {"on_pp": _on_pp, "on_delta": _on_delta}
             if "thinking" in inspect.signature(_sc.distill_span).parameters:  # agentkern 0.1.5 on
                 kw["thinking"] = self._thinking
@@ -163,6 +175,7 @@ class _DistillThread(QThread):
 class _TokenCountThread(QThread):
     """compute_context_tokens off the GUI thread: the controller renders the int on a queued slot, so the per-message
     tokenizing never blocks the UI."""
+
     counted = Signal(int)
 
     def __init__(self, messages, opts, project_root, server_exact, parent=None):
@@ -175,12 +188,11 @@ class _TokenCountThread(QThread):
     def run(self):
         try:
             from agentkern.compaction import compute_context_tokens
-            tot = compute_context_tokens(
-                self._messages, self._opts, self._proot, server_exact=self._se)
+
+            tot = compute_context_tokens(self._messages, self._opts, self._proot, server_exact=self._se)
         except Exception:
             tot = 0
         try:
             self.counted.emit(int(tot))
         except Exception:
             pass
-

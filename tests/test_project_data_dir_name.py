@@ -1,4 +1,5 @@
 """craftwerk reaches the engine's project folder by project_data_dir, the name agentkern 0.1.5 carries."""
+
 import ast
 from pathlib import Path
 

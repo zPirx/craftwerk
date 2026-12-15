@@ -5,6 +5,7 @@
 It runs on a copy of ~/.config/craftwerk (presets and benchmark results) in a temporary HOME, so nothing of the real
 configuration is written. The slices land in DIR (a new temporary folder by default), 1400 px tall each.
 """
+
 import argparse
 import os
 import shutil
@@ -15,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-CHILD = r'''
+CHILD = r"""
 import sys
 sys.path.insert(0, sys.argv[1] + "/tests")
 from panel_driver import open_window, close, spin
@@ -38,7 +39,7 @@ for y in range(0, img.height(), 1400):
 print(f"{n} slice(s) of {img.width()}x{img.height()} in {out}; min width {area.widget().minimumSizeHint().width()}, "
       f"sideways scroll {area.horizontalScrollBar().maximum()}")
 close(app, window)
-'''
+"""
 
 
 def main():
@@ -58,8 +59,13 @@ def main():
         if (src / sub).is_dir():
             shutil.copytree(src / sub, home / ".config" / "craftwerk" / sub)
     env = dict(os.environ, HOME=str(home), AGENTKERN_PROJECT_ROOT=str(project), QT_QPA_PLATFORM="offscreen")
-    r = subprocess.run([sys.executable, "-c", CHILD, str(ROOT), str(out), str(a.width), a.preset, str(project)],
-                       env=env, capture_output=True, text=True, timeout=180)
+    r = subprocess.run(
+        [sys.executable, "-c", CHILD, str(ROOT), str(out), str(a.width), a.preset, str(project)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
     print(r.stdout.strip() or r.stderr[-1500:])
     return r.returncode
 

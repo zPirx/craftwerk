@@ -1,4 +1,5 @@
 """Monaco downloads with a timeout off the GUI thread, and its result reaches the GUI thread by signal, not QTimer."""
+
 import ast
 import io
 import os
@@ -28,11 +29,13 @@ def _tgz():
 def test_install_writes_the_page_and_passes_a_timeout(tmp_path, monkeypatch):
     import urllib.request
     from craftwerk.ui_qt.components import settings
+
     seen = {}
 
     def fake_urlopen(url, timeout=None):
         seen["url"], seen["timeout"] = url, timeout
         return _tgz()
+
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     html = settings.install_monaco(tmp_path, "'on'", "true", 14)
     assert seen == {"url": settings.MONACO_URL, "timeout": settings.MONACO_TIMEOUT_S}

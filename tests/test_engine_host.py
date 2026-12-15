@@ -1,4 +1,5 @@
 """craftwerk keeps its shared data, names itself in the prompt, offers its skills and hears the engine's logs."""
+
 from agentkern import config, log_sink, skills
 
 from craftwerk import engine_host
@@ -18,6 +19,7 @@ def test_wire_points_the_engine_at_craftwerk_data(tmp_path, monkeypatch):
     assert project.scripts_dir == tmp_path.resolve() / ".craftwerk" / "scripts"
     assert log_sink._SINKS == [engine_host.global_logs.append]
     from craftwerk.ui_qt.main_window import CRAFTWERK_PROMPT_LINE
+
     assert config.host_prompt() == CRAFTWERK_PROMPT_LINE
     catalog = {s.name: s.source for s in skills.discover_skills(tmp_path)}
     assert catalog["debug-instrumentation"] == catalog["ui-theming"] == "host"

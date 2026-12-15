@@ -1,4 +1,5 @@
 """The app terminal shell loads ~/.bashrc functions and aliases and prints nothing before the first command."""
+
 import os
 import time
 
@@ -22,7 +23,8 @@ def test_a_bashrc_function_runs_and_the_stream_stays_clean(tmp_path):
         "echo welcome noise\n"
         "PS1='[noisy]$ '\n"
         "zz_fn() { echo zz-ran; }\n"
-        "alias zz_al='echo alias-ran'\n")
+        "alias zz_al='echo alias-ran'\n"
+    )
     env = dict(os.environ, HOME=str(tmp_path), PS1="", PS2="", TERM="dumb", PROMPT_COMMAND="")
     p = proc.ProcSession(_shell_argv(), cwd=str(tmp_path), env=env)
     try:

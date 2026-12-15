@@ -1,4 +1,5 @@
 """A finished roll-up refreshes the token counter and the inspector, as a finished fold does."""
+
 import os
 import sys
 import types
@@ -13,6 +14,7 @@ pytest.importorskip("PySide6")
 
 def test_rollup_done_refreshes_counter_and_inspector():
     from craftwerk.ui_qt.agent_controller import AgentSessionController
+
     ctrl = AgentSessionController.__new__(AgentSessionController)
     calls = []
     ctrl.window = types.SimpleNamespace(chat_panel=types.SimpleNamespace(set_running=lambda on: None))

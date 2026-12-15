@@ -2,6 +2,7 @@
 mirrors the vision launch parameter of the selected preset, the one place the value lives, so all of them always
 agree. A switch while the server runs offers its restart, since llama-server loads or drops its image encoder
 only at start."""
+
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QCheckBox, QMessageBox
 
@@ -48,13 +49,16 @@ class VisionToggle(QCheckBox):
         src.setChecked(checked)  # Settings saves it as the preset's value, as a click there would
         name = self.sp._combo_base_name_1041()
         if bench.live_servers() and self.sp.app_config.settings.get("llm_model", "") == name:
-            ask = (f"The server loads or drops its image encoder only when it starts. Restart it now with vision "
-                   f"{'on' if checked else 'off'}?")
+            ask = (
+                f"The server loads or drops its image encoder only when it starts. Restart it now with vision "
+                f"{'on' if checked else 'off'}?"
+            )
             if QMessageBox.question(self, "Vision", ask) == QMessageBox.StandardButton.Yes:
                 restart(name)
 
 
 def restart(name):
     from craftwerk.ui_qt.shared import llm_manager
+
     llm_manager.stop_server()
     QTimer.singleShot(500, lambda: llm_manager.start_server(name))

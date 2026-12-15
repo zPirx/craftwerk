@@ -12,26 +12,30 @@ from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
 from craftwerk.ui_qt.shared.swallowed import swallowed
 
+
 def save_layout(window):
     from PySide6.QtCore import QSettings
+
     ini_path = str(Path.home() / ".config" / "craftwerk" / "layout.ini")
     Path(ini_path).parent.mkdir(parents=True, exist_ok=True)
     qs = QSettings(ini_path, QSettings.Format.IniFormat)
     qs.setValue("main_window_geometry", window.saveGeometry())
     qs.setValue("main_window_state", window.saveState())
     import json
+
     qs.setValue("logs_panel_state", json.dumps(window.logs_panel.get_state()))
     qs.setValue("context_panel_state", json.dumps(window.context_panel.get_state()))
     try:  # settings-panel scroll position (close-only save, no clobber)
-        qs.setValue("settings_scroll_pos", int(
-            window.settings_panel.scroll_area.verticalScrollBar().value()))
+        qs.setValue("settings_scroll_pos", int(window.settings_panel.scroll_area.verticalScrollBar().value()))
     except Exception:
         pass
     global_logs.append("System Log", "[SYSTEM] Window layout saved to layout.ini")
 
+
 def restore_layout(window):
     from PySide6.QtCore import QSettings
     import shutil
+
     global_ini = Path.home() / ".config" / "craftwerk" / "layout.ini"
     proj_ini = window.project_path / ".craftwerk" / "layout.ini"
     if not global_ini.exists() and proj_ini.exists():
@@ -40,30 +44,38 @@ def restore_layout(window):
     ini_path = str(global_ini)
     qs = QSettings(ini_path, QSettings.Format.IniFormat)
     geom = qs.value("main_window_geometry")
-    if geom: window.restoreGeometry(geom)
+    if geom:
+        window.restoreGeometry(geom)
     state = qs.value("main_window_state")
-    if state: window.restoreState(state)
+    if state:
+        window.restoreState(state)
     logs_state = qs.value("logs_panel_state")
     if logs_state:
         import json
-        try: window.logs_panel.restore_state(json.loads(logs_state))
-        except Exception as e: swallowed("logs panel state restore", e)
+
+        try:
+            window.logs_panel.restore_state(json.loads(logs_state))
+        except Exception as e:
+            swallowed("logs panel state restore", e)
     _sv = qs.value("settings_scroll_pos")
     if _sv is not None:
         try:  # restore after geometry
             from PySide6.QtCore import QTimer as _QTsl
+
             _val = int(_sv)
-            _QTsl.singleShot(0, lambda: window.settings_panel.scroll_area
-                             .verticalScrollBar().setValue(_val))
+            _QTsl.singleShot(0, lambda: window.settings_panel.scroll_area.verticalScrollBar().setValue(_val))
         except Exception:
             pass
     ctx_state = qs.value("context_panel_state")
     if ctx_state:
         import json
+
         try:
             window.context_panel._startup_state = json.loads(ctx_state)
             window.context_panel.restore_state(window.context_panel._startup_state)
-        except Exception as e: swallowed("context panel state restore", e)
+        except Exception as e:
+            swallowed("context panel state restore", e)
+
 
 def make_agent_titlebar(window):
     """Title bar of the Architect chat dock: the dock title plus inline start, stop and restart server controls, so
@@ -77,6 +89,7 @@ def make_agent_titlebar(window):
         # WHY: QDockWidget floors at titleBarWidget().minimumSizeHint(); the
         # button row reported ~298 and blocked window-edge shrink (sim 741).
         FLOOR_W = 60
+
     bar = _TitleBar()
     bar.setStyleSheet("background: transparent;")
     lay = QHBoxLayout(bar)
@@ -84,14 +97,15 @@ def make_agent_titlebar(window):
     lay.setSpacing(4)
 
     title = QLabel("✨ agent")
-    title.setStyleSheet(f'color: {theme.FG_MUTE}; font-weight: bold; font-size: 11px;')
+    title.setStyleSheet(f"color: {theme.FG_MUTE}; font-weight: bold; font-size: 11px;")
     lay.addWidget(title)
 
     # the thinking state a send uses, shown while the thinking debug channel is on (refresh_thinking_label)
     from agentkern import debug as _dbg
+
     _dbg.register_channel("thinking", "agent titlebar line: thinking on/off, history stripped or sent, overrides")
     window.thinking_lbl = QLabel("")
-    window.thinking_lbl.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 10px;')
+    window.thinking_lbl.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 10px;")
     window.thinking_lbl.setVisible(False)
     lay.addWidget(window.thinking_lbl)
 
@@ -107,7 +121,8 @@ def make_agent_titlebar(window):
                 lay.setContentsMargins(4, 2, 4, 2)
 
     bar.update_state = update_state
-    if not hasattr(window, '_title_bars'): window._title_bars = []
+    if not hasattr(window, "_title_bars"):
+        window._title_bars = []
     window._title_bars.append(bar)
 
     def link_qss(color_idle, color_hover):
@@ -122,10 +137,12 @@ def make_agent_titlebar(window):
 
     from PySide6.QtCore import QTimer
     from qtflex.responsive_bar import ResponsiveBar
+
     # WHY: qtflex consumer #6 - server controls tier down instead of clipping.
     rbar = ResponsiveBar(min_spacing=2, max_spacing=4, margins=(0, 0, 0, 0), spill=False)
     # the server preset dropdown shares this row: it takes the free room and elides; the settings combo stays the owner
     from craftwerk.ui_qt.components.preset_combo import PresetCombo
+
     _sp = getattr(window, "settings_panel", None)
 
     def _preset_names():
@@ -137,6 +154,7 @@ def make_agent_titlebar(window):
         i = next((k for k in range(c.count()) if c.itemText(k).removesuffix(" *") == name), -1) if c else -1
         if i >= 0:
             c.setCurrentIndex(i)  # the settings combo saves llm_model and redraws its command preview
+
     window.preset_combo = PresetCombo(_preset_names)
     window.preset_combo.refresh(window.app_config.settings.get("llm_model", ""))
     window.preset_combo.textActivated.connect(_pick_preset)
@@ -146,33 +164,48 @@ def make_agent_titlebar(window):
     rbar.layout().setStretchFactor(window.preset_combo, 1)
     if getattr(_sp, "model_combo", None) is not None:  # the active preset's vision switch, beside its dropdown
         from craftwerk.ui_qt.components.vision_toggle import VisionToggle
+
         window.vision_toggle = rbar.add_widget(VisionToggle(_sp))
+
     def _do_start():
         model = window.app_config.settings.get("llm_model", "")
         if not model:
-            global_logs.append("System Log",
-                "[CHAT] No active model selected — pick one in Settings → LLM Server.")
+            global_logs.append("System Log", "[CHAT] No active model selected — pick one in Settings → LLM Server.")
             return
         llm_manager.start_server(model)
-    rbar.add_button(["start", "st"], tooltip="Start the LLM server using the active model",
-                    on_click=_do_start, style=link_qss(theme.GOOD, theme.GOOD_HOVER),
-                    cursor=Qt.CursorShape.PointingHandCursor)
-    rbar.add_button(["stop", "sp"], tooltip="Stop the LLM server",
-                    on_click=llm_manager.stop_server, style=link_qss(theme.BAD, theme.BAD_HOVER),
-                    cursor=Qt.CursorShape.PointingHandCursor)
+
+    rbar.add_button(
+        ["start", "st"],
+        tooltip="Start the LLM server using the active model",
+        on_click=_do_start,
+        style=link_qss(theme.GOOD, theme.GOOD_HOVER),
+        cursor=Qt.CursorShape.PointingHandCursor,
+    )
+    rbar.add_button(
+        ["stop", "sp"],
+        tooltip="Stop the LLM server",
+        on_click=llm_manager.stop_server,
+        style=link_qss(theme.BAD, theme.BAD_HOVER),
+        cursor=Qt.CursorShape.PointingHandCursor,
+    )
+
     def _do_restart():
         llm_manager.stop_server()
         QTimer.singleShot(500, _do_start)
-    rbar.add_button(["restart", "re"], tooltip="Stop then start the LLM server",
-                    on_click=_do_restart, style=link_qss(theme.LINK_ALT, theme.HIGHLIGHT),
-                    cursor=Qt.CursorShape.PointingHandCursor)
+
+    rbar.add_button(
+        ["restart", "re"],
+        tooltip="Stop then start the LLM server",
+        on_click=_do_restart,
+        style=link_qss(theme.LINK_ALT, theme.HIGHLIGHT),
+        cursor=Qt.CursorShape.PointingHandCursor,
+    )
 
     btn_float = QPushButton("⤢")
     btn_float.setCursor(Qt.CursorShape.PointingHandCursor)
     btn_float.setToolTip("Float / dock")
     btn_float.setStyleSheet(link_qss(theme.FG_MUTE, theme.EDITOR_FG))
-    btn_float.clicked.connect(
-        lambda: window.dock_chat.setFloating(not window.dock_chat.isFloating()))
+    btn_float.clicked.connect(lambda: window.dock_chat.setFloating(not window.dock_chat.isFloating()))
 
     btn_close = QPushButton("✕")
     btn_close.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -180,7 +213,7 @@ def make_agent_titlebar(window):
     btn_close.setStyleSheet(link_qss(theme.FG_MUTE, theme.BAD))
     btn_close.clicked.connect(window.dock_chat.close)
 
-    rbar.add_stretch()          # qtflex INNER stretch (the working chat-bar pattern)
+    rbar.add_stretch()  # qtflex INNER stretch (the working chat-bar pattern)
     lay.addWidget(rbar, 1)
     lay.addSpacing(8)
     for b in (btn_float, btn_close):
@@ -195,6 +228,7 @@ class SlimDockTitleBar(QWidget):
     def __init__(self, dock, main_win):
         super().__init__()
         from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton
+
         self.dock = dock
         self.main_win = main_win
         self.lay = QHBoxLayout(self)
@@ -203,20 +237,23 @@ class SlimDockTitleBar(QWidget):
 
         title_text = dock.windowTitle()
         self.title_lbl = QLabel(title_text)
-        self.title_lbl.setStyleSheet(
-            f'color: {theme.FG_MUTE}; font-size: 11px; font-weight: bold;')
+        self.title_lbl.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 11px; font-weight: bold;")
         self.lay.addWidget(self.title_lbl)
         self.lay.addStretch()
 
         f_btn = QPushButton("⤢")
         f_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        f_btn.setStyleSheet(f'QPushButton {{ color: {theme.FG_MUTE}; font-size: 11px; padding: 0px; border: none; }} QPushButton:hover {{ color: {theme.EDITOR_FG}; }}')
+        f_btn.setStyleSheet(
+            f"QPushButton {{ color: {theme.FG_MUTE}; font-size: 11px; padding: 0px; border: none; }} QPushButton:hover {{ color: {theme.EDITOR_FG}; }}"
+        )
         f_btn.setFixedSize(16, 16)
         f_btn.clicked.connect(lambda: dock.setFloating(not dock.isFloating()))
 
         c_btn = QPushButton("✕")
         c_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        c_btn.setStyleSheet(f'QPushButton {{ color: {theme.FG_MUTE}; font-size: 11px; padding: 0px; border: none; }} QPushButton:hover {{ color: {theme.BAD}; }}')
+        c_btn.setStyleSheet(
+            f"QPushButton {{ color: {theme.FG_MUTE}; font-size: 11px; padding: 0px; border: none; }} QPushButton:hover {{ color: {theme.BAD}; }}"
+        )
         c_btn.setFixedSize(16, 16)
         c_btn.clicked.connect(dock.close)
 

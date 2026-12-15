@@ -10,8 +10,15 @@ A file row opens in the editor on double-click. No polling: refresh() runs on th
 from pathlib import Path
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTreeWidget,
-    QTreeWidgetItem, QSizePolicy, QStyledItemDelegate,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QSizePolicy,
+    QStyledItemDelegate,
 )
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
@@ -28,12 +35,14 @@ _HTML_ROLE = Qt.ItemDataRole.UserRole + 2
 class _HtmlCol0Delegate(QStyledItemDelegate):
     """Render column 0 as rich text when the item carries _HTML_ROLE; else
     default. Lets a header color just its active-count substring green."""
+
     def paint(self, painter, option, index):
         html = index.data(_HTML_ROLE)
         if not html:
             return super().paint(painter, option, index)
         from PySide6.QtGui import QTextDocument
         from PySide6.QtWidgets import QStyle
+
         opt = option
         self.initStyleOption(opt, index)
         opt.text = ""
@@ -41,13 +50,12 @@ class _HtmlCol0Delegate(QStyledItemDelegate):
         doc = QTextDocument()
         doc.setDocumentMargin(0)
         doc.setDefaultFont(opt.font)
-        doc.setDefaultStyleSheet(f'body, * {{ color: {theme.FG}; }}')
+        doc.setDefaultStyleSheet(f"body, * {{ color: {theme.FG}; }}")
         doc.setHtml(f"<span style='color:{theme.FG}'>{html}</span>")
         from PySide6.QtWidgets import QStyle
-        _m = opt.widget.style().pixelMetric(
-            QStyle.PixelMetric.PM_FocusFrameHMargin, opt, opt.widget) + 1
-        _tr = opt.widget.style().subElementRect(
-            QStyle.SubElement.SE_ItemViewItemText, opt, opt.widget)
+
+        _m = opt.widget.style().pixelMetric(QStyle.PixelMetric.PM_FocusFrameHMargin, opt, opt.widget) + 1
+        _tr = opt.widget.style().subElementRect(QStyle.SubElement.SE_ItemViewItemText, opt, opt.widget)
         doc.setTextWidth(_tr.width())
         painter.save()
         _dy = max(0, (_tr.height() - doc.size().height()) / 2)
@@ -62,7 +70,7 @@ def _fmt(n):
     except Exception:
         return "0"
     if n >= 1000:
-        return f"{n/1000:.1f}k"
+        return f"{n / 1000:.1f}k"
     return str(n)
 
 
@@ -73,6 +81,7 @@ class TimeScrub(QWidget):
 
     def __init__(self, session_fn, parent=None):
         from PySide6.QtWidgets import QPlainTextEdit, QSlider
+
         super().__init__(parent)
         self._session_fn = session_fn
         v = QVBoxLayout(self)
@@ -80,8 +89,10 @@ class TimeScrub(QWidget):
         row = QHBoxLayout()
         self.toggle = QPushButton("\u25b8 time scrub")
         self.toggle.setCheckable(True)
-        self.toggle.setStyleSheet(f"QPushButton {{ background: transparent; border: none; color: {theme.FG_MUTE}; "
-                                  f"text-align: left; font-size: 11px; }}")
+        self.toggle.setStyleSheet(
+            f"QPushButton {{ background: transparent; border: none; color: {theme.FG_MUTE}; "
+            f"text-align: left; font-size: 11px; }}"
+        )
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.label = QLabel("")
         self.label.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 11px;")
@@ -91,8 +102,10 @@ class TimeScrub(QWidget):
         v.addLayout(row)
         self.view = QPlainTextEdit()
         self.view.setReadOnly(True)
-        self.view.setStyleSheet(f"QPlainTextEdit {{ background: {theme.BG}; color: {theme.FG}; "
-                                f"border: 1px solid {theme.HAIRLINE}; font-size: 11px; }}")
+        self.view.setStyleSheet(
+            f"QPlainTextEdit {{ background: {theme.BG}; color: {theme.FG}; "
+            f"border: 1px solid {theme.HAIRLINE}; font-size: 11px; }}"
+        )
         v.addWidget(self.view, 1)
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
@@ -112,10 +125,12 @@ class TimeScrub(QWidget):
     def seq_range(self):
         """(first, last) seq of the session's events, or None for an empty session."""
         from agentkern.store_db import connect
+
         c = connect()
         try:
-            lo, hi = c.execute("SELECT MIN(seq), MAX(seq) FROM events WHERE session_id = ?",
-                               (self._session_fn(),)).fetchone()
+            lo, hi = c.execute(
+                "SELECT MIN(seq), MAX(seq) FROM events WHERE session_id = ?", (self._session_fn(),)
+            ).fetchone()
         finally:
             c.close()
         return None if lo is None else (int(lo), int(hi))
@@ -136,6 +151,7 @@ class TimeScrub(QWidget):
     def render_now(self):
         """Assemble the context as of the slider's seq and show it, one message per line."""
         from agentkern.store_compaction import assemble_with_attribution
+
         seq = self.slider.value()
         msgs, _attr = assemble_with_attribution(self._session_fn(), as_of=seq)
         lines, folds = [], 0
@@ -159,6 +175,7 @@ class ContextLedger(QWidget):
 
     def __init__(self, session_fn, parent=None, limit=200):
         from PySide6.QtWidgets import QTableWidget
+
         super().__init__(parent)
         self._session_fn, self._limit = session_fn, limit
         v = QVBoxLayout(self)
@@ -166,8 +183,10 @@ class ContextLedger(QWidget):
         row = QHBoxLayout()
         self.toggle = QPushButton("\u25b8 context ledger")
         self.toggle.setCheckable(True)
-        self.toggle.setStyleSheet(f"QPushButton {{ background: transparent; border: none; color: {theme.FG_MUTE}; "
-                                  f"text-align: left; font-size: 11px; }}")
+        self.toggle.setStyleSheet(
+            f"QPushButton {{ background: transparent; border: none; color: {theme.FG_MUTE}; "
+            f"text-align: left; font-size: 11px; }}"
+        )
         self.label = QLabel("")
         self.label.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 11px;")
         row.addWidget(self.toggle)
@@ -178,8 +197,10 @@ class ContextLedger(QWidget):
         self.table.setHorizontalHeaderLabels(self.COLUMNS)
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.setStyleSheet(f"QTableWidget {{ background: {theme.BG}; color: {theme.FG}; "
-                                 f"border: 1px solid {theme.HAIRLINE}; font-size: 11px; }}")
+        self.table.setStyleSheet(
+            f"QTableWidget {{ background: {theme.BG}; color: {theme.FG}; "
+            f"border: 1px solid {theme.HAIRLINE}; font-size: 11px; }}"
+        )
         v.addWidget(self.table, 1)
         self.toggle.toggled.connect(self._open)
         self._open(False)
@@ -195,11 +216,17 @@ class ContextLedger(QWidget):
         """Re-read the ledger, newest send first."""
         from PySide6.QtWidgets import QTableWidgetItem
         from agentkern.store_ledger import prompt_ledger
+
         rows = list(reversed(prompt_ledger(self._session_fn(), limit=self._limit)))
         self.table.setRowCount(len(rows))
         for r, x in enumerate(rows):
-            cells = [str(x["seq"]), _fmt(x["total"]), _fmt(x["cache"]), _fmt(x["processed"]),
-                     ", ".join(x["causes"]) or "\u2014"]
+            cells = [
+                str(x["seq"]),
+                _fmt(x["total"]),
+                _fmt(x["cache"]),
+                _fmt(x["processed"]),
+                ", ".join(x["causes"]) or "\u2014",
+            ]
             for col, text in enumerate(cells):
                 it = QTableWidgetItem(text)
                 if col == 3 and x["total"] and x["processed"] > 0.3 * x["total"]:
@@ -207,8 +234,11 @@ class ContextLedger(QWidget):
                 self.table.setItem(r, col, it)
         paid = sum(x["processed"] for x in rows)
         took = sum(x["total"] for x in rows)
-        self.label.setText(f"{len(rows)} sends \u00b7 {_fmt(paid)} of {_fmt(took)} tokens reprocessed"
-                           if rows else "no sends recorded yet")
+        self.label.setText(
+            f"{len(rows)} sends \u00b7 {_fmt(paid)} of {_fmt(took)} tokens reprocessed"
+            if rows
+            else "no sends recorded yet"
+        )
 
 
 class TokenInspectorPanel(QWidget):
@@ -225,13 +255,12 @@ class TokenInspectorPanel(QWidget):
 
         top = QHBoxLayout()
         self._total = QLabel("0 tokens")
-        self._total.setStyleSheet(f'color: {theme.FG}; font-size: 13px; font-weight: 600;')
+        self._total.setStyleSheet(f"color: {theme.FG}; font-size: 13px; font-weight: 600;")
         self._split = QLabel("")
         self._split.setStyleSheet(f"color: {_MUTE}; font-size: 11px;")
         self._restore_total = QLabel("")
-        self._restore_total.setStyleSheet(
-            f'color: {theme.FG_BRIGHT}; font-size: 11px; font-weight: 700;')
-        link = (f'QPushButton {{ background: transparent; color: {theme.LINK_ALT}; font-size: 11px; border: none; padding: 2px 6px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}')
+        self._restore_total.setStyleSheet(f"color: {theme.FG_BRIGHT}; font-size: 11px; font-weight: 700;")
+        link = f"QPushButton {{ background: transparent; color: {theme.LINK_ALT}; font-size: 11px; border: none; padding: 2px 6px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}"
         btn_refresh = QPushButton("refresh")
         btn_refresh.setStyleSheet(link)
         btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -251,18 +280,21 @@ class TokenInspectorPanel(QWidget):
         self._tree.setColumnCount(3)
         self._tree.setHeaderLabels(["source", "tokens", "%"])
         self._tree.setStyleSheet(
-            f'QTreeWidget {{ background: {theme.BG}; color: {theme.FG}; '
-            f'border: 1px solid {theme.HAIRLINE}; font-size: 12px; }}'
-            f'QHeaderView::section {{ background: {theme.BG_HEADER}; color: {theme.FG_MUTE}; '
-            'border: none; padding: 4px; font-size: 11px; }'
-            'QTreeWidget::item { margin: 1px 0; }')  # row breathing
+            f"QTreeWidget {{ background: {theme.BG}; color: {theme.FG}; "
+            f"border: 1px solid {theme.HAIRLINE}; font-size: 12px; }}"
+            f"QHeaderView::section {{ background: {theme.BG_HEADER}; color: {theme.FG_MUTE}; "
+            "border: none; padding: 4px; font-size: 11px; }"
+            "QTreeWidget::item { margin: 1px 0; }"
+        )  # row breathing
         self._tree.setColumnWidth(0, 300)
         self._tree.setColumnWidth(1, 70)
         from craftwerk.ui_qt.shared import column_mode
-        column_mode.install_column_mode(self._tree, "token_inspector",
-                                        lambda: getattr(getattr(self._c, "window", None), "app_config", None))
+
+        column_mode.install_column_mode(
+            self._tree, "token_inspector", lambda: getattr(getattr(self._c, "window", None), "app_config", None)
+        )
         self._tree.itemDoubleClicked.connect(self._on_double)
-        self._sort_col = None      # None=default per-section order
+        self._sort_col = None  # None=default per-section order
         self._sort_desc = True
         self._tree.header().setSectionsClickable(True)
         self._tree.header().sectionClicked.connect(self._on_header_clicked)
@@ -280,8 +312,7 @@ class TokenInspectorPanel(QWidget):
         self._save_timer.setInterval(400)
         self._save_timer.timeout.connect(self._persist_columns)
         self._restore_columns()
-        self._tree.header().sectionResized.connect(
-            lambda *_: self._save_timer.start())
+        self._tree.header().sectionResized.connect(lambda *_: self._save_timer.start())
         self._tree.itemExpanded.connect(lambda *_: self._save_timer.start())
         self._tree.itemCollapsed.connect(lambda *_: self._save_timer.start())
 
@@ -301,10 +332,11 @@ class TokenInspectorPanel(QWidget):
                 self._sort_desc = bool(sc[1])
                 if self._sort_col is not None:
                     from PySide6.QtCore import Qt as _Q
+
                     self._tree.header().setSortIndicatorShown(True)
                     self._tree.header().setSortIndicator(
-                        int(self._sort_col),
-                        _Q.AscendingOrder if self._sort_desc else _Q.DescendingOrder)
+                        int(self._sort_col), _Q.AscendingOrder if self._sort_desc else _Q.DescendingOrder
+                    )
         except Exception:
             pass
 
@@ -313,12 +345,10 @@ class TokenInspectorPanel(QWidget):
             ac = self._c.window.app_config
         except Exception:
             return
-        widths = [self._tree.columnWidth(i)
-                  for i in range(self._tree.columnCount())]
+        widths = [self._tree.columnWidth(i) for i in range(self._tree.columnCount())]
         try:
             ac.settings["token_inspector_columns"] = widths
-            ac.settings["token_inspector_sort"] = [
-                self._sort_col, bool(self._sort_desc)]
+            ac.settings["token_inspector_sort"] = [self._sort_col, bool(self._sort_desc)]
             _exp = []
             try:
                 for _i in range(self._tree.topLevelItemCount()):
@@ -344,23 +374,20 @@ class TokenInspectorPanel(QWidget):
         if _sq is None:
             return
         try:
-            self._c.window.chat_panel.web_view.page().runJavaScript(
-                f"if(window.jumpToSeq) jumpToSeq({int(_sq)});")
+            self._c.window.chat_panel.web_view.page().runJavaScript(f"if(window.jumpToSeq) jumpToSeq({int(_sq)});")
         except Exception:
             pass
 
-    def _section(self, title, tokens, total, note="", head_color=None,
-                 restore=None):
-        pct = (f"{100.0 * tokens / total:.1f}%" if total else "")
+    def _section(self, title, tokens, total, note="", head_color=None, restore=None):
+        pct = f"{100.0 * tokens / total:.1f}%" if total else ""
         label = f"{title}  {note}".rstrip()
         sec = QTreeWidgetItem([label, _fmt(tokens), pct])
         sec.setForeground(0, QColor(head_color or theme.FG))
         self._tree.addTopLevelItem(sec)
         return sec
 
-    def _row(self, parent, label, tokens, total, path=None, color=None,
-             dim=False, restore=None, seq=None):
-        pct = (f"{100.0 * tokens / total:.1f}%" if total else "")
+    def _row(self, parent, label, tokens, total, path=None, color=None, dim=False, restore=None, seq=None):
+        pct = f"{100.0 * tokens / total:.1f}%" if total else ""
         it = QTreeWidgetItem([str(label), _fmt(tokens), pct])
         it.setForeground(1, QColor(_DIM if dim else _MUTE))
         it.setForeground(2, QColor(_DIM if dim else _MUTE))
@@ -384,13 +411,15 @@ class TokenInspectorPanel(QWidget):
                 for _t in self.findChildren(type(self).__mro__[0], ""):
                     break
             from PySide6.QtWidgets import QTreeWidgetItemIterator, QTreeWidget
+
             tw = self.findChild(QTreeWidget)
             if tw is None:
                 return
             itr = QTreeWidgetItemIterator(tw)
             while itr.value():
                 if itr.value().data(0, _SEQ_ROLE) == int(seq):
-                    it = itr.value(); break
+                    it = itr.value()
+                    break
                 itr += 1
             if it is None:
                 return
@@ -404,6 +433,7 @@ class TokenInspectorPanel(QWidget):
             tw.scrollToItem(tw.currentItem())
         except Exception:
             import traceback, logging
+
             logging.warning("select_seq failed:\n%s", traceback.format_exc())
 
     def _on_header_clicked(self, col):
@@ -412,17 +442,17 @@ class TokenInspectorPanel(QWidget):
             self._sort_desc = not self._sort_desc
         else:
             self._sort_col = col
-            self._sort_desc = (col != 0)   # text asc default, numbers desc default
+            self._sort_desc = col != 0  # text asc default, numbers desc default
         try:
             from PySide6.QtCore import Qt as _Q
+
             self._tree.header().setSortIndicatorShown(True)
-            self._tree.header().setSortIndicator(
-                col, _Q.AscendingOrder if self._sort_desc else _Q.DescendingOrder)
+            self._tree.header().setSortIndicator(col, _Q.AscendingOrder if self._sort_desc else _Q.DescendingOrder)
         except Exception:
             pass
-        self.refresh(_resort_only=True)   # reuse cached data; no 1.2s re-fetch
+        self.refresh(_resort_only=True)  # reuse cached data; no 1.2s re-fetch
         try:
-            self._save_timer.start()   # persist sort state (debounced)
+            self._save_timer.start()  # persist sort state (debounced)
         except Exception:
             pass
 
@@ -435,7 +465,7 @@ class TokenInspectorPanel(QWidget):
             return rows
         if c == 0:
             key = lambda r: (label_fn(r) or "").lower()
-        else:                # 1 tokens, 2 pct (pct monotonic in tokens)
+        else:  # 1 tokens, 2 pct (pct monotonic in tokens)
             key = lambda r: int(tok_fn(r) or 0)
         try:
             return sorted(rows, key=key, reverse=self._sort_desc)
@@ -529,10 +559,11 @@ class TokenInspectorPanel(QWidget):
             pass
         est_total = p["baseline"] + p["chat_tok"] + p["comp_tok"]
         self._total.setText(f"{_fmt(est_total)} tokens")
-        _note = (f"  (server {_fmt(total)})" if total and abs(total - est_total) > 50 else "")
+        _note = f"  (server {_fmt(total)})" if total and abs(total - est_total) > 50 else ""
         self._split.setText(
             f"instructions {_fmt(p['baseline'])} · context {_fmt(p['chat_tok'])}"
-            f" · compactions {_fmt(p['comp_tok'])}{_note}")
+            f" · compactions {_fmt(p['comp_tok'])}{_note}"
+        )
         self._fill_instructions(data, p["baseline"], total)
         self._fill_files(p, data.get("files") or [], total)
         self._fill_skills(p, total)
@@ -543,15 +574,16 @@ class TokenInspectorPanel(QWidget):
         # Instructions — parent shows baseline (authoritative; reconcile holds);
         # children itemize _build_system segments (informational).
         sec_instr = self._section("Instructions", baseline, total)
-        for seg in self._sorted(list(data.get("instructions") or []),
-                                label_fn=lambda s: s.get("label") or "",
-                                tok_fn=lambda s: s.get("tokens") or 0):
+        for seg in self._sorted(
+            list(data.get("instructions") or []),
+            label_fn=lambda s: s.get("label") or "",
+            tok_fn=lambda s: s.get("tokens") or 0,
+        ):
             p = seg.get("path")
             lbl = seg.get("label") or ""
             if p:
                 lbl = f"{lbl}  · {Path(p).name}"
-            self._row(sec_instr, lbl, int(seg.get("tokens") or 0), total,
-                      path=p)  # dim read as folded
+            self._row(sec_instr, lbl, int(seg.get("tokens") or 0), total, path=p)  # dim read as folded
 
     def _fill_files(self, p, files, total):
         # Files — tokens from the manifest (file_turns, in the reconciling total);
@@ -560,29 +592,42 @@ class TokenInspectorPanel(QWidget):
         active_n = sum(1 for f in files if state.get(f.get("path")) == "active")
         sec_files = self._section("Files", p["file_tok"], total)
         # header with the active count in green (HTML, col-0 delegate).
-        sec_files.setData(0, _HTML_ROLE,
-                          f"Files  (<span style='color:{theme.GOOD}'>{active_n}</span>"
-                          f" / <span style='color:{_DIM}'>{len(files) - active_n}</span>)"
-                          f"  <span style='font-size:11px;'>"
-                          f"<span style='color:{theme.GOOD}'>active</span>"
-                          f" / <span style='color:{_DIM}'>folded</span></span>")
-        _files_default = sorted(files, key=lambda x: (
-            state.get(x.get("path")) != "active", x.get("path") or ""))
-        for f in self._sorted(_files_default,
-                              label_fn=lambda x: Path(x.get("path") or "").name,
-                              tok_fn=lambda x: live.get(x.get("path"), 0)):
+        sec_files.setData(
+            0,
+            _HTML_ROLE,
+            f"Files  (<span style='color:{theme.GOOD}'>{active_n}</span>"
+            f" / <span style='color:{_DIM}'>{len(files) - active_n}</span>)"
+            f"  <span style='font-size:11px;'>"
+            f"<span style='color:{theme.GOOD}'>active</span>"
+            f" / <span style='color:{_DIM}'>folded</span></span>",
+        )
+        _files_default = sorted(files, key=lambda x: (state.get(x.get("path")) != "active", x.get("path") or ""))
+        for f in self._sorted(
+            _files_default,
+            label_fn=lambda x: Path(x.get("path") or "").name,
+            tok_fn=lambda x: live.get(x.get("path"), 0),
+        ):
             path = f.get("path") or ""
-            is_active = (state.get(path, "") == "active")
+            is_active = state.get(path, "") == "active"
             suffix = "  [finding]" if f.get("has_finding") else ""  # state shown by dim color
             pos = p.get("file_pos", {}).get(path)
             if pos:
                 suffix += f"  \u00b7 {pos['zone']} @{_fmt(pos['offset'])}"
-            _r = self._row(sec_files, Path(path).name + suffix, int(live.get(path, 0)), total, path=path,
-                           color=(theme.GOOD if is_active else None),
-                           dim=(not is_active))
+            _r = self._row(
+                sec_files,
+                Path(path).name + suffix,
+                int(live.get(path, 0)),
+                total,
+                path=path,
+                color=(theme.GOOD if is_active else None),
+                dim=(not is_active),
+            )
             if pos:
-                _r.setToolTip(0, f"starts at token {pos['offset']:,} of the assembled prompt ({pos['zone']}); "
-                                 f"removing it makes the server reprocess the {pos['after']:,} tokens after it")
+                _r.setToolTip(
+                    0,
+                    f"starts at token {pos['offset']:,} of the assembled prompt ({pos['zone']}); "
+                    f"removing it makes the server reprocess the {pos['after']:,} tokens after it",
+                )
             if is_active:
                 for _ci in range(3):
                     _r.setForeground(_ci, QColor(theme.GOOD))
@@ -595,7 +640,7 @@ class TokenInspectorPanel(QWidget):
             by_span.setdefault(it.get("skill_span_id"), []).append(it)
         _span_groups = [by_span[k] for k in sorted(by_span)]
         _grp_tok = lambda g: sum(int(i.get("tokens") or 0) for i in g)
-        _grp_lbl = lambda g: (g[0].get("skill_span") or "(none)")
+        _grp_lbl = lambda g: g[0].get("skill_span") or "(none)"
         for grp in self._sorted(_span_groups, label_fn=_grp_lbl, tok_fn=_grp_tok):
             _sid = grp[0].get("skill_span_id")
             _last = max((int(i.get("seq") or 0) for i in grp), default=0)
@@ -607,31 +652,47 @@ class TokenInspectorPanel(QWidget):
         # Chat — remaining conversation turns, then the folded and evicted ones greyed.
         sec_chat = self._section("Chat", p["conv_tok"], total)
         _chat_default = sorted(list(p["conv_turns"]) + list(p["inactive"]), key=lambda x: x.get("seq") or 0)
-        for it in self._sorted(_chat_default,
-                               label_fn=lambda x: f"{x.get('role','?')} seq {x.get('seq')}",
-                               tok_fn=lambda x: x.get("tokens") or 0,
-                               restore_fn=lambda x: x.get("full_tokens") or x.get("tokens") or 0):
+        for it in self._sorted(
+            _chat_default,
+            label_fn=lambda x: f"{x.get('role', '?')} seq {x.get('seq')}",
+            tok_fn=lambda x: x.get("tokens") or 0,
+            restore_fn=lambda x: x.get("full_tokens") or x.get("tokens") or 0,
+        ):
             _ic = it.get("in_context")
-            row_state = ("evicted" if _ic == 2 else "folded" if _ic == 0 else "")
-            label = f"{it.get('role','?')} · seq {it.get('seq')}"
+            row_state = "evicted" if _ic == 2 else "folded" if _ic == 0 else ""
+            label = f"{it.get('role', '?')} · seq {it.get('seq')}"
             if row_state:
                 label += f" ({row_state})"
-            self._row(sec_chat, label, it.get("tokens") or 0, total,
-                      dim=not it.get("in_assembler"), seq=it.get("seq"),
-                      restore=(it.get("full_tokens") or it.get("tokens") or 0))
+            self._row(
+                sec_chat,
+                label,
+                it.get("tokens") or 0,
+                total,
+                dim=not it.get("in_assembler"),
+                seq=it.get("seq"),
+                restore=(it.get("full_tokens") or it.get("tokens") or 0),
+            )
 
     def _fill_compactions(self, p, total):
         # Compactions — summaries, level-colored.
         sec_comp = self._section("Compactions", p["comp_tok"], total)
         _comp_default = sorted(p["summaries"], key=lambda x: x.get("seq") or 0)
-        for it in self._sorted(_comp_default,
-                               label_fn=lambda x: f"L{x.get('level') or 1} seq {x.get('covers_from_seq')}",
-                               tok_fn=lambda x: x.get("tokens") or 0):
+        for it in self._sorted(
+            _comp_default,
+            label_fn=lambda x: f"L{x.get('level') or 1} seq {x.get('covers_from_seq')}",
+            tok_fn=lambda x: x.get("tokens") or 0,
+        ):
             lvl = it.get("level") or 1
             cf, ct = it.get("covers_from_seq"), it.get("covers_to_seq")
-            label = f"L{lvl} · seq {cf}→{ct} ({it.get('turns_folded',0)} turns)"
-            self._row(sec_comp, label, it.get("tokens") or 0, total,
-                      color=_LEVEL_COLOR.get(lvl), seq=it.get("covers_from_seq"))
+            label = f"L{lvl} · seq {cf}→{ct} ({it.get('turns_folded', 0)} turns)"
+            self._row(
+                sec_comp,
+                label,
+                it.get("tokens") or 0,
+                total,
+                color=_LEVEL_COLOR.get(lvl),
+                seq=it.get("covers_from_seq"),
+            )
 
 
 def _tok(items):
@@ -681,17 +742,27 @@ def partition_manifest(data):
     live = {}
     for i in file_turns:
         live[i.get("path")] = live.get(i.get("path"), 0) + int(i.get("tokens") or 0)
-    state = {f.get("path"): (f.get("status") or ("evicted" if f.get("evicted") else "active"))
-             for f in data.get("files") or []}
+    state = {
+        f.get("path"): (f.get("status") or ("evicted" if f.get("evicted") else "active"))
+        for f in data.get("files") or []
+    }
     skill_tok, file_tok, conv_tok = _tok(skill_turns), _tok(file_turns), _tok(conv_turns)
     return {
-        "baseline": baseline, "total": int(data.get("total") or 0),
+        "baseline": baseline,
+        "total": int(data.get("total") or 0),
         # full-restore footprint: every item's full body + baseline (shows what compaction saved)
         "restore_full": baseline + sum(int(i.get("full_tokens") or i.get("tokens") or 0) for i in manifest),
-        "summaries": summaries, "skill_turns": skill_turns, "file_turns": file_turns, "conv_turns": conv_turns,
+        "summaries": summaries,
+        "skill_turns": skill_turns,
+        "file_turns": file_turns,
+        "conv_turns": conv_turns,
         "inactive": [i for i in manifest if i.get("kind") == "turn" and not i.get("in_assembler")],
-        "skill_tok": skill_tok, "file_tok": file_tok, "conv_tok": conv_tok, "comp_tok": _tok(summaries),
+        "skill_tok": skill_tok,
+        "file_tok": file_tok,
+        "conv_tok": conv_tok,
+        "comp_tok": _tok(summaries),
         "chat_tok": skill_tok + file_tok + conv_tok,
-        "live_tok_by_path": live, "file_state": state,
+        "live_tok_by_path": live,
+        "file_state": state,
         "file_pos": {path: position_badge(manifest, baseline, path) for path in live},
     }

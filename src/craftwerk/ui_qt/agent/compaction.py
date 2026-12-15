@@ -13,35 +13,36 @@ class CompactionMixin:
         # the bridge calls this as a bar expands: the folded turns render with the hooks the live chat uses, and
         # reading them adds nothing to the context
         from craftwerk.ui_qt.shared import global_logs
-        global_logs.append("System Log",
-            f"[CHAT] expand_folded_range slot ENTERED "
-            f"(from={from_seq}, to={to_seq}, bar={bar_id}).")
+
+        global_logs.append(
+            "System Log", f"[CHAT] expand_folded_range slot ENTERED (from={from_seq}, to={to_seq}, bar={bar_id})."
+        )
         try:
             from agentkern import session_store as _store
-            msgs = _store.load_folded_range(
-                self.chat_session_id, from_seq, to_seq)
-            global_logs.append("System Log",
-                f"[CHAT] load_folded_range returned {len(msgs)} turns.")
+
+            msgs = _store.load_folded_range(self.chat_session_id, from_seq, to_seq)
+            global_logs.append("System Log", f"[CHAT] load_folded_range returned {len(msgs)} turns.")
         except Exception as _e:
-            global_logs.append("System Log",
-                f"[CHAT] load_folded_range failed: {_e}")
+            global_logs.append("System Log", f"[CHAT] load_folded_range failed: {_e}")
             msgs = []
         calls = self._messages_to_js(msgs)
-        global_logs.append("System Log",
+        global_logs.append(
+            "System Log",
             f"[CHAT] expand-trace: msgs={len(msgs)} render_calls={len(calls)} "
-            f"bar={bar_id} (from={from_seq} to={to_seq}).")
+            f"bar={bar_id} (from={from_seq} to={to_seq}).",
+        )
         page = self.window.chat_panel.web_view.page()
         import json as _json
+
         try:
-            page.runJavaScript(
-                f'if(window.foldedExpandBegin) window.foldedExpandBegin({_json.dumps(bar_id)});')
+            page.runJavaScript(f"if(window.foldedExpandBegin) window.foldedExpandBegin({_json.dumps(bar_id)});")
             if calls:
                 page.runJavaScript(";".join(calls))
             page.runJavaScript(
-                f'if(window.foldedExpandEnd) window.foldedExpandEnd({_json.dumps(bar_id)}, {len(msgs)});')
+                f"if(window.foldedExpandEnd) window.foldedExpandEnd({_json.dumps(bar_id)}, {len(msgs)});"
+            )
         except Exception as _e:
-            global_logs.append("System Log",
-                f"[CHAT] folded expand render failed: {_e}")
+            global_logs.append("System Log", f"[CHAT] folded expand render failed: {_e}")
 
     @staticmethod
     def _fold_preview_text(msgs, limit=6, width=140):
@@ -60,10 +61,12 @@ class CompactionMixin:
         """Read a bar's folded turns once, on hover, and set them as its header tooltip. Returns the text."""
         import json as _json
         from agentkern import session_store as _store
+
         text = self._fold_preview_text(_store.load_folded_range(self.chat_session_id, from_seq, to_seq))
         try:
             self.window.chat_panel.web_view.page().runJavaScript(
-                f"if(window.setFoldPreview) setFoldPreview({_json.dumps(bar_id)}, {_json.dumps(text)});")
+                f"if(window.setFoldPreview) setFoldPreview({_json.dumps(bar_id)}, {_json.dumps(text)});"
+            )
         except Exception:
             pass
         return text
@@ -73,12 +76,14 @@ class CompactionMixin:
         reload the context. Returns the rows restored, 0 when the container holds no evicted result."""
         import json as _j
         from agentkern import session_store as _store
+
         c = _store.connect()
         try:
             rows = c.execute(
                 "SELECT t.event_id, t.tool_calls_json FROM chat_turns t JOIN events e ON e.id = t.event_id "
                 "WHERE e.session_id = ? AND t.role = 'tool_result' AND COALESCE(t.in_context, 1) = 2",
-                (self.chat_session_id,)).fetchall()
+                (self.chat_session_id,),
+            ).fetchall()
         finally:
             c.close()
         targets = []
@@ -95,8 +100,11 @@ class CompactionMixin:
         n = _store.restore_evicted(targets, self.chat_session_id)
         self._push_restored_to_view(targets)
         self.chat_history = _store.load_active_context(self.chat_session_id) or []
-        for refresh in (lambda: self._refresh_token_counter(use_server_exact=False), self.refresh_active_files,
-                        self.refresh_token_inspector):
+        for refresh in (
+            lambda: self._refresh_token_counter(use_server_exact=False),
+            self.refresh_active_files,
+            self.refresh_token_inspector,
+        ):
             try:
                 refresh()
             except Exception:
@@ -109,20 +117,28 @@ class CompactionMixin:
         then reload the chat from the store and replay it. Returns the engine's result, {} when nothing matched."""
         from agentkern import store_compaction as _sc
         from agentkern import session_store as _store
+
         res = _sc.undo_fold(self.chat_session_id, int(from_seq), int(to_seq))
         if not res:
             global_logs.append("System Log", f"[CHAT] undo compaction: no standing fold covers seq {from_seq}-{to_seq}")
             return res
-        global_logs.append("System Log", f"[CHAT] compaction undone: {res['turns']} turn(s) back in context, "
-                                         f"{res['summaries']} earlier summary(ies) restored (seq {from_seq}-{to_seq})")
+        global_logs.append(
+            "System Log",
+            f"[CHAT] compaction undone: {res['turns']} turn(s) back in context, "
+            f"{res['summaries']} earlier summary(ies) restored (seq {from_seq}-{to_seq})",
+        )
         self.chat_history = _store.load_active_context(self.chat_session_id) or []
         try:
             self.window.chat_panel.web_view.page().runJavaScript("if(window.clearChat) clearChat();")
             type(self)._REPLAY_INVOCATIONS = max(0, type(self)._REPLAY_INVOCATIONS - 1)
         except Exception:
             pass
-        for refresh in (self._replay_chat_into_view, lambda: self._refresh_token_counter(use_server_exact=False),
-                        self.refresh_active_files, self.refresh_token_inspector):
+        for refresh in (
+            self._replay_chat_into_view,
+            lambda: self._refresh_token_counter(use_server_exact=False),
+            self.refresh_active_files,
+            self.refresh_token_inspector,
+        ):
             try:
                 refresh()
             except Exception:
@@ -147,43 +163,42 @@ class CompactionMixin:
         from craftwerk.ui_qt.shared import global_logs
         from pathlib import Path
         from datetime import datetime
-        global_logs.append("System Log",
-            f"[CHAT] export_compaction slot ENTERED "
-            f"(bar={bar_id}, dest={dest}, from={from_seq}, to={to_seq}).")
+
+        global_logs.append(
+            "System Log",
+            f"[CHAT] export_compaction slot ENTERED (bar={bar_id}, dest={dest}, from={from_seq}, to={to_seq}).",
+        )
         # JS sends -1 for an open/None bound; normalize back to None.
         if from_seq is not None and int(from_seq) < 0:
             from_seq = None
         if to_seq is not None and int(to_seq) < 0:
             to_seq = None
         text = self._build_compaction_export(from_seq, to_seq, summary)
-        if dest == 'editor':
+        if dest == "editor":
             if self._open_in_editor(text):
-                global_logs.append("System Log",
-                    "[CHAT] compaction exported to editor.")
+                global_logs.append("System Log", "[CHAT] compaction exported to editor.")
                 return
-            global_logs.append("System Log",
-                "[CHAT] no editor API found; falling back to disk.")
+            global_logs.append("System Log", "[CHAT] no editor API found; falling back to disk.")
             # fall through to disk
         root = getattr(self.window, "project_context", None)
         base = getattr(root, "project_root", None) if root else None
         from agentkern.config import project_data_dir
-        log_dir = (project_data_dir(Path(base)) / 'logs') if base \
-            else (Path.home() / '.config' / 'craftwerk' / 'logs')
+
+        log_dir = (project_data_dir(Path(base)) / "logs") if base else (Path.home() / ".config" / "craftwerk" / "logs")
         try:
             log_dir.mkdir(parents=True, exist_ok=True)
-            ts = datetime.now().strftime('%Y%m%d_%H%M%S')
-            out = log_dir / ('compaction_' + ts + '.md')
-            out.write_text(text, encoding='utf-8')
-            global_logs.append("System Log",
-                f"[CHAT] compaction exported to {out} ({len(text)} chars)")
+            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+            out = log_dir / ("compaction_" + ts + ".md")
+            out.write_text(text, encoding="utf-8")
+            global_logs.append("System Log", f"[CHAT] compaction exported to {out} ({len(text)} chars)")
         except Exception as _e:
-            global_logs.append("System Log",
-                f"[CHAT] compaction export failed: {_e}")
+            global_logs.append("System Log", f"[CHAT] compaction export failed: {_e}")
 
     def _build_compaction_export(self, from_seq, to_seq, summary):
         # Assemble a markdown transcript: the summary, then the folded raw turns
         # read straight from the store. Pure read; never raises into the UI.
         from agentkern.compaction import serialize_conversation
+
         lines = ["# Compaction export", ""]
         if from_seq is not None and to_seq is not None:
             lines.append(f"Covered seq range: {from_seq}\u2013{to_seq}")
@@ -195,8 +210,8 @@ class CompactionMixin:
         msgs = []
         try:
             from agentkern import session_store as _store
-            msgs = _store.load_folded_range(
-                self.chat_session_id, from_seq, to_seq)
+
+            msgs = _store.load_folded_range(self.chat_session_id, from_seq, to_seq)
         except Exception:
             msgs = []
         lines.append(f"## Folded raw turns ({len(msgs)})")
@@ -216,7 +231,7 @@ class CompactionMixin:
     def _open_in_editor(self, text):
         # the workspace panel names no open-a-buffer method yet, so each likely name is tried; True on a success only
         ws = getattr(self.window, "workspace_panel", None)
-        for meth in ('open_untitled', 'open_buffer', 'new_buffer'):
+        for meth in ("open_untitled", "open_buffer", "new_buffer"):
             fn = getattr(ws, meth, None) if ws else None
             if callable(fn):
                 try:
@@ -229,12 +244,17 @@ class CompactionMixin:
     def set_turn_pinned(self, turn_id, on):
         try:
             from agentkern.store_files import set_pinned
+
             set_pinned([str(turn_id)], self.chat_session_id, pinned=bool(on))
             js = "window.applyPinnedState && window.applyPinnedState(%s, %s);" % (
-                __import__('json').dumps(str(turn_id)), 'true' if on else 'false')
+                __import__("json").dumps(str(turn_id)),
+                "true" if on else "false",
+            )
             self.window.chat_panel.web_view.page().runJavaScript(js)
         except Exception:
-            import traceback; traceback.print_exc()
+            import traceback
+
+            traceback.print_exc()
 
     def thinking_debug_label(self):
         """One line naming the thinking state a send uses: on or off, history stripped or sent, block overrides."""
@@ -244,7 +264,9 @@ class CompactionMixin:
         return "think %s · history %s · %d dropped · %d kept" % (
             "on" if s.get("enable_thinking", True) else "off",
             "stripped" if s.get("strip_thinking_from_history", STRIP_THINKING_DEFAULT) else "sent",
-            dropped, kept)
+            dropped,
+            kept,
+        )
 
     def refresh_thinking_label(self):
         """Show the thinking line in the agent titlebar while the thinking debug channel is on; hide it otherwise."""
@@ -252,6 +274,7 @@ class CompactionMixin:
         if lbl is None:
             return
         from agentkern import debug as _dbg
+
         on = _dbg.is_enabled(CH_THINKING)
         lbl.setVisible(on)
         if on:
@@ -259,52 +282,64 @@ class CompactionMixin:
 
     def set_thinking_kept(self, ids_json):
         import json as _j
+
         try:
-            ids = set(_j.loads(ids_json or '[]'))
+            ids = set(_j.loads(ids_json or "[]"))
         except Exception:
             ids = set()
         _prev = set(getattr(self, "_kept_thinking_ids", ()) or ())
         self._kept_thinking_ids = ids
         try:  # only the changes are written, in one connection
             from agentkern.session_store import set_thinking_states_bulk
+
             _st = {t: 1 for t in ids - _prev}
-            _st.update({t: None for t in _prev - ids
-                        if t not in getattr(self, "_dropped_thinking_ids", set())})
+            _st.update({t: None for t in _prev - ids if t not in getattr(self, "_dropped_thinking_ids", set())})
             set_thinking_states_bulk(_st)
         except Exception:
-            import logging; logging.exception("persist kept failed")
+            import logging
+
+            logging.exception("persist kept failed")
         if self.service is not None:
             try:
-                self.service.options['kept_thinking_ids'] = set(ids)
+                self.service.options["kept_thinking_ids"] = set(ids)
             except Exception:
-                import traceback; traceback.print_exc()
+                import traceback
+
+                traceback.print_exc()
 
         self._debounced_counter_refresh()
         self.refresh_thinking_label()
+
     def set_thinking_dropped(self, ids_json):
         import json as _j
+
         try:
-            ids = set(_j.loads(ids_json or '[]'))
+            ids = set(_j.loads(ids_json or "[]"))
         except Exception:
             ids = set()
         _prev = set(getattr(self, "_dropped_thinking_ids", ()) or ())
         self._dropped_thinking_ids = ids
         try:  # only the changes are written, in one connection
             from agentkern.session_store import set_thinking_states_bulk
+
             _st = {t: 0 for t in ids - _prev}
-            _st.update({t: None for t in _prev - ids
-                        if t not in getattr(self, "_kept_thinking_ids", set())})
+            _st.update({t: None for t in _prev - ids if t not in getattr(self, "_kept_thinking_ids", set())})
             set_thinking_states_bulk(_st)
         except Exception:
-            import logging; logging.exception("persist dropped failed")
+            import logging
+
+            logging.exception("persist dropped failed")
         if self.service is not None:
             try:
-                self.service.options['dropped_thinking_ids'] = set(ids)
+                self.service.options["dropped_thinking_ids"] = set(ids)
             except Exception:
-                import traceback; traceback.print_exc()
+                import traceback
+
+                traceback.print_exc()
 
         self._debounced_counter_refresh()
         self.refresh_thinking_label()
+
     def set_compaction_suspended(self, on):
         self._compaction_suspended = bool(on)
         try:
@@ -313,6 +348,7 @@ class CompactionMixin:
         except Exception:
             pass
         from craftwerk.ui_qt.shared import global_logs
+
         global_logs.append("System Log", f"[COMPACT] suspend={bool(on)}")
 
     def set_skip_next_compaction(self, on):
@@ -323,10 +359,12 @@ class CompactionMixin:
         except Exception:
             pass
         from craftwerk.ui_qt.shared import global_logs
+
         global_logs.append("System Log", f"[COMPACT] skip_next={bool(on)}")
 
     def compact_now(self):
         from craftwerk.ui_qt.shared import global_logs
+
         running = bool(getattr(self, "agent_thread", None)) and self.agent_thread.isRunning()
         if running and getattr(self, "service", None):
             try:
@@ -335,8 +373,7 @@ class CompactionMixin:
                 pass
             global_logs.append("System Log", "[COMPACT] compact-now queued for next pre-call check.")
             return
-        if getattr(self, "_idle_compaction_thread", None) is not None \
-                and self._idle_compaction_thread.isRunning():
+        if getattr(self, "_idle_compaction_thread", None) is not None and self._idle_compaction_thread.isRunning():
             global_logs.append("System Log", "[COMPACT] manual compaction already running.")
             return
         try:
@@ -346,8 +383,8 @@ class CompactionMixin:
             _keep = int(s.get("manual_compact_keep_tokens", 8000) or 8000)
             self.window.chat_panel.set_running(True)
             self._idle_compaction_thread = _IdleCompactionThread(
-                list(self.chat_history or []), mc, opts, self.chat_session_id,
-                keep_recent_tokens=_keep)
+                list(self.chat_history or []), mc, opts, self.chat_session_id, keep_recent_tokens=_keep
+            )
             self._idle_compaction_thread.event_emitted.connect(self.handle_agent_event)
             self._idle_compaction_thread.replaced.connect(self._on_idle_compaction_replaced)
             self._idle_compaction_thread.done.connect(self._on_idle_compaction_done)
@@ -362,22 +399,22 @@ class CompactionMixin:
 
     def _on_idle_compaction_done(self, info):
         from craftwerk.ui_qt.shared import global_logs
+
         self.window.chat_panel.set_running(False)
         try:
             folded = info.get("folded_count", 0)
             if info.get("error"):  # the server was down; the compaction_noop event already said why
                 pass
             elif not folded:
-                global_logs.append("System Log",
-                    "[COMPACT] manual compaction: nothing to fold.")
+                global_logs.append("System Log", "[COMPACT] manual compaction: nothing to fold.")
             else:
                 cf = info.get("covers_from_seq")
                 ct = info.get("covers_to_seq")
                 stoks = info.get("summary_tokens")
                 rng = f" seq {cf}-{ct}" if cf is not None and ct is not None else ""
-                global_logs.append("System Log",
-                    f"[COMPACT] manual compaction done: folded {folded} turns{rng}, "
-                    f"summary ~{stoks} tok.")
+                global_logs.append(
+                    "System Log", f"[COMPACT] manual compaction done: folded {folded} turns{rng}, summary ~{stoks} tok."
+                )
         except Exception:
             global_logs.append("System Log", "[COMPACT] manual compaction done.")
         try:
@@ -393,16 +430,14 @@ class CompactionMixin:
             try:
                 import json
                 from agentkern import session_store
+
                 _ids = session_store.folded_turn_dom_ids(self.chat_session_id)
-                _rm = list(_ids.get('event_ids', [])) + list(_ids.get('tool_call_ids', []))
+                _rm = list(_ids.get("event_ids", [])) + list(_ids.get("tool_call_ids", []))
                 if _rm:
                     _page = self.window.chat_panel.web_view.page()
-                    _page.runJavaScript(
-                        'if(window.pruneFoldedTurns) pruneFoldedTurns('
-                        + json.dumps(_rm) + ');')
+                    _page.runJavaScript("if(window.pruneFoldedTurns) pruneFoldedTurns(" + json.dumps(_rm) + ");")
             except Exception as _e:
-                global_logs.append('System Log',
-                    f'[COMPACT] prune-folded push failed: {_e}')
+                global_logs.append("System Log", f"[COMPACT] prune-folded push failed: {_e}")
         except Exception:
             pass
 
@@ -410,14 +445,14 @@ class CompactionMixin:
         """Distill the summaries of the checked bars, at any level, into a document of kind distillate."""
         from craftwerk.ui_qt.shared import global_logs
         import json as _json
+
         try:
-            if getattr(self, "_distill_thread", None) is not None \
-                    and self._distill_thread.isRunning():
-                global_logs.append("System Log",
-                    "[DISTILL] already running; ignored.")
+            if getattr(self, "_distill_thread", None) is not None and self._distill_thread.isRunning():
+                global_logs.append("System Log", "[DISTILL] already running; ignored.")
                 return
             pairs = _json.loads(ranges_json or "[]")
             from agentkern import store_db as _db
+
             ids = []
             c = _db.connect()
             try:
@@ -429,7 +464,8 @@ class CompactionMixin:
                         "WHERE e.session_id=? AND COALESCE(s.in_context,1) IN (0,1) "
                         "AND s.covers_from_seq=? AND s.covers_to_seq=? "
                         "LIMIT 1",
-                        (self.chat_session_id, p[0], p[1])).fetchone()
+                        (self.chat_session_id, p[0], p[1]),
+                    ).fetchone()
                     if not row:
                         row = c.execute(
                             "SELECT s.event_id FROM summaries s "
@@ -438,16 +474,17 @@ class CompactionMixin:
                             "AND s.covers_from_seq<=? AND s.covers_to_seq>=? "
                             "ORDER BY (s.covers_to_seq - s.covers_from_seq) ASC "
                             "LIMIT 1",
-                            (self.chat_session_id, p[1], p[0])).fetchone()
+                            (self.chat_session_id, p[1], p[0]),
+                        ).fetchone()
                     if row:
                         ids.append(row[0])
             finally:
                 c.close()
             if not ids:
-                global_logs.append("System Log",
-                    "[DISTILL] no matching summaries resolved.")
+                global_logs.append("System Log", "[DISTILL] no matching summaries resolved.")
                 return
             from craftwerk.ui_qt.shared.threads import _DistillThread
+
             mc = self._resolve_model_config()
             self._distill_running = True  # progress events go to the distill view while it runs
             _think = bool((self.window.app_config.settings.get("curation_thinking", {}) or {}).get("distill"))
@@ -457,28 +494,34 @@ class CompactionMixin:
             self._distill_thread.start()
             _js = self.window.chat_panel.web_view.page().runJavaScript
             _js(f"if(window.distillStart) window.distillStart({_json.dumps([list(p[:2]) for p in pairs])});")
-            global_logs.append("System Log",
-                f"[DISTILL] distilling {len(ids)} summaries to findings.")
+            global_logs.append("System Log", f"[DISTILL] distilling {len(ids)} summaries to findings.")
         except Exception as _e:
             global_logs.append("System Log", f"[DISTILL] failed: {_e}")
 
     def _on_distill_done(self, result):
         self._distill_running = False
         from craftwerk.ui_qt.shared import global_logs
+
         try:
             if result.get("error"):
-                global_logs.append("System Log",
-                    f"[DISTILL] error: {result['error']}")
+                global_logs.append("System Log", f"[DISTILL] error: {result['error']}")
             else:
-                global_logs.append("System Log",
+                global_logs.append(
+                    "System Log",
                     f"[DISTILL] done: {result.get('distilled_count', 0)} "
-                    f"summaries -> digest ({result.get('tokens', 0)} tok).")
+                    f"summaries -> digest ({result.get('tokens', 0)} tok).",
+                )
                 import json
+
                 self.window.chat_panel.web_view.page().runJavaScript(
                     "if(window.distillDone) window.distillDone("
-                    + json.dumps(result.get("ranges") or []) + ", "
-                    + json.dumps(result.get("digest_body") or "") + ", "
-                    + json.dumps(result.get("digest_title") or "") + ");")
+                    + json.dumps(result.get("ranges") or [])
+                    + ", "
+                    + json.dumps(result.get("digest_body") or "")
+                    + ", "
+                    + json.dumps(result.get("digest_title") or "")
+                    + ");"
+                )
         except Exception:
             pass
 
@@ -486,24 +529,22 @@ class CompactionMixin:
         """Roll the checked level-1 summaries up into one level-2 summary; ranges_json lists their [from, to] pairs."""
         from craftwerk.ui_qt.shared import global_logs
         import json as _json
+
         try:
-            if getattr(self, "_idle_compaction_thread", None) is not None \
-                    and self._idle_compaction_thread.isRunning():
-                global_logs.append("System Log",
-                    "[L2] a compaction is already running; ignored.")
+            if getattr(self, "_idle_compaction_thread", None) is not None and self._idle_compaction_thread.isRunning():
+                global_logs.append("System Log", "[L2] a compaction is already running; ignored.")
                 return
-            if getattr(self, "_l2_thread", None) is not None \
-                    and self._l2_thread.isRunning():
-                global_logs.append("System Log",
-                    "[L2] roll-up already running; ignored.")
+            if getattr(self, "_l2_thread", None) is not None and self._l2_thread.isRunning():
+                global_logs.append("System Log", "[L2] roll-up already running; ignored.")
                 return
             pairs = _json.loads(ranges_json or "[]")
             from agentkern import session_store as _store
+
             ids = _store.summaries_by_ranges(pairs, self.chat_session_id)
             if len(ids) < 2:
-                global_logs.append("System Log",
-                    f"[L2] resolved {len(ids)} summaries from {len(pairs)} "
-                    f"range(s); need >=2. Aborted.")
+                global_logs.append(
+                    "System Log", f"[L2] resolved {len(ids)} summaries from {len(pairs)} range(s); need >=2. Aborted."
+                )
                 return
             mc = self._resolve_model_config()
             self.window.chat_panel.set_running(True)
@@ -511,8 +552,7 @@ class CompactionMixin:
             self._l2_thread.event_emitted.connect(self.handle_agent_event)
             self._l2_thread.done.connect(self._on_l2_rollup_done)
             self._l2_thread.start()
-            global_logs.append("System Log",
-                f"[L2] rolling up {len(ids)} summaries.")
+            global_logs.append("System Log", f"[L2] rolling up {len(ids)} summaries.")
         except Exception as _e:
             try:
                 self.window.chat_panel.set_running(False)
@@ -522,6 +562,7 @@ class CompactionMixin:
 
     def _on_l2_rollup_done(self, info):
         from craftwerk.ui_qt.shared import global_logs
+
         try:
             self.window.chat_panel.set_running(False)
         except Exception:
@@ -533,8 +574,7 @@ class CompactionMixin:
             n = (info or {}).get("folded_count", 0)
             cf = (info or {}).get("covers_from_seq")
             ct = (info or {}).get("covers_to_seq")
-            global_logs.append("System Log",
-                f"[L2] rolled up {n} summaries -> level-2 seq {cf}-{ct}.")
+            global_logs.append("System Log", f"[L2] rolled up {n} summaries -> level-2 seq {cf}-{ct}.")
         try:
             self.service = None
             self._refresh_token_counter(use_server_exact=False)

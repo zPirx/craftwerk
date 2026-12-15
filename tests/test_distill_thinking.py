@@ -1,4 +1,5 @@
 """The Distill thread passes the Thinking switch of the curation settings to the engine, and leaves it off by default."""
+
 from agentkern import store_compaction
 
 from craftwerk.ui_qt.shared.threads import _DistillThread

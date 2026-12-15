@@ -1,4 +1,5 @@
 """The swallowed debug channel: a trace of each error a host site catches and continues past."""
+
 from agentkern import debug as _dbg
 
 CHANNEL = "swallowed"

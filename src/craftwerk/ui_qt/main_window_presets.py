@@ -5,11 +5,13 @@ stay inside the functions. CraftwerkWindow keeps thin @Slot delegates calling th
 on the connected method.
 """
 
+
 def load_preset_from_favorites(window, json_path: str):
     """Replace the explorer selection with the files from a single
     preset JSON. Same behavior as ContextPanel uncheck-all → check-this."""
     import json as _json
     from pathlib import Path as _P
+
     try:
         data = _json.loads(_P(json_path).read_text(encoding="utf-8"))
         files = list(data.get("files", []) or [])
@@ -28,34 +30,38 @@ def load_preset_from_favorites(window, json_path: str):
             # Apply explicit files via the internal helper
             ctx._apply_selection(present, "add")
         from craftwerk.ui_qt.shared import global_logs
-        global_logs.append("System Log",
+
+        global_logs.append(
+            "System Log",
             f"[FAVORITES] loaded preset {_P(json_path).name} "
             f"({len(present)} files + {len(patterns)} patterns"
-            + (f", {len(files) - len(present)} missing" if len(files) > len(present) else "") + ")")
+            + (f", {len(files) - len(present)} missing" if len(files) > len(present) else "")
+            + ")",
+        )
         # hotfix52: reflect solo preset in context panel so the
         # checkbox matches what was just loaded into the explorer.
         try:
-            if hasattr(window, "context_panel") and hasattr(
-                    window.context_panel, "check_presets_by_paths"):
+            if hasattr(window, "context_panel") and hasattr(window.context_panel, "check_presets_by_paths"):
                 window.context_panel.check_presets_by_paths([json_path])
         except Exception as e:
-            global_logs.append("System Log",
-                f"[FAVORITES] context panel sync failed: {e}")
+            global_logs.append("System Log", f"[FAVORITES] context panel sync failed: {e}")
     except Exception as e:
         from craftwerk.ui_qt.shared import global_logs
-        global_logs.append("System Log",
-            f"[FAVORITES] load preset failed: {e}")
+
+        global_logs.append("System Log", f"[FAVORITES] load preset failed: {e}")
+
 
 def load_preset_folder_from_favorites(window, folder_path: str):
     """Replace the explorer selection with the UNION of every preset
     JSON inside the folder."""
     import json as _json
     from pathlib import Path as _P
+
     folder = _P(folder_path)
     if not folder.is_dir():
         from craftwerk.ui_qt.shared import global_logs
-        global_logs.append("System Log",
-            f"[FAVORITES] folder gone: {folder_path}")
+
+        global_logs.append("System Log", f"[FAVORITES] folder gone: {folder_path}")
         return
     all_files = []
     all_patterns = []
@@ -74,16 +80,17 @@ def load_preset_folder_from_favorites(window, folder_path: str):
     if all_files:
         ctx._apply_selection(all_files, "add")
     from craftwerk.ui_qt.shared import global_logs
+
     # hotfix52: reflect folder preset in context panel
     try:
         preset_paths = [str(p) for p in sorted(folder.glob("*.json"))]
-        if hasattr(window, "context_panel") and hasattr(
-                window.context_panel, "check_presets_by_paths"):
+        if hasattr(window, "context_panel") and hasattr(window.context_panel, "check_presets_by_paths"):
             window.context_panel.check_presets_by_paths(preset_paths)
     except Exception as e:
-        global_logs.append("System Log",
-            f"[FAVORITES] context panel folder sync failed: {e}")
-    global_logs.append("System Log",
+        global_logs.append("System Log", f"[FAVORITES] context panel folder sync failed: {e}")
+    global_logs.append(
+        "System Log",
         f"[FAVORITES] loaded folder-favorite {folder.name} "
         f"({len(all_files)} files + {len(all_patterns)} patterns from "
-        f"{len(list(folder.glob('*.json')))} preset(s))")
+        f"{len(list(folder.glob('*.json')))} preset(s))",
+    )

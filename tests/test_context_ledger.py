@@ -9,6 +9,7 @@ def test_the_ledger_shows_sends_and_causes(qapp, tmp_path, monkeypatch):
     from agentkern.store_files import evict_turns
     from agentkern.store_ledger import record_prompt
     from craftwerk.ui_qt.components.token_inspector import ContextLedger
+
     r = ToolResultMessage(tool_call_id="c1", content="bytes")
     s.save_turns([r], "led")
     record_prompt("led", 1000, 900)
@@ -27,6 +28,7 @@ def test_an_empty_ledger_says_so(qapp, tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTKERN_PROJECT_ROOT", str(tmp_path))
     monkeypatch.delenv("AGENTKERN_DB_PATH", raising=False)
     from craftwerk.ui_qt.components.token_inspector import ContextLedger
+
     led = ContextLedger(lambda: "none")
     led.toggle.setChecked(True)
     assert led.table.rowCount() == 0 and led.label.text() == "no sends recorded yet"

@@ -2,6 +2,7 @@
 
 Stored as jail_roots in the project's .agentkern/agent.json - a file the agent can never write, so only the user
 widens the scope. Unset, agentkern keeps the agent to the sandbox folders; [] opens the whole project (0.1.7)."""
+
 import json
 import os
 from pathlib import Path
@@ -15,8 +16,11 @@ WHOLE, SANDBOX, FOLDERS = "whole", "sandbox", "folders"
 SANDBOX_FOLDERS = ("test_agent", ".agentkern")
 CHOICES = (
     (WHOLE, "Whole project", "The agent may change any file in the project, except its own policy files."),
-    (SANDBOX, "Sandbox folders only",
-     "The agent may change files only in test_agent/ and .agentkern/; the rest of the project is read-only to it."),
+    (
+        SANDBOX,
+        "Sandbox folders only",
+        "The agent may change files only in test_agent/ and .agentkern/; the rest of the project is read-only to it.",
+    ),
     (FOLDERS, "Chosen folders", "The agent may change files only in the folders you list."),
 )
 
@@ -27,6 +31,7 @@ def project_root():
 
 def _file(root):
     from agentkern.config import project_data_dir
+
     return project_data_dir(root) / "agent.json"
 
 

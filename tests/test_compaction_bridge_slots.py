@@ -5,6 +5,7 @@ export_compaction as plain methods to confirm the Python logic is sound.
 If these pass but the live buttons do nothing, the fault is the JS handshake
 (see the System Log lines the bridge writes), NOT these slots.
 """
+
 import types
 import pytest
 
@@ -13,25 +14,24 @@ import pytest
 def store(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTKERN_PROJECT_ROOT", str(tmp_path))
     from agentkern import session_store as s
+
     # fresh connect creates schema under tmp_path/.agentkern
-    c = s.connect(); c.close()
+    c = s.connect()
+    c.close()
     return s
 
 
 def _seed_folded(store, sid="qt_session"):
     """Create 3 turns, fold them (in_context=0), return their seq range."""
     from agentkern.agent_types import UserMessage, AssistantMessage
-    msgs = [UserMessage(content="u1"),
-            AssistantMessage(content="a1"),
-            UserMessage(content="u2")]
+
+    msgs = [UserMessage(content="u1"), AssistantMessage(content="a1"), UserMessage(content="u2")]
     store.save_turns(msgs, sid)
     ids = [m.id for m in msgs]
     store.mark_out_of_context(ids, sid)
     c = store.connect()
     try:
-        rng = c.execute(
-            "SELECT MIN(e.seq), MAX(e.seq) FROM events e "
-            "WHERE e.id IN (?,?,?)", ids).fetchone()
+        rng = c.execute("SELECT MIN(e.seq), MAX(e.seq) FROM events e WHERE e.id IN (?,?,?)", ids).fetchone()
     finally:
         c.close()
     return rng[0], rng[1], ids
@@ -57,13 +57,16 @@ def test_load_folded_range_never_raises_on_garbage(store):
 
 
 class _FakePage:
-    def __init__(self): self.scripts = []
-    def runJavaScript(self, s, *a): self.scripts.append(s)
+    def __init__(self):
+        self.scripts = []
+
+    def runJavaScript(self, s, *a):
+        self.scripts.append(s)
 
 
 class _FakeChatPanel:
-    def __init__(self): self.web_view = types.SimpleNamespace(
-        page=lambda: _FakePageSingleton)
+    def __init__(self):
+        self.web_view = types.SimpleNamespace(page=lambda: _FakePageSingleton)
 
 
 _FakePageSingleton = _FakePage()
@@ -71,8 +74,7 @@ _FakePageSingleton = _FakePage()
 
 class _FakeWindow:
     def __init__(self):
-        self.chat_panel = types.SimpleNamespace(
-            web_view=types.SimpleNamespace(page=lambda: _FakePageSingleton))
+        self.chat_panel = types.SimpleNamespace(web_view=types.SimpleNamespace(page=lambda: _FakePageSingleton))
         self.workspace_panel = None
         self.project_context = None
 
@@ -80,6 +82,7 @@ class _FakeWindow:
 def _make_controller(store, monkeypatch):
     # Build a controller without running its full __init__ (which needs Qt).
     from craftwerk.ui_qt import agent_controller as ac
+
     ctrl = ac.AgentSessionController.__new__(ac.AgentSessionController)
     ctrl.window = _FakeWindow()
     ctrl.chat_session_id = "qt_session"
@@ -102,8 +105,7 @@ def test_expand_folded_range_renders_js(store, monkeypatch):
 def test_export_compaction_disk_writes_file(store, monkeypatch, tmp_path):
     ctrl = _make_controller(store, monkeypatch)
     # No project_root -> falls back to ~/.config; force project base instead.
-    ctrl.window.project_context = types.SimpleNamespace(
-        project_root=str(tmp_path))
+    ctrl.window.project_context = types.SimpleNamespace(project_root=str(tmp_path))
     ctrl.export_compaction("cmp-test", "disk", -1, -1, "hello compaction")
     logs = list((tmp_path / ".agentkern" / "logs").glob("compaction_*.md"))
     assert logs, "expected a compaction_*.md to be written"

@@ -10,6 +10,7 @@ def chat_history_to_js(chat_history):
     A tool_result closes the container of its known tool_call id, else falls back to appendSystem; a parallel batch is
     re-derived from the registry, since execution_mode is not persisted."""
     import json as _json
+
     calls = []
 
     # Pre-pass: every tool_call id that has an open container on replay.
@@ -31,6 +32,7 @@ def chat_history_to_js(chat_history):
             if not tool_calls or len(tool_calls) < 2:
                 return False
             from agentkern.tool_registry import registry as _reg
+
             for tc in tool_calls:
                 tool = None
                 try:
@@ -51,10 +53,12 @@ def chat_history_to_js(chat_history):
             _thumbs = []
             if getattr(m, "images", None):  # Qt only where a turn carries images
                 from craftwerk.ui_qt.shared.attachments import thumbnail_data_uri
+
                 _thumbs = [t for t in (thumbnail_data_uri(r.get("path", "")) for r in m.images) if t]
             calls.append(
                 f"appendUser({_json.dumps(getattr(m, 'content', '') or '')}, "
-                f"{_json.dumps(_mid)}, {_json.dumps(_thumbs)});")
+                f"{_json.dumps(_mid)}, {_json.dumps(_thumbs)});"
+            )
         elif role == "assistant":
             content = getattr(m, "content", "") or ""
             thinking = getattr(m, "thinking", None)
@@ -74,17 +78,13 @@ def chat_history_to_js(chat_history):
                     calls.append(f"appendChunk({_json.dumps(content)});")
                 calls.append("finishThinking();")
             if _mid:
-                calls.append(
-                    f"if(window.stampLastAssistant) "
-                    f"window.stampLastAssistant({_json.dumps(_mid)});")
+                calls.append(f"if(window.stampLastAssistant) window.stampLastAssistant({_json.dumps(_mid)});")
             tool_calls = getattr(m, "tool_calls", []) or []
             for tc in tool_calls:
                 tid = getattr(tc, "id", "") or ""
                 name = getattr(tc, "name", "?")
                 args = getattr(tc, "args", {}) or {}
-                calls.append(
-                    f"startTool({_json.dumps(tid)}, {_json.dumps(name)}, "
-                    f"{_json.dumps(args)});")
+                calls.append(f"startTool({_json.dumps(tid)}, {_json.dumps(name)}, {_json.dumps(args)});")
             # if this group ran as a parallel batch, wrap the
             # just-appended .tool divs. startBatch scoops the LAST `count`
             # tool divs, so it must run AFTER the startTool()s above (the
@@ -92,27 +92,24 @@ def chat_history_to_js(chat_history):
             # scoop already-present divs — see index.html startBatch).
             if _is_batch(tool_calls):
                 names = [getattr(tc, "name", "?") for tc in tool_calls]
-                calls.append(
-                    f"if(window.startBatch) startBatch({len(tool_calls)}, "
-                    f"{_json.dumps(names)});")
-                calls.append(
-                    f"if(window.endBatch) endBatch({len(tool_calls)});")
+                calls.append(f"if(window.startBatch) startBatch({len(tool_calls)}, {_json.dumps(names)});")
+                calls.append(f"if(window.endBatch) endBatch({len(tool_calls)});")
         elif role == "tool_result":
             tcid = getattr(m, "tool_call_id", "") or ""
             is_err = bool(getattr(m, "is_error", False))
             out = getattr(m, "details", None) or getattr(m, "content", "") or ""
             if tcid and tcid in known_tool_ids:
-                calls.append(
-                    f"endTool({_json.dumps(tcid)}, {str(is_err).lower()}, "
-                    f"{_json.dumps(out)});")
+                calls.append(f"endTool({_json.dumps(tcid)}, {str(is_err).lower()}, {_json.dumps(out)});")
             else:
                 # Orphan: parent tool_call was folded into a summary.
                 txt = out[:300]
                 from craftwerk.ui_qt.shared import theme  # here, so the module itself stays Qt-free
+
                 calls.append(
-                    "appendSystem(" + _json.dumps(
-                        f"<span style='color:{theme.FG_MUTE}'>\u27f5 (orphaned result) "
-                        f"{txt}</span>") + ");")
+                    "appendSystem("
+                    + _json.dumps(f"<span style='color:{theme.FG_MUTE}'>\u27f5 (orphaned result) {txt}</span>")
+                    + ");"
+                )
         elif role == "compaction":
             # read range from the message FIELDS
             # (intrinsic now). CRITICAL: do NOT call load_folded_range here
@@ -132,11 +129,11 @@ def chat_history_to_js(chat_history):
             _stoks = None
             try:
                 from agentkern.compaction import estimate_tokens as _est
+
                 _stoks = _est(m)
             except Exception:
                 _stoks = None
-            calls.append(
-                f"if(window.startCompaction) startCompaction({int(fc)});")
+            calls.append(f"if(window.startCompaction) startCompaction({int(fc)});")
             _lvl = getattr(m, "level", 1) or 1
             _payload = {
                 "summary": summary,
@@ -146,28 +143,36 @@ def chat_history_to_js(chat_history):
                 "summary_tokens": _stoks,
                 "level": int(_lvl),
             }
-            calls.append(
-                f"if(window.endCompaction) endCompaction({_json.dumps(_payload)});")
+            calls.append(f"if(window.endCompaction) endCompaction({_json.dumps(_payload)});")
     # id->seq map first; _stampId reads it at stamp time
     import json
-    _map807 = {getattr(m, "id", None): getattr(m, "seq", None)
-               for m in chat_history if getattr(m, "id", None)}
+
+    _map807 = {getattr(m, "id", None): getattr(m, "seq", None) for m in chat_history if getattr(m, "id", None)}
     calls.insert(0, "window._seqMap807 = " + json.dumps(_map807) + ";")
     try:  # seed JS drop/keep sets from the store, scoped to THIS history's ids
         from agentkern.session_store import thinking_states
+
         _hist_ids = set(_map807.keys())
         _st = {k: v for k, v in thinking_states().items() if k in _hist_ids}
         _drop = [k for k, v in _st.items() if v == 0]
         _keep = [k for k, v in _st.items() if v == 1]
-        calls.insert(1, "window._droppedThinking1060 = new Set(" + json.dumps(_drop) + ");"
-                        "window._keptThinking1065 = new Set(" + json.dumps(_keep) + ");"
-                        "window._pushDroppedThinking && window._pushDroppedThinking();"
-                        "window.syncAllThinkStates && setTimeout(window.syncAllThinkStates, 0);")
+        calls.insert(
+            1,
+            "window._droppedThinking1060 = new Set(" + json.dumps(_drop) + ");"
+            "window._keptThinking1065 = new Set(" + json.dumps(_keep) + ");"
+            "window._pushDroppedThinking && window._pushDroppedThinking();"
+            "window.syncAllThinkStates && setTimeout(window.syncAllThinkStates, 0);",
+        )
     except Exception:
         try:
             from craftwerk.ui_qt.shared import global_logs
             import traceback
-            global_logs.append("System Log", "[REPLAY] 1072b thinking-state seed FAILED: " + traceback.format_exc(limit=2))
+
+            global_logs.append(
+                "System Log", "[REPLAY] 1072b thinking-state seed FAILED: " + traceback.format_exc(limit=2)
+            )
         except Exception:
-            import logging; logging.exception("1072b seed failed (log leg too)")
+            import logging
+
+            logging.exception("1072b seed failed (log leg too)")
     return calls

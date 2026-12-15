@@ -1,4 +1,5 @@
 """Workshop rows move by their header, the order is saved, and a new panel mounts in the saved order."""
+
 import os
 import sys
 from pathlib import Path
@@ -14,10 +15,12 @@ pytest.importorskip("PySide6")
 def _panel(settings):
     from PySide6.QtWidgets import QApplication, QWidget, QLabel
     from craftwerk.ui_qt.components.workshop import WorkshopPanel
+
     QApplication.instance() or QApplication([])
 
     class Host(QWidget):
         app_config = NS(settings=settings, save=lambda: None)
+
     host = Host()
     panel = WorkshopPanel(host)
     for t in ("A", "B", "C"):
@@ -40,6 +43,7 @@ def test_move_saves_and_a_new_panel_restores():
 
 def test_a_drop_lands_by_position():
     from PySide6.QtWidgets import QApplication
+
     host, p = _panel({})
     host.resize(400, 800)
     host.show()

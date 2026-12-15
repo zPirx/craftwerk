@@ -2,8 +2,22 @@ from pathlib import Path
 from PySide6.QtCore import Qt, Slot
 from PySide6.QtWidgets import (
     QComboBox,
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QListWidget,
-    QListWidgetItem, QPushButton, QFileDialog, QInputDialog, QMessageBox, QWidget, QCheckBox, QGridLayout, QFrame, QSplitter)
+    QDialog,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QPushButton,
+    QFileDialog,
+    QInputDialog,
+    QMessageBox,
+    QWidget,
+    QCheckBox,
+    QGridLayout,
+    QFrame,
+    QSplitter,
+)
 from craftwerk.ui_qt.shared import load_projects
 from craftwerk.ui_qt.shared.swallowed import swallowed
 from craftwerk.ui_qt.shared import theme, save_project, remove_project_from_list, scaffold_craftwerk
@@ -40,6 +54,7 @@ def _is_unonboarded(project_path):
     template's italic placeholder (i.e. the user has not run the map
     phase or edited the file yet)."""
     from agentkern.config import project_data_dir, resolve_instructions_path
+
     inst = resolve_instructions_path(project_data_dir(Path(project_path)))
     if not inst.exists():
         return False
@@ -72,6 +87,7 @@ def _format_size(n_bytes):
 
 def _format_age(ts):
     import time
+
     if not ts:
         return "—"
     delta = time.time() - ts
@@ -91,6 +107,7 @@ def _format_age(ts):
 def _scan_project_metrics(project_path):
     import os
     from agentkern.scanner import scan_files
+
     old_cwd = os.getcwd()
     try:
         os.chdir(project_path)
@@ -133,6 +150,7 @@ def _scan_project_metrics(project_path):
 
 def _load_cached_metrics(project_path):
     import json
+
     f = Path(project_path) / ".craftwerk" / "metrics.json"
     if not f.exists():
         return None
@@ -144,10 +162,10 @@ def _load_cached_metrics(project_path):
 
 def _save_metrics(project_path, metrics):
     import json
+
     dc = Path(project_path) / ".craftwerk"
     dc.mkdir(parents=True, exist_ok=True)
-    (dc / "metrics.json").write_text(
-        json.dumps(metrics, indent=2), encoding="utf-8")
+    (dc / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
 
 
 def _project_modified_ts(project_path, cached_metrics):
@@ -159,17 +177,17 @@ def _project_modified_ts(project_path, cached_metrics):
         return 0.0
 
 
-
 # [polish-r2] LLM pre-flight dialog
 class LLMPreflightDialog(QDialog):
     """Shown before an onboarding phase fires if no LLM server is reachable.
     Offers a model dropdown and a Yes/No choice. On Yes, starts the LLM
     server and waits briefly for it to come up before returning."""
+
     def __init__(self, app_config, parent=None):
         super().__init__(parent)
         self.app_config = app_config
         self.setWindowTitle("Start LLM Server?")
-        self.setStyleSheet(f'background-color: {theme.BG_DEEP}; color: {theme.EDITOR_FG};')
+        self.setStyleSheet(f"background-color: {theme.BG_DEEP}; color: {theme.EDITOR_FG};")
         self.resize(440, 210)
         self.user_chose_start = False
 
@@ -182,21 +200,22 @@ class LLMPreflightDialog(QDialog):
             "Onboarding requires a running model. Start one now?"
         )
         msg.setWordWrap(True)
-        msg.setStyleSheet(f'color: {theme.EDITOR_FG}; font-size: 12px;')
+        msg.setStyleSheet(f"color: {theme.EDITOR_FG}; font-size: 12px;")
         layout.addWidget(msg)
 
         row = QHBoxLayout()
         row.setSpacing(8)
         lbl = QLabel("Model:")
-        lbl.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px;')
+        lbl.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 11px;")
         row.addWidget(lbl)
 
         self.cmb = QComboBox()
         self.cmb.setStyleSheet(
-            f'QComboBox {{ background: {theme.HAIRLINE}; color: {theme.EDITOR_FG}; border: 1px solid {theme.BORDER_RAISED}; padding: 2px 6px; font-size: 11px; }}'
+            f"QComboBox {{ background: {theme.HAIRLINE}; color: {theme.EDITOR_FG}; border: 1px solid {theme.BORDER_RAISED}; padding: 2px 6px; font-size: 11px; }}"
         )
         import yaml
         from pathlib import Path as _P
+
         models_dir = _P.home() / ".config" / "craftwerk" / "models"
         names = []
         if models_dir.exists():
@@ -215,7 +234,7 @@ class LLMPreflightDialog(QDialog):
         layout.addLayout(row)
 
         self.lbl_status = QLabel("")
-        self.lbl_status.setStyleSheet(f'color: {theme.LINK_ALT}; font-weight: bold; font-size: 12px;')
+        self.lbl_status.setStyleSheet(f"color: {theme.LINK_ALT}; font-weight: bold; font-size: 12px;")
         self.lbl_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_status.setVisible(False)
         layout.addWidget(self.lbl_status)
@@ -225,14 +244,14 @@ class LLMPreflightDialog(QDialog):
         self.btn_no = QPushButton("No, cancel onboarding")
         self.btn_no.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_no.setStyleSheet(
-            f'QPushButton {{ background: transparent; color: {theme.FG_MUTE}; font-size: 11px; border: none; padding: 6px 10px; }} QPushButton:hover {{ color: {theme.EDITOR_FG}; }}'
+            f"QPushButton {{ background: transparent; color: {theme.FG_MUTE}; font-size: 11px; border: none; padding: 6px 10px; }} QPushButton:hover {{ color: {theme.EDITOR_FG}; }}"
         )
         self.btn_no.clicked.connect(self.reject)
 
         self.btn_yes = QPushButton("Yes, start server")
         self.btn_yes.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_yes.setStyleSheet(
-            f'QPushButton {{ background: transparent; color: {theme.GOOD}; font-weight: bold; font-size: 11px; border: none; padding: 6px 10px; }} QPushButton:hover {{ color: {theme.GOOD_HOVER}; }}'
+            f"QPushButton {{ background: transparent; color: {theme.GOOD}; font-weight: bold; font-size: 11px; border: none; padding: 6px 10px; }} QPushButton:hover {{ color: {theme.GOOD_HOVER}; }}"
         )
         self.btn_yes.clicked.connect(self._on_yes)
 
@@ -256,12 +275,14 @@ class LLMPreflightDialog(QDialog):
 
         try:
             from craftwerk.ui_qt.shared import llm_manager
+
             llm_manager.start_server(model)
         except Exception:
             pass
 
         # Start the async polling loop
         from PySide6.QtCore import QTimer
+
         self.poll_attempts = 0
         self.max_attempts = 300  # Up to 60 seconds (at 200ms intervals)
         self.spinner_frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
@@ -281,16 +302,18 @@ class LLMPreflightDialog(QDialog):
             if _llm_is_up(self.app_config, timeout=0.05):
                 self.poll_timer.stop()
                 self.lbl_status.setText("✓ Server is online!")
-                self.lbl_status.setStyleSheet(f'color: {theme.GOOD}; font-weight: bold; font-size: 12px;')
+                self.lbl_status.setStyleSheet(f"color: {theme.GOOD}; font-weight: bold; font-size: 12px;")
                 from PySide6.QtCore import QTimer
+
                 QTimer.singleShot(800, self.accept)
                 return
 
         if self.poll_attempts >= self.max_attempts:
             self.poll_timer.stop()
             self.lbl_status.setText("⚠ Timed out waiting. Proceeding anyway.")
-            self.lbl_status.setStyleSheet(f'color: {theme.WARN}; font-weight: bold; font-size: 12px;')
+            self.lbl_status.setStyleSheet(f"color: {theme.WARN}; font-weight: bold; font-size: 12px;")
             from PySide6.QtCore import QTimer
+
             QTimer.singleShot(2000, self.accept)
 
 
@@ -301,6 +324,7 @@ def _llm_is_up(app_config, timeout=0.6):
     import urllib.error
     import yaml
     from pathlib import Path as _P
+
     host, port = "127.0.0.1", 8080
     model = app_config.settings.get("llm_model", "")
     models_dir = _P.home() / ".config" / "craftwerk" / "models"
@@ -326,6 +350,8 @@ def _llm_is_up(app_config, timeout=0.6):
             return 200 <= r.status < 500
     except Exception:
         return False
+
+
 # [/polish-r2]
 
 
@@ -341,7 +367,7 @@ class WelcomeWindow(QDialog):
         # we explicitly want decorated — no inherited borders or backgrounds
         # leaking onto QLabel.
         self.setStyleSheet(
-            f'QDialog {{ background-color: {theme.BG_DEEP}; color: {theme.EDITOR_FG}; }}QLabel {{ color: {theme.EDITOR_FG}; background: transparent; border: none; }}QCheckBox {{ color: {theme.EDITOR_FG}; background: transparent; border: none; }}QCheckBox:hover {{ color: {theme.FG_BRIGHT}; }}#projectList {{ background-color: {theme.EDITOR_BG}; border: 1px solid {theme.HAIRLINE};   color: {theme.EDITOR_FG}; font-size: 13px; padding: 4px; }}#projectList::item {{ padding: 3px 8px; }}#projectList::item:hover {{ background-color: {theme.HAIRLINE}; }}#projectList::item:selected {{ background-color: {theme.SELECT_BG}; color: {theme.FG_BRIGHT}; }}#detailsPanel {{ background-color: {theme.EDITOR_BG}; border: 1px solid {theme.HAIRLINE};   border-radius: 6px; }}QSplitter::handle:horizontal {{ background: {theme.HAIRLINE}; width: 4px; }}QSplitter::handle:horizontal:hover {{ background: {theme.LINK_ALT}; }}'
+            f"QDialog {{ background-color: {theme.BG_DEEP}; color: {theme.EDITOR_FG}; }}QLabel {{ color: {theme.EDITOR_FG}; background: transparent; border: none; }}QCheckBox {{ color: {theme.EDITOR_FG}; background: transparent; border: none; }}QCheckBox:hover {{ color: {theme.FG_BRIGHT}; }}#projectList {{ background-color: {theme.EDITOR_BG}; border: 1px solid {theme.HAIRLINE};   color: {theme.EDITOR_FG}; font-size: 13px; padding: 4px; }}#projectList::item {{ padding: 3px 8px; }}#projectList::item:hover {{ background-color: {theme.HAIRLINE}; }}#projectList::item:selected {{ background-color: {theme.SELECT_BG}; color: {theme.FG_BRIGHT}; }}#detailsPanel {{ background-color: {theme.EDITOR_BG}; border: 1px solid {theme.HAIRLINE};   border-radius: 6px; }}QSplitter::handle:horizontal {{ background: {theme.HAIRLINE}; width: 4px; }}QSplitter::handle:horizontal:hover {{ background: {theme.LINK_ALT}; }}"
         )
         self.selected_path = None
         self.initial_prompt = ""
@@ -369,7 +395,7 @@ class WelcomeWindow(QDialog):
         hdr = QHBoxLayout()
         hdr.setContentsMargins(0, 0, 0, 0)
         title = QLabel("Projects")
-        title.setStyleSheet(f'color: {theme.LINK_ALT}; font-size: 14px; font-weight: bold;')
+        title.setStyleSheet(f"color: {theme.LINK_ALT}; font-size: 14px; font-weight: bold;")
         hdr.addWidget(title)
         hdr.addStretch()
 
@@ -379,7 +405,7 @@ class WelcomeWindow(QDialog):
         hdr.addWidget(self.btn_sort_name)
 
         sep_lbl = QLabel("·")
-        sep_lbl.setStyleSheet(f'color: {theme.FG_DISABLED};')
+        sep_lbl.setStyleSheet(f"color: {theme.FG_DISABLED};")
         hdr.addWidget(sep_lbl)
 
         self.btn_sort_mod = QPushButton("modified ▼")
@@ -425,7 +451,7 @@ class WelcomeWindow(QDialog):
         self.right_layout.setSpacing(12)
 
         self.lbl_empty = QLabel("No projects yet — add or create one on the left.")
-        self.lbl_empty.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 13px;')
+        self.lbl_empty.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 13px;")
         self.lbl_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.right_layout.addWidget(self.lbl_empty)
 
@@ -435,12 +461,11 @@ class WelcomeWindow(QDialog):
         dlay.setSpacing(10)
 
         self.lbl_det_name = QLabel()
-        self.lbl_det_name.setStyleSheet(
-            f'color: {theme.LINK_ALT}; font-size: 20px; font-weight: bold;')
+        self.lbl_det_name.setStyleSheet(f"color: {theme.LINK_ALT}; font-size: 20px; font-weight: bold;")
         dlay.addWidget(self.lbl_det_name)
 
         self.lbl_det_path = QLabel()
-        self.lbl_det_path.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px;')
+        self.lbl_det_path.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 11px;")
         self.lbl_det_path.setWordWrap(True)
         dlay.addWidget(self.lbl_det_path)
 
@@ -455,27 +480,31 @@ class WelcomeWindow(QDialog):
         def _mk_label(text):
             l = QLabel(text)
             l.setStyleSheet(
-                f'color: {theme.FG_FAINT}; font-size: 11px; background: transparent; border: none; padding: 0;'
+                f"color: {theme.FG_FAINT}; font-size: 11px; background: transparent; border: none; padding: 0;"
             )
             return l
 
         def _mk_value():
             l = QLabel("—")
             l.setStyleSheet(
-                f'color: {theme.EDITOR_FG}; font-size: 13px; background: transparent; border: none; padding: 0;'
+                f"color: {theme.EDITOR_FG}; font-size: 13px; background: transparent; border: none; padding: 0;"
             )
             return l
 
         # Row 0: Files | <value>     [gap]     Last opened | <value>
-        mlay.addWidget(_mk_label("Files"),       0, 0)
-        self.val_files = _mk_value();  mlay.addWidget(self.val_files,  0, 1)
+        mlay.addWidget(_mk_label("Files"), 0, 0)
+        self.val_files = _mk_value()
+        mlay.addWidget(self.val_files, 0, 1)
         mlay.addWidget(_mk_label("Last opened"), 0, 3)
-        self.val_opened = _mk_value(); mlay.addWidget(self.val_opened, 0, 4)
+        self.val_opened = _mk_value()
+        mlay.addWidget(self.val_opened, 0, 4)
         # Row 1: Size  | <value>     [gap]     Top types   | <value>
-        mlay.addWidget(_mk_label("Size"),        1, 0)
-        self.val_size = _mk_value();   mlay.addWidget(self.val_size,   1, 1)
-        mlay.addWidget(_mk_label("Top types"),   1, 3)
-        self.val_types = _mk_value();  mlay.addWidget(self.val_types,  1, 4)
+        mlay.addWidget(_mk_label("Size"), 1, 0)
+        self.val_size = _mk_value()
+        mlay.addWidget(self.val_size, 1, 1)
+        mlay.addWidget(_mk_label("Top types"), 1, 3)
+        self.val_types = _mk_value()
+        mlay.addWidget(self.val_types, 1, 4)
 
         # Gap column between the two pairs (col 2). Push everything left
         # by setting trailing-column stretch.
@@ -488,13 +517,12 @@ class WelcomeWindow(QDialog):
         refresh_row.setContentsMargins(0, 0, 0, 0)
         self.lbl_metrics_stamp = QLabel()
         self.lbl_metrics_stamp.setStyleSheet(
-            f'color: {theme.FG_FAINT}; font-size: 10px; background: transparent; border: none; padding: 0;'
+            f"color: {theme.FG_FAINT}; font-size: 10px; background: transparent; border: none; padding: 0;"
         )
         refresh_row.addWidget(self.lbl_metrics_stamp)
         self.btn_refresh_metrics = QPushButton("↻ refresh metrics")
         self.btn_refresh_metrics.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_refresh_metrics.setStyleSheet(
-            _link_qss(theme.FG_MUTE, theme.EDITOR_FG, size=11))
+        self.btn_refresh_metrics.setStyleSheet(_link_qss(theme.FG_MUTE, theme.EDITOR_FG, size=11))
         self.btn_refresh_metrics.clicked.connect(self._refresh_current_metrics)
         refresh_row.addWidget(self.btn_refresh_metrics)
         refresh_row.addSpacing(10)
@@ -503,7 +531,7 @@ class WelcomeWindow(QDialog):
 
         sep1 = QFrame()
         sep1.setFrameShape(QFrame.Shape.HLine)
-        sep1.setStyleSheet(f'color: {theme.HAIRLINE};')
+        sep1.setStyleSheet(f"color: {theme.HAIRLINE};")
         dlay.addWidget(sep1)
 
         # ── Action row — all together on the left, no stretch ────────
@@ -518,12 +546,15 @@ class WelcomeWindow(QDialog):
         actions.addWidget(self.btn_open)
         # open without keeping the chat store
         from craftwerk.ui_qt.shared import incognito as _incog
+
         self.cb_incognito = QCheckBox("incognito")
         self.cb_incognito.setToolTip(_incog.CAVEATS)
         actions.addWidget(self.cb_incognito)
         # per-project start flag ('cw' -> launch via --p-cw)
         from PySide6.QtWidgets import QLineEdit
-        self.ed_flag = QLineEdit(); self.ed_flag.setPlaceholderText("start flag (--p-...)")
+
+        self.ed_flag = QLineEdit()
+        self.ed_flag.setPlaceholderText("start flag (--p-...)")
         self.ed_flag.setFixedWidth(140)
         self.ed_flag.editingFinished.connect(self._save_flag_604)
         actions.addWidget(self.ed_flag)
@@ -545,7 +576,7 @@ class WelcomeWindow(QDialog):
 
         sep2 = QFrame()
         sep2.setFrameShape(QFrame.Shape.HLine)
-        sep2.setStyleSheet(f'color: {theme.HAIRLINE};')
+        sep2.setStyleSheet(f"color: {theme.HAIRLINE};")
         dlay.addWidget(sep2)
 
         # ── LLM Server ───────────────────────────────────────────────
@@ -558,8 +589,12 @@ class WelcomeWindow(QDialog):
         llm_left_col.setContentsMargins(0, 0, 0, 0)
         llm_left_col.setSpacing(8)
 
-        llm_title = QLabel(f"LLM Server <span style='color: {theme.FG_FAINT}; font-size: 11px; font-weight: normal;'>(start before onboarding)</span>")
-        llm_title.setStyleSheet(f'color: {theme.LINK_ALT}; font-size: 13px; font-weight: bold; background: transparent; border: none;')
+        llm_title = QLabel(
+            f"LLM Server <span style='color: {theme.FG_FAINT}; font-size: 11px; font-weight: normal;'>(start before onboarding)</span>"
+        )
+        llm_title.setStyleSheet(
+            f"color: {theme.LINK_ALT}; font-size: 13px; font-weight: bold; background: transparent; border: none;"
+        )
         llm_title.setTextFormat(Qt.TextFormat.RichText)
         llm_left_col.addWidget(llm_title)
 
@@ -568,22 +603,30 @@ class WelcomeWindow(QDialog):
         llm_controls_row.setSpacing(8)
 
         self.cmb_model = QComboBox()
-        self.cmb_model.setStyleSheet(f'QComboBox {{ background: {theme.HAIRLINE}; color: {theme.EDITOR_FG}; font-size: 11px; border: 1px solid {theme.BORDER_RAISED}; padding: 2px 4px; }}')
+        self.cmb_model.setStyleSheet(
+            f"QComboBox {{ background: {theme.HAIRLINE}; color: {theme.EDITOR_FG}; font-size: 11px; border: 1px solid {theme.BORDER_RAISED}; padding: 2px 4px; }}"
+        )
 
         import yaml
         from agentkern.config import AppConfig
+
         self.temp_cfg = AppConfig()
         models_dir = Path.home() / ".config" / "craftwerk" / "models"
         model_names = []
         for f in models_dir.glob("*.yaml"):
             try:
                 data = yaml.safe_load(f.read_text())
-                if data and "model_name" in data: model_names.append(data["model_name"])
-            except Exception as e: swallowed(f"preset {f.name}", e)
+                if data and "model_name" in data:
+                    model_names.append(data["model_name"])
+            except Exception as e:
+                swallowed(f"preset {f.name}", e)
         self.cmb_model.addItems(model_names)
         saved_model = self.temp_cfg.settings.get("llm_model", "")
-        if saved_model in model_names: self.cmb_model.setCurrentText(saved_model)
-        self.cmb_model.currentTextChanged.connect(lambda t: [self.temp_cfg.settings.update({"llm_model": t}), self.temp_cfg.save()])
+        if saved_model in model_names:
+            self.cmb_model.setCurrentText(saved_model)
+        self.cmb_model.currentTextChanged.connect(
+            lambda t: [self.temp_cfg.settings.update({"llm_model": t}), self.temp_cfg.save()]
+        )
 
         llm_controls_row.addWidget(self.cmb_model)
 
@@ -596,7 +639,7 @@ class WelcomeWindow(QDialog):
         self.btn_llm_stop.setStyleSheet(_link_qss(theme.BAD, theme.BAD_HOVER, size=11))
 
         self.lbl_llm_status = QLabel("● off")
-        self.lbl_llm_status.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 11px; padding: 0;')
+        self.lbl_llm_status.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; padding: 0;")
 
         llm_controls_row.addWidget(self.btn_llm_start)
         llm_controls_row.addWidget(self.btn_llm_stop)
@@ -604,12 +647,13 @@ class WelcomeWindow(QDialog):
         llm_controls_row.addStretch()
 
         llm_left_col.addLayout(llm_controls_row)
-        llm_left_col.addStretch() # Push everything up to align perfectly
+        llm_left_col.addStretch()  # Push everything up to align perfectly
 
         llm_main_row.addLayout(llm_left_col)
 
         # Right Column: Tiny terminal
         from PySide6.QtWidgets import QPlainTextEdit
+
         mini_term_layout = QVBoxLayout()
         mini_term_layout.setContentsMargins(0, 0, 0, 0)
         mini_term_layout.setSpacing(2)
@@ -619,19 +663,24 @@ class WelcomeWindow(QDialog):
         self.btn_enlarge_term = QPushButton("⤢")
         self.btn_enlarge_term.setToolTip("Pop out logs")
         self.btn_enlarge_term.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_enlarge_term.setStyleSheet(f'QPushButton {{ color: {theme.FG_MUTE}; font-size: 13px; background: transparent; border: none; padding: 0; }} QPushButton:hover {{ color: {theme.EDITOR_FG}; }}')
+        self.btn_enlarge_term.setStyleSheet(
+            f"QPushButton {{ color: {theme.FG_MUTE}; font-size: 13px; background: transparent; border: none; padding: 0; }} QPushButton:hover {{ color: {theme.EDITOR_FG}; }}"
+        )
 
         def _pop_out_terminal():
             from PySide6.QtWidgets import QDialog, QVBoxLayout, QPushButton, QHBoxLayout, QApplication
+
             dlg = QDialog(self)
             dlg.setWindowTitle("LLM Server Logs")
             dlg.resize(800, 600)
-            dlg.setStyleSheet(f'background-color: {theme.BG_DEEP}; color: {theme.EDITOR_FG};')
+            dlg.setStyleSheet(f"background-color: {theme.BG_DEEP}; color: {theme.EDITOR_FG};")
             lay = QVBoxLayout(dlg)
 
             txt = QPlainTextEdit()
             txt.setReadOnly(True)
-            txt.setStyleSheet(f"font-family: 'DejaVu Sans Mono', monospace; font-size: 12px; background: {theme.BG}; color: {theme.HIGHLIGHT}; border: 1px solid {theme.HAIRLINE};")
+            txt.setStyleSheet(
+                f"font-family: 'DejaVu Sans Mono', monospace; font-size: 12px; background: {theme.BG}; color: {theme.HIGHLIGHT}; border: 1px solid {theme.HAIRLINE};"
+            )
             txt.setPlainText(self.mini_term.toPlainText())
             sb = txt.verticalScrollBar()
             sb.setValue(sb.maximum())
@@ -640,13 +689,17 @@ class WelcomeWindow(QDialog):
             btn_row = QHBoxLayout()
             btn_copy = QPushButton("📋 Copy All")
             btn_copy.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn_copy.setStyleSheet(f'QPushButton {{ background: {theme.HAIRLINE}; color: {theme.EDITOR_FG}; border: 1px solid {theme.BORDER_RAISED}; padding: 6px 12px; border-radius: 4px; font-weight: bold;}} QPushButton:hover {{ background: {theme.BORDER_RAISED}; }}')
+            btn_copy.setStyleSheet(
+                f"QPushButton {{ background: {theme.HAIRLINE}; color: {theme.EDITOR_FG}; border: 1px solid {theme.BORDER_RAISED}; padding: 6px 12px; border-radius: 4px; font-weight: bold;}} QPushButton:hover {{ background: {theme.BORDER_RAISED}; }}"
+            )
             btn_copy.clicked.connect(lambda: QApplication.clipboard().setText(txt.toPlainText()))
             btn_row.addWidget(btn_copy)
 
             btn_close = QPushButton("Close")
             btn_close.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn_close.setStyleSheet(f'QPushButton {{ background: {theme.HAIRLINE}; color: {theme.EDITOR_FG}; border: 1px solid {theme.BORDER_RAISED}; padding: 6px 12px; border-radius: 4px; font-weight: bold;}} QPushButton:hover {{ background: {theme.BORDER_RAISED}; }}')
+            btn_close.setStyleSheet(
+                f"QPushButton {{ background: {theme.HAIRLINE}; color: {theme.EDITOR_FG}; border: 1px solid {theme.BORDER_RAISED}; padding: 6px 12px; border-radius: 4px; font-weight: bold;}} QPushButton:hover {{ background: {theme.BORDER_RAISED}; }}"
+            )
             btn_close.clicked.connect(dlg.accept)
             btn_row.addStretch()
             btn_row.addWidget(btn_close)
@@ -658,14 +711,16 @@ class WelcomeWindow(QDialog):
                 sb.setValue(sb.maximum())
 
             from craftwerk.ui_qt.shared import llm_manager
+
             llm_manager.log_emitted.connect(_append)
             dlg.exec()
             llm_manager.log_emitted.disconnect(_append)
 
         self.btn_enlarge_term.clicked.connect(_pop_out_terminal)
         from PySide6.QtWidgets import QLabel as _QL
+
         self.lbl_term_src = _QL("")
-        self.lbl_term_src.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 9px; padding: 0 4px;')
+        self.lbl_term_src.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 9px; padding: 0 4px;")
         mini_term_hdr.addWidget(self.lbl_term_src)
         mini_term_hdr.addWidget(self.btn_enlarge_term)
 
@@ -674,7 +729,9 @@ class WelcomeWindow(QDialog):
         self.mini_term.setFixedHeight(75)
         self.mini_term.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.mini_term.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.mini_term.setStyleSheet(f"font-family: 'DejaVu Sans Mono', monospace; font-size: 6px; background: {theme.BG}; color: {theme.HIGHLIGHT}; border: 1px solid {theme.HAIRLINE}; border-radius: 3px; padding: 2px;")
+        self.mini_term.setStyleSheet(
+            f"font-family: 'DejaVu Sans Mono', monospace; font-size: 6px; background: {theme.BG}; color: {theme.HIGHLIGHT}; border: 1px solid {theme.HAIRLINE}; border-radius: 3px; padding: 2px;"
+        )
 
         mini_term_layout.addLayout(mini_term_hdr)
         mini_term_layout.addWidget(self.mini_term)
@@ -694,52 +751,66 @@ class WelcomeWindow(QDialog):
                 if _llm_is_up(self.temp_cfg, timeout=0.1):
                     self._startup_timer.stop()
                     self.lbl_llm_status.setText("● running")
-                    self.lbl_llm_status.setStyleSheet(f'color: {theme.GOOD}; font-size: 11px; padding: 0;')
+                    self.lbl_llm_status.setStyleSheet(f"color: {theme.GOOD}; font-size: 11px; padding: 0;")
                     if hasattr(self, "lbl_ob_llm_status"):
                         self.lbl_ob_llm_status.setText("● LLM: Ready")
-                        self.lbl_ob_llm_status.setStyleSheet(f'color: {theme.GOOD}; font-size: 11px; margin-left: 10px; font-weight: bold;')
+                        self.lbl_ob_llm_status.setStyleSheet(
+                            f"color: {theme.GOOD}; font-size: 11px; margin-left: 10px; font-weight: bold;"
+                        )
                     if hasattr(self, "_ob_btn_list"):
-                        for b in self._ob_btn_list: b.setEnabled(True)
+                        for b in self._ob_btn_list:
+                            b.setEnabled(True)
 
         self._poll_llm_readiness = _poll_llm_readiness
 
         def _update_llm_ui(running):
-          try:
-              if not running:
-                  self.lbl_llm_status.setText("● off")
-                  self.lbl_llm_status.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 11px; padding: 0;')
-                  self.btn_llm_start.setVisible(True)
-                  self.btn_llm_stop.setVisible(False)
-                  if hasattr(self, "lbl_ob_llm_status"):
-                      self.lbl_ob_llm_status.setText("● LLM: Offline")
-                      self.lbl_ob_llm_status.setStyleSheet(f'color: {theme.BAD}; font-size: 11px; margin-left: 10px; font-weight: bold;')
-                  if hasattr(self, "_ob_btn_list"):
-                      for b in self._ob_btn_list: b.setEnabled(False)
-                  if hasattr(self, "_startup_timer"):
-                      self._startup_timer.stop()
-              else:
-                  self.btn_llm_start.setVisible(False)
-                  self.btn_llm_stop.setVisible(True)
-                  self.lbl_llm_status.setText("⠋ starting...")
-                  self.lbl_llm_status.setStyleSheet(f'color: {theme.WARN}; font-size: 11px; padding: 0;')
-                  if hasattr(self, "lbl_ob_llm_status"):
-                      self.lbl_ob_llm_status.setText("● LLM: Starting")
-                      self.lbl_ob_llm_status.setStyleSheet(f'color: {theme.WARN}; font-size: 11px; margin-left: 10px; font-weight: bold;')
-                  if hasattr(self, "_ob_btn_list"):
-                      for b in self._ob_btn_list: b.setEnabled(False)
+            try:
+                if not running:
+                    self.lbl_llm_status.setText("● off")
+                    self.lbl_llm_status.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; padding: 0;")
+                    self.btn_llm_start.setVisible(True)
+                    self.btn_llm_stop.setVisible(False)
+                    if hasattr(self, "lbl_ob_llm_status"):
+                        self.lbl_ob_llm_status.setText("● LLM: Offline")
+                        self.lbl_ob_llm_status.setStyleSheet(
+                            f"color: {theme.BAD}; font-size: 11px; margin-left: 10px; font-weight: bold;"
+                        )
+                    if hasattr(self, "_ob_btn_list"):
+                        for b in self._ob_btn_list:
+                            b.setEnabled(False)
+                    if hasattr(self, "_startup_timer"):
+                        self._startup_timer.stop()
+                else:
+                    self.btn_llm_start.setVisible(False)
+                    self.btn_llm_stop.setVisible(True)
+                    self.lbl_llm_status.setText("⠋ starting...")
+                    self.lbl_llm_status.setStyleSheet(f"color: {theme.WARN}; font-size: 11px; padding: 0;")
+                    if hasattr(self, "lbl_ob_llm_status"):
+                        self.lbl_ob_llm_status.setText("● LLM: Starting")
+                        self.lbl_ob_llm_status.setStyleSheet(
+                            f"color: {theme.WARN}; font-size: 11px; margin-left: 10px; font-weight: bold;"
+                        )
+                    if hasattr(self, "_ob_btn_list"):
+                        for b in self._ob_btn_list:
+                            b.setEnabled(False)
 
-                  from PySide6.QtCore import QTimer
-                  if not hasattr(self, "_startup_timer"):
-                      self._startup_timer = QTimer(self)
-                      self._startup_timer.timeout.connect(self._poll_llm_readiness)
-                  self._startup_frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
-                  self._startup_tick = 0
-                  self._startup_timer.start(100)
+                    from PySide6.QtCore import QTimer
 
-          except RuntimeError:
-            try: llm_manager.status_changed.disconnect(_update_llm_ui)
-            except Exception: pass
+                    if not hasattr(self, "_startup_timer"):
+                        self._startup_timer = QTimer(self)
+                        self._startup_timer.timeout.connect(self._poll_llm_readiness)
+                    self._startup_frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+                    self._startup_tick = 0
+                    self._startup_timer.start(100)
+
+            except RuntimeError:
+                try:
+                    llm_manager.status_changed.disconnect(_update_llm_ui)
+                except Exception:
+                    pass
+
         llm_manager.status_changed.connect(_update_llm_ui)
+
         # Connect log stream to mini terminal
         def _append_and_scroll(msg):
             try:
@@ -748,31 +819,36 @@ class WelcomeWindow(QDialog):
                 return  # C++ widget deleted (picker closed); source outlives pane
             sb = self.mini_term.verticalScrollBar()
             sb.setValue(sb.maximum())
+
         llm_manager.log_emitted.connect(_append_and_scroll)
 
         # live-vs-file source indicator (green = attached QProcess
         # stdout; blue = tailing llama-server.log from a detached server).
         def _update_term_src(*_a):
-          try:
-              _st = llm_manager.tail_source_state()
-              if _st == "live":
-                  self.lbl_term_src.setText("live stream")
-                  self.lbl_term_src.setStyleSheet(f'color: {theme.GOOD}; font-size: 9px; padding: 0 4px;')
-              elif _st == "file":
-                  self.lbl_term_src.setText("streaming from log file")
-                  self.lbl_term_src.setStyleSheet(f'color: {theme.LINK_ALT}; font-size: 9px; padding: 0 4px;')
-              else:
-                  self.lbl_term_src.setText("no log source yet")
-                  self.lbl_term_src.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 9px; padding: 0 4px;')
-          except RuntimeError:
-            try: llm_manager.status_changed.disconnect(_update_term_src)
-            except Exception: pass
+            try:
+                _st = llm_manager.tail_source_state()
+                if _st == "live":
+                    self.lbl_term_src.setText("live stream")
+                    self.lbl_term_src.setStyleSheet(f"color: {theme.GOOD}; font-size: 9px; padding: 0 4px;")
+                elif _st == "file":
+                    self.lbl_term_src.setText("streaming from log file")
+                    self.lbl_term_src.setStyleSheet(f"color: {theme.LINK_ALT}; font-size: 9px; padding: 0 4px;")
+                else:
+                    self.lbl_term_src.setText("no log source yet")
+                    self.lbl_term_src.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 9px; padding: 0 4px;")
+            except RuntimeError:
+                try:
+                    llm_manager.status_changed.disconnect(_update_term_src)
+                except Exception:
+                    pass
+
         llm_manager.status_changed.connect(_update_term_src)
         _update_term_src()
-        llm_manager.ensure_tail()   # GUI side = app exists, timer can start
+        llm_manager.ensure_tail()  # GUI side = app exists, timer can start
 
         # Check initial state
         from PySide6.QtCore import QProcess
+
         is_running = llm_manager.process is not None and llm_manager.process.state() == QProcess.ProcessState.Running
         _update_llm_ui(is_running)
 
@@ -781,12 +857,14 @@ class WelcomeWindow(QDialog):
 
         sep3 = QFrame()
         sep3.setFrameShape(QFrame.Shape.HLine)
-        sep3.setStyleSheet(f'color: {theme.HAIRLINE};')
+        sep3.setStyleSheet(f"color: {theme.HAIRLINE};")
         dlay.addWidget(sep3)
 
         # ── Environment ──────────────────────────────────────────────
         env_title = QLabel("Environment")
-        env_title.setStyleSheet(f'color: {theme.LINK_ALT}; font-size: 13px; font-weight: bold; background: transparent; border: none;')
+        env_title.setStyleSheet(
+            f"color: {theme.LINK_ALT}; font-size: 13px; font-weight: bold; background: transparent; border: none;"
+        )
         dlay.addWidget(env_title)
 
         env_row1 = QHBoxLayout()
@@ -795,11 +873,13 @@ class WelcomeWindow(QDialog):
 
         self.cb_picker_docker = QCheckBox("Use Docker Sandbox")
         self.cb_picker_docker.setChecked(self.temp_cfg.settings.get("sandbox_use_docker", False))
-        self.cb_picker_docker.toggled.connect(lambda v: [self.temp_cfg.settings.update({"sandbox_use_docker": v}), self.temp_cfg.save()])
+        self.cb_picker_docker.toggled.connect(
+            lambda v: [self.temp_cfg.settings.update({"sandbox_use_docker": v}), self.temp_cfg.save()]
+        )
         env_row1.addWidget(self.cb_picker_docker)
 
         self.lbl_docker_status = QLabel("● Docker: checking...")
-        self.lbl_docker_status.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 11px;')
+        self.lbl_docker_status.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         env_row1.addWidget(self.lbl_docker_status)
 
         self.btn_docker_start = QPushButton("▶ Start Daemon")
@@ -817,7 +897,9 @@ class WelcomeWindow(QDialog):
         self.btn_docker_build = QPushButton("🔨 Build Image")
         self.btn_docker_build.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_docker_build.setStyleSheet(_link_qss(theme.WARN, theme.WARN_HOVER, size=11))
-        self.btn_docker_build.setToolTip("Builds the 'craftwerk-sandbox' docker image required for execution.\nRebuild this if project requirements change or you need fresh dependencies.")
+        self.btn_docker_build.setToolTip(
+            "Builds the 'craftwerk-sandbox' docker image required for execution.\nRebuild this if project requirements change or you need fresh dependencies."
+        )
         self.btn_docker_build.setVisible(False)
         env_row1.addWidget(self.btn_docker_build)
 
@@ -840,7 +922,7 @@ class WelcomeWindow(QDialog):
         self.btn_picker_gpu_now.setStyleSheet(_link_qss(theme.WARN, theme.WARN_HOVER, size=11))
 
         self.lbl_gpu_status = QLabel("● GPU: checking...")
-        self.lbl_gpu_status.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 11px;')
+        self.lbl_gpu_status.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px;")
         env_row2.addWidget(self.lbl_gpu_status)
 
         def _apply_gpu_from_picker():
@@ -853,6 +935,7 @@ class WelcomeWindow(QDialog):
 
             def task():
                 ok, msg = _apply_gpu_limit(force=True)
+
                 def _update_ui():
                     if ok:
                         self.btn_picker_gpu_now.setText("✓ Applied")
@@ -861,33 +944,38 @@ class WelcomeWindow(QDialog):
                         self.btn_picker_gpu_now.setText("✗ Failed")
                         self.btn_picker_gpu_now.setStyleSheet(_link_qss(theme.BAD, theme.BAD_HOVER, size=11))
 
-                    QTimer.singleShot(2000, lambda: [
-                        self.btn_picker_gpu_now.setText("⚡ Apply GPU"),
-                        self.btn_picker_gpu_now.setStyleSheet(_link_qss(theme.WARN, theme.WARN_HOVER, size=11)),
-                        self.btn_picker_gpu_now.setEnabled(True)
-                    ])
+                    QTimer.singleShot(
+                        2000,
+                        lambda: [
+                            self.btn_picker_gpu_now.setText("⚡ Apply GPU"),
+                            self.btn_picker_gpu_now.setStyleSheet(_link_qss(theme.WARN, theme.WARN_HOVER, size=11)),
+                            self.btn_picker_gpu_now.setEnabled(True),
+                        ],
+                    )
+
                 QTimer.singleShot(0, self, _update_ui)
 
             threading.Thread(target=task, daemon=True).start()
 
         def _refresh_gpu_picker():
             from craftwerk.main import _read_current_gpu_state
+
             state = _read_current_gpu_state()
             if isinstance(state, dict):
                 cur_power = state.get("power_w")
-                cur_fan   = state.get("fan_pct")
+                cur_fan = state.get("fan_pct")
             else:
                 cur_power = state[0] if state else None
                 cur_fan = None
 
             if cur_power is None:
                 self.lbl_gpu_status.setText("● GPU: nvidia-smi not available")
-                self.lbl_gpu_status.setStyleSheet(f'color: {theme.BAD}; font-size: 11px;')
+                self.lbl_gpu_status.setStyleSheet(f"color: {theme.BAD}; font-size: 11px;")
                 self.btn_picker_gpu_now.setEnabled(False)
                 return
 
             want_power = int(self.temp_cfg.settings.get("gpu_power_limit_w", 350))
-            want_fan   = int(self.temp_cfg.settings.get("gpu_fan_speed_pct", 33))
+            want_fan = int(self.temp_cfg.settings.get("gpu_fan_speed_pct", 33))
 
             parts = []
             color_ok = True
@@ -919,21 +1007,21 @@ class WelcomeWindow(QDialog):
         def _apply_docker_picker(state):
             if state == "running":
                 self.lbl_docker_status.setText("● Docker: running")
-                self.lbl_docker_status.setStyleSheet(f'color: {theme.GOOD}; font-size: 11px;')
+                self.lbl_docker_status.setStyleSheet(f"color: {theme.GOOD}; font-size: 11px;")
                 self.btn_docker_start.setVisible(False)
                 self.btn_docker_stop.setVisible(True)
                 self.btn_docker_build.setVisible(True)
                 self.btn_docker_remove.setVisible(True)
             elif state == "down":
                 self.lbl_docker_status.setText("● Docker: down")
-                self.lbl_docker_status.setStyleSheet(f'color: {theme.WARN}; font-size: 11px;')
+                self.lbl_docker_status.setStyleSheet(f"color: {theme.WARN}; font-size: 11px;")
                 self.btn_docker_start.setVisible(True)
                 self.btn_docker_stop.setVisible(False)
                 self.btn_docker_build.setVisible(False)
                 self.btn_docker_remove.setVisible(False)
             else:
                 self.lbl_docker_status.setText("● Docker: missing")
-                self.lbl_docker_status.setStyleSheet(f'color: {theme.BAD}; font-size: 11px;')
+                self.lbl_docker_status.setStyleSheet(f"color: {theme.BAD}; font-size: 11px;")
                 self.btn_docker_start.setVisible(False)
                 self.btn_docker_stop.setVisible(False)
                 self.btn_docker_build.setVisible(False)
@@ -949,6 +1037,7 @@ class WelcomeWindow(QDialog):
                     QTimer.singleShot(1500, _refresh_docker_picker)
                 else:
                     self.lbl_docker_status.setText(f"● Error: {res.message()}")
+
             self.lbl_docker_status.setText(f"● asking to {action}...")
             _so.run_system_op(_so.docker_daemon_argv(action), _so.DAEMON_TIMEOUT_S, _done)
 
@@ -964,14 +1053,21 @@ class WelcomeWindow(QDialog):
         def _build_docker_image():
             self.btn_docker_build.setText("Building...")
             self.btn_docker_build.setEnabled(False)
-            _so.run_system_op(_so.docker_build_argv(), _so.BUILD_TIMEOUT_S,
-                              _shown(self.btn_docker_build, "✓ Built", "🔨 Build Image"), stdin=_so.DOCKERFILE)
+            _so.run_system_op(
+                _so.docker_build_argv(),
+                _so.BUILD_TIMEOUT_S,
+                _shown(self.btn_docker_build, "✓ Built", "🔨 Build Image"),
+                stdin=_so.DOCKERFILE,
+            )
 
         def _remove_docker_picker():
             self.btn_docker_remove.setText("Removing...")
             self.btn_docker_remove.setEnabled(False)
-            _so.run_system_op(_so.docker_remove_argv(), _so.REMOVE_TIMEOUT_S,
-                              _shown(self.btn_docker_remove, "✓ Removed", "🗑 Remove Image"))
+            _so.run_system_op(
+                _so.docker_remove_argv(),
+                _so.REMOVE_TIMEOUT_S,
+                _shown(self.btn_docker_remove, "✓ Removed", "🗑 Remove Image"),
+            )
 
         self.btn_docker_start.clicked.connect(_start_docker_picker)
         self.btn_docker_stop.clicked.connect(_stop_docker_picker)
@@ -979,12 +1075,13 @@ class WelcomeWindow(QDialog):
         self.btn_docker_remove.clicked.connect(_remove_docker_picker)
 
         from PySide6.QtCore import QTimer
+
         QTimer.singleShot(100, _refresh_docker_picker)
         QTimer.singleShot(100, _refresh_gpu_picker)
 
         sep_env = QFrame()
         sep_env.setFrameShape(QFrame.Shape.HLine)
-        sep_env.setStyleSheet(f'color: {theme.HAIRLINE};')
+        sep_env.setStyleSheet(f"color: {theme.HAIRLINE};")
         dlay.addWidget(sep_env)
 
         # ── Onboarding section ───────────────────────────────────────
@@ -993,55 +1090,69 @@ class WelcomeWindow(QDialog):
 
         ob_title = QLabel("Onboarding")
         ob_title.setStyleSheet(
-            f'color: {theme.LINK_ALT}; font-size: 13px; font-weight: bold; background: transparent; border: none;')
+            f"color: {theme.LINK_ALT}; font-size: 13px; font-weight: bold; background: transparent; border: none;"
+        )
         ob_hdr_row.addWidget(ob_title)
 
         self.lbl_ob_llm_status = QLabel("● LLM: Offline")
-        self.lbl_ob_llm_status.setStyleSheet(f'color: {theme.BAD}; font-size: 11px; margin-left: 10px; font-weight: bold;')
+        self.lbl_ob_llm_status.setStyleSheet(
+            f"color: {theme.BAD}; font-size: 11px; margin-left: 10px; font-weight: bold;"
+        )
         ob_hdr_row.addWidget(self.lbl_ob_llm_status)
         ob_hdr_row.addStretch()
         dlay.addLayout(ob_hdr_row)
 
         ob_blurb = QLabel(
-            "Let the agent populate this project's documentation in three "
-            "phases. Each is independently re-runnable."
+            "Let the agent populate this project's documentation in three phases. Each is independently re-runnable."
         )
         ob_blurb.setStyleSheet(
-            f'color: {theme.FG_MUTE}; font-size: 11px; background: transparent; border: none; padding-bottom: 2px;')
+            f"color: {theme.FG_MUTE}; font-size: 11px; background: transparent; border: none; padding-bottom: 2px;"
+        )
         ob_blurb.setWordWrap(True)
         dlay.addWidget(ob_blurb)
 
         self.lbl_onboard_status = QLabel()
         self.lbl_onboard_status.setStyleSheet(
-            f'color: {theme.WARN}; font-size: 11px; background: transparent; border: none; padding-bottom: 4px;')
+            f"color: {theme.WARN}; font-size: 11px; background: transparent; border: none; padding-bottom: 4px;"
+        )
         self.lbl_onboard_status.setWordWrap(True)
         dlay.addWidget(self.lbl_onboard_status)
 
         self.cb_review = QCheckBox("Use review mode for onboarding")
         self.cb_review.setChecked(True)
-        self.cb_review.setStyleSheet(f'color: {theme.EDITOR_FG}; font-size: 13px; font-weight: bold; padding-top: 6px;')
+        self.cb_review.setStyleSheet(f"color: {theme.EDITOR_FG}; font-size: 13px; font-weight: bold; padding-top: 6px;")
         dlay.addWidget(self.cb_review)
 
-        lbl_review_desc = QLabel("Intercepts the agent's file writes and shows a side-by-side diff so you can <b>Apply</b> or <b>Discard</b> changes. Highly recommended.")
-        lbl_review_desc.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px; margin-left: 22px; padding-bottom: 6px;')
+        lbl_review_desc = QLabel(
+            "Intercepts the agent's file writes and shows a side-by-side diff so you can <b>Apply</b> or <b>Discard</b> changes. Highly recommended."
+        )
+        lbl_review_desc.setStyleSheet(
+            f"color: {theme.FG_MUTE}; font-size: 11px; margin-left: 22px; padding-bottom: 6px;"
+        )
         lbl_review_desc.setWordWrap(True)
         dlay.addWidget(lbl_review_desc)
 
         self.cb_ob_thinking = QCheckBox("Enable agent thinking (reasoning)")
         self.cb_ob_thinking.setChecked(self.temp_cfg.settings.get("enable_thinking", True))
-        self.cb_ob_thinking.setStyleSheet(f'color: {theme.EDITOR_FG}; font-size: 13px; font-weight: bold;')
+        self.cb_ob_thinking.setStyleSheet(f"color: {theme.EDITOR_FG}; font-size: 13px; font-weight: bold;")
         dlay.addWidget(self.cb_ob_thinking)
 
-        lbl_thinking_desc = QLabel("Lets the agent use a private reasoning channel before responding. Disabling saves tokens but reduces planning quality. This choice only applies to the upcoming onboarding session.")
+        lbl_thinking_desc = QLabel(
+            "Lets the agent use a private reasoning channel before responding. Disabling saves tokens but reduces planning quality. This choice only applies to the upcoming onboarding session."
+        )
         lbl_thinking_desc.setTextFormat(Qt.TextFormat.PlainText)
-        lbl_thinking_desc.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px; margin-left: 22px; padding-bottom: 6px;')
+        lbl_thinking_desc.setStyleSheet(
+            f"color: {theme.FG_MUTE}; font-size: 11px; margin-left: 22px; padding-bottom: 6px;"
+        )
         lbl_thinking_desc.setWordWrap(True)
         dlay.addWidget(lbl_thinking_desc)
 
         self.txt_extra_instructions = QPlainTextEdit()
         self.txt_extra_instructions.setPlaceholderText("Additional instructions for the agent (optional)...")
         self.txt_extra_instructions.setMaximumHeight(60)
-        self.txt_extra_instructions.setStyleSheet(f'background: {theme.BG_DEEP}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE}; padding: 4px; font-size: 11px;')
+        self.txt_extra_instructions.setStyleSheet(
+            f"background: {theme.BG_DEEP}; color: {theme.EDITOR_FG}; border: 1px solid {theme.HAIRLINE}; padding: 4px; font-size: 11px;"
+        )
         dlay.addWidget(self.txt_extra_instructions)
 
         # Blue buttons — match the rest of the nav. Color is no longer
@@ -1055,7 +1166,7 @@ class WelcomeWindow(QDialog):
             row.setSpacing(6)
             row.setContentsMargins(0, 0, 0, 0)
             lbl = QLabel(phase_lbl)
-            lbl.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 11px; font-weight: bold;')
+            lbl.setStyleSheet(f"color: {theme.FG_FAINT}; font-size: 11px; font-weight: bold;")
             btn = QPushButton(btn_text)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setStyleSheet(_link_qss("{theme.LINK_ALT}", "{theme.HIGHLIGHT}"))
@@ -1068,9 +1179,9 @@ class WelcomeWindow(QDialog):
             return btn
 
         self.btn_gen_preflight = _make_ob_btn("Phase 0:", "🔍 Pre-flight codebase analysis", ONBOARD_PREFLIGHT_PROMPT)
-        self.btn_gen_map       = _make_ob_btn("Phase 1:", "📋 Generate project map", ONBOARD_MAP_PROMPT)
-        self.btn_gen_kb        = _make_ob_btn("Phase 2:", "📚 Generate findings", ONBOARD_KNOWLEDGE_PROMPT)
-        self.btn_gen_presets   = _make_ob_btn("Phase 3:", "📌 Generate context presets", ONBOARD_PRESETS_PROMPT)
+        self.btn_gen_map = _make_ob_btn("Phase 1:", "📋 Generate project map", ONBOARD_MAP_PROMPT)
+        self.btn_gen_kb = _make_ob_btn("Phase 2:", "📚 Generate findings", ONBOARD_KNOWLEDGE_PROMPT)
+        self.btn_gen_presets = _make_ob_btn("Phase 3:", "📌 Generate context presets", ONBOARD_PRESETS_PROMPT)
 
         self._ob_btn_list = [self.btn_gen_preflight, self.btn_gen_map, self.btn_gen_kb, self.btn_gen_presets]
         dlay.addLayout(ob_btns)
@@ -1080,7 +1191,8 @@ class WelcomeWindow(QDialog):
             "The project should contain source files for the agent to analyze."
         )
         prereq.setStyleSheet(
-            f'color: {theme.FG_FAINT}; font-size: 10px; background: transparent; border: none; padding-top: 6px;')
+            f"color: {theme.FG_FAINT}; font-size: 10px; background: transparent; border: none; padding-top: 6px;"
+        )
         prereq.setWordWrap(True)
         dlay.addWidget(prereq)
 
@@ -1099,6 +1211,7 @@ class WelcomeWindow(QDialog):
         # [polish-r3-wheel-pk]
         try:
             from craftwerk.ui_qt.shared.wheel_filter import _install_wheel_filter_globally
+
             _install_wheel_filter_globally(self, self.temp_cfg)
         except Exception:
             pass  # [polish-r3-picker-state]
@@ -1118,25 +1231,25 @@ class WelcomeWindow(QDialog):
         arrow_m = "▲" if self._sort_dir == "asc" else "▼"
 
         active_qss = _link_qss("{theme.LINK_ALT}", "{theme.HIGHLIGHT}", size=11)
-        muted_qss  = _link_qss(theme.FG_FAINT, theme.EDITOR_FG, size=11, weight="normal")
+        muted_qss = _link_qss(theme.FG_FAINT, theme.EDITOR_FG, size=11, weight="normal")
 
         self.btn_sort_name.setText(f"by name {arrow_n}")
-        self.btn_sort_name.setStyleSheet(
-            active_qss if self._sort_key == "name" else muted_qss)
+        self.btn_sort_name.setStyleSheet(active_qss if self._sort_key == "name" else muted_qss)
 
         self.btn_sort_mod.setText(f"modified {arrow_m}")
-        self.btn_sort_mod.setStyleSheet(
-            active_qss if self._sort_key == "modified" else muted_qss)
+        self.btn_sort_mod.setStyleSheet(active_qss if self._sort_key == "modified" else muted_qss)
 
     def _sorted_projects(self):
         raw = list(self.projects_data)
-        reverse = (self._sort_dir == "desc")
+        reverse = self._sort_dir == "desc"
         if self._sort_key == "name":
             raw.sort(key=lambda p: p["name"].lower(), reverse=reverse)
         else:
+
             def _mod_key(p):
                 cached = _load_cached_metrics(Path(p["path"]))
                 return _project_modified_ts(Path(p["path"]), cached)
+
             raw.sort(key=_mod_key, reverse=reverse)
         return raw
 
@@ -1165,8 +1278,10 @@ class WelcomeWindow(QDialog):
 
         target_row = 0
         # default = most recently opened project (auto-mark on startup)
-        _lo = [(self.project_list.item(i).data(Qt.UserRole).get("last_opened", ""), i)
-               for i in range(self.project_list.count())]
+        _lo = [
+            (self.project_list.item(i).data(Qt.UserRole).get("last_opened", ""), i)
+            for i in range(self.project_list.count())
+        ]
         if _lo:
             target_row = max(_lo)[1]
         if keep_name:
@@ -1216,8 +1331,7 @@ class WelcomeWindow(QDialog):
                 self.lbl_metrics_stamp.setText("(unavailable)")
 
         if _is_unonboarded(path):
-            self.lbl_onboard_status.setText(
-                "⚠ Not onboarded yet — start with Generate project map.")
+            self.lbl_onboard_status.setText("⚠ Not onboarded yet — start with Generate project map.")
             self.lbl_onboard_status.setVisible(True)
         else:
             self.lbl_onboard_status.setVisible(False)
@@ -1262,11 +1376,13 @@ class WelcomeWindow(QDialog):
         """Ask what to call this project's agent. Blank/cancel -> 'Agent'.
         Stored in .agentkern/agent.json; shown on the chat panel."""
         name, ok = QInputDialog.getText(
-            self, "Name your agent",
+            self,
+            "Name your agent",
             "What would you like to call your agent?\n"
-            "(Leave blank for the default \"Agent\". This name is shown on the "
+            '(Leave blank for the default "Agent". This name is shown on the '
             "chat panel.)",
-            text="Agent")
+            text="Agent",
+        )
         if not ok:
             return "Agent"
         return name.strip() or "Agent"
@@ -1275,11 +1391,13 @@ class WelcomeWindow(QDialog):
         """Ask which files the agent may change in this project; cancel leaves the sandbox folders."""
         from PySide6.QtWidgets import QDialog, QDialogButtonBox, QVBoxLayout as _VBox, QLabel as _Label
         from craftwerk.ui_qt.shared import write_scope as ws
+
         dlg = QDialog(self)
         dlg.setWindowTitle("Where may the agent write?")
         lay = _VBox(dlg)
-        intro = _Label("Choose which files the agent may change in this project. "
-                       "You can change it later in Settings \u2192 Agent.")
+        intro = _Label(
+            "Choose which files the agent may change in this project. You can change it later in Settings \u2192 Agent."
+        )
         intro.setWordWrap(True)
         lay.addWidget(intro)
         ed = ws.WriteScopeEditor(dlg)
@@ -1297,8 +1415,9 @@ class WelcomeWindow(QDialog):
         try:
             ws.write_scope(path, mode, folders)
         except ValueError as e:
-            QMessageBox.warning(self, "Write scope",
-                                f"{e}. The sandbox folders apply until you choose in Settings \u2192 Agent.")
+            QMessageBox.warning(
+                self, "Write scope", f"{e}. The sandbox folders apply until you choose in Settings \u2192 Agent."
+            )
 
     @Slot()
     def add_existing(self):
@@ -1306,8 +1425,7 @@ class WelcomeWindow(QDialog):
         if not target_dir:
             return
         path = Path(target_dir)
-        name, ok = QInputDialog.getText(
-            self, "Project Name", "Name this project:", text=path.name)
+        name, ok = QInputDialog.getText(self, "Project Name", "Name this project:", text=path.name)
         if ok and name:
             agent_name = self._prompt_agent_name()
             scaffold_craftwerk(path, agent_name=agent_name)
@@ -1317,12 +1435,10 @@ class WelcomeWindow(QDialog):
 
     @Slot()
     def create_empty(self):
-        target_dir = QFileDialog.getExistingDirectory(
-            self, "Select Parent Folder for New Project")
+        target_dir = QFileDialog.getExistingDirectory(self, "Select Parent Folder for New Project")
         if not target_dir:
             return
-        name, ok = QInputDialog.getText(
-            self, "New Project", "Enter new project name:")
+        name, ok = QInputDialog.getText(self, "New Project", "Enter new project name:")
         if ok and name:
             path = Path(target_dir) / name
             path.mkdir(parents=True, exist_ok=True)
@@ -1338,6 +1454,7 @@ class WelcomeWindow(QDialog):
         p = getattr(self, "_flag_path_604", "")
         if p:
             from craftwerk.ui_qt.shared.projects import set_project_flag
+
             set_project_flag(p, self.ed_flag.text().strip())
 
     def open_selected_project(self):
@@ -1376,7 +1493,8 @@ class WelcomeWindow(QDialog):
         self.initial_prompt = prompt
         self.initial_agent_mode = "review" if self.cb_review.isChecked() else ""
         self.initial_enable_thinking = (
-            self.cb_ob_thinking.isChecked() if hasattr(self, "cb_ob_thinking")
+            self.cb_ob_thinking.isChecked()
+            if hasattr(self, "cb_ob_thinking")
             else self.temp_cfg.settings.get("enable_thinking", True)
         )
         save_project(data["name"], data["path"])
@@ -1388,8 +1506,7 @@ class WelcomeWindow(QDialog):
         if not items:
             return
         data = items[0].data(Qt.UserRole)
-        new_name, ok = QInputDialog.getText(
-            self, "Rename", "New Project Name:", text=data["name"])
+        new_name, ok = QInputDialog.getText(self, "Rename", "New Project Name:", text=data["name"])
         if ok and new_name:
             save_project(new_name, data["path"])
             self.refresh_list(preserve_selection=False)
@@ -1401,10 +1518,11 @@ class WelcomeWindow(QDialog):
             return
         data = items[0].data(Qt.UserRole)
         ans = QMessageBox.question(
-            self, "Remove",
-            f"Remove '{data['name']}' from recent projects?\n"
-            f"(Files will not be deleted)",
-            QMessageBox.Yes | QMessageBox.No)
+            self,
+            "Remove",
+            f"Remove '{data['name']}' from recent projects?\n(Files will not be deleted)",
+            QMessageBox.Yes | QMessageBox.No,
+        )
         if ans == QMessageBox.Yes:
             remove_project_from_list(data["path"])
             self.refresh_list()
@@ -1414,6 +1532,7 @@ class WelcomeWindow(QDialog):
         try:
             from PySide6.QtCore import QSettings
             from pathlib import Path as _P
+
             ini = str(_P.home() / ".config" / "craftwerk" / "picker.ini")
             _P(ini).parent.mkdir(parents=True, exist_ok=True)
             qs = QSettings(ini, QSettings.Format.IniFormat)
@@ -1427,6 +1546,7 @@ class WelcomeWindow(QDialog):
         try:
             from PySide6.QtCore import QSettings
             from pathlib import Path as _P
+
             ini = str(_P.home() / ".config" / "craftwerk" / "picker.ini")
             if not _P(ini).exists():
                 return
@@ -1454,4 +1574,3 @@ class WelcomeWindow(QDialog):
     def closeEvent(self, event):
         self._persist_picker_state()
         super().closeEvent(event)
-

@@ -7,6 +7,7 @@ compiled patterns.
 import re
 from functools import lru_cache
 
+
 @lru_cache(maxsize=1024)
 def _compile_pattern(pattern: str):
     if pattern.startswith("re:"):
@@ -24,21 +25,21 @@ def _compile_pattern(pattern: str):
             if i + 1 < n and pattern[i + 1] == "*":
                 j = i + 2
                 if j < n and pattern[j] == "/":
-                    out.append(r'(?:.*/)?')
+                    out.append(r"(?:.*/)?")
                     i = j + 1
                 else:
-                    out.append(r'.*')
+                    out.append(r".*")
                     i = j
             else:
-                out.append(r'[^/]*')
+                out.append(r"[^/]*")
                 i += 1
         elif c == "?":
-            out.append(r'[^/]')
+            out.append(r"[^/]")
             i += 1
         elif c == ".":
-            out.append(r'\.')
+            out.append(r"\.")
             i += 1
-        elif c in r'^$+(){}|\\':
+        elif c in r"^$+(){}|\\":
             out.append(re.escape(c))
             i += 1
         elif c == "[":
@@ -50,10 +51,10 @@ def _compile_pattern(pattern: str):
             while j < n and pattern[j] != "]":
                 j += 1
             if j >= n:
-                out.append(r'\[')
+                out.append(r"\[")
                 i += 1
             else:
-                cls = pattern[i:j+1]
+                cls = pattern[i : j + 1]
                 if cls.startswith("[!"):
                     cls = "[^" + cls[2:]
                 out.append(cls)
@@ -62,7 +63,7 @@ def _compile_pattern(pattern: str):
             out.append(c)
             i += 1
 
-    return (re.compile(r'\A' + "".join(out) + r'\Z'), False)
+    return (re.compile(r"\A" + "".join(out) + r"\Z"), False)
 
 
 def _match_glob_or_regex(filepath: str, pattern: str) -> bool:

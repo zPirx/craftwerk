@@ -9,13 +9,21 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QCheckBox,
-    QLabel, QListWidget, QSplitter, QInputDialog,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QPushButton,
+    QCheckBox,
+    QLabel,
+    QListWidget,
+    QSplitter,
+    QInputDialog,
 )
 
 from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
 from .monaco import MonacoWebView, DIFF_EDITOR_TEMPLATE
+
 
 class DiffPanel(QWidget):
     def __init__(self, app_config):
@@ -28,27 +36,27 @@ class DiffPanel(QWidget):
 
         # top toolbar with wrap + minimap toggles for the diff
         top_bar = QWidget()
-        top_bar.setStyleSheet(f'background-color: {theme.BG_HEADER}; border-bottom: 1px solid {theme.HAIRLINE};')
+        top_bar.setStyleSheet(f"background-color: {theme.BG_HEADER}; border-bottom: 1px solid {theme.HAIRLINE};")
         tb_lay = QHBoxLayout(top_bar)
         tb_lay.setContentsMargins(12, 6, 12, 6)
         tb_lay.setSpacing(10)
 
         lbl_hdr = QLabel("<b>Diff Viewer</b>")
-        lbl_hdr.setStyleSheet(f'color: {theme.HIGHLIGHT}; font-size: 12px; border: none;')
+        lbl_hdr.setStyleSheet(f"color: {theme.HIGHLIGHT}; font-size: 12px; border: none;")
         tb_lay.addWidget(lbl_hdr)
         tb_lay.addStretch()
 
         self.cb_diff_wrap = QCheckBox("wrap")
         self.cb_diff_wrap.setChecked(self.app_config.settings.get("diff_word_wrap", False))
         self.cb_diff_wrap.setToolTip("Soft-wrap long lines in the diff viewer")
-        self.cb_diff_wrap.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px; border: none;')
+        self.cb_diff_wrap.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 11px; border: none;")
         self.cb_diff_wrap.toggled.connect(self._on_diff_wrap_toggled)
         tb_lay.addWidget(self.cb_diff_wrap)
 
         self.cb_diff_minimap = QCheckBox("text minimap")
         self.cb_diff_minimap.setChecked(self.app_config.settings.get("diff_minimap", True))
         self.cb_diff_minimap.setToolTip("Show the code miniature map on the right")
-        self.cb_diff_minimap.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px; border: none;')
+        self.cb_diff_minimap.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 11px; border: none;")
         self.cb_diff_minimap.toggled.connect(self._on_diff_minimap_toggled)
         tb_lay.addWidget(self.cb_diff_minimap)
 
@@ -57,14 +65,16 @@ class DiffPanel(QWidget):
         self.btn_diff_mini_fit.setChecked(self.app_config.settings.get("diff_minimap_fit", False))
         self.btn_diff_mini_fit.setToolTip("Zoom out minimap to fit the whole file")
         self.btn_diff_mini_fit.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_diff_mini_fit.setStyleSheet(f'QPushButton {{ color: {theme.FG_MUTE}; font-size: 10px; background: transparent; border: none; padding: 2px; }} QPushButton:checked {{ color: {theme.LINK_ALT}; font-weight: bold; }} QPushButton:hover {{ color: {theme.EDITOR_FG}; }}')
+        self.btn_diff_mini_fit.setStyleSheet(
+            f"QPushButton {{ color: {theme.FG_MUTE}; font-size: 10px; background: transparent; border: none; padding: 2px; }} QPushButton:checked {{ color: {theme.LINK_ALT}; font-weight: bold; }} QPushButton:hover {{ color: {theme.EDITOR_FG}; }}"
+        )
         self.btn_diff_mini_fit.toggled.connect(self._on_diff_minimap_fit_toggled)
         tb_lay.addWidget(self.btn_diff_mini_fit)
 
         self.cb_diff_overview = QCheckBox("diff map")
         self.cb_diff_overview.setChecked(self.app_config.settings.get("diff_overview", True))
         self.cb_diff_overview.setToolTip("Show the diff overview ruler (the red/green map on the far right)")
-        self.cb_diff_overview.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px; border: none;')
+        self.cb_diff_overview.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 11px; border: none;")
         self.cb_diff_overview.toggled.connect(self._on_diff_overview_toggled)
         tb_lay.addWidget(self.cb_diff_overview)
         layout.addWidget(top_bar)
@@ -74,21 +84,23 @@ class DiffPanel(QWidget):
 
         # Left pane: queue
         left_pane = QWidget()
-        left_pane.setStyleSheet(f'background: {theme.BG_DEEP};')
+        left_pane.setStyleSheet(f"background: {theme.BG_DEEP};")
         left_lay = QVBoxLayout(left_pane)
         left_lay.setContentsMargins(5, 5, 5, 5)
 
         hdr = QLabel("Pending Approvals")
-        hdr.setStyleSheet(f'color: {theme.FG_FAINT}; font-weight: bold; font-size: 11px;')
+        hdr.setStyleSheet(f"color: {theme.FG_FAINT}; font-weight: bold; font-size: 11px;")
         left_lay.addWidget(hdr)
 
         self.list_widget = QListWidget()
-        self.list_widget.setStyleSheet(f'background: {theme.EDITOR_BG}; border: 1px solid {theme.HAIRLINE}; font-size: 11px;')
+        self.list_widget.setStyleSheet(
+            f"background: {theme.EDITOR_BG}; border: 1px solid {theme.HAIRLINE}; font-size: 11px;"
+        )
         self.list_widget.currentRowChanged.connect(self._on_row_changed)
         left_lay.addWidget(self.list_widget)
         self.status_lbl = QLabel("")
         self.status_lbl.setWordWrap(True)
-        self.status_lbl.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px;')
+        self.status_lbl.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 11px;")
         left_lay.addWidget(self.status_lbl)
 
         # Right pane: Monaco + buttons
@@ -106,21 +118,29 @@ class DiffPanel(QWidget):
 
         self.btn_discard = QPushButton("✗ Discard")
         self.btn_discard.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_discard.setStyleSheet(f'QPushButton {{ background: {theme.BAD_FILL}; color: white; padding: 6px 12px; border-radius: 4px; font-weight: bold; }} QPushButton:hover {{ background: {theme.BAD}; }}')
+        self.btn_discard.setStyleSheet(
+            f"QPushButton {{ background: {theme.BAD_FILL}; color: white; padding: 6px 12px; border-radius: 4px; font-weight: bold; }} QPushButton:hover {{ background: {theme.BAD}; }}"
+        )
         self.btn_discard.clicked.connect(self._discard_current)
 
         self.btn_apply = QPushButton("✓ Apply")
         self.btn_apply.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_apply.setStyleSheet(f'QPushButton {{ background: {theme.GOOD_FILL}; color: white; padding: 6px 12px; border-radius: 4px; font-weight: bold; }} QPushButton:hover {{ background: {theme.GOOD}; }}')
+        self.btn_apply.setStyleSheet(
+            f"QPushButton {{ background: {theme.GOOD_FILL}; color: white; padding: 6px 12px; border-radius: 4px; font-weight: bold; }} QPushButton:hover {{ background: {theme.GOOD}; }}"
+        )
         self.btn_apply.clicked.connect(self._apply_current)
 
         self.btn_defer = QPushButton("⏸ Defer")
         self.btn_defer.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_defer.setToolTip("Keep this diff for later: the agent goes on without it, and the diff stays "
-                                  "listed across restarts until you apply or discard it")
-        self.btn_defer.setStyleSheet(f'QPushButton {{ background: {theme.BG_RAISED}; color: {theme.FG}; '
-                                     f'padding: 6px 12px; border-radius: 4px; font-weight: bold; }} '
-                                     f'QPushButton:hover {{ background: {theme.BG_HOVER}; }}')
+        self.btn_defer.setToolTip(
+            "Keep this diff for later: the agent goes on without it, and the diff stays "
+            "listed across restarts until you apply or discard it"
+        )
+        self.btn_defer.setStyleSheet(
+            f"QPushButton {{ background: {theme.BG_RAISED}; color: {theme.FG}; "
+            f"padding: 6px 12px; border-radius: 4px; font-weight: bold; }} "
+            f"QPushButton:hover {{ background: {theme.BG_HOVER}; }}"
+        )
         self.btn_defer.clicked.connect(self._defer_diff)
 
         btn_lay.addStretch()
@@ -139,6 +159,7 @@ class DiffPanel(QWidget):
 
     def _debug(self, msg):
         from agentkern import debug as _dbg
+
         _dbg.log("monaco", str(msg))
 
     def _on_diff_wrap_toggled(self, v):
@@ -181,7 +202,11 @@ class DiffPanel(QWidget):
 
     def _update_diff_minimap_opts(self):
         m_map = "true" if self.cb_diff_minimap.isChecked() else "false"
-        m_fit = "'fit'" if getattr(self, "btn_diff_mini_fit", None) and self.btn_diff_mini_fit.isChecked() else "'proportional'"
+        m_fit = (
+            "'fit'"
+            if getattr(self, "btn_diff_mini_fit", None) and self.btn_diff_mini_fit.isChecked()
+            else "'proportional'"
+        )
         try:
             self.editor.page().runJavaScript(
                 f"if (window.editor) {{ "
@@ -214,7 +239,7 @@ class DiffPanel(QWidget):
     def _on_monaco_loaded(self, ok):
         self._debug("Monaco diff editor loadFinished ok=" + str(ok))
         if ok:
-            s_ed = self.app_config.settings.get('editor_font_size', 13)
+            s_ed = self.app_config.settings.get("editor_font_size", 13)
             wrap = "'on'" if self.app_config.settings.get("diff_word_wrap", False) else "'off'"
             mini = "true" if self.app_config.settings.get("diff_minimap", True) else "false"
             over = "true" if self.app_config.settings.get("diff_overview", True) else "false"
@@ -253,15 +278,28 @@ class DiffPanel(QWidget):
             body_classes=body_classes,
         )
         html_path.write_text(html, encoding="utf-8")
-        self._debug("wrote diff.html: wrap=" + wrap_initial +
-                    " text_minimap=" + minimap_initial +
-                    " diff_map=" + overview_initial)
+        self._debug(
+            "wrote diff.html: wrap="
+            + wrap_initial
+            + " text_minimap="
+            + minimap_initial
+            + " diff_map="
+            + overview_initial
+        )
 
         self.editor.setUrl(QUrl.fromLocalFile(str(html_path.resolve())))
 
     def enqueue_diff(self, path, orig, prop, tool_name, callback):
-        self._add({"path": str(path), "orig": str(orig), "prop": str(prop), "tool": str(tool_name), "cb": callback,
-                   "deferred_id": None})
+        self._add(
+            {
+                "path": str(path),
+                "orig": str(orig),
+                "prop": str(prop),
+                "tool": str(tool_name),
+                "cb": callback,
+                "deferred_id": None,
+            }
+        )
 
     def _add(self, item):
         self.queue.append(item)
@@ -277,6 +315,7 @@ class DiffPanel(QWidget):
     def load_deferred(self):
         """List the diffs deferred in earlier sessions of this project."""
         from craftwerk.ui_qt.shared import deferred_diffs
+
         try:
             items = deferred_diffs.load()
         except Exception as e:
@@ -292,6 +331,7 @@ class DiffPanel(QWidget):
             return
         item = self.queue[row]
         from craftwerk.ui_qt.shared import deferred_diffs
+
         try:
             item["deferred_id"] = deferred_diffs.defer(item["path"], item["orig"], item["prop"], item["tool"])
         except Exception as e:
@@ -311,7 +351,11 @@ class DiffPanel(QWidget):
         o_b64 = base64.b64encode(item["orig"].encode("utf-8")).decode("ascii")
         p_b64 = base64.b64encode(item["prop"].encode("utf-8")).decode("ascii")
         ext = Path(item["path"]).suffix.lower().replace(".", "")
-        lang = "python" if ext == "py" else ("javascript" if ext in ("js", "jsx") else ("typescript" if ext in ("ts", "tsx") else "plaintext"))
+        lang = (
+            "python"
+            if ext == "py"
+            else ("javascript" if ext in ("js", "jsx") else ("typescript" if ext in ("ts", "tsx") else "plaintext"))
+        )
 
         js = f"""
             (function() {{
@@ -329,10 +373,12 @@ class DiffPanel(QWidget):
 
     def _apply_current(self):
         row = self.list_widget.currentRow()
-        if row < 0: return
+        if row < 0:
+            return
         item = self.queue[row]
         if item.get("deferred_id"):
             from craftwerk.ui_qt.shared import deferred_diffs
+
             ok, msg = deferred_diffs.apply(item)
             self.status_lbl.setText(msg)
             global_logs.append("System Log", f"[DIFF] {msg}")
@@ -345,9 +391,11 @@ class DiffPanel(QWidget):
 
     def _discard_current(self):
         row = self.list_widget.currentRow()
-        if row < 0: return
+        if row < 0:
+            return
         if self.queue[row].get("deferred_id"):
             from craftwerk.ui_qt.shared import deferred_diffs
+
             item = self.queue.pop(row)
             self.list_widget.takeItem(row)
             deferred_diffs.discard(item)

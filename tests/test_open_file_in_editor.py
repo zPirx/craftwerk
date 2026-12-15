@@ -1,4 +1,5 @@
 """open_file_in_editor resolves a path once: relative to the project root, a missing file skipped and logged."""
+
 import os
 import sys
 from pathlib import Path
@@ -13,6 +14,7 @@ pytest.importorskip("PySide6")
 
 def _controller(root):
     from craftwerk.ui_qt.agent_controller import AgentSessionController
+
     opened = []
     ws = SimpleNamespace(load_script=opened.append)
     tabs = SimpleNamespace(setCurrentWidget=lambda w: None)

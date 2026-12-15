@@ -1,4 +1,5 @@
 """The Qt probe: only in a --debug launch, loopback only, a fixed set of requests, and its client tool."""
+
 import sys
 import threading
 import time
@@ -12,6 +13,7 @@ pytest.importorskip("PySide6")
 
 def _ask(qapp, req, port):
     import qtprobe
+
     out = {}
     t = threading.Thread(target=lambda: out.update(r=qtprobe.ask(req, port, timeout=5)))
     t.start()
@@ -25,6 +27,7 @@ def _ask(qapp, req, port):
 
 def test_the_probe_opens_only_in_a_debug_launch():
     from craftwerk import qt_probe
+
     assert qt_probe.probe_port({}) is None
     assert qt_probe.probe_port({"CW_DEBUG_PORT": "9223"}) == 9224
     assert qt_probe.probe_port({"CW_DEBUG_PORT": "9223", "CW_QT_PROBE_PORT": "9300"}) == 9300
@@ -34,6 +37,7 @@ def test_the_probe_answers_its_fixed_requests_on_loopback(qapp, tmp_path):
     from PySide6.QtNetwork import QHostAddress
     from PySide6.QtWidgets import QLabel, QScrollArea, QWidget
     from craftwerk import qt_probe
+
     w = QWidget()
     w.inner = QLabel("probe", w)
     w.area = QScrollArea(w)
