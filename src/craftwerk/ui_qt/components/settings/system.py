@@ -10,10 +10,8 @@ class SystemMixin:
     """The system part of SettingsPanel."""
 
     def _build_debug_channels_group(self, sec):
-        """One checkbox per registered debug channel. Persists the whole
-        {channel: bool} dict under app_config['debug_channels'] and mirrors
-        each toggle into the live debug._ENABLED set so it takes effect now.
-        Attaches via sec.addWidget (matching the other debug widgets)."""
+        """One checkbox per registered debug channel: saves {channel: bool} under app_config['debug_channels'],
+        and mirrors each toggle into the live debug._ENABLED set, so it takes effect at once."""
         from agentkern import debug as _dbg
         chans = _dbg.registered_channels()
         if not chans:

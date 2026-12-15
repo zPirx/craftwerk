@@ -1,6 +1,4 @@
 """Favorites panel — quick-access list of files/scripts/presets.
-
-Extracted from components/__init__.py in patch 10.
 """
 
 from pathlib import Path
@@ -14,25 +12,9 @@ from PySide6.QtWidgets import (
 from craftwerk.ui_qt.shared import theme
 
 class FavoritesPanel(QWidget):
-    """Grouped favorites with type-aware double-click (hotfix50).
-
-    Storage on disk stays a flat list of strings under settings['favorites'].
-    Each entry is either:
-      - "absolute/path/to/file.py"            → regular file
-      - "absolute/path/to/script.py"          → script (under .craftwerk/scripts/)
-      - "absolute/path/to/preset.json"        → preset (under .craftwerk/context/)
-      - "dir:absolute/path/to/preset_folder"  → folder-favorite (combined preset)
-
-    Rendering groups by type into sections with header rows. Section
-    headers are non-clickable.
-
-    Double-click:
-      - file/script → emit open_requested (main_window wires to workspace)
-      - preset      → emit load_preset_requested with the JSON path
-      - dir:        → emit load_preset_dir_requested with the folder path
-
-    Right-click → "Open in Editor" override + "Remove from Favorites".
-    """
+    """Favorites grouped by type: a file or script opens, a preset JSON loads, a dir: entry loads its folder preset.
+    Stored as a flat list of absolute paths under settings['favorites'], a folder favorite prefixed dir:.
+    Section headers are not clickable; right-click offers Open in Editor and Remove from Favorites."""
     open_requested              = Signal(Path)
     load_preset_requested       = Signal(str)   # absolute path to a .json
     load_preset_dir_requested   = Signal(str)   # absolute path to a folder

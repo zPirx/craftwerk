@@ -69,7 +69,7 @@ class ActiveFilesPanel(QWidget):
         self._tree.setIndentation(12)
         self._tree.setEditTriggers(QTreeWidget.NoEditTriggers)
         self._tree.setSelectionBehavior(QTreeWidget.SelectRows)
-        self._tree.setSortingEnabled(False)  # patch472 convention: Python-side
+        self._tree.setSortingEnabled(False)  # Python sorts the rows, never the view
         self._tree.setStyleSheet(theme.tree_qss(11) +
                                  "QTreeWidget { border: 1px solid %s; }" % theme.HAIRLINE)
         hh = self._tree.header()

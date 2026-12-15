@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
 """Read the running craftwerk window through its Qt probe, which ./run.sh --debug opens on 127.0.0.1:9224.
 
-    python tools/qtprobe.py window
-    python tools/qtprobe.py widget settings_panel.bench_section.table
-    python tools/qtprobe.py tree settings_panel.bench_section [--depth 2]
-    python tools/qtprobe.py shot settings_panel [--content] [--out DIR]
-    python tools/qtprobe.py resize WIDTH [HEIGHT]
+    python tools/qtprobe.py window | widget PATH | tree PATH [--depth 2] | resize WIDTH [HEIGHT]
+    python tools/qtprobe.py shot PATH [--content] [--out DIR]
 
-A path is a dotted attribute path from the window. shot saves PNG slices 1400 px tall into DIR (a new temporary
-folder by default); --content shoots a scroll area's whole content instead of the part in view. CW_QT_PROBE_PORT
-overrides the port. Standard library only.
+A PATH is a dotted attribute path from the window, as settings_panel.bench_section. shot saves PNG slices 1400 px
+tall into DIR (a new temporary folder by default); --content shoots a scroll area's whole content instead of the
+part in view. CW_QT_PROBE_PORT overrides the port. Standard library only.
 """
 import argparse
 import json

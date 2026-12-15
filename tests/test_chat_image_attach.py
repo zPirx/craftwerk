@@ -1,4 +1,4 @@
-"""Images in the chat (r-131): stored under .craftwerk, thumbnailed, refused without vision, sent with it."""
+"""Images in the chat: stored under .craftwerk, thumbnailed, refused without vision, sent with it."""
 from pathlib import Path
 
 from panel_driver import run_case

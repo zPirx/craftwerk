@@ -1,11 +1,8 @@
-"""Patch 33 guard — restore via proxy.setData(CheckStateRole) survives the
-double reload an export triggers, using REAL Qt (offscreen).
+"""Restoring a selection via proxy.setData(CheckStateRole) survives the double reload an export triggers.
 
-This is a real model+proxy+view test (not a mock): it builds the same
-QStandardItemModel + QSortFilterProxyModel + QTreeView shape the app uses,
-reproduces load()->wipe (x2) then the patch's restore path, and asserts the
-PROXY renders every snapshot file as Checked — which is what makes the view
-paint the ticks.
+A real model+proxy+view test with offscreen Qt: it builds the QStandardItemModel + QSortFilterProxyModel +
+QTreeView shape the app uses, reproduces load()->wipe twice, then the restore path, and asserts the PROXY renders
+every snapshot file as Checked, which is what makes the view paint the ticks.
 """
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

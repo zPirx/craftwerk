@@ -46,7 +46,7 @@ class AgentMixin:
         self.bgt_slider.valueChanged.connect(update_bgt)
         _bgt_label(self.bgt_slider.value())
         b_row.addWidget(self.bgt_lbl)
-        _agrid1043 = QGridLayout()  # 1043 2x2 sliders
+        _agrid1043 = QGridLayout()  # 2x2 sliders
         _agrid1043.addLayout(b_row, 0, 0); _agrid1043.addWidget(self.bgt_slider, 1, 0)
         c_row = QHBoxLayout()
         c_row.addWidget(QLabel("Compaction keep-tail:"))
@@ -84,7 +84,7 @@ class AgentMixin:
         lbl_read = QLabel("Max tokens per file:")
         lbl_read.setToolTip("Maximum characters the agent reads from a single file into context.<br>Larger files are truncated to this cap.<br>Shown in tokens beside the field — your per-file context budget.")
         self.read_lbl = QLabel(); self.read_lbl.setStyleSheet(f'color: {theme.LINK_ALT}; font-weight: bold;')
-        spin_read = QSlider(Qt.Orientation.Horizontal)  # 1043 slider
+        spin_read = QSlider(Qt.Orientation.Horizontal)
         spin_read.setRange(1000, 125000); spin_read.setSingleStep(1000)
         from craftwerk.ui_qt.shared import read_cap as _read_cap
         self.read_auto_btn = QPushButton("auto")
@@ -112,11 +112,10 @@ class AgentMixin:
         spin_tools.setRange(1, 100); spin_tools.setFixedWidth(80)
         spin_tools.setValue(self.app_config.settings.get("agent_tool_call_limit", 25))
         spin_tools.valueChanged.connect(lambda v: [self.app_config.settings.update({"agent_tool_call_limit": v}), self.app_config.save()])
-        # 1051 tools-spinner row: moved to the backup/docker row below
 
         lbl_conf = QLabel("Confirm Timeout (s):")
         self.conf_lbl = QLabel(); self.conf_lbl.setStyleSheet(f'color: {theme.LINK_ALT}; font-weight: bold;')
-        spin_conf = QSlider(Qt.Orientation.Horizontal)  # 1043 slider
+        spin_conf = QSlider(Qt.Orientation.Horizontal)
         spin_conf.setRange(30, 1200); spin_conf.setSingleStep(30)
         spin_conf.setValue(self.app_config.settings.get("confirmation_timeout", 300))
         def _upd_conf(v):
@@ -135,7 +134,7 @@ class AgentMixin:
         cb_docker.setChecked(self.app_config.settings.get("sandbox_use_docker", False))
         cb_docker.toggled.connect(lambda v: [self.app_config.settings.update({"sandbox_use_docker": v}), self.app_config.save()])
 
-        _bd_row = QHBoxLayout()  # 1051 tools-spinner row: backup | docker | Max Tools/Loop
+        _bd_row = QHBoxLayout()  # backup | docker | Max Tools/Loop
         _bd_row.addWidget(cb_backup)
         _bd_row.addStretch()
         _bd_row.addWidget(cb_docker)

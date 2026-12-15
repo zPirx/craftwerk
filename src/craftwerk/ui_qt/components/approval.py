@@ -1,6 +1,4 @@
 """Approval queue panel — pending agent confirmation requests.
-
-Extracted from components/__init__.py in patch 11.
 """
 
 from PySide6.QtCore import Qt, Signal
@@ -13,11 +11,8 @@ from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
 
 class ApprovalQueuePanel(QWidget):
-    """Pending Approvals — PySide6 port of the old approval_queue.py.
-    The agent calls enqueue_confirmation(message, resolve_cb) from the main
-    thread; this panel renders the item and resolves to True/False when the
-    user picks Allow or Deny. resolve_cb is invoked exactly once.
-    """
+    """Pending agent confirmations: enqueue_confirmation(message, resolve_cb) is called on the main thread, and
+    resolve_cb runs exactly once, with True on Allow and False on Deny."""
     count_changed = Signal(int)
 
     def __init__(self, parent=None):

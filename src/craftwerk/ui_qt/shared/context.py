@@ -1,6 +1,4 @@
 """Per-project file context with preset resolution.
-
-Extracted from shared.py in patch 13b.
 """
 
 import threading
@@ -23,11 +21,8 @@ class _LazyLogs:
 global_logs = _LazyLogs()
 
 class SimpleProjectContext:
-    """Lightweight project context used by the agent's tool registry.
-    The previous version left file_cache empty, which broke search_files,
-    search_file_content, and select_files — they all iterate over file_cache.
-    We now scan on init using core.scanner.scan_files (same logic as the
-    explorer panel uses)."""
+    """Project context for the agent's tool registry; it fills file_cache on init with core.scanner.scan_files, the
+    explorer's own scan, since search_files, search_file_content and select_files all iterate it."""
 
     # Cache freshness window. Two seconds comfortably covers a single
     # agent turn's parallel tool batch (typical batch finishes in <1s)
@@ -84,10 +79,8 @@ class SimpleProjectContext:
         return set()
 
     def select_files_by_pattern(self, pattern, action):
-        """Select files in the explorer matching a glob pattern.
-        Patterns are globs by default ('src/**/*.py'). Prefix with 're:'
-        for regex matching. action: 'replace' | 'add' | 'remove'. Returns
-        the list of matched relative paths."""
+        """Select the explorer files matching a glob ('src/**/*.py'), or a regex prefixed 're:'.
+        action is 'replace', 'add' or 'remove'; returns the matched relative paths."""
         self._refresh_file_cache_if_stale()  # hotfix53
         matched = []
         for rel in self.file_cache:
@@ -322,7 +315,7 @@ class SimpleProjectContext:
 
             # source-of-truth rebuild. set_state/setCheckState
             # ran under _is_updating (no on_item_changed -> no _sync_checked)
-            # and the patch110 proxy repaint is checked-only, so unchecks never
+            # and the proxy repaint is checked-only, so unchecks never
             # reached model.checked. Authoritatively rebuild from real checkstate.
             try:
                 _ck = set()

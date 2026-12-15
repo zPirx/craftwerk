@@ -1,4 +1,4 @@
-"""ONE theming home (patch484). Pure: constants + QSS strings + widget
+"""The one theming home. Pure: constants + QSS strings + widget
 factories reading settings dicts. No store, no controller, no project_path."""
 from PySide6.QtWidgets import QPushButton, QWidget, QLabel
 from PySide6.QtCore import Qt
@@ -89,9 +89,8 @@ def tab_qss(style="flat", px=11):
 
 
 def btn_qss(role, px=None, settings=None):
-    """Filled rounded button QSS by role. The step-4 factory seam - style comes
-    from tokens, size tiers stay qtflex's job (never setFixedWidth a bar member).
-    px=None reads button_font_size (1157); pass settings for the LIVE value."""
+    """Filled rounded button QSS by role: style comes from tokens, size tiers stay qtflex's job (never setFixedWidth a
+    bar member). px=None reads button_font_size; pass settings for the live value."""
     fg, hover = _BTN_ROLES[role]
     if px is None:
         px = px_for("button_font_size", settings)
@@ -133,10 +132,9 @@ def highlight_color(settings=None):
 
 
 def apply_highlight(app, color):
-    """Make color the selection colour of every live stylesheet naming the colour it replaces (or the default a
-    late-built widget still carries), and SELECT_BG for widgets built after; the window stylesheet carries it to
-    every other view (apply_global_styles). Never app.setPalette: with WebEngine loaded it crashed the process at
-    window close. Returns the number of stylesheets rewritten."""
+    """Make color the selection colour of every live stylesheet naming the old one, and SELECT_BG for later widgets;
+    the window stylesheet carries it to every other view. Never app.setPalette: with WebEngine loaded it crashes the
+    process at window close. Returns the number of stylesheets rewritten."""
     global SELECT_BG
     stale = {SELECT_BG, SELECT_BG_DEFAULT} - {color}
     n = 0
@@ -158,12 +156,9 @@ def px_for(key, settings=None):
 
 
 def elem_px(key, settings=None):
-    """px for one ELEMENT-size key. For the font-coupled roles (button / tab /
-    header / tree row) this is a FLOOR, and 0 means no floor - the font decides.
-    Final size = max(floor, font + padding + border): Qt computes the right side
-    as sizeHint, QSS min-height supplies the left. No auto-scale mode exists
-    because max() cannot reach the states a mode would need (decision
-    2026-07-15). scrollbar_size carries no glyph, so it is an absolute width."""
+    """px for one element-size key. For the font-coupled roles (button, tab, header, tree row) it is a floor, 0 meaning
+    none: the size is max(floor, Qt's sizeHint), the floor set by QSS min-height. scrollbar_size carries no glyph,
+    so it is an absolute width."""
     return max(0, min(ELEM_MAX, _raw(key, settings, 0)))
 
 
@@ -183,11 +178,9 @@ def linked_font_keys(settings=None):
 
 
 def step_fonts(settings, delta):
-    """Global +/-: add `delta` px to every LINKED font role. Returns the new
-    {key: px} map, or raises ValueError naming the roles that would leave
-    FONT_MIN..FONT_MAX. Blocks WHOLE, never partially: one stalled role while its
-    peers move destroys the user's relative shape, and the reverse step cannot
-    restore it."""
+    """Global +/-: add `delta` px to every linked font role; returns the new {key: px} map, or raises ValueError naming
+    the roles that would leave FONT_MIN..FONT_MAX. The step is refused whole, since one stalled role while its peers
+    move destroys the relative shape the reverse step cannot restore."""
     out, blocked = {}, []
     for k in linked_font_keys(settings):
         v = px_for(k, settings) + delta
@@ -210,7 +203,7 @@ def sort_label(text, active, desc):
 
 # --- QSS templates ---
 def tree_qss(font_px=None, settings=None):
-    """font_px=None reads tree_font_size (1157); pass settings for the LIVE value."""
+    """font_px=None reads tree_font_size; pass settings for the live value."""
     if font_px is None:
         font_px = px_for("tree_font_size", settings)
     return (
@@ -221,7 +214,7 @@ def tree_qss(font_px=None, settings=None):
         % (BG, FG, font_px, SEC_PAD, BG_HEADER, FG_MUTE, font_px))
 
 def hairline(parent=None):
-    """True 1px line (QFrame HLine draws 2 - patch481 scar)."""
+    """A true 1px line, since QFrame's HLine draws 2."""
     s = QWidget(parent)
     s.setFixedHeight(1)
     s.setStyleSheet("background: %s;" % HAIRLINE)
@@ -232,10 +225,8 @@ def section_color():
     return FG_MUTE
 
 def link_button(text, color=LINK, settings=None, px=None):
-    """ONE button factory. settings['button_style']: 'text' (default) | 'standard'.
-    'standard' variant reserved - sized in the sweep session, NOT here, so the
-    current text-only layout cannot break.
-    px=None reads button_font_size from settings (1157)."""
+    """The one button factory. settings['button_style'] is 'text' (default) or 'standard', which is reserved and
+    not sized yet. px=None reads button_font_size from settings."""
     b = QPushButton(text)
     if px is None:
         px = px_for("button_font_size", settings)

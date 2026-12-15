@@ -1,15 +1,12 @@
 """Global mouse-wheel event filter installer.
 
-Extracted from shared.py in patch 13b. The WheelDelayFilter import from
-the components package stays deferred inside the function to avoid a
-circular import (components imports from this package).
+The WheelDelayFilter import from the components package stays inside the function, since components imports
+from this package.
 """
 
 def _install_wheel_filter_globally(root_widget, app_config):
-    """[polish-r3-wheel] Walk every descendant of root_widget and install
-    the WheelDelayFilter on widgets whose wheel events typically hijack
-    a surrounding scroll area. Widgets with property("no_wheel_delay")
-    set to True are skipped."""
+    """Install the WheelDelayFilter on every descendant of root_widget whose wheel would hijack a surrounding
+    scroll area, skipping widgets whose property("no_wheel_delay") is True."""
     from PySide6.QtWidgets import (
         QSpinBox, QDoubleSpinBox, QComboBox, QSlider,
         QPlainTextEdit, QTextEdit, QWidget,

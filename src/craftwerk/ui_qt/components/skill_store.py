@@ -1,5 +1,6 @@
-"""Skill store (patch456, F10 v1) - pending installs + installed browse.
-Reads via the controller (never the store directly). Mount beside Skill log."""
+"""Skill store - pending installs and a browse of the installed skills.
+
+Reads via the controller, never the store directly. Mounted beside the Skill log."""
 from pathlib import Path
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QTreeWidget, QTreeWidgetItem, QSizePolicy)

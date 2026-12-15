@@ -1,6 +1,7 @@
-"""Library panel (patch352, design 354/355) — read-only product help over
-assets/help/. QSplitter(nav | reader), thin grey-blue handle, persisted size + tree
-expand-state via app_config. Nav grouped from index.md headers."""
+"""Library panel — read-only product help over assets/help/.
+
+QSplitter(nav | reader) with a thin grey-blue handle; its size and the tree's expand state persist in app_config.
+The nav is grouped from the headers of index.md."""
 import re
 from pathlib import Path
 from PySide6.QtWidgets import (

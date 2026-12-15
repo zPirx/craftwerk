@@ -1,6 +1,4 @@
 """Workspace editor — main script/file editor (Monaco-backed).
-
-Extracted from components/__init__.py in patch 11.
 """
 
 import base64
@@ -82,7 +80,7 @@ class WorkspaceEditor(QWidget):
         self.cb_run_root.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 11px; border: none;')
         toolbar.addWidget(self.cb_run_root)
 
-        # [monaco-polish-v1] word-wrap + minimap toggles
+        # word-wrap + minimap toggles
         self.cb_wrap = QCheckBox("wrap")
         self.cb_wrap.setChecked(self.app_config.settings.get("editor_word_wrap", True))
         self.cb_wrap.setToolTip("Soft-wrap long lines in the editor")
@@ -154,8 +152,7 @@ class WorkspaceEditor(QWidget):
                     _live = str((Path.home() / ".config" / "craftwerk" / "cache").resolve())
                     if _live not in html_path.read_text(encoding="utf-8", errors="ignore"):
                         html_path.unlink()
-                        from craftwerk.ui_qt.shared import global_logs as _gl1027
-                        _gl1027.append("System Log",
+                        global_logs.append("System Log",
                             "[EDITOR] stale monaco.html removed (old base_url) - re-download Monaco in Settings.")
                         return
                 except Exception:
@@ -174,7 +171,7 @@ class WorkspaceEditor(QWidget):
                 s_ed = self.app_config.settings.get("editor_font_size", 13)
                 m_map = str(self.app_config.settings.get("editor_minimap", True)).lower()
                 m_fit = "'fit'" if self.app_config.settings.get("editor_minimap_fit", False) else "'proportional'"
-                # [monaco-polish-v1] also apply wrap + scrollBeyondLastLine
+                # also apply wrap + scrollBeyondLastLine
                 s_wrap = "'on'" if self.app_config.settings.get("editor_word_wrap", True) else "'off'"
                 self.editor_monaco.page().runJavaScript(
                     f"if (window.editor) window.editor.updateOptions({{fontSize: {s_ed}, minimap: {{enabled: {m_map}, size: {m_fit}}}, wordWrap: {s_wrap}, scrollBeyondLastLine: true, overviewRulerBorder: false, hideCursorInOverviewRuler: true}});"
@@ -378,17 +375,8 @@ class WorkspaceEditor(QWidget):
 
 
     def save(self, run_after=False):
-        """Save dispatcher.
-
-        - Save button (run_after=False) on an unsaved buffer → prompts
-          for a permanent location, then writes.
-        - Run button (run_after=True) on an unsaved buffer → dumps to
-          a hidden scratch file under .craftwerk/scripts/ and runs it
-          without prompting. The user's copy-paste-evaluate loop is
-          uninterrupted.
-        - Either button on a saved buffer → writes in place and (if
-          run_after) executes.
-        """
+        """Save the buffer in place; an unsaved buffer asks for a location, except under Run (run_after), which writes a
+        hidden scratch file under .craftwerk/scripts/ and runs it without asking."""
         is_unsaved = self.current_script is None
 
         if is_unsaved and not run_after:

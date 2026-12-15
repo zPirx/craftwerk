@@ -1,4 +1,4 @@
-"""Headless test for ui_qt/shared/theme.py (patch484; s16 new-module rule)."""
+"""Headless test for ui_qt/shared/theme.py."""
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication

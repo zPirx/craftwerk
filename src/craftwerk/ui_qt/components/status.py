@@ -1,6 +1,4 @@
 """Status row — service-health LEDs + services dropdown.
-
-Extracted from components/__init__.py in patch 11.
 """
 
 import json
@@ -49,17 +47,14 @@ class _StatusLedDot(QWidget):
 
 
 class StatusLedRow(QWidget):
+    """A row of service LEDs, each polling its endpoint on a timer: green reachable, red unreachable, amber
+    checking; a click re-checks. Fits QTabWidget.setCornerWidget()."""
     # Probe results emitted from background threads. Signals
     # marshal automatically to the receiver's (main) thread,
     # unlike QTimer.singleShot which silently fails when called
     # from a Python thread without a Qt event loop.
     _probe_result = Signal(str, bool, str, str, str)
 
-    """A horizontal row of small colored LEDs for service status. Each LED
-    polls its endpoint on a timer. Green = reachable, red = unreachable,
-    amber = checking. Click toggles a manual re-check.
-
-    Renders cleanly inside QTabWidget.setCornerWidget()."""
     def __init__(self, parent=None, app_config=None, project_root=None):
         super().__init__(parent)
         self.app_config = app_config
@@ -146,14 +141,8 @@ class StatusLedRow(QWidget):
         threading.Thread(target=self._do_check, args=(key, url), daemon=True).start()
 
     def _do_check(self, key, url):
-        """Background HTTP probe. Logs first failure per service so silent
-        misconfigurations surface in the System Log. Result is delivered
-        via the _probe_result signal — which marshals safely from this
-        worker thread to the main thread where _apply_result lives.
-
-        DO NOT use QTimer.singleShot here — this thread has no Qt event
-        loop, so the timer would never fire and the LEDs would stay grey
-        forever. (That was the LED bug for 7 hotfixes running.)"""
+        """Background HTTP probe; logs each service's first failure and hands the result over the _probe_result signal.
+        QTimer.singleShot here never fires, since this thread has no Qt event loop, and the LEDs would stay grey."""
         import urllib.request
         import urllib.error
         if callable(url):
@@ -244,13 +233,8 @@ class StatusLedRow(QWidget):
         return super().eventFilter(obj, event)
 
     def _resolve_llm_url(self):
-        """Resolve the active model's host/port from the global model YAMLs.
-        Uses the app_config passed at construction time. Probes /v1/models
-        which every OpenAI-compatible server exposes.
-
-        Note: YAMLs often set host='0.0.0.0' so the server listens on every
-        interface. That's correct for binding but wrong for connecting —
-        normalize to 127.0.0.1 for the probe URL only."""
+        """The active model's /v1/models URL, from the global model YAMLs through the construction-time app_config.
+        A host of 0.0.0.0 binds every interface but cannot be connected to, so the probe uses 127.0.0.1."""
         import yaml
         host, port = "127.0.0.1", "8080"
         try:
@@ -294,10 +278,8 @@ class StatusLedRow(QWidget):
             return "http://127.0.0.1:8080/v1/models"
 
     def _load_services_json(self):
-        """Read .craftwerk/services.json. Returns a list of service dicts,
-        OR the legacy hardcoded backend/frontend pair when no services.json
-        exists. Keeps existing projects working without forcing them to
-        add a config file."""
+        """The service dicts of .craftwerk/services.json, or the built-in backend and frontend pair where the file
+        is missing, so a project without one still shows its LEDs."""
         from pathlib import Path as _P
 
         if not self.project_root:
@@ -316,12 +298,8 @@ class StatusLedRow(QWidget):
 
 
 class ServicesButton(QToolButton):
-    """A compact dropdown menu listing services from .craftwerk/services.json.
-    Each service gets start / stop / restart actions. Owns a QProcess per
-    started service so the user can stop it from the same menu.
-
-    Placed next to the StatusLedRow in the tab corner — its label updates
-    to show running count, e.g. 'services (2) ▾'."""
+    """Dropdown of the services in .craftwerk/services.json with start, stop and restart; it owns one QProcess
+    per started service, and its label counts the running ones, as 'services (2) ▾'."""
 
     def __init__(self, project_root, parent=None):
         super().__init__(parent)
@@ -440,9 +418,9 @@ class ServicesButton(QToolButton):
             log_name, f"[exited with code {code}]"))
 
         global_logs.append("System Log", f"[SERVICE] starting {name}: {cmd}")
-        from PySide6.QtCore import QProcess as _QP927  # no CDP fd leak
-        _upp927 = _QP927.UnixProcessParameters()
-        _upp927.flags = _QP927.UnixProcessFlag.CloseFileDescriptors
+        # the child closes inherited fds, so it holds no CDP socket
+        _upp927 = QProcess.UnixProcessParameters()
+        _upp927.flags = QProcess.UnixProcessFlag.CloseFileDescriptors
         proc.setUnixProcessParameters(_upp927)
         proc.start("/bin/bash", ["-c", cmd])
         self._procs[name] = proc

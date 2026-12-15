@@ -1,6 +1,4 @@
 """Explorer panel — main project file tree with selection.
-
-Extracted from components/__init__.py in patch 10.
 """
 
 
@@ -104,13 +102,13 @@ class ExplorerPanel(FileTreePanelBase):
             menu.addAction(act_new_ctx)
             menu.addAction(act_add_excl)
 
-            act_del = QAction("Delete", self)  # patch158/160 pointer-scoped
+            act_del = QAction("Delete", self)  # pointer-scoped
             act_del.triggered.connect(
                 lambda _=False, p=path_str: self._delete_selected(only=p))
             menu.addSeparator()
             menu.addAction(act_del)
 
-            act_dup = QAction("Duplicate", self)  # patch159/160 pointer-scoped
+            act_dup = QAction("Duplicate", self)  # pointer-scoped
             act_dup.triggered.connect(
                 lambda _=False, p=path_str: self._duplicate_selected(only=p))
             menu.addAction(act_dup)
@@ -158,10 +156,8 @@ class ExplorerPanel(FileTreePanelBase):
             global_logs.append("System Log", f"[CONTEXT] Saved {target.name}")
 
     def _delete_selected(self, only: str = ""):
-        """Delete checked files, else the clicked `fallback`
-        path. Confirm, physically remove, refresh. shutil.rmtree for
-        dirs / unlink for files; per-item try/except so one failure
-        does not abort the batch."""
+        """Delete the checked files, else the clicked `fallback` path: confirm, remove, refresh.
+        One failing item never aborts the batch."""
         import shutil
         from craftwerk.ui_qt.shared import global_logs
         # only= wins (pointer-scoped menu); else the checkbox selection.

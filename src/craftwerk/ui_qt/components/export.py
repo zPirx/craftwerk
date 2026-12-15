@@ -1,6 +1,4 @@
 """Export panel — export selected files as txt/folder/zip.
-
-Extracted from components/__init__.py in patch 11.
 """
 
 import shutil
@@ -241,16 +239,9 @@ class ExportPanel(QWidget):
             return None
 
     def _restore_selection(self, snapshot):
-        """Restore `snapshot` after the export-triggered reload(s).
-
-        The watcher reload (FileTreeModel.load -> removeRows) is debounced and
-        usually fires TWICE per export, wiping check-states each time. We
-        listen to `modelLoaded` across a short settling window and re-apply on
-        every fire. Critically, the VISIBLE re-check is driven through the
-        PROXY via setData(CheckStateRole) — the same path a user click uses —
-        because re-checking the source items with setCheckState updates the
-        data but does NOT repaint the view for a freshly-reloaded generation.
-        """
+        """Re-apply `snapshot` on every modelLoaded in a short window, since the export's reload usually fires twice.
+        The re-check goes through the PROXY's setData(CheckStateRole), as a click does: setCheckState on the source
+        items updates the data but never repaints a freshly reloaded view."""
         if not snapshot:
             return
         try:

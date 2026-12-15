@@ -1,7 +1,6 @@
 """UI-side log routing.
 
-Extracted from shared.py in patch 13b. Defines the LogManager class
-only; the global_logs singleton is created in the package __init__.
+Defines the LogManager class only; the global_logs singleton is created in the package __init__.
 """
 
 from PySide6.QtCore import QObject, Signal

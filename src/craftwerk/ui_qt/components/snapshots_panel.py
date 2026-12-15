@@ -1,4 +1,5 @@
-"""Snapshots panel (patch349, design 354/355) — state-navigation tab.
+"""Snapshots panel — state-navigation tab.
+
 Thin grey-blue handle, persisted split sizes. Restore routes through confirm()
 (checkbox + Learn-more link). app_config passed in from main_window."""
 from PySide6.QtWidgets import (

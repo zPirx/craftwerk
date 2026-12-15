@@ -1,11 +1,10 @@
 """Base classes for file/tree panels.
 
-Extracted from components.py in patch 09. Holds:
+Holds:
   - BaseTreePanel — shared UI shell (search bar, toolbar, footer)
   - FileTreePanelBase — adds physical file-tree data layer + watcher
 
-Concrete panels (ExplorerPanel, ScriptsPanel, ContextPanel, etc.)
-still live in __init__.py for now; they'll move out in patches 10–11.
+The concrete panels (ExplorerPanel, ScriptsPanel, ContextPanel and the others) each live in their own module.
 """
 
 import base64
@@ -312,11 +311,9 @@ class FileTreePanelBase(BaseTreePanel):
         # so the proxy has re-mapped/re-sorted to the rebuilt source rows before
         # the proxy setData repaint runs. The synchronous re-check raced the
         # rebuild (marks flashed then vanished). singleShot(0) is the settle.
-        from PySide6.QtCore import QTimer as _QTimer114
 
-        # restore hangs off modelLoaded (the build is async,
-        # 302) — set_selected_by_paths writes the source directly from the
-        # checked set, no proxy re-drive, no settle timer (kills 109-115).
+        # restore hangs off modelLoaded, since the build is async; set_selected_by_paths writes the source
+        # directly from the checked set, with no proxy re-drive and no settle timer
         def _restore_on_loaded():
             try:
                 self.file_model.modelLoaded.disconnect(_restore_on_loaded)
@@ -328,8 +325,7 @@ class FileTreePanelBase(BaseTreePanel):
                 # glyphs paint. set_selected_by_paths writes the SOURCE under
                 # _is_updating (data correct, no paint). The proxy setData must
                 # route to on_item_changed UNGUARDED — guarding it makes
-                # the handler early-return and the glyph never repaints (the
-                # patch115 bug). Probe v4: unguarded drive sticks (hit=stuck=92).
+                # the handler early-return and the glyph never repaints.
                 from PySide6.QtCore import Qt, QModelIndex as QModelIndex
                 _pm = self.proxy_model
                 _fm = self.file_model

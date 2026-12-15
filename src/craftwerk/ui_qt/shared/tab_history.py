@@ -30,10 +30,8 @@ class TabHistory:
 
 class ThumbNav(QObject):
     """A thumb-button press anywhere in the window steps the tab widget's history.
-
-    It filters the window's native QWindow, which every mouse press of the window passes before any widget, and
-    never the application: for a Python application filter PySide wraps the object of every event, and wrapping
-    an object sets a property whose event re-enters the same filter mid-wrap and segfaults (w1-h1-g53)."""
+    It filters the window's native QWindow, never the application: PySide wraps every event's object for an
+    application filter, and a wrap sets a property whose event re-enters the filter mid-wrap and segfaults."""
 
     def __init__(self, window, tabs):
         super().__init__(window)

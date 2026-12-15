@@ -1,6 +1,6 @@
 """File-tree models and custom tree views.
 
-Extracted from components.py in patch 09. Holds:
+Holds:
   - ShiftClickTreeView / ShiftClickTreeWidget (range-select on shift-click)
   - FileTreeProxyModel (folders-above-files sorting)
   - FileTreeModel (the explorer's data model)
@@ -27,24 +27,9 @@ from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
 
 class ShiftClickTreeView(QTreeView):
-    """QTreeView with shift-click range select on checkable rows.
-
-    Behavior (matches every file manager / mail client / IDE):
-      - Plain click on a row → Qt's default behavior (toggles checkbox if
-        the click hit the checkbox, selects the row otherwise).
-      - Shift+click anywhere on a row → range-toggle from the last
-        clicked row (the "anchor") to this row. Every checkable row in
-        between gets set to the SAME state as the target's *current*
-        state would have flipped to under a plain click. This means
-        shift+clicking an unchecked row checks the whole range, and
-        shift+clicking a checked row unchecks the whole range.
-
-    The previous version tried to detect "click was on the checkbox
-    sub-rect" via Qt's QStyle internals. That was brittle and silently
-    failed across themes. This version doesn't care WHERE on the row
-    the click landed — if Shift is held, the whole visible range gets
-    toggled. Users expect this anyway.
-    """
+    """QTreeView where shift+click anywhere on a row sets every checkable row from the anchor to it to the state a plain
+    click would give the target; a plain click keeps Qt's default. Where on the row the click lands is never read,
+    since detecting the checkbox rect through QStyle failed across themes."""
     def __init__(self, parent=None):
         super().__init__(parent)
         self._anchor_index = None
@@ -106,15 +91,8 @@ class ShiftClickTreeView(QTreeView):
 
 
 class ShiftClickTreeWidget(QTreeWidget):
-    """QTreeWidget twin of ShiftClickTreeView. Same UX: plain click does
-    Qt's default thing; shift+click anywhere on a checkable row range-
-    toggles every checkable row between the anchor and the target to a
-    single state (the opposite of what the target currently has).
-
-    Why a separate class: QTreeView + model uses QModelIndex; QTreeWidget
-    holds QTreeWidgetItem references and is walked via item APIs. The
-    two can be unified once the Diff Manager refactor lands and we
-    extract a shared base. For now this is the simplest correct fix."""
+    """QTreeWidget twin of ShiftClickTreeView, with the same shift+click range toggle.
+    A separate class since a QTreeWidget is walked by item, never by QModelIndex."""
     def __init__(self, parent=None):
         super().__init__(parent)
         self._anchor_item = None
@@ -444,11 +422,8 @@ class FileTreeModel(QStandardItemModel):
         self.selectionChanged.emit(self.get_selected_count())
 
     def set_selected_by_paths(self, paths):
-        """Check exactly the file items whose stored path (Qt.UserRole) is in
-        `paths`; uncheck the rest. Recomputes folder tri-state + colours,
-        mirroring select_all. This restores the DATA; the export restore path
-        also drives the proxy via setData so the VIEW repaints (see export.py).
-        """
+        """Check exactly the file items whose path (Qt.UserRole) is in `paths`, uncheck the rest, recompute the
+        folders' tri-states and colours. This restores the data only; the export restore drives the proxy to repaint."""
         wanted = {str(p) for p in (paths or [])}
         self.checked = set(wanted)
         self._is_updating = True

@@ -1,6 +1,6 @@
 """Settings panel — global preferences UI.
 
-Extracted from components/__init__.py in patch 11.
+The panel core lives here; each section is built by a mixin in its own module: ui, server, agent, gpu and system.
 """
 
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -138,9 +138,8 @@ class SettingsPanel(UserInterfaceMixin, ServerMixin, AgentMixin,
 
     def _fold_guarded(self, container, checked, btn, title, key=None):
         """Open or close one fold, painting held off until its relayout lands; key saves it in settings_collapsed.
-
-        patch439/443: the layout completes through a POSTED LayoutRequest, so a synchronous re-enable painted children
-        at squeezed intermediate geometry; singleShot(0) runs after the posted events and is the fence."""
+        The layout completes through a posted LayoutRequest, so a synchronous re-enable paints at squeezed geometry;
+        singleShot(0) runs after the posted events and is the fence."""
         top = self.window() or self
         top.setUpdatesEnabled(False)
         try:

@@ -142,14 +142,8 @@ class GpuMixin:
             self.gpu_state_lbl.setStyleSheet(f'color: {theme.BAD}; font-size: 11px; padding: 4px 0;')
 
     def _on_gpu_apply_clicked(self):
-        """Run the GPU apply in a background thread and emit a Signal when
-        done. The signal handler runs on the main thread (Qt marshals
-        cross-thread automatically), which is what we need to safely touch
-        the QLabel + QPushButton.
-
-        The previous version used QTimer.singleShot from inside the worker
-        thread, which silently fails because Python threads have no Qt
-        event loop. That's why the button got "stuck on Applying…"."""
+        """Run the GPU apply on a worker thread; its result Signal lands on the main thread, which owns the widgets.
+        QTimer.singleShot from a Python thread never fires, since that thread has no Qt event loop."""
         from craftwerk.main import _apply_gpu_limit
         power = int(self.gpu_pl_spin.value())
         fans  = bool(self.gpu_cb_fans.isChecked())

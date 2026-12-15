@@ -1,6 +1,4 @@
 """Logs panel — multi-pane scrolling log viewer.
-
-Extracted from components/__init__.py in patch 11.
 """
 
 from PySide6.QtCore import Qt, Slot, Signal, QTimer
@@ -152,9 +150,8 @@ class DynamicLogPane(FloorCap, QWidget):
         self.pager_prev.clicked.connect(lambda: self._pager_nav(-1))
         self.pager_next.clicked.connect(lambda: self._pager_nav(+1))
         hdr.addSpacing(8)
-        from PySide6.QtCore import Qt as _Qt599
         for _w in (self.pager_prev, self.pager_lbl, self.pager_next, self.term_led):
-            hdr.addWidget(_w, 0, _Qt599.AlignmentFlag.AlignVCenter)
+            hdr.addWidget(_w, 0, Qt.AlignmentFlag.AlignVCenter)
         def _pager_vis():
             _on = self.combo.currentText() == "Execution Output"
             for _w in (self.term_led, self.pager_prev, self.pager_lbl, self.pager_next):

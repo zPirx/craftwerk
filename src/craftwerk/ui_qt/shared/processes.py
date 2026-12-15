@@ -1,8 +1,7 @@
 """Subprocess lifecycle managers (scripts + LLM server).
 
-Extracted from shared.py in patch 13b. Both managers use global_logs
-via a deferred import inside their methods (avoids an import cycle with
-the package __init__ that owns the singleton).
+Both managers import global_logs inside their methods, since the package __init__ that owns the singleton
+imports this module.
 """
 
 import subprocess
@@ -16,11 +15,8 @@ from PySide6.QtCore import QObject, Signal, QProcess
 
 
 class _LazyLogs:
-    """Deferred proxy for the global_logs singleton.
-
-    processes.py is imported during package __init__ before global_logs
-    exists, so we can't bind it at module load. This proxy resolves it
-    on first use (by which point __init__ has finished)."""
+    """Deferred proxy for the global_logs singleton, resolved on first use: the package __init__ imports this module
+    before it creates the singleton."""
     _real = None
     def append(self, *a, **k):
         if _LazyLogs._real is None:
@@ -49,9 +45,9 @@ class ScriptProcessManager(QObject):
         self.process.finished.connect(self.handle_finished)
         global_logs.append("Execution Output", "\fSTART_EXECUTION\f")
         global_logs.append("Execution Output", "\n--- 🚀 Running: " + script_path.name + " ---\n")
-        from PySide6.QtCore import QProcess as _QP928  # no CDP fd leak
-        _upp928 = _QP928.UnixProcessParameters()
-        _upp928.flags = _QP928.UnixProcessFlag.CloseFileDescriptors
+        # the child closes inherited fds, so it holds no CDP socket
+        _upp928 = QProcess.UnixProcessParameters()
+        _upp928.flags = QProcess.UnixProcessFlag.CloseFileDescriptors
         self.process.setUnixProcessParameters(_upp928)
         self.process.start("python", ["-u", str(script_path)])
 
@@ -104,7 +100,7 @@ class LLMProcessManager(QObject):
             return line
 
     def tail_source_state(self):
-        """patch430: 'live' | 'file' | 'none'. ONE decision, every label."""
+        """'live' | 'file' | 'none': one decision, read by every label."""
         from PySide6.QtCore import QProcess as _QP
         if self.process is not None and self.process.state() == _QP.ProcessState.Running:
             return "live"
@@ -225,18 +221,17 @@ class LLMProcessManager(QObject):
         self.process.stateChanged.connect(self.handle_state)
 
         self.log_emitted.emit(f"[SYSTEM] Starting LLM Server in {work_dir}...\n❯ {cmd}\n")
-        from PySide6.QtCore import QProcess as _QP927  # no CDP fd leak
-        _upp927 = _QP927.UnixProcessParameters()
-        _upp927.flags = _QP927.UnixProcessFlag.CloseFileDescriptors
+        # the child closes inherited fds, so it holds no CDP socket
+        _upp927 = QProcess.UnixProcessParameters()
+        _upp927.flags = QProcess.UnixProcessFlag.CloseFileDescriptors
         self.process.setUnixProcessParameters(_upp927)
         # DETACHED - a plain QProcess child dies with the QProcess destructor
         # at app exit, ignoring shutdown_kill_llm. Track the PID; stdout is lost
         # (log tail 425-430 is the log source). handle_stdout/state stay wired
         # but silent for the detached path.
-        from PySide6.QtCore import QProcess as _QPD939
         # close inherited fds
         _cmd1026 = "for fd in $(ls /proc/self/fd); do [ $fd -gt 2 ] && eval \"exec $fd>&-\" 2>/dev/null; done; " + cmd
-        _ok934, _pid934 = _QPD939.startDetached("/bin/bash", ["-c", _cmd1026], str(work_dir))
+        _ok934, _pid934 = QProcess.startDetached("/bin/bash", ["-c", _cmd1026], str(work_dir))
         self._detached_pid = _pid934 if _ok934 else None
         self.process = None
         if not _ok934:

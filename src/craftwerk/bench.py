@@ -96,9 +96,9 @@ def settings_of(params):
     """The parameters that change what fits, as strings, so a row matches the Settings it was measured with."""
     out = {k: str(params[k]) for k in SETTING_KEYS if params.get(k) is not None}
     if str(out.get("mmproj_offload", "")).lower() in ("off", "false", "0") or out.get("vision") == "off":
-        out.pop("mmproj_offload", None)  # the encoder on the CPU, as every row before zpi-0107 ran, or none at all
+        out.pop("mmproj_offload", None)  # the encoder on the CPU, as older rows ran, or none at all
     if out.get("image_max_tokens") in ("0", "0.0") or out.get("vision") == "off":
-        out.pop("image_max_tokens", None)  # the model's own cap, as every row before zpi-0108 ran
+        out.pop("image_max_tokens", None)  # the model's own cap, as older rows ran
     return out
 
 

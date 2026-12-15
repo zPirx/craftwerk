@@ -1,7 +1,6 @@
 """Chat panel — web-based agent chat UI.
 
-Extracted from components/__init__.py in patch 11. Uses a
-QWebEngineView to render ui_qt/assets/index.html.
+A QWebEngineView renders ui_qt/assets/index.html.
 """
 
 from datetime import datetime
@@ -21,7 +20,7 @@ from craftwerk.ui_qt.shared import theme
 from craftwerk.ui_qt.shared.defaults import STRIP_THINKING_DEFAULT
 
 class _ImageInputFilter(QObject):
-    """Takes images dropped on or pasted into the chat input into the panel's pending images (r-131); any other
+    """Takes images dropped on or pasted into the chat input into the panel's pending images; any other
     drop or paste keeps the text input's own behaviour."""
 
     def __init__(self, panel):
@@ -98,14 +97,8 @@ class ChatPage(QWebEnginePage):
 
 
 class ChatPanel(QWidget):
-    """Agent chat panel with action bar, Send/Stop controls, and a token/tok-s
-    status strip. Signals:
-        copy_requested      — user clicked 'copy'
-        save_requested      — user clicked 'save'
-        stop_requested      — user clicked the orange Stop button
-        thinking_toggled(bool)
-        auto_expand_toggled(bool)
-    """
+    """Agent chat panel with action bar, Send/Stop controls, and a token/tok-s status strip.
+    Signals: copy_requested, save_requested, stop_requested, thinking_toggled(bool), auto_expand_toggled(bool)."""
     copy_requested      = Signal()
     save_requested      = Signal()
     stop_requested      = Signal()
@@ -599,8 +592,8 @@ class ChatPanel(QWidget):
 
 
     def _update_input_tokens(self):
-        """946: ~len/4 estimate of the typed prompt; color vs window-derived
-        soft trigger / hard limit (never baked constants - s16)."""
+        """~len/4 estimate of the typed prompt, coloured against the soft trigger and hard limit the window derives,
+        never a baked constant."""
         try:
             n = len(self.input_box.toPlainText()) // 4
             if n <= 0:
@@ -800,11 +793,8 @@ class ChatPanel(QWidget):
             pass
 
     def _on_thinking_toggled(self, v):
-        """Toggle the model-level thinking feature. The next agent run
-        picks this up from app_config.settings['enable_thinking'] via
-        main_window.send_message → opts dict → AgentLoop options.
-        Thinking containers themselves are always rendered when produced
-        — this only controls whether they get produced at all."""
+        """Toggle whether the model thinks; the next run reads app_config.settings['enable_thinking'].
+        Thinking containers always render when produced; this decides only whether they are produced."""
         self.app_config.settings["enable_thinking"] = v
         self.app_config.save()
         self.thinking_toggled.emit(v)

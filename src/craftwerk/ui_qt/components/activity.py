@@ -1,7 +1,7 @@
 """Activity hub: one events source, read through lenses - each lens a query over the spine of one session.
 
-r-047 (timeline B3): the old panel was a list nothing wrote to. A lens names its columns and how it reads; the
-economics lens prices each send from the prompt ledger. The store is opened read-only (store_browser.open_ro)."""
+A lens names its columns and how it reads; the economics lens prices each send from the prompt ledger. The store
+is opened read-only (store_browser.open_ro)."""
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime

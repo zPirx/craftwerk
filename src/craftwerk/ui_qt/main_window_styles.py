@@ -1,10 +1,7 @@
 """Global stylesheet application for the main window.
 
-Extracted from main_window.py in patch 14. apply_global_styles is a
-free function taking the window instance; it reads window.app_config
-and the various panels exactly as the original method did via window.
-Kept as a function (not a class) because it's a single stateless
-operation over the window's existing widgets.
+apply_global_styles is a free function taking the window instance; it reads window.app_config and the panels.
+A function rather than a class, since it is one stateless pass over the window's widgets.
 """
 
 from PySide6.QtGui import QFont

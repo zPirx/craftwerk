@@ -1,33 +1,25 @@
-"""Reusable Qt worker-thread primitives for ui_qt (extracted patch309/D2a).
+"""Reusable Qt worker-thread primitives for ui_qt.
 
-Home of _StoreScanThread — the generic off-GUI-thread seam (patch300). Lives
-here, not in agent_controller, so components (file_tree, panel_base) import it
-without importing the controller (the latent circular import D2a removes)."""
-from PySide6.QtCore import QThread as _QThread78, Signal as _Signal78
+Home of _StoreScanThread, the generic off-GUI-thread seam. It lives here rather than in the controller, so
+components (file_tree, panel_base) import it without importing the controller."""
+from PySide6.QtCore import QThread, Signal
 
 
-_live_scan_threads = []  # patch547: keep-alive (QThread destroyed-while-running)
+_live_scan_threads = []  # keeps each running thread referenced, since Qt aborts on a QThread destroyed mid-run
 
-class _StoreScanThread(_QThread78):
-    def start(self, *a, **kw):  # patch547
+class _StoreScanThread(QThread):
+    """The generic off-GUI-thread seam: scan_fn() runs a pure read on a worker thread and must not touch Qt; the
+    caller connects .scanned to a main-thread slot that applies the result. Latest-wins is the caller's concern."""
+    def start(self, *a, **kw):
         _live_scan_threads.append(self)
-        self.finished.connect(self._unregister_1080)  # 1080/1091: bound slot
+        self.finished.connect(self._unregister_1080)  # a bound slot, never a lambda
         super().start(*a, **kw)
 
     def _unregister_1080(self):
         if self in _live_scan_threads:
             _live_scan_threads.remove(self)
 
-    """patch300: THE generic off-GUI-thread seam. Runs a pure-read scan_fn on a
-    worker thread, emits its result to the main thread where apply_fn renders it.
-    No business logic lives here — it is the marshalling boundary only, so every
-    future module (Phase D2 replay/extraction) threads store work the SAME way:
-    one primitive, not a new QThread subclass per operation (§6 one-algorithm).
-
-    scan_fn(): pure read, returns any object (must not touch Qt).
-    The caller connects .scanned to a main-thread slot/lambda that does the GUI
-    mutation. Latest-wins is the caller's concern (pass a seq via the lambda)."""
-    scanned = _Signal78(object)
+    scanned = Signal(object)
 
     def __init__(self, scan_fn, parent=None):
         super().__init__(parent)
@@ -44,12 +36,12 @@ class _StoreScanThread(_QThread78):
             pass
 
 
-class _IdleCompactionThread(_QThread78):
+class _IdleCompactionThread(QThread):
     """Runs compact_messages off the GUI thread so the summarize HTTP call
     never freezes the UI. Marshals all UI events back via queued signals."""
-    event_emitted = _Signal78(object)
-    replaced = _Signal78(object)
-    done = _Signal78(object)
+    event_emitted = Signal(object)
+    replaced = Signal(object)
+    done = Signal(object)
 
     def __init__(self, messages, model_config, options, session_id, parent=None,
                  keep_recent_tokens=None):
@@ -68,7 +60,7 @@ class _IdleCompactionThread(_QThread78):
             try:
                 if getattr(ev, "type", "") == "compaction_end":
                     result.update(ev.data or {})
-                elif getattr(ev, "type", "") == "compaction_noop":  # patch827
+                elif getattr(ev, "type", "") == "compaction_noop":
                     if (ev.data or {}).get("error"):
                         result["error"] = ev.data["error"]
                 self.event_emitted.emit(ev)
@@ -89,13 +81,11 @@ class _IdleCompactionThread(_QThread78):
         self.done.emit(result)
 
 
-class _L2RollupThread(_QThread78):
-    """patch145: Level-2 selective roll-up off the GUI thread. Clones
-    _IdleCompactionThread's signal shape but summarizes already-built level-1
-    bodies and supersedes them (NOT compact_messages). Emits compaction_*
-    events so it renders in a normal bar."""
-    event_emitted = _Signal78(object)
-    done = _Signal78(object)
+class _L2RollupThread(QThread):
+    """Level-2 selective roll-up off the GUI thread: summarizes built level-1 bodies and supersedes them.
+    It emits compaction_* events, so it renders in a normal bar."""
+    event_emitted = Signal(object)
+    done = Signal(object)
 
     def __init__(self, event_ids, model_config, session_id, parent=None):
         super().__init__(parent)
@@ -113,9 +103,7 @@ class _L2RollupThread(_QThread78):
             except Exception:
                 pass
 
-        # patch146: delegate to the shared synchronous core. The thread owns ONLY
-        # the start/progress/end render events; the SQL+summarize+persist logic
-        # lives once in session_store.rollup_summaries (one ALGORITHM, two callers).
+        # the thread owns only the start, progress and end events; session_store.rollup_summaries does the work
         _emit(AgentEvent(type="compaction_start",
                          data={"folded_count": len(self._ids), "level": 2}))
 
@@ -128,16 +116,15 @@ class _L2RollupThread(_QThread78):
             _emit(AgentEvent(type="compaction_pp", data=pp))
         result = _store.rollup_summaries(self._ids, self._mc, self._sid,
                                          on_delta=_on_delta, on_pp=_on_pp943)
-        # 394: ALWAYS close the bar — an error left the spinner running forever.
+        # always close the bar, since an error would leave the spinner running
         _emit(AgentEvent(type="compaction_end", data=dict(result)))
         self.done.emit(result)
 
 
-class _DistillThread(_QThread78):
-    """949: distill selected summaries -> distillate off the GUI thread.
-    Clone of _L2RollupThread; calls store_compaction.distill_span (947; renamed 1099)."""
-    event_emitted = _Signal78(object)
-    done = _Signal78(object)
+class _DistillThread(QThread):
+    """Distill the selected summaries into a distillate off the GUI thread, through store_compaction.distill_span."""
+    event_emitted = Signal(object)
+    done = Signal(object)
 
     def __init__(self, event_ids, model_config, session_id, parent=None, thinking=False):
         super().__init__(parent)
@@ -151,12 +138,12 @@ class _DistillThread(_QThread78):
         from agentkern.agent_types import AgentEvent
         result = {"distilled_count": 0}
 
-        def _on_pp(pp):  # 950: gauge during digest prefill
+        def _on_pp(pp):  # the gauge during the digest's prefill
             try:
                 self.event_emitted.emit(AgentEvent(type="pp_progress", data=pp))
             except Exception:
                 pass
-        def _on_delta(piece):  # 952: live token count on the bar
+        def _on_delta(piece):  # the live token count on the bar
             try:
                 self.event_emitted.emit(AgentEvent(
                     type="compaction_progress", data={"delta": piece}))
@@ -173,11 +160,10 @@ class _DistillThread(_QThread78):
         self.done.emit(result)
 
 
-class _TokenCountThread(_QThread78):
-    """patch299: compute_context_tokens off the GUI thread. Emits the final
-    int back to the main thread; the controller renders it on the queued slot
-    so estimate_tokens (per-message tokenize over history) never blocks the UI."""
-    counted = _Signal78(int)
+class _TokenCountThread(QThread):
+    """compute_context_tokens off the GUI thread: the controller renders the int on a queued slot, so the per-message
+    tokenizing never blocks the UI."""
+    counted = Signal(int)
 
     def __init__(self, messages, opts, project_root, server_exact, parent=None):
         super().__init__(parent)
@@ -198,5 +184,3 @@ class _TokenCountThread(_QThread78):
         except Exception:
             pass
 
-
-# _StoreScanThread moved to ui_qt/shared/threads.py (patch309/D2a)

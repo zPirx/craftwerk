@@ -1,6 +1,4 @@
 """Scripts panel — project-local executable scripts.
-
-Extracted from components/__init__.py in patch 10.
 """
 
 from pathlib import Path

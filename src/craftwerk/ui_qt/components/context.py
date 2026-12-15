@@ -1,8 +1,6 @@
 """Context Presets panel — saved file-selection groups.
 
-Extracted from components/__init__.py in patch 10. Contains:
-  - ContextTreeItem (custom QTreeWidgetItem with directory-first sorting)
-  - ContextPanel (panel widget)
+Holds ContextTreeItem (a QTreeWidgetItem sorting folders first) and ContextPanel.
 """
 
 from pathlib import Path
@@ -334,8 +332,8 @@ class ContextPanel(FloorCap, BaseTreePanel):
         if col == 0:
             meta = item.data(0, Qt.ItemDataRole.UserRole)
             if not meta: return
-            # strip the file-count badge prefix (`[N] `/`[N+M] `,
-            # patch163) before the rename compare. itemChanged fires on a
+            # strip the file-count badge prefix (`[N] `/`[N+M] `)
+            # before the rename compare. itemChanged fires on a
             # checkbox toggle too; without this a toggle looks like a rename
             # and bakes the badge into the filename (-> `[1] [1] ...` stack).
             # Strip BOTH sides so files already corrupted by this bug stop

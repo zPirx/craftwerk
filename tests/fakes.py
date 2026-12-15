@@ -1,4 +1,4 @@
-"""Test doubles for the dev-center suite (patch 17)."""
+"""Test doubles for the craftwerk test suite."""
 
 import threading
 

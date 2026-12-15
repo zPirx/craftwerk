@@ -1,6 +1,4 @@
 """Project list persistence and .craftwerk scaffolding.
-
-Extracted from shared.py in patch 13a.
 """
 
 import json
@@ -135,10 +133,8 @@ HOST_SCAFFOLD_FOLDERS = ("context", "scripts", "logs")
 
 
 def scaffold_craftwerk(project_path: Path, agent_name: str = "Agent"):
-    """Create the .craftwerk/ and .agentkern/ trees for a new project. Includes an empty
-    services.json template — users edit it to register backend/frontend/
-    other long-running services for this project. The status LEDs row at
-    the top of the window auto-populates from this file."""
+    """Create the .craftwerk/ and .agentkern/ trees for a new project, with an empty services.json the user fills with
+    the project's long-running services; the status LED row reads it."""
     import json
     dc_dir = project_path / ".craftwerk"
     engine_dir = engine_dir_of(project_path)

@@ -1,7 +1,6 @@
 """Diff viewer panel — side-by-side review of proposed file edits.
 
-Extracted from components/__init__.py in patch 11. Renders via Monaco
-diff editor in a QWebEngineView.
+Renders through the Monaco diff editor in a QWebEngineView.
 """
 
 import base64

@@ -1,9 +1,7 @@
 """Agent event routing: AgentWorkerThread emits AgentEvents, the router
 turns them into the correct chat-panel JS calls.
 
-Uses the REAL AgentWorkerThread and a FakeArchitectService playing a
-scripted event stream. route_event mirrors handle_agent_event; patch 18
-will point both at the same extracted controller method.
+Uses the REAL AgentWorkerThread and a FakeArchitectService playing a scripted event stream.
 """
 
 import json

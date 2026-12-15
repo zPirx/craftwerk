@@ -1,30 +1,14 @@
-"""Pure chat-replay rendering (extracted patch310/D2b).
+"""Chat replay rendering.
 
-chat_history_to_js(chat_history) -> list[str] of JS hook calls. No Qt, no
-controller state — takes the message list explicitly so it is unit-testable
-without a QApplication. Body is byte-identical to the old
-AgentSessionController._chat_history_to_js, with self.chat_history threaded
-in as the `chat_history` parameter (the only self ref in the original).
+chat_history_to_js(chat_history) -> list[str] of JS hook calls. No Qt and no controller state: it takes the message
+list as a parameter, so a test runs it without a QApplication.
 """
 
 
 def chat_history_to_js(chat_history):
-    """patch36a/46: rebuild the conversation into the SAME structured JS
-    hooks the live path uses, so a restored chat shows real thinking
-    blocks, tool containers (args + output), PARALLEL BATCH wrappers, and
-    COMPACTION bars instead of flat text.
-
-    tool_result->tool_call pairing: collect every tool_call id on active
-    assistant turns; a tool_result whose id is known closes its container
-    via endTool(); an orphaned one (parent folded by compaction) falls
-    back to appendSystem.
-
-    patch46 additions:
-      * compaction turns -> startCompaction()/endCompaction() (real bar,
-        expand + export work via the global bridge in index.html).
-      * an assistant turn whose tool_calls would have run as a parallel
-        batch -> wrapped in startBatch()/endBatch(), re-deriving the live
-        predicate from the registry (execution_mode is not persisted)."""
+    """Rebuild the conversation into the same JS hooks the live path uses: thinking, tools, batches, compactions.
+    A tool_result closes the container of its known tool_call id, else falls back to appendSystem; a parallel batch is
+    re-derived from the registry, since execution_mode is not persisted."""
     import json as _json
     calls = []
 

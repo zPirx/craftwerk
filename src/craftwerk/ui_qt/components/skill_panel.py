@@ -1,4 +1,4 @@
-"""Workshop skill panel (patch194) — a lens over skill spans.
+"""Workshop skill panel — a lens over skill spans.
 
 Native-Qt projection of session_store.skill_spans() via the controller (never
 the store directly — mirrors ActiveFilesPanel). One row per skill activation:

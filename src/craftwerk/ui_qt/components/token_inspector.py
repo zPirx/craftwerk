@@ -1,16 +1,10 @@
-"""Token Inspector (patch238/238b/238c, A2) — a lens over context_manifest().
+"""Token Inspector — a lens over context_manifest(), read through the controller, never the store.
 
-Read-only native-Qt projection via the controller (never the store directly —
-mirrors SkillSpanPanel). Flat sections by source: Instructions (system/skills
-baseline), Files (mirror of loaded_files_in_context — the active-file panel's
-source; openable; state-flagged; shown as INFO), Skills (in_assembler turns
-grouped by skill_span), Chat (remaining conversation turns), Compactions
-(summaries). The reconciling TOTAL sums only manifest in_assembler tokens +
-the same system/skills baseline the chat counter adds (delta-0 to
-load_active_context, patch237b); file display-tokens are informational and do
-NOT feed the total unless the bytes are live (an in_assembler tool_result).
-File rows open in the editor on double-click. No polling, no toggle — refresh()
-is driven from the controller's single token-counter event.
+Flat sections by source: Instructions (system and skills baseline), Files (the active-file panel's source, shown
+as INFO), Skills (in_assembler turns grouped by skill span), Chat (the remaining turns) and Compactions (summaries).
+The TOTAL sums only in_assembler manifest tokens plus the same baseline the chat counter adds, so it matches
+load_active_context; a file's display tokens count only while its bytes are live in an in_assembler tool_result.
+A file row opens in the editor on double-click. No polling: refresh() runs on the controller's token-counter event.
 """
 
 from pathlib import Path
@@ -382,7 +376,7 @@ class TokenInspectorPanel(QWidget):
         return it
 
     def select_seq(self, seq):
-        # reverse of patch808 - find the row carrying this seq, raise + select
+        # the reverse of a row click - find the row carrying this seq, raise + select
         try:
             it = None
             tree = self.tree if hasattr(self, "tree") else None
@@ -457,10 +451,8 @@ class TokenInspectorPanel(QWidget):
             self.refresh()
 
     def render_data(self, data):
-        """Paint a PRE-COMPUTED inspector payload (from the worker
-        thread) without recomputing on the GUI thread. Stashes the payload so
-        the existing refresh()/_resort_only path reads it instead of rebuilding
-        the manifest. If data is None (worker error), fall back to refresh()."""
+        """Paint a payload the worker thread computed, without recomputing on the GUI thread; refresh() and _resort_only
+        read the stashed payload. A None payload (a worker error) falls back to refresh()."""
         if data is None:
             try:
                 self.refresh()
@@ -549,7 +541,7 @@ class TokenInspectorPanel(QWidget):
 
     def _fill_instructions(self, data, baseline, total):
         # Instructions — parent shows baseline (authoritative; reconcile holds);
-        # children itemize _build_system segments (informational). patch253.
+        # children itemize _build_system segments (informational).
         sec_instr = self._section("Instructions", baseline, total)
         for seg in self._sorted(list(data.get("instructions") or []),
                                 label_fn=lambda s: s.get("label") or "",
@@ -596,8 +588,7 @@ class TokenInspectorPanel(QWidget):
                     _r.setForeground(_ci, QColor(theme.GOOD))
 
     def _fill_skills(self, p, total):
-        # Skills — live skill-span turns grouped by span name (the bloat source;
-        # evict-on-end_skill is patch239).
+        # Skills — live skill-span turns grouped by span name (the bloat source; end_skill evicts them).
         sec_sk = self._section("Skills", p["skill_tok"], total)
         by_span = {}
         for it in p["skill_turns"]:
@@ -658,12 +649,9 @@ def _assembler_key(i):
 
 
 def position_badge(manifest, baseline, path):
-    """Where a file's live bytes sit in the assembled prompt and what removing them costs.
-
-    The prompt is the baseline, then every in_assembler item in assembler order. Removing a file invalidates the
-    server's KV cache from its first live read onward, so every token after it is processed again on the next send.
-    Returns {'offset', 'tokens', 'after', 'zone'} - zone head, mid or tail by the offset's third of the prompt -
-    or None when the file has no live read."""
+    """Where a file's live bytes sit in the prompt (baseline, then in_assembler items) and what removing them costs:
+    the KV cache is lost from the first live read on. Returns {'offset', 'tokens', 'after', 'zone'}, zone head, mid or
+    tail by the offset's third of the prompt, or None when the file has no live read."""
     live = sorted((i for i in manifest if i.get("in_assembler")), key=_assembler_key)
     total = int(baseline) + _tok(live)
     offset, first = int(baseline), None
@@ -681,10 +669,8 @@ def position_badge(manifest, baseline, path):
 
 def partition_manifest(data):
     """Split an inspector payload into its sections and sums - Qt-free, so the reconcile is testable.
-
-    Partition by MANIFEST FIELDS ONLY (the manifest is delta-0 to the assembler, patch237b), so every bucket is a
-    manifest sum and the sections reconcile to the total by construction: Skills are in_assembler turns inside a
-    skill_span, Files the non-skill live file reads, Chat everything else."""
+    Partitioned by manifest fields alone, so the sections sum to the total by construction: Skills are in_assembler
+    turns inside a skill span, Files the other live file reads, Chat everything else."""
     manifest = data.get("manifest") or []
     baseline = int(data.get("baseline") or 0)
     turns = [i for i in manifest if i.get("kind") == "turn" and i.get("in_assembler")]

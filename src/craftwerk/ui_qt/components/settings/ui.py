@@ -285,8 +285,8 @@ class UserInterfaceMixin:
         _fk = "fonts_subsection"
         if self.app_config and not self.app_config.settings.get(
                 "settings_collapsed", {}).get(_fk, True):
-            from PySide6.QtCore import QTimer as _QT439
-            _QT439.singleShot(0, lambda b=font_btn: b.setChecked(False))
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(0, lambda b=font_btn: b.setChecked(False))
 
         def _save_fonts_state(v, _k=_fk):
             if self.app_config:
@@ -660,10 +660,8 @@ class UserInterfaceMixin:
         self.app_config.save()
 
     def _step_fonts(self, delta):
-        """Global +/-: theme.step_fonts adds the SAME integer to every linked
-        role, and BLOCKS WHOLE at the 8..32 bound rather than stalling one role
-        while its peers move - a stalled role destroys the relative shape and the
-        reverse step cannot restore it."""
+        """Global +/-: theme.step_fonts adds the same integer to every linked role, refusing the whole step at the
+        bound: one stalled role while its peers move destroys the relative shape the reverse step cannot restore."""
         try:
             new = theme.step_fonts(self.app_config.settings, delta)
         except ValueError as e:
@@ -682,11 +680,8 @@ class UserInterfaceMixin:
         self.save_fonts()   # writes every spin, saves once, re-applies
 
     def _push_chat_font_vars(self):
-        """Push the chat-page CSS font vars live so tables / code
-        bubbles update without a chat reload, matching the other fonts.
-        Guarded: self.window() is the top-level widget and may not expose
-        chat_panel — on any miss this silently no-ops and the on-load push
-        (chat.py _sync_initial_js_state) stays the fallback."""
+        """Push the chat page's CSS font vars live, so tables and code bubbles update without a reload.
+        Without a chat_panel on the top-level window it does nothing, and the on-load push in chat.py stays."""
         try:
             s = self.app_config.settings
             # was the 4th defaults home - 13/11/12 against the

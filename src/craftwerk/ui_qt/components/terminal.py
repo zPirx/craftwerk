@@ -103,17 +103,15 @@ class TerminalPanel(QWidget):
         btn_rem_env.clicked.connect(self._delete_env)
         btn_rem_env.setToolTip("Delete the selected environment")
         # fullwidth-glyph baseline drift - pin height + VCenter
-        from PySide6.QtCore import Qt as _Qt599b
         for _b in (btn_add_env, btn_rem_env):
             _b.setFixedHeight(18)  # height only; width = content
             _b.setStyleSheet(_b.styleSheet().replace("padding: 2px 4px;", "padding: 0px;"))
         toolbar.removeWidget(btn_add_env)
-        from PySide6.QtWidgets import QHBoxLayout as _QHB619
-        _env_btns = _QHB619()
+        _env_btns = QHBoxLayout()
         _env_btns.setContentsMargins(0, 0, 0, 0)
         _env_btns.setSpacing(0)  # tightest +add/-del gap
-        _env_btns.addWidget(btn_add_env, 0, _Qt599b.AlignmentFlag.AlignVCenter)
-        _env_btns.addWidget(btn_rem_env, 0, _Qt599b.AlignmentFlag.AlignVCenter)
+        _env_btns.addWidget(btn_add_env, 0, Qt.AlignmentFlag.AlignVCenter)
+        _env_btns.addWidget(btn_rem_env, 0, Qt.AlignmentFlag.AlignVCenter)
         toolbar.addLayout(_env_btns)
 
         # busy LED + history pager
@@ -133,10 +131,9 @@ class TerminalPanel(QWidget):
         self.btn_hist_prev.clicked.connect(lambda: self._hist_nav(-1))
         self.btn_hist_next.clicked.connect(lambda: self._hist_nav(+1))
         toolbar.addSpacing(2)
-        from PySide6.QtCore import Qt as _Qt599
         for _w in (self.btn_hist_prev, self.lbl_hist, self.btn_hist_next):
-            toolbar.addWidget(_w, 0, _Qt599.AlignmentFlag.AlignVCenter)
-        toolbar.addWidget(self.led, 0, _Qt599.AlignmentFlag.AlignVCenter)
+            toolbar.addWidget(_w, 0, Qt.AlignmentFlag.AlignVCenter)
+        toolbar.addWidget(self.led, 0, Qt.AlignmentFlag.AlignVCenter)
         self._hist_update_label()
 
         toolbar.addStretch()
@@ -334,8 +331,7 @@ class TerminalPanel(QWidget):
         try:
             self.led.setStyleSheet(f'color: {theme.WARN}; font-size: 12px; padding: 0 4px;')
             self.led.setToolTip("still running >15s - if stuck (open heredoc?), press \u21bb to respawn")
-            from craftwerk.ui_qt.shared import global_logs as _gl596
-            _gl596.append("__term_state__", "long")  # mirror orange
+            global_logs.append("__term_state__", "long")  # mirror orange
             pass  # hint message removed (orange LED is the signal)
         except Exception:
             pass

@@ -1,4 +1,4 @@
-"""Store browser: a read-only tab over the engine's store, one lens per substrate (r-113).
+"""Store browser: a read-only tab over the engine's store, one lens per substrate.
 
 The store is opened with SQLite's read-only mode, never through agentkern's connect(), which migrates on every
 open; nothing here can write.

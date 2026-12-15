@@ -19,13 +19,13 @@ _port = debug_port(sys.argv, os.environ)
 if _port:  # single-browser-process CDP, no renderer race
     os.environ["CW_DEBUG_PORT"] = str(_port)  # the debug badge reads it
     # child-side wait for the port to free (parent teardown race after restart)
-    import socket as _s932, time as _t932
+    import socket, time
     for _i in range(40):
-        _sk = _s932.socket(); _sk.setsockopt(_s932.SOL_SOCKET, _s932.SO_REUSEADDR, 1)
+        _sk = socket.socket(); _sk.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             _sk.bind(("127.0.0.1", _port)); _sk.close(); break
         except OSError:
-            _sk.close(); _t932.sleep(0.25)
+            _sk.close(); time.sleep(0.25)
     sys.argv.append(f"--remote-debugging-port={_port}")
     sys.argv.append("--single-process")  # one proc = one devtools
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -37,11 +37,7 @@ from craftwerk.engine_host import wire_agentkern
 
 
 def _read_current_gpu_state():
-    """Returns a dict with keys: power_w (int|None), fan_pct (int|None).
-    Both keys present so callers can pull either independently. The old
-    2-tuple form is gone — every caller that does state[0]/state[1] keeps
-    working through the dict's __getitem__ via the wrapper, but new code
-    should use .get('power_w') / .get('fan_pct')."""
+    """Returns {'power_w': int|None, 'fan_pct': int|None}; both keys are always present."""
     import shutil
     import subprocess
     out = {"power_w": None, "fan_pct": None}
@@ -71,15 +67,8 @@ def _read_current_gpu_state():
 
 
 def _gpu_log(msg, level="info"):
-    """Route GPU-related output to BOTH the in-app System Log and the
-    launch terminal. The logging module's QueueHandler (wired in
-    logger.py) is what feeds the System Log; bare print() only ever
-    reaches the launch terminal.
-
-    During startup (before the GUI is up) the logging side is a no-op
-    but print still works. During a button-press apply (GUI is up)
-    both work. So every [GPU] line lands wherever the user can see it.
-    """
+    """Route GPU output to both the in-app System Log (through the logging QueueHandler) and the launch terminal.
+    Before the GUI is up only the print reaches anyone, so every [GPU] line lands where the user can see it."""
     import logging
     if level == "warning":
         logging.warning(msg)
@@ -92,19 +81,9 @@ def _gpu_log(msg, level="info"):
 
 
 def _apply_gpu_limit(power_watts=None, fix_fans=None, fan_speed_pct=None, force=False):
-    """Apply NVIDIA power limit + (optionally) set a fan speed target.
-
-    Runs both commands inside a SINGLE pkexec call so the user types
-    the password once. nvidia-settings is invoked as root with the
-    user's DISPLAY + XAUTHORITY — root authenticates to X via the
-    user's .Xauthority cookie, which is the pattern the old Tkinter
-    app used and the one that's known to work on this machine.
-
-    The previous version that used `pkexec ... sudo -u $USER nvidia-settings`
-    dropped privileges back to the regular user before running
-    nvidia-settings, which re-triggered the X permission check that
-    was the original failure mode.
-    """
+    """Apply the NVIDIA power limit and optionally a fan speed target, in ONE pkexec call so the password is asked once.
+    nvidia-settings runs as root with the user's DISPLAY and XAUTHORITY; dropping back to the user with sudo -u
+    re-triggers the X permission check that refuses it."""
     import shutil
     import subprocess
     import os
@@ -310,9 +289,9 @@ def main():
     # global tooltip wake-up delay from settings
     try:
         from PySide6.QtWidgets import QProxyStyle, QStyle
-        from agentkern.config import AppConfig as _AC624
+        from agentkern.config import AppConfig
         import json
-        _tt_file = _AC624().global_cfg.config_file  # global cfg on disk
+        _tt_file = AppConfig().global_cfg.config_file  # global cfg on disk
         class _TooltipStyle(QProxyStyle):
             def styleHint(self, hint, option=None, widget=None, returnData=None):
                 if hint == QStyle.StyleHint.SH_ToolTip_WakeUpDelay:

@@ -59,7 +59,7 @@ class ServerMixin:
         _acts = FlowGrid(_acts_w, hspacing=6, vspacing=2, uniform=False)
         _acts.setContentsMargins(0, 0, 0, 0)
         from PySide6.QtCore import QTimer
-        QTimer.singleShot(0, self._ensure_models_watcher)  # patch777
+        QTimer.singleShot(0, self._ensure_models_watcher)
 
         btn_open = QPushButton("open in editor")
         btn_open.setStyleSheet(f'background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: {theme.WARN_HOVER};')
@@ -133,7 +133,9 @@ class ServerMixin:
         for _grp, _key, _wt, _cfg in _mo.PARAM_SPECS:
             if _grp not in _groups:
                 _gb = QGroupBox(_grp); _gl = _FlowCells(_gb, max_columns=3, hspacing=16, vspacing=6)
-                _gb.setStyleSheet(f'QGroupBox{{border:none; margin-top:14px; color:{theme.FG_MUTE}; font-size:12px;}} QGroupBox::title{{subcontrol-origin: margin; left:0;}}')  # 1044 frameless
+                _gb.setStyleSheet(  # frameless
+                    f'QGroupBox{{border:none; margin-top:14px; color:{theme.FG_MUTE}; font-size:12px;}} '
+                    'QGroupBox::title{subcontrol-origin: margin; left:0;}')
                 _groups[_grp] = (_gl, [0]); params_v.addWidget(_gb)
             _gl, _cnt = _groups[_grp]
             _r, _c = divmod(_cnt[0], 3); _cnt[0] += 1
@@ -393,7 +395,7 @@ class ServerMixin:
 
     def on_model_changed(self, model_name):
         import re as _re
-        model_name = str(model_name).removesuffix(' *')  # 1042 marker-strip
+        model_name = str(model_name).removesuffix(' *')  # the edited marker goes
 
         if self.app_config.settings.get("llm_model") != model_name:  # a refresh of the same model writes nothing
             self.app_config.settings["llm_model"] = model_name
@@ -421,7 +423,7 @@ class ServerMixin:
                     break
             except Exception as e: swallowed("command preview", e)
         from craftwerk.ui_qt.shared import model_overrides
-        cmd_text = model_overrides.render_command(model_name)  # 1043 merged view
+        cmd_text = model_overrides.render_command(model_name)  # merged view
         _toks = _re.split(r'\s+(?=-{1,2}[a-zA-Z])', cmd_text)
         _head = _toks[0] if _toks else cmd_text
         _long = [t for t in _toks[1:] if len(t) > 44]
@@ -430,7 +432,7 @@ class ServerMixin:
                  for j in range(0, len(_short), 2)]
         cmd_text = '\n'.join([_head] + _long + _rows)
         self.cmd_preview.setPlainText(cmd_text)
-        _n = cmd_text.count('\n') + 1  # 1043 auto-height
+        _n = cmd_text.count('\n') + 1  # auto-height
         _mh = self.app_config.settings.get("cmd_preview_height")
         self.cmd_preview.setFixedHeight(int(_mh) if _mh else min(620, _n * self.cmd_preview.fontMetrics().lineSpacing() + 24))
         if getattr(self, "bench_section", None) is not None:

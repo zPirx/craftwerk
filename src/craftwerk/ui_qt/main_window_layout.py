@@ -1,14 +1,8 @@
 """Window layout persistence + the architect dock titlebar.
 
-Extracted from main_window.py in patch 16. Free functions taking the
-window instance. Layout save/restore use Qt's QSettings; the titlebar
-builder constructs the custom architect-dock title widget with inline
-LLM server controls. All imports deferred inside functions, as in the
-originals.
-
-global_logs is imported at module level here (these functions are not
-import-time-critical and global_logs is already initialized by the time
-main_window imports this).
+Free functions taking the window instance. Layout save and restore use Qt's QSettings; the titlebar builder
+constructs the architect dock's title widget with inline LLM server controls. Imports stay inside the functions;
+global_logs is imported at module level, since main_window has initialised it before it imports this module.
 """
 
 from pathlib import Path
@@ -72,11 +66,8 @@ def restore_layout(window):
         except Exception as e: swallowed("context panel state restore", e)
 
 def make_agent_titlebar(window):
-    """Custom title bar for the Architect chat dock. Includes the dock
-    title and inline start/stop/restart server controls so the user
-    doesn't have to dive into Settings. The duplicate LED that lived
-    here was removed once the central StatusLedRow started working —
-    having both was redundant."""
+    """Title bar of the Architect chat dock: the dock title plus inline start, stop and restart server controls, so
+    the server needs no trip to Settings."""
     from PySide6.QtWidgets import QWidget, QHBoxLayout, QLabel, QPushButton
     from craftwerk.ui_qt.shared import llm_manager
 
@@ -193,9 +184,7 @@ def make_agent_titlebar(window):
 
 
 class SlimDockTitleBar(QWidget):
-    """Compact dock titlebar with float/close buttons that auto-hides its
-    label when the dock is tabbed. Extracted from main_window.setup_ui in
-    patch 19 (was a class nested inside the method)."""
+    """Compact dock titlebar with float and close buttons; it hides its label while the dock is tabbed."""
 
     def __init__(self, dock, main_win):
         super().__init__()

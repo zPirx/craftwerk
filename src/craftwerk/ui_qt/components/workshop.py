@@ -1,6 +1,6 @@
 """Workshop panel - the project's instrument bench.
 
-patch454: sections are rows of a vertical QSplitter (a row may nest a
+Sections are rows of a vertical QSplitter (a row may nest a
 horizontal QSplitter via add_section(..., beside=title)). Thin transparent
 handles, hover-highlit; sizes persisted (debounced) to app_config under
 'workshop_splitters'. Shell stays thin: instruments keep their own signals.

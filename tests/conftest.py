@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for the dev-center test suite (patch 17).
+"""Shared pytest fixtures for the craftwerk test suite.
 
 Provides the session QApplication and convenience fixtures. Test doubles
 live in tests/fakes.py.
@@ -41,16 +41,14 @@ def fake_diff_panel():
 
 # real-store leak guard. If any test writes the REAL
 # .agentkern store instead of its tmp root, the suite fails loudly at teardown.
-import sqlite3 as _sq1118
-from pathlib import Path as _P1118
-import pytest as _pt1118
+import sqlite3
 
-_REAL_DB = _P1118(__file__).resolve().parent.parent / ".agentkern" / "session_store.db"
+_REAL_DB = Path(__file__).resolve().parent.parent / ".agentkern" / "session_store.db"
 
 def _real_counts():
     if not _REAL_DB.exists():
         return None
-    c = _sq1118.connect(f"file:{_REAL_DB}?mode=ro", uri=True)
+    c = sqlite3.connect(f"file:{_REAL_DB}?mode=ro", uri=True)
     try:
         return tuple(c.execute(
             "SELECT (SELECT COUNT(*) FROM chat_turns),"
@@ -60,7 +58,7 @@ def _real_counts():
     finally:
         c.close()
 
-@_pt1118.fixture(scope="session", autouse=True)
+@pytest.fixture(scope="session", autouse=True)
 def _real_store_leak_guard():
     before = _real_counts()
     yield

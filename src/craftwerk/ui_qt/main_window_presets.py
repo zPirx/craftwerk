@@ -1,12 +1,8 @@
 """Favorites preset loading for the main window.
 
-Extracted from main_window.py in patch 15. Free functions taking the
-window instance; they drive window.project_context and
-window.context_panel exactly as the original methods did. All imports
-are deferred inside the functions (as in the originals).
-
-The CraftwerkWindow keeps thin @Slot-decorated delegate methods that
-call these — Qt requires the decorator on the connected method.
+Free functions taking the window instance; they drive window.project_context and window.context_panel. Imports
+stay inside the functions. CraftwerkWindow keeps thin @Slot delegates calling these, since Qt needs the decorator
+on the connected method.
 """
 
 def load_preset_from_favorites(window, json_path: str):

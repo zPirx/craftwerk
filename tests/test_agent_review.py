@@ -1,9 +1,7 @@
 """Cross-thread review flow: a review requested from a background thread
 must reach the diff panel on the MAIN thread, via ReviewBridge.
 
-This is the test that makes the AgentSessionController extraction (patch
-18) safe. If moving the bridge breaks thread affinity, this test fails
-immediately instead of the bug surfacing during a live agent run.
+A change that breaks the bridge's thread affinity fails here, instead of surfacing during a live agent run.
 """
 
 import threading

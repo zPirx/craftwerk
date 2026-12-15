@@ -8,18 +8,12 @@ from craftwerk.ui_qt.shared import load_projects
 from craftwerk.ui_qt.shared.swallowed import swallowed
 from craftwerk.ui_qt.shared import theme, save_project, remove_project_from_list, scaffold_craftwerk
 
-# [onboard-picker-v1] Restructured picker — single panel, three onboarding
-# buttons, review-mode checkbox.
-
 ONBOARD_PREFLIGHT_PROMPT = (
     "Onboard this project — phase 0 (Pre-Flight Analysis). Check your 'Available skills' "
     "list in the system prompt to find the exact file path for the `onboard-preflight` "
     "skill. Use `read_file` to read it, then execute its instructions. "
     "When done, suggest I run the Generate Project Map phase next."
 )
-
-# [polish-picker-v2] Restyled picker — splitter, no pills, fixed datetime,
-# clearer onboarding section.
 
 from datetime import datetime as _dt_picker
 
@@ -336,13 +330,8 @@ def _llm_is_up(app_config, timeout=0.6):
 
 
 class WelcomeWindow(QDialog):
-    """Project picker.
-
-    Exposes after .accept():
-      self.selected_path      — Path or None
-      self.initial_prompt     — str
-      self.initial_agent_mode — str ("review" or "")
-    """
+    """Project picker. After accept() it exposes selected_path (Path or None), initial_prompt (str) and
+    initial_agent_mode ("review" or "")."""
 
     def __init__(self):
         super().__init__()
@@ -405,7 +394,7 @@ class WelcomeWindow(QDialog):
         self.project_list.setObjectName("projectList")
         self.project_list.itemSelectionChanged.connect(self.on_project_selected)
         self.project_list.itemDoubleClicked.connect(self.open_selected_project)
-        self.project_list.itemActivated.connect(self.open_selected_project)  # 1139 Enter opens
+        self.project_list.itemActivated.connect(self.open_selected_project)  # Enter opens
         left_lay.addWidget(self.project_list, 1)
 
         # Add / Create row
@@ -715,7 +704,7 @@ class WelcomeWindow(QDialog):
         self._poll_llm_readiness = _poll_llm_readiness
 
         def _update_llm_ui(running):
-          try:  # patch781
+          try:
               if not running:
                   self.lbl_llm_status.setText("● off")
                   self.lbl_llm_status.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 11px; padding: 0;')
@@ -764,7 +753,7 @@ class WelcomeWindow(QDialog):
         # live-vs-file source indicator (green = attached QProcess
         # stdout; blue = tailing llama-server.log from a detached server).
         def _update_term_src(*_a):
-          try:  # patch781
+          try:
               _st = llm_manager.tail_source_state()
               if _st == "live":
                   self.lbl_term_src.setText("live stream")
@@ -1186,7 +1175,7 @@ class WelcomeWindow(QDialog):
                     target_row = i
                     break
         self.project_list.setCurrentRow(target_row)
-        self.project_list.setFocus()  # 1139 arrow keys browse the list, not the header
+        self.project_list.setFocus()  # arrow keys browse the list, not the header
 
     @Slot()
     def on_project_selected(self):

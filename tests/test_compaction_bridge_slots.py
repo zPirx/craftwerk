@@ -1,9 +1,9 @@
-"""patch48 companion — exercise the controller's bridge slots directly.
+"""The controller's bridge slots, called directly.
 
 These bypass QWebChannel entirely: they call expand_folded_range /
 export_compaction as plain methods to confirm the Python logic is sound.
 If these pass but the live buttons do nothing, the fault is the JS handshake
-(see the System Log lines patch 48 adds), NOT these slots.
+(see the System Log lines the bridge writes), NOT these slots.
 """
 import os
 import types

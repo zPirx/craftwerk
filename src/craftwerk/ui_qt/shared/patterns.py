@@ -1,8 +1,7 @@
 """Glob/regex pattern matching for file selection.
 
-Extracted from shared.py in patch 13a. Self-contained: no Qt, no
-singletons. _compile_pattern is LRU-cached (added in 13a) so repeated
-preset resolution reuses compiled patterns.
+Self-contained: no Qt, no singletons. _compile_pattern is LRU-cached, so repeated preset resolution reuses
+compiled patterns.
 """
 
 import re

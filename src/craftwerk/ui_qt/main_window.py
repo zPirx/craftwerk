@@ -173,7 +173,7 @@ class CraftwerkWindow(QMainWindow):
                         pass
         except Exception:
             pass
-        # [onboard-mainwin-v1] Apply onboarding session settings if requested
+        # Apply onboarding session settings if requested
         if self._initial_agent_mode:
             try:
                 self.chat_panel.cmb_mode.setCurrentText(self._initial_agent_mode)
@@ -486,8 +486,7 @@ class CraftwerkWindow(QMainWindow):
         # Completely remove the native titlebar for the Terminal
         self.dock_terminal.setTitleBarWidget(QWidget())
     def _build_dock_titlebars(self):
-        # Smart dynamic dock titlebars (SlimDockTitleBar lives in
-        # main_window_layout.py since patch 19).
+        # Smart dynamic dock titlebars (SlimDockTitleBar lives in main_window_layout.py).
         from craftwerk.ui_qt.main_window_layout import SlimDockTitleBar
         if not hasattr(self, '_title_bars'): self._title_bars = []
 
@@ -523,7 +522,7 @@ class CraftwerkWindow(QMainWindow):
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.toolbar.addWidget(spacer)
-                # [onboard-mainwin-v1] "📁 Projects" — re-open the picker without quitting
+                # "📁 Projects" — re-open the picker without quitting
         btn_projects = QPushButton("📁 projects")
         btn_projects.setStyleSheet(f'background: {theme.HAIRLINE}; padding: 5px;')
         btn_projects.setToolTip("Switch to another project")

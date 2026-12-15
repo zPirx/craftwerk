@@ -1,6 +1,4 @@
-# These names used to be defined here. After patch 09 they live in
-# dedicated submodules but remain importable from this package so
-# external consumers (main_window.py, shared.py) need no change.
+# each panel lives in its own module and stays importable from this package
 
 from .monaco import (
     WheelDelayFilter,

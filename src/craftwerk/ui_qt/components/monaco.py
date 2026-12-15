@@ -1,6 +1,6 @@
 """Monaco editor / WebEngine integration.
 
-Extracted from components.py in patch 09. Holds:
+Holds:
   - HTML templates (loaded from ui_qt/assets/ on demand, cached)
   - MonacoPage / MonacoWebView (WebEngine subclasses that route JS
      console messages into the System Log)

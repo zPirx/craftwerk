@@ -1,7 +1,7 @@
-"""Linkable, suppressible confirm dialog (patch350). ONE helper for every
-confirm site. Honors app_config['suppressed_dialogs'][key]; offers a 'don\'t ask
-again' checkbox; renders rich text so a help link can ride along.
-The link target is opened by a callback the host wires (Library tab, patch354)."""
+"""Linkable, suppressible confirm dialog: one helper for every confirm site.
+
+Honors app_config['suppressed_dialogs'][key]; offers a 'don't ask again' checkbox; renders rich text so a help
+link can ride along. The link target is opened by a callback the host wires (the Library tab)."""
 from PySide6.QtWidgets import QMessageBox, QCheckBox
 from PySide6.QtCore import Qt
 
