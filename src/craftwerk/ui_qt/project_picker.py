@@ -1,5 +1,5 @@
 from pathlib import Path
-from PySide6.QtCore import Qt, Slot
+from PySide6.QtCore import Qt, Slot, QTimer
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QFrame,
     QSplitter,
+    QPlainTextEdit,
 )
 from craftwerk.ui_qt.shared import load_projects
 from craftwerk.ui_qt.shared.swallowed import swallowed
@@ -384,7 +385,15 @@ class WelcomeWindow(QDialog):
         self.splitter.setHandleWidth(6)
         self.splitter.setChildrenCollapsible(False)
         outer.addWidget(self.splitter)
+        self._build_project_list()
+        dlay = self._build_details()
+        self._build_llm_server(dlay)
+        self._build_environment(dlay)
+        self._build_onboarding(dlay)
+        self._install_wheel_filter()
 
+    def _build_project_list(self):
+        """The left pane: the sorted project list, its header and the add and create buttons."""
         # ── Left pane ────────────────────────────────────────────────
         left = QWidget()
         left_lay = QVBoxLayout(left)
@@ -442,6 +451,8 @@ class WelcomeWindow(QDialog):
 
         self.splitter.addWidget(left)
 
+    def _build_details(self):
+        """The right pane's details: the project's name, metrics and the open and start actions."""
         # ── Right pane ───────────────────────────────────────────────
         self.right = QWidget()
         self.right.setObjectName("detailsPanel")
@@ -577,7 +588,10 @@ class WelcomeWindow(QDialog):
         sep2.setFrameShape(QFrame.Shape.HLine)
         sep2.setStyleSheet(f"color: {theme.HAIRLINE};")
         dlay.addWidget(sep2)
+        return dlay
 
+    def _build_llm_server(self, dlay):
+        """The LLM server row: model, start and stop controls, and the mini terminal following its log."""
         # ── LLM Server ───────────────────────────────────────────────
         llm_main_row = QHBoxLayout()
         llm_main_row.setContentsMargins(0, 0, 0, 0)
@@ -651,7 +665,6 @@ class WelcomeWindow(QDialog):
         llm_main_row.addLayout(llm_left_col)
 
         # Right Column: Tiny terminal
-        from PySide6.QtWidgets import QPlainTextEdit
 
         mini_term_layout = QVBoxLayout()
         mini_term_layout.setContentsMargins(0, 0, 0, 0)
@@ -858,6 +871,8 @@ class WelcomeWindow(QDialog):
         sep3.setStyleSheet(f"color: {theme.HAIRLINE};")
         dlay.addWidget(sep3)
 
+    def _build_environment(self, dlay):
+        """The environment row: the GPU power limit and the Docker sandbox controls."""
         # ── Environment ──────────────────────────────────────────────
         env_title = QLabel("Environment")
         env_title.setStyleSheet(
@@ -1072,8 +1087,6 @@ class WelcomeWindow(QDialog):
         self.btn_docker_build.clicked.connect(_build_docker_image)
         self.btn_docker_remove.clicked.connect(_remove_docker_picker)
 
-        from PySide6.QtCore import QTimer
-
         QTimer.singleShot(100, _refresh_docker_picker)
         QTimer.singleShot(100, _refresh_gpu_picker)
 
@@ -1082,6 +1095,8 @@ class WelcomeWindow(QDialog):
         sep_env.setStyleSheet(f"color: {theme.HAIRLINE};")
         dlay.addWidget(sep_env)
 
+    def _build_onboarding(self, dlay):
+        """The onboarding section: one button per onboarding phase, each sending its prompt."""
         # ── Onboarding section ───────────────────────────────────────
         ob_hdr_row = QHBoxLayout()
         ob_hdr_row.setContentsMargins(0, 0, 0, 0)
@@ -1206,6 +1221,8 @@ class WelcomeWindow(QDialog):
         self.refresh_list()
         self._restore_picker_state()
 
+    def _install_wheel_filter(self):
+        """Install the wheel filter over the finished window."""
         # [polish-r3-wheel-pk]
         try:
             from craftwerk.ui_qt.shared.wheel_filter import _install_wheel_filter_globally
