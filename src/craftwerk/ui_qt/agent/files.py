@@ -362,7 +362,7 @@ class FileContextMixin:
         except Exception:
             import logging
 
-            logging.exception("patch491: ctx watcher init failed")
+            logging.exception("context watcher init failed")
 
     def _ctx_abs(self, path):
         import os
@@ -395,7 +395,7 @@ class FileContextMixin:
         except Exception:
             import logging
 
-            logging.exception("patch491: watch-set rebuild failed")
+            logging.exception("context watch-set rebuild failed")
 
     def _on_ctx_file_changed(self, path):
         # replace-on-save (rename+create) drops the watch - re-add if back.
@@ -418,7 +418,7 @@ class FileContextMixin:
         except Exception:
             import logging
 
-            logging.exception("patch491: watch-fire refresh failed")
+            logging.exception("context watch-fire refresh failed")
 
     def refresh_file_manual(self, path):
         """Re-read path: fold its earlier reads out of the context and load fresh bytes, so the agent holds one current

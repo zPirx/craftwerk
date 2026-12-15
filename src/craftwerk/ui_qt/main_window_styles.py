@@ -98,7 +98,7 @@ def apply_global_styles(window):
 
         QCheckBox:hover {{ color: {theme.FG_BRIGHT}; }}
 
-        /* patch464: ONE dark scrollbar template. Light-bg panels override locally. */
+        /* ONE dark scrollbar template. Light-bg panels override locally. */
         QScrollBar:vertical {{ background: transparent; width: 9px; margin: 0px; }}
         QScrollBar:horizontal {{ background: transparent; height: 9px; margin: 0px; }}
         QScrollBar::handle:vertical {{ background: {theme.SCROLL}; min-height: 24px; border-radius: 4px; }}

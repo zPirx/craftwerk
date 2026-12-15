@@ -465,12 +465,12 @@ class TerminalPanel(QWidget):
                     global_logs.append("Execution Output", f"\n--- stdin \u00bb {cmd} ---\n")
                     self.input_view.clear()
                 else:
-                    global_logs.append("System Log", "[TERMINAL] stdin write failed - input kept (1085).")
+                    global_logs.append("System Log", "[TERMINAL] stdin write failed - input kept.")
             return
         # never write into a dead/restarting shell — that race
         # surfaced pasted text in the input box (autosend off) intermittently.
         if self.process is None or not self.process.alive:
-            global_logs.append("System Log", "[TERMINAL] shell not ready — respawning and retrying once (591).")
+            global_logs.append("System Log", "[TERMINAL] shell not ready — respawning and retrying once.")
             self.restart_shell(self.env_combo.currentText())
             if self.process is None or not self.process.alive:
                 global_logs.append("System Log", "[TERMINAL] respawn FAILED — command not sent.")

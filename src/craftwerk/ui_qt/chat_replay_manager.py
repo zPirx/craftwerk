@@ -168,11 +168,9 @@ def chat_history_to_js(chat_history):
             from craftwerk.ui_qt.shared import global_logs
             import traceback
 
-            global_logs.append(
-                "System Log", "[REPLAY] 1072b thinking-state seed FAILED: " + traceback.format_exc(limit=2)
-            )
+            global_logs.append("System Log", "[REPLAY] thinking-state seed FAILED: " + traceback.format_exc(limit=2))
         except Exception:
             import logging
 
-            logging.exception("1072b seed failed (log leg too)")
+            logging.exception("thinking-state seed failed, and so did its System Log line")
     return calls

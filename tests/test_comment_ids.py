@@ -1,7 +1,6 @@
-"""No comment or docstring carries a patch, item or step id, and docstrings stay short, in every Python file.
+"""No comment, docstring or string carries a patch, item or step id, and docstrings stay short, in every Python file.
 
-A ratchet: a file holds exactly its CEILING of breaks, so cleaning one lowers its number here and a new file starts at
-0. The history an id names lives in git and the patch log; a reader of the code has no store to resolve it in.
+The history an id names lives in git and the patch log; a reader of the code has no store to resolve it in.
 """
 
 import ast
@@ -18,8 +17,6 @@ ID = re.compile(
     re.I,
 )
 ALIAS = re.compile(r"\bas _[A-Za-z]*\d{2,4}[a-z]?\b")
-# breaks per file: comments with an id + docstrings with an id + long docstrings + id-suffixed aliases
-CEILING = {}  # the breaks a file may hold: none, in any file
 
 
 def breaks(path):
@@ -30,6 +27,19 @@ def breaks(path):
         if t.type == tokenize.COMMENT and ID.search(t.string)
     ]
     tree = ast.parse(src)
+    docs = {
+        id(n.body[0].value)
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Module))
+        and n.body
+        and isinstance(n.body[0], ast.Expr)
+        and isinstance(n.body[0].value, ast.Constant)
+    }
+    out += [
+        f"{path.name}:{n.lineno} string {n.value[:60]!r}"
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs and ID.search(n.value)
+    ]
     for n in ast.walk(tree):
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Module)):
             d = ast.get_docstring(n) or ""
@@ -61,15 +71,11 @@ def files():
     )
 
 
-def test_each_file_holds_exactly_its_ceiling():
-    off = {}
-    for f in files():
-        rel = f.relative_to(ROOT).as_posix()
-        n = len(breaks(f))
-        if n != CEILING.get(rel, 0):
-            off[rel] = (n, CEILING.get(rel, 0), breaks(f)[:3])
-    assert off == {}, "a file over its ceiling gained a break; one under it lowers its ceiling here"
+def test_no_file_breaks_the_comment_form():
+    assert [b for f in files() for b in breaks(f)] == []
 
 
-def test_every_ceiling_names_a_file():
-    assert sorted(k for k in CEILING if not (ROOT / k).is_file()) == []
+def test_the_check_reads_a_string(tmp_path):
+    probe = tmp_path / "probe.py"
+    probe.write_text("log(" + repr("pat" + "ch491: watcher init failed") + ")\n", encoding="utf-8")
+    assert [b.split()[1] for b in breaks(probe)] == ["string"]

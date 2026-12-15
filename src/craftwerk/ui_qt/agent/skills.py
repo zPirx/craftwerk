@@ -26,7 +26,7 @@ class SkillsMixin:
         except Exception:
             import logging
 
-            logging.exception("patch493: skill watcher init failed")
+            logging.exception("skill watcher init failed")
 
     def _skill_watch_roots(self):
         roots = []
@@ -62,7 +62,7 @@ class SkillsMixin:
         except Exception:
             import logging
 
-            logging.exception("patch493: skill watch-set rebuild failed")
+            logging.exception("skill watch-set rebuild failed")
 
     def _on_skill_fs_changed(self, path):
         try:
@@ -104,7 +104,7 @@ class SkillsMixin:
         except Exception:
             import logging
 
-            logging.exception("patch493: skill watch-fire failed")
+            logging.exception("skill watch-fire failed")
 
     def refresh_skill_panel(self):
         panel = getattr(self, "skill_panel", None)
