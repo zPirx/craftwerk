@@ -11,12 +11,8 @@ class FileContextMixin:
     """The files part of AgentSessionController."""
 
     def _run_finish_tail(self):
-        """patch300: orchestrate the post-run tail OFF the GUI thread. The two
-        dedups each split into a pure store SCAN (worker) + a GUI APPLY (main).
-        They have an ordering dependency (reread dedup, then skill dedup, then
-        the panel refreshes all read post-dedup state), so they chain: scan A ->
-        apply A -> scan B -> apply B -> final GUI refreshes. One worker at a time;
-        GUI mutation only ever on the main thread. Never raises into the slot."""
+        """Run the tail of a turn: each dedup scans the store on a worker and applies on the GUI thread, re-reads before
+        skill bodies, and the panels refresh last, since each step reads what the one before it left. Never raises."""
         try:
             self._finish_reread_scan()
         except Exception as _e:
@@ -25,7 +21,7 @@ class FileContextMixin:
             self._finish_tail_done()
 
     def _finish_reread_scan(self):
-        """patch300 step 1: scan stale re-reads off-thread."""
+        """Scan for stale re-reads on a worker thread."""
         from agentkern import session_store as _store
         sid = self.chat_session_id
         th = _StoreScanThread(lambda: _store.loaded_files_in_context(sid))
@@ -35,13 +31,11 @@ class FileContextMixin:
 
     @Slot(object)
     def _finish_reread_apply(self, rows):
-        """patch300 step 1 apply (main thread): evict older live reads per path
-        (the patch173 logic), then chain to the skill-dedup scan. GUI-only work
-        (grey, counter) stays here; the store scan already happened off-thread."""
+        """On the GUI thread: evict the older live reads of each path, grey them, then start the skill-body scan."""
         from agentkern import session_store as _store
         from craftwerk.ui_qt.shared import global_logs
-        try:  # 1068c: seq back-fill (post-persist; fills any stamped bubble missing data-seq)
-            import json as _j1068
+        try:  # a bubble stamped before its turn was saved gets its data-seq now
+            import json
             _pairs1068 = _store.recent_id_seq_pairs(self.chat_session_id, limit=30)
             if _pairs1068:
                 self.window.chat_panel.web_view.page().runJavaScript(
@@ -49,9 +43,9 @@ class FileContextMixin:
                     "document.querySelectorAll('[data-turn-id]:not([data-seq])').forEach(function(el){"
                     "var s=window._seqMap807[el.getAttribute('data-turn-id')];"
                     "if(s!=null)el.setAttribute('data-seq',s);});})("
-                    + _j1068.dumps(dict(_pairs1068)) + ");")
+                    + json.dumps(dict(_pairs1068)) + ");")
         except Exception:
-            import logging; logging.exception("1068c seq backfill failed")
+            import logging; logging.exception("seq backfill failed")
         any_change = False
         try:
             for rec in (rows or []):
@@ -80,7 +74,7 @@ class FileContextMixin:
                 self._refresh_token_counter(use_server_exact=False)
             except Exception:
                 pass
-            # patch517: REREAD evict-apply owes file-view + inspector legs
+            # an eviction here changes the file view and the inspector too
             try:
                 self.refresh_active_files()
             except Exception:
@@ -92,8 +86,7 @@ class FileContextMixin:
         self._finish_skill_scan()
 
     def _finish_skill_scan(self):
-        """patch300 step 2: scan stale skill-body spans off-thread (the 192ms
-        skill_spans <- stale_skill_body_spans the watchdog named)."""
+        """Scan for stale skill-body spans on a worker thread; on the GUI thread the scan blocked 192 ms."""
         from agentkern import session_store as _store
         sid = self.chat_session_id
         th = _StoreScanThread(lambda: _store.stale_skill_body_spans(sid))
@@ -103,8 +96,7 @@ class FileContextMixin:
 
     @Slot(object)
     def _finish_skill_apply(self, stale):
-        """patch300 step 2 apply (main thread): drop stale skill-body spans
-        (the patch271 logic), grey them, then run the final panel refreshes."""
+        """On the GUI thread: drop the stale skill-body spans, grey them, then run the final panel refreshes."""
         from agentkern import session_store as _store
         from craftwerk.ui_qt.shared import global_logs
         if stale:
@@ -114,12 +106,12 @@ class FileContextMixin:
                     global_logs.append("System Log",
                         "[SKILL-DEDUP] dropped %d stale skill-body span(s)" % len(stale))
                     try:
-                        import json as _j300
+                        import json
                         panel = getattr(self.window, "chat_panel", None)
                         if panel is not None and aff_all:
                             page = panel.web_view.page()
                             _calls = ";".join(
-                                "if(window._greyTurn) _greyTurn(%s)" % _j300.dumps(str(_e))
+                                "if(window._greyTurn) _greyTurn(%s)" % json.dumps(str(_e))
                                 for _e in aff_all)
                             page.runJavaScript(_calls)
                     except Exception:
@@ -138,19 +130,17 @@ class FileContextMixin:
         self._finish_tail_done()
 
     def _finish_tail_done(self):
-        """patch300 step 3 (main thread): the final panel refreshes, once, after
-        both dedups have settled. Each panel is itself a projection (visibility-
-        gated, patch280/290); the heavy store work is already off-thread."""
+        """On the GUI thread: refresh the panels once, after both dedups settled; a hidden panel skips its refresh."""
         try:
             self.refresh_active_files()
         except Exception:
             pass
         try:
-            self.refresh_skill_panel()  # patch292: once/run, not /tool
+            self.refresh_skill_panel()  # once per turn, never per tool
         except Exception:
             pass
         try:
-            self.refresh_token_inspector()  # patch290: once/run, not /tool
+            self.refresh_token_inspector()  # once per turn, never per tool
         except Exception:
             pass
 
@@ -183,9 +173,8 @@ class FileContextMixin:
         return out
 
     def _push_evicted_to_view(self, turn_ids, stub):
-        """patch175: grey + close the evicted tool containers in-place by
-        their tool_result event_id (== the DOM container id). Targeted JS;
-        no full replay (avoids the _MAX_REPLAYS guard)."""
+        """Grey and close the evicted tool containers in place, by their tool_result ids; a full replay here would trip
+        the _MAX_REPLAYS guard."""
         try:
             import json as _json
             panel = getattr(self.window, "chat_panel", None)
@@ -193,8 +182,8 @@ class FileContextMixin:
                 return
             page = panel.web_view.page()
             _tc537 = self._tcids_for_turn_ids(turn_ids)
-            from agentkern.debug import log as _dlog537  # patch537
-            _dlog537("evict", "push: %d turn_ids -> tcids=%s" % (len(turn_ids), _tc537))
+            from agentkern.debug import log
+            log("evict", "push: %d turn_ids -> tcids=%s" % (len(turn_ids), _tc537))
             for tcid in _tc537:
                 page.runJavaScript(
                     "if(window.markToolEvicted) markToolEvicted(%s, %s);"
@@ -204,23 +193,21 @@ class FileContextMixin:
             global_logs.append("System Log",
                 "[REREAD] view repaint failed: %s" % _e)
 
-    # ── patch106: active-files panel support ───────────────────────────
     def _push_restored_to_view(self, turn_ids):
-        """patch543: un-grey restored containers in-place with the real bytes
-        (inverse of the 175 evict push). Targeted JS; no replay."""
+        """Un-grey restored containers in place with their bytes, the inverse of _push_evicted_to_view."""
         try:
             import json as _json
-            from agentkern.store_db import connect as _conn543
+            from agentkern.store_db import connect
             panel = getattr(self.window, "chat_panel", None)
             if panel is None:
                 return
             page = panel.web_view.page()
-            c = _conn543()
+            c = connect()
             try:
                 for tid in turn_ids:
                     row = c.execute(
                         "SELECT tool_calls_json, content FROM chat_turns "
-                        "WHERE event_id=? AND COALESCE(in_context,1)=1",  # patch546: only live rows have a node to un-grey
+                        "WHERE event_id=? AND COALESCE(in_context,1)=1",  # only a live row has a node to un-grey
                         (tid,)).fetchone()
                     if not row or not row[0]:
                         continue
@@ -240,20 +227,16 @@ class FileContextMixin:
                 "[RESTORE] view repaint failed: %s" % _e)
 
     def _disk_delta(self, path):
-        """patch490: ONE algorithm, two consumers (skip + indicator).
-        Returns 'unchanged' | 'stale' | 'missing'. Compares the newest
-        in-context tool_result bytes vs disk read through the SAME
-        read_file path at the read cap (truncated-vs-truncated)."""
+        """'unchanged', 'stale' or 'missing': the newest in-context read of path against the disk, both cut at the read
+        cap. The refresh skip and the stale marker read this one answer."""
         from agentkern import store_files as _sf
         s = self.window.app_config.settings
-        max_chars = _read_cap.cap_chars(s)  # r-084: the dial, else half the window
-        # patch520: algorithm lifted to store_files.disk_delta (one algorithm,
-        # three consumers: skip + indicator + read_file unchanged-stub).
+        max_chars = _read_cap.cap_chars(s)  # the dial, else half the window
         return _sf.disk_delta(str(path), self.chat_session_id, max_chars,
                               self._project_root())
 
     def reread_stale_files(self):
-        """patch490: batch re-read - touches ONLY rows marked stale."""
+        """Re-read every file marked stale, and no other."""
         from craftwerk.ui_qt.shared import global_logs
         stale = [r.get("path") for r in self.active_files_rows()
                  if r.get("stale")]
@@ -281,16 +264,16 @@ class FileContextMixin:
                    if rec.get("status") == "active"]
         _delta546 = {}
         if _act546:
-            try:  # patch546: ONE bulk pass (was per-row connect, ~130ms each)
-                from agentkern import store_files as _sf546
+            try:  # one bulk pass: a connection per row cost about 130 ms each
+                from agentkern import store_files
                 _s546 = self.window.app_config.settings
-                _delta546 = _sf546.disk_deltas(
+                _delta546 = store_files.disk_deltas(
                     _act546, self.chat_session_id,
-                    _read_cap.cap_chars(_s546),  # r-084
+                    _read_cap.cap_chars(_s546),
                     self._project_root())
             except Exception as _de:
-                from craftwerk.ui_qt.shared import global_logs as _gl546
-                _gl546.append("System Log", "[ROWS] bulk delta failed: %s" % _de)
+                from craftwerk.ui_qt.shared import global_logs
+                global_logs.append("System Log", "[ROWS] bulk delta failed: %s" % _de)
         for rec in rows:
             rec["car"] = car.get(rec.get("path"))
             if rec.get("status") == "active":
@@ -298,8 +281,7 @@ class FileContextMixin:
         return rows
 
     def refresh_active_files(self):
-        # patch551: coalesce - click handler + watch-fire + debounce all land
-        # in one 60ms window; only the LAST schedules the real pass.
+        # a click, a watch event and the debounce often land within 60 ms; only the last runs the pass
         try:
             from PySide6.QtCore import QTimer
             t = getattr(self, "_raf_timer551", None)
@@ -316,8 +298,8 @@ class FileContextMixin:
         self._refresh_active_files_now()
 
     def _refresh_active_files_now(self):
-        """patch555: rows computed on _StoreScanThread (s6 guardrail: no store
-        on the GUI thread); latest-wins via _af_seq; sync fallback."""
+        """Compute the rows on a worker thread, since the GUI thread never reads the store; _af_seq drops a superseded
+        result, and the rows compute in line when no thread starts."""
         panel = getattr(self, "active_files_panel", None)
         if panel is None:
             return
@@ -325,7 +307,7 @@ class FileContextMixin:
             self._af_seq = getattr(self, "_af_seq", 0) + 1
             _my = self._af_seq
             th = _StoreScanThread(self.active_files_rows)
-            th._cw_seq = _my  # 1074
+            th._cw_seq = _my
             th.scanned.connect(self._on_af_scanned)
             th.start()
         except Exception:
@@ -336,7 +318,7 @@ class FileContextMixin:
                 pass
 
     def _on_af_scanned(self, rows):
-        # 1074: bound slot = queued to GUI thread; seq rides sender
+        # a bound slot, so Qt queues it to the GUI thread; the seq rides on the sender
         _s = getattr(self.sender(), "_cw_seq", None)
         self._apply_af_rows(rows, _s)
 
@@ -351,7 +333,6 @@ class FileContextMixin:
             pass
         self._rebuild_ctx_watch_set()  # memo-warm after the worker pass: cheap
 
-    # --- patch491: ctx-files filesystem watcher -------------------------
     def _ensure_ctx_watcher(self):
         """Lazy init (NEVER at import time - s16 pre-QApplication scar)."""
         if getattr(self, "_ctx_watcher", None) is not None:
@@ -420,17 +401,14 @@ class FileContextMixin:
         except Exception:
             import logging
             logging.exception("patch491: watch-fire refresh failed")
-    # --- end patch491 ----------------------------------------------------
 
     def refresh_file_manual(self, path):
-        """patch129: re-read fresh bytes for `path`, fold the PRIOR
-        in-context read result(s) to in_context=0, and append a fresh load
-        pair so the agent reads one current copy. Manual; the auto layer
-        calls this from a post-compaction policy."""
+        """Re-read path: fold its earlier reads out of the context and load fresh bytes, so the agent holds one current
+        copy."""
         from agentkern import session_store as _store
         from craftwerk.ui_qt.shared import global_logs
         try:
-            if self._disk_delta(path) == "unchanged":  # patch490: skip
+            if self._disk_delta(path) == "unchanged":
                 global_logs.append("System Log",
                     f"[REFRESH] {path}: unchanged on disk - kept in-context copy (no fold/stage).")
                 return
@@ -439,9 +417,9 @@ class FileContextMixin:
             old = _store.tool_result_ids_for_path(
                 path, self.chat_session_id)
             if old:
-                from agentkern import store_files as _sf539
-                _pair539 = _sf539.parent_call_ids_for_results(
-                    old, self.chat_session_id)  # patch539: fold the PAIR
+                from agentkern import store_files
+                _pair539 = store_files.parent_call_ids_for_results(
+                    old, self.chat_session_id)  # the call folds with its result
                 _store.mark_out_of_context(
                     list(old) + _pair539, self.chat_session_id)
             # now stage fresh bytes as a live load (reuses stage path).
@@ -454,17 +432,15 @@ class FileContextMixin:
                 f"[REFRESH] failed for {path}: {_e}")
 
     def stage_file_from_path(self, path, load=True):
-        """patch128: put an explorer/preset file into context as a synth
-        read. load=True -> agent sees bytes; load=False -> staged (folded)
-        + availability note. Reads real bytes up to the read cap, then calls
-        session_store.stage_or_load_file."""
+        """Put a file from the explorer or a preset into the context as a read: with load its bytes up to the read cap,
+        without it a folded stage and a note that the file is available."""
         from agentkern import session_store as _store
         from agentkern.file_tools import read_file
         from craftwerk.ui_qt.shared import global_logs
         try:
             proot = self._project_root()
             s = self.window.app_config.settings
-            max_chars = _read_cap.cap_chars(s)  # r-084: the dial, else half the window
+            max_chars = _read_cap.cap_chars(s)  # the dial, else half the window
             content, err = read_file(str(path), max_chars=max_chars,
                                      project_root=proot)
             if err:
@@ -492,9 +468,8 @@ class FileContextMixin:
                 f"[STAGE] failed for {path}: {_e}")
 
     def unload_file_manual(self, path):
-        """patch128: gentle user unload — EVICT the file's tool_result(s) to
-        in_context=2 + stub (patch538) - container greys live, pair stays
-        intact for the 528 heal, recoverable. Was a bare fold."""
+        """Unload a file: its results are evicted to a stub, their containers grey, and the call-result pair stays
+        whole, so a reload restores it."""
         from agentkern import session_store as _store
         from craftwerk.ui_qt.shared import global_logs
         try:
@@ -504,14 +479,10 @@ class FileContextMixin:
                 global_logs.append("System Log",
                     f"[UNLOAD] nothing loaded for {path}.")
                 return
-            import time as _t544b
-            _e0544 = _t544b.monotonic()
             n = _store.evict_turns(tids, self.chat_session_id,
-                stub="unloaded by user - bytes reclaimed, recoverable")  # patch538
-            self._push_evicted_to_view(tids, "unloaded - bytes reclaimed")  # patch538
-            # patch362: null the live run service so the counter re-sums the
-            # FOLDED chat_history, not the stale pre-fold service.messages
-            # (the manual-fold path at compact_now does the same, patch123).
+                stub="unloaded by user - bytes reclaimed, recoverable")
+            self._push_evicted_to_view(tids, "unloaded - bytes reclaimed")
+            # the service still holds the messages from before the unload; without it the counter reads chat_history
             self.service = None
             try:
                 self.chat_history = _store.load_active_context(
@@ -519,20 +490,20 @@ class FileContextMixin:
             except Exception:
                 pass
             global_logs.append("System Log",
-                f"[UNLOAD] evicted {n} result(s) for {path} (recoverable).")  # patch538
+                f"[UNLOAD] evicted {n} result(s) for {path} (recoverable).")
             self.refresh_active_files()
             try:
                 self._refresh_token_counter(use_server_exact=False)
             except Exception:
                 pass
             try:
-                self.refresh_token_inspector()  # patch362: the missing 3rd
+                self.refresh_token_inspector()
             except Exception:
                 pass
             try:
                 _ssp569 = getattr(getattr(self, "window", None), "skill_store_panel", None)
                 if _ssp569 is not None:
-                    _ssp569.refresh()  # patch569: 556 gate blocks the debounce skill leg off-run
+                    _ssp569.refresh()  # directly: the debounced refresh skips skills while no run is live
             except Exception:
                 pass
         except Exception as _e:
@@ -540,9 +511,8 @@ class FileContextMixin:
                 f"[UNLOAD] failed for {path}: {_e}")
 
     def reload_file_manual(self, path):
-        """patch128: restore a file's results from folded(0) OR evicted(2)
-        back to in_context=1. Generalizes restore_file_manual (which only
-        handled =2 and so could not reload a STAGED file at 0)."""
+        """Bring the newest read of a file back into the context, whether it was folded or evicted; a staged file
+        reloads too."""
         from agentkern import session_store as _store
         from craftwerk.ui_qt.shared import global_logs
         import json as _j
@@ -581,16 +551,14 @@ class FileContextMixin:
                     tcid = None
                 if id_to_path.get(tcid) == path:
                     targets.append(eid)
-            newest = self._newest_result_for_path(path)  # r-100: only the newest copy of the file returns
+            newest = self._newest_result_for_path(path)  # only the newest copy of the file returns
             targets = [newest] if newest in targets else []
             if not targets:
                 global_logs.append("System Log",
                     f"[RELOAD] the newest read of {path} is already in context, or there is none.")
                 return
-            import time as _t544
-            _t0544 = _t544.monotonic()
             _n544 = _store.restore_evicted(targets, self.chat_session_id)
-            self._push_restored_to_view(targets)  # patch543: un-grey live
+            self._push_restored_to_view(targets)
             try:
                 self.chat_history = _store.load_active_context(
                     self.chat_session_id)
@@ -599,20 +567,20 @@ class FileContextMixin:
             global_logs.append("System Log",
                 f"[RELOAD] restored {_n544} result(s) for {path}"
                 + ("" if _n544 else " - its newest read is folded under a summary") + ".")
-            self._on_tool_end_refresh("")  # patch533: manual curation -> debounce (525 mid-span skill legs)
+            self._on_tool_end_refresh("")  # a manual change takes the debounced refresh a tool takes
             self.refresh_active_files()
             try:
                 self._refresh_token_counter(use_server_exact=False)
             except Exception:
                 pass
             try:
-                self.refresh_token_inspector()  # patch496
+                self.refresh_token_inspector()
             except Exception:
                 pass
             try:
                 _ssp569 = getattr(getattr(self, "window", None), "skill_store_panel", None)
                 if _ssp569 is not None:
-                    _ssp569.refresh()  # patch569: 556 gate blocks the debounce skill leg off-run
+                    _ssp569.refresh()  # directly: the debounced refresh skips skills while no run is live
             except Exception:
                 pass
         except Exception as _e:
@@ -620,9 +588,8 @@ class FileContextMixin:
                 f"[RELOAD] failed for {path}: {_e}")
 
     def _fire_live_diff(self, name, args, details):
-        """patch358: GUI-thread router calls this on tool_execution_end. v1:
-        replace_text/replace_regex carry details=(old,new). apply_patch's
-        details is a str -> §9 follow-up."""
+        """Animate an edit in the diff view on tool_execution_end; replace_text and replace_regex carry (old, new), and
+        apply_patch, whose details are a string, animates nothing."""
         if name not in ("replace_text", "replace_regex"):
             return
         if not (isinstance(details, (tuple, list)) and len(details) == 2):
@@ -650,7 +617,7 @@ class FileContextMixin:
         return p
 
     def open_file_in_editor(self, path):
-        """patch128: open a context-files row in the workspace editor."""
+        """Open a context-files row in the workspace editor."""
         from craftwerk.ui_qt.shared import global_logs
         try:
             p = self._editor_preamble(path)
@@ -683,7 +650,7 @@ class FileContextMixin:
                 return
             stub = _store.render_eviction_stub(path)
             n = _store.evict_turns(tids, self.chat_session_id, stub=stub)
-            self._push_evicted_to_view(tids, stub)  # patch175
+            self._push_evicted_to_view(tids, stub)
             # mirror into the live history so the next turn assembly agrees
             try:
                 self.chat_history = _store.load_active_context(
@@ -692,20 +659,19 @@ class FileContextMixin:
                 pass
             global_logs.append("System Log",
                 f"[EVICT] manual: evicted {n} result(s) for {path}.")
-            self._on_tool_end_refresh("")  # patch533: manual curation -> debounce (525 mid-span skill legs)
-            # patch517: the missing file-view leg (the s9 unload desync)
+            self._on_tool_end_refresh("")  # a manual change takes the debounced refresh a tool takes
+            # the file view follows the eviction; without it an unload left the view out of step
             try:
                 self.refresh_active_files()
             except Exception:
                 pass
-            # patch108: context shrank — refresh the chat token counter now
-            # (estimate; reconciles to server-exact on the next turn).
+            # the context shrank: the counter estimates now, and the next turn's server count corrects it
             try:
                 self._refresh_token_counter(use_server_exact=False)
             except Exception:
                 pass
             try:
-                self.refresh_token_inspector()  # patch496
+                self.refresh_token_inspector()
             except Exception:
                 pass
         except Exception as _e:
@@ -792,14 +758,12 @@ class FileContextMixin:
                     tcid = None
                 if id_to_path.get(tcid) == path:
                     targets.append(eid)
-            newest = self._newest_result_for_path(path)  # r-100: only the newest copy of the file returns
+            newest = self._newest_result_for_path(path)  # only the newest copy of the file returns
             targets = [newest] if newest in targets else []
             if not targets:
                 return
-            import time as _t544
-            _t0544 = _t544.monotonic()
             _n544 = _store.restore_evicted(targets, self.chat_session_id)
-            self._push_restored_to_view(targets)  # patch543: un-grey live
+            self._push_restored_to_view(targets)
             try:
                 self.chat_history = _store.load_active_context(
                     self.chat_session_id)
@@ -807,13 +771,12 @@ class FileContextMixin:
                 pass
             global_logs.append("System Log",
                 f"[EVICT] manual: restored {len(targets)} result(s) for {path}.")
-            # patch108: context grew back — refresh the chat token counter.
             try:
                 self._refresh_token_counter(use_server_exact=False)
             except Exception:
                 pass
             try:
-                self.refresh_token_inspector()  # patch496
+                self.refresh_token_inspector()
             except Exception:
                 pass
         except Exception as _e:
