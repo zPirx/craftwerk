@@ -8,7 +8,6 @@ from craftwerk.ui_qt.shared import global_logs
 class BenchMixin:
     """The bench part of AgentSessionController."""
 
-    # --- r-052: a chat is a session - start a new one, list them, switch between them ---------------
     def _bench_context(self):
         """The active preset and its benchmark-relevant Settings values, for the agent's benchmark tools."""
         from craftwerk import bench

@@ -6,10 +6,9 @@ from pathlib import Path
 class SkillsMixin:
     """The skills part of AgentSessionController."""
 
-    # --- patch493: skills filesystem watcher ------------------------------
     def _ensure_skill_watcher(self):
-        """Lazy init (s16 scar). Watches project skills + pending_skills:
-        dirs (add/remove) AND each SKILL.md (edits)."""
+        """Watch the project's skills and pending_skills: their folders for adds and removes, each SKILL.md for edits.
+        Built on first use, never at construction."""
         if getattr(self, "_skill_watcher", None) is not None:
             return
         try:
@@ -98,7 +97,6 @@ class SkillsMixin:
         except Exception:
             import logging
             logging.exception("patch493: skill watch-fire failed")
-    # --- end patch493 ------------------------------------------------------
 
     def refresh_skill_panel(self):
         panel = getattr(self, "skill_panel", None)
@@ -109,8 +107,7 @@ class SkillsMixin:
                 pass
 
     def skill_meta(self, name):
-        """patch199b: resolve a skill by name -> {warnings, path, has_scripts,
-        write_authority} for the panel's inspect/editor actions. {} on miss."""
+        """A skill by name -> {warnings, path, has_scripts, write_authority} for the panel's actions; {} when none."""
         from agentkern.skills import discover_skills
         try:
             proot = getattr(self.window, "project_path", None)
@@ -125,7 +122,7 @@ class SkillsMixin:
         return {}
 
     def open_skill_in_editor(self, name):
-        """patch199b: load a skill's SKILL.md into the Monaco editor tab."""
+        """Load a skill's SKILL.md into the editor tab."""
         meta = self.skill_meta(name)
         p = meta.get("path")
         if not p:
@@ -137,10 +134,8 @@ class SkillsMixin:
             pass
 
     def inspect_skill(self, name):
-        """patch199b: ask the agent to inspect (and optionally repair) a skill.
-        Injects a prompt into the chat input + sends via the one send path. The
-        prompt names the skill, lists any soft-validation warnings, and REQUIRES
-        a backup before any edit (the always-available repair affordance)."""
+        """Send the agent a prompt to inspect a skill and repair it if asked: it names the skill and its warnings and
+        requires a backup before any edit."""
         meta = self.skill_meta(name)
         p = meta.get("path", "(unknown path)")
         warns = meta.get("warnings", [])
@@ -160,7 +155,7 @@ class SkillsMixin:
             pass
 
     def pending_skill_installs(self):
-        """patch456: pending_tasks kind='skill_install' for the Skill store."""
+        """The pending skill installs (pending_tasks of kind skill_install) for the Skill store."""
         from agentkern import store_db as _db
         import json as _j
         out = []
@@ -179,21 +174,19 @@ class SkillsMixin:
         return out
 
     def install_skill(self, name):
-        """patch456: HUMAN approval path - the button IS the approval.
-        install_pending_skill does its own task bookkeeping."""
+        """Install a pending skill: the button press is the human approval."""
         from agentkern.skills import install_pending_skill
         return install_pending_skill(self.window.project_path, name)
 
     def discard_skill_install(self, event_id):
-        """patch456: status flip ONLY - staged folder stays (rm is human)."""
+        """Mark a pending install discarded; its staged folder stays, since removing it is the user's act."""
         from agentkern import store_db as _db
         c = _db.connect()
         _db.set_pending_task_status(c, event_id, "dismissed")
         c.commit()
 
     def skill_spans_rows(self):
-        """patch194b: thin pass-through to session_store.skill_spans for the
-        Workshop skill panel (panel never touches the store directly)."""
+        """session_store.skill_spans for the Workshop skill panel, which never reads the store itself."""
         from agentkern import session_store as _store
         try:
             return _store.skill_spans(self.chat_session_id)
@@ -201,9 +194,8 @@ class SkillsMixin:
             return []
 
     def force_fold_skill(self):
-        """patch194b: end the active skill from the UI. SAME effect as
-        EndSkillTool (one algorithm): clear the live active_skill marker AND
-        append a skill_end spine event so the span closes. Best-effort."""
+        """End the active skill as EndSkillTool does: clear the active_skill marker and append a skill_end event, so
+        the span closes. Best effort."""
         from agentkern import session_store as _store
         try:
             svc = getattr(getattr(self, "agent_thread", None), "service", None)

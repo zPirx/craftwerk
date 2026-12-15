@@ -1,22 +1,9 @@
-"""Agent session controller — owns the agent runtime.
+"""The agent session controller: how a user message becomes an agent run, how the agent asks for confirmation, and
+how a proposed edit reaches the diff viewer.
 
-Extracted from main_window.py in patch 18. This is the single object
-that knows how a user message becomes an agent run, how the agent asks
-for confirmation, and how a proposed edit reaches the diff viewer.
-
-It owns:
-  - chat_history          (the conversation state)
-  - service / agent_thread (the live agent run)
-  - review_bridge          (cross-thread marshalling for diff review)
-
-It reaches the UI panels through `self.window` (chat_panel, diff_panel,
-approval_panel, central_tabs) and shared config/context via the window.
-CraftwerkWindow keeps thin delegate methods so existing call sites and
-signal connections are unchanged.
-
-The cross-thread review flow (worker thread emits review_bridge signal →
-main thread slot populates diff panel) is guarded by
-tests/test_agent_review.py.
+AgentSessionController owns chat_history, the live run (service, agent_thread) and review_bridge, and reaches the
+panels through self.window. Its other concerns live in the mixins of craftwerk.ui_qt.agent; this module keeps the
+constructor, the send path and the review path. tests/test_agent_review.py guards the cross-thread review flow.
 """
 
 import json
@@ -54,39 +41,35 @@ class AgentSessionController(SkillsMixin, FileContextMixin, ChatsMixin, BenchMix
     def __init__(self, window):
         super().__init__()
         self.window = window
-        # patch29 / r-052: the chat session id - a chat is a session; the project remembers the last one used
+        # a chat is a session; the project remembers the last one used
         try:
             self.chat_session_id = window.app_config.settings.get("chat_session_id") or "qt_session"
         except Exception:
             self.chat_session_id = "qt_session"
-        # patch157: last persona name seen, to detect mid-session rename.
+        # the persona name last seen, so a rename mid-session is noticed
         self._last_agent_name = None
-        # patch134: bootstrap the session row + git shadow branch so
-        # commit-on-edit has a parent + branch to commit onto. Idempotent.
+        # the session row and its git shadow branch exist before the first edit commits onto them
         try:
-            from agentkern import session_store as _store134
-            _store134.ensure_session(self.chat_session_id)
+            from agentkern import session_store
+            session_store.ensure_session(self.chat_session_id)
             try:
-                from agentkern import debug as _dbg207
-                _dbg207.set_project_root(self._project_root())
-                _dbg207.set_all_enabled(
+                from agentkern import debug
+                debug.set_project_root(self._project_root())
+                debug.set_all_enabled(
                     self.window.app_config.settings.get("debug_channels", {}) or {})
             except Exception:
-                import logging as _lg207
-                _lg207.exception("[patch207] debug seed failed")
+                import logging
+                logging.exception("debug seed failed")
         except Exception:
             import logging
-            logging.exception("[patch134] ensure_session failed")
+            logging.exception("ensure_session failed")
         self._compaction_suspended = False
         self._skip_next_compaction = False
         self._server_exact_tokens = None
         self.chat_history = self._load_persisted_chat()
         self.service = None
         self.agent_thread = None
-        # The bridge lives here now (was on the window). Created on the
-        # main thread (controller is built during window __init__), so its
-        # slot has main-thread affinity — the queued cross-thread delivery
-        # that test_agent_review.py verifies.
+        # made on the main thread, so the worker's review emit is queued there (tests/test_agent_review.py)
         self.review_bridge = ReviewBridge()
         self.review_bridge.review_requested.connect(self._handle_review_main_thread)
         self.review_bridge.run_on_main.connect(lambda fn: fn())
@@ -97,21 +80,17 @@ class AgentSessionController(SkillsMixin, FileContextMixin, ChatsMixin, BenchMix
         _br.started.connect(self._on_bench_started)
         _br.finished.connect(self._on_bench_finished)
         _br.line.connect(self._on_bench_line)
-        # patch29b: once the chat panel's web view is ready, paint the
-        # turns we loaded from the store so a restored chat is VISIBLE
-        # (patch 29 restored the data; this restores the view).
+        # the turns loaded from the store are painted once the chat view is ready
         self._replay_done = False
         try:
             from PySide6.QtCore import QTimer as _QTimer
             _QTimer.singleShot(0, self._arm_chat_replay)
-            # patch49: arm channel registration independently of replay so
-            # the compaction-bar bridge attaches on EVERY load (incl. reload
-            # and empty-history pages), not just when there are turns.
+            # the channel arms apart from the replay, so the compaction bridge attaches on every load, empty too
             _QTimer.singleShot(0, self._arm_channel)
             _QTimer.singleShot(0, self._install_ui_watchdog)
-            _QTimer.singleShot(0, self._warm_tokenizer)  # patch301
-            _QTimer.singleShot(0, self._ensure_ctx_watcher)  # patch491
-            _QTimer.singleShot(0, self._ensure_skill_watcher)  # patch493
+            _QTimer.singleShot(0, self._warm_tokenizer)
+            _QTimer.singleShot(0, self._ensure_ctx_watcher)
+            _QTimer.singleShot(0, self._ensure_skill_watcher)
         except Exception:
             pass
 
@@ -192,11 +171,11 @@ class AgentSessionController(SkillsMixin, FileContextMixin, ChatsMixin, BenchMix
     @Slot()
     def send_message(self):
         text = self.window.chat_panel.input_box.toPlainText().strip()
-        self._maybe_emit_rename_notice()  # patch157: surface rename pre-turn
+        self._maybe_emit_rename_notice()
         pending = list(getattr(self.window.chat_panel, "pending_images", None) or [])
         if not text and not pending: return
         images = []
-        if pending:  # r-131: a server reporting no vision refuses; one that cannot be asked gets the turn
+        if pending:  # a server reporting no vision refuses; one that cannot be asked gets the turn
             if _att.server_has_vision(self._resolve_model_config()) is False:
                 _name = self.window.app_config.settings.get("llm_model") or "the running model"
                 self.window.chat_panel.web_view.page().runJavaScript(
@@ -207,7 +186,7 @@ class AgentSessionController(SkillsMixin, FileContextMixin, ChatsMixin, BenchMix
         self.window.chat_panel.input_box.clear()
         self.window.chat_panel.set_running(True)
 
-        # patch30a: stamp the user turn id so the hover menu can target it.
+        # the user turn id lets the hover menu target the turn
         _uid = None
         try:
             for _m in reversed(getattr(self, "chat_history", []) or []):
@@ -222,38 +201,36 @@ class AgentSessionController(SkillsMixin, FileContextMixin, ChatsMixin, BenchMix
         # Resolve the active model from Settings (host/port live in the YAML)
         model_config = self._resolve_model_config()
 
-        # Pull all agent limits from settings — no more hardcoded values.
+        # every agent limit comes from Settings
         s = self.window.app_config.settings
         opts = {
             "agent_mode":              s.get("agent_mode", "agent"),
             "curation_eagerness":      s.get("curation_eagerness", "balanced"),
             "allow_agent_delete":      s.get("allow_agent_delete", False),
-            "curation_matrix":         s.get("curation_matrix", {}) or {},          # K6(1001)
-            "autonomy_grant":          bool(s.get("autonomy_grant", False)),        # K6(1001) session grant
+            "curation_matrix":         s.get("curation_matrix", {}) or {},
+            "autonomy_grant":          bool(s.get("autonomy_grant", False)),        # for this session only
             "enable_thinking":         s.get("enable_thinking", True),
             "strip_thinking_from_history": s.get("strip_thinking_from_history", STRIP_THINKING_DEFAULT),
             "thinking_budget_tokens":  s.get("thinking_budget_tokens"),  # unset: unlimited thinking
             "keep_recent_tokens":      s.get("keep_recent_tokens"),  # None: the engine keeps a quarter of the window
             "tool_call_limit":         s.get("agent_tool_call_limit", 25),
-            "max_read_tokens":          s.get("max_read_tokens"),  # r-084: unset reads half the window
+            "max_read_tokens":          s.get("max_read_tokens"),  # unset reads half the window
             "confirmation_timeout":    s.get("confirmation_timeout", 300),
             "sandbox_use_docker":      s.get("sandbox_use_docker", False),
             "sandbox_docker_image":    s.get("sandbox_docker_image", "craftwerk-sandbox"),
             "stream_timeout":          s.get("stream_timeout", 300),
             "context_window":          s.get("context_window", 80000),
-            # patch58: hard limit read from the active model's n_ctx by
-            # _resolve_model_config; None falls back in AgentLoop.
+            # the active model's n_ctx from _resolve_model_config; None lets AgentLoop choose
             "context_hard_limit":      model_config.get("context_hard_limit"),
-            # patch56: explicit compaction trigger (tokens). 0/unset =
-            # fall back to context_window-reserve. Set low to test.
+            # a compaction trigger in tokens; 0 or unset falls back to context_window minus the reserve
             "compaction_trigger_tokens": s.get("compaction_trigger_tokens", 0),
             "compaction_trigger_pct": int(s.get("compaction_limit_pct") or 0),  # 0: the engine's default point
             "compaction_suspended": bool(getattr(self, "_compaction_suspended", False)),
             "skip_next_compaction": bool(getattr(self, "_skip_next_compaction", False)),
-            "dropped_thinking_ids": set(getattr(self, "_dropped_thinking_ids", ()) or ()),  # 1059
-            "kept_thinking_ids": set(getattr(self, "_kept_thinking_ids", ()) or ()),  # 1065
+            "dropped_thinking_ids": set(getattr(self, "_dropped_thinking_ids", ()) or ()),
+            "kept_thinking_ids": set(getattr(self, "_kept_thinking_ids", ()) or ()),
         }
-        # 1049b server_params: merged launch view for get_context_status (options seam, core never imports host)
+        # server_params: the merged launch view get_context_status reads; the engine never imports the host
         try:
             from craftwerk.ui_qt.shared import model_overrides as _mo
             _mn = model_config.get("name") or model_config.get("model_name")
@@ -271,17 +248,16 @@ class AgentSessionController(SkillsMixin, FileContextMixin, ChatsMixin, BenchMix
         self.agent_thread = AgentWorkerThread(self.service, text, getattr(self, 'chat_history', []),
                                               session_id=self.chat_session_id, images=images)
         self.agent_thread.event_emitted.connect(self.handle_agent_event)
-        _turn_sid = self.chat_session_id  # r-052: the chat this turn belongs to
+        _turn_sid = self.chat_session_id  # the chat this turn belongs to
         def _on_finish():
             self.window.chat_panel.set_running(False)
             if self.agent_thread and self.agent_thread.service and self.chat_session_id != _turn_sid:
-                # r-052: the chat was switched before this queued finish ran - its turns stay with their chat
+                # the chat was switched before this queued finish ran: its turns stay with their chat
                 self._persist_chat(self.agent_thread.service.messages, _turn_sid)
             elif self.agent_thread and self.agent_thread.service:
                 self.chat_history = self.agent_thread.service.messages
-                self._persist_chat()  # patch29: append new turns to spine
-                # patch106: stash the run's transient CAR ratings (cheap; on the
-                # GUI thread is fine — it's a dict update, not a store scan).
+                self._persist_chat()  # appends the new turns to the spine
+                # the run's transient CAR ratings: a dict update, cheap on the GUI thread
                 try:
                     _ctx = getattr(self.agent_thread.service, "context", None)
                     if isinstance(_ctx, dict):
@@ -292,26 +268,21 @@ class AgentSessionController(SkillsMixin, FileContextMixin, ChatsMixin, BenchMix
                             self._car_ratings.update(_car)
                 except Exception:
                     pass
-                # patch300: the two store SCANS (192ms+270ms) move off the GUI
-                # thread via _run_finish_tail; GUI mutation runs once on the
-                # queued callback. The synchronous tail froze every tool-running
-                # turn (§9 watchdog: skill_spans <- stale_skill_body_spans).
+                # the two store scans run off the GUI thread: run in line they froze every turn that ran a tool
                 self._run_finish_tail()
             self.spine_changed.emit(self.chat_session_id)
             self._start_queued_bench()
         self.agent_thread.finished_stream.connect(_on_finish)
         self.agent_thread.start()
 
-    # patch194c: memory-only live-read overlay. transient (a read is only "in
-    # flight" in THIS process); never persisted. path currently being read, or
-    # None. The active_files panel renders a synthetic 'reading' row from it.
+    # the path being read now, or None: in memory only, since a read is in flight in this process alone
     _reading_path = None
 
     def reading_path(self):
         return self._reading_path
 
     def _install_ui_watchdog(self):
-        # patch297: bg-sampler stall detector, gated on the 'watchdog' channel.
+        # a background sampler reports a blocked GUI thread while the watchdog debug channel is on
         import threading as _th
         import time as _t
         import traceback as _tb
