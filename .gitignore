@@ -44,7 +44,6 @@ src/craftwerk/ui_qt/assets/diff.html
 /werk/
 /patches/
 /exports/
-werkguide.ini
 werkguide.local.ini
 /preflight.sh
 /update.sh
