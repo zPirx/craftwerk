@@ -168,7 +168,12 @@ class ChatPanel(QWidget):
         ab_layout.setSpacing(6)
 
         link_btn = f"QPushButton {{ background: transparent; color: {theme.LINK_ALT}; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}"
+        self._build_button_rows(ab_layout, link_btn)
+        self._build_toggle_rows(layout, action_bar, ab_layout)
+        self._build_input(layout)
 
+    def _build_button_rows(self, ab_layout, link_btn):
+        """The first action row: copy, copy all, save, new chat, chats and compact now; the second row starts empty."""
         # WHY: qtflex consumer #4 - row degrades via tiers instead of clipping.
         from qtflex.responsive_bar import ResponsiveBar
 
@@ -255,6 +260,9 @@ class ChatPanel(QWidget):
         # WHY: row3 spec = thinking/suspend/exp/coll; cb_thinking built below,
         # row populated in the row2 block (user req 2026-07-04).
         self._row1b = row1b
+
+    def _build_toggle_rows(self, layout, action_bar, ab_layout):
+        """The second row's buttons, the toggle rows and the hidden settings block the arrow opens."""
 
         row2 = QHBoxLayout()
         row2.setContentsMargins(0, 0, 0, 0)
@@ -461,6 +469,8 @@ class ChatPanel(QWidget):
         action_bar.customContextMenuRequested.connect(self._show_scope_menu)
         layout.addWidget(action_bar)
 
+    def _build_input(self, layout):
+        """The input area: the text box, image strip, send and stop buttons and the progress strips below."""
         in_wrap = QWidget()
         in_layout = QVBoxLayout(in_wrap)
         in_layout.setContentsMargins(5, 5, 5, 5)
