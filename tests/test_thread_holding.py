@@ -31,7 +31,8 @@ def test_twenty_refreshes_leave_only_the_running_thread():
 
 
 def test_every_site_uses_the_helper():
-    src = (Path(__file__).resolve().parents[1] / "src/craftwerk/ui_qt/agent_controller.py").read_text()
+    ui = Path(__file__).resolve().parents[1] / "src/craftwerk/ui_qt"
+    src = "\n".join(p.read_text() for p in [ui / "agent_controller.py", *sorted((ui / "agent").glob("*.py"))])
     assert "._tok_threads.append(" not in src and "._insp_threads.append(" not in src
     assert src.count('self._hold_thread("_tok_threads", th)') == 2
     assert src.count('self._hold_thread("_insp_threads", th)') == 1
