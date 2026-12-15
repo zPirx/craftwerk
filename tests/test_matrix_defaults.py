@@ -4,7 +4,7 @@ from pathlib import Path
 
 from agentkern.curation import DEFAULTS
 
-SETTINGS = Path(__file__).resolve().parents[1] / "src" / "craftwerk" / "ui_qt" / "components" / "settings.py"
+SETTINGS = Path(__file__).resolve().parents[1] / "src" / "craftwerk" / "ui_qt" / "components" / "settings" / "agent.py"
 
 
 def test_shown_defaults_are_the_engine_defaults():

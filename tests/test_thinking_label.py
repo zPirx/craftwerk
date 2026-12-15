@@ -42,7 +42,7 @@ def test_the_label_follows_the_debug_channel(monkeypatch):
 
 def test_one_declared_default():
     agent = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "src/craftwerk/ui_qt/agent").glob("*.py"))
-    for rel in ("src/craftwerk/ui_qt/agent_controller.py", *agent, "src/craftwerk/ui_qt/components/chat.py",
-                "src/craftwerk/ui_qt/components/settings.py"):
+    settings = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "src/craftwerk/ui_qt/components/settings").glob("*.py"))
+    for rel in ("src/craftwerk/ui_qt/agent_controller.py", *agent, "src/craftwerk/ui_qt/components/chat.py", *settings):
         text = (ROOT / rel).read_text(encoding="utf-8")
         assert "'strip_thinking_from_history', False" not in text and '"strip_thinking_from_history", False' not in text

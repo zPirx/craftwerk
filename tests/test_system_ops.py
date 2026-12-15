@@ -69,7 +69,8 @@ def test_the_threads_are_released_once_finished():
 
 
 def test_no_panel_runs_docker_or_pkexec_itself():
-    for rel in ("src/craftwerk/ui_qt/components/settings.py", "src/craftwerk/ui_qt/project_picker.py"):
+    settings = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "src/craftwerk/ui_qt/components/settings").glob("*.py"))
+    for rel in (*settings, "src/craftwerk/ui_qt/project_picker.py"):
         text = (ROOT / rel).read_text(encoding="utf-8")
         for needle in ('"pkexec"', '"docker", "info"', '"docker", "build"', '"docker", "rmi"', "craftwerk_Dockerfile"):
             assert needle not in text, (rel, needle)

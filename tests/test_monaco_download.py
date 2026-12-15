@@ -42,7 +42,7 @@ def test_install_writes_the_page_and_passes_a_timeout(tmp_path, monkeypatch):
 
 
 def test_the_download_thread_hands_back_by_signal():
-    src = (ROOT / "src/craftwerk/ui_qt/components/settings.py").read_text(encoding="utf-8")
+    src = (ROOT / "src/craftwerk/ui_qt/components/settings/ui.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
     fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "download_monaco")
     body = ast.get_source_segment(src, fn)
