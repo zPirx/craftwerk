@@ -540,7 +540,7 @@ class CompactionMixin:
             self._refresh_token_counter(use_server_exact=False)
         except Exception:
             pass
-            try:
-                self.refresh_token_inspector()
-            except Exception:
-                pass
+        try:
+            self.refresh_token_inspector()
+        except Exception:
+            pass
