@@ -65,7 +65,7 @@ class ServerMixin:
         self.model_combo.currentTextChanged.connect(self.on_model_changed)
         # a preset change reloads the parameter controls, so an edit never saves the previous preset's values
         self.model_combo.currentTextChanged.connect(
-            lambda t: self._load_params_1041(t.removesuffix(" *")) if getattr(self, "_p1041", None) else None
+            lambda t: self._load_params(t.removesuffix(" *")) if getattr(self, "_param_widgets", None) else None
         )
         row.addWidget(self.model_combo)
         from craftwerk.ui_qt.components.vision_toggle import VisionToggle
@@ -89,25 +89,25 @@ class ServerMixin:
         btn_open.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_open.clicked.connect(self._open_model_yaml)
 
-        btn_save1041 = QPushButton("save")
-        btn_save1041.setStyleSheet(
+        btn_save_preset = QPushButton("save")
+        btn_save_preset.setStyleSheet(
             f"background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: {theme.GOOD_HOVER};"
         )
-        btn_save1041.clicked.connect(self._save_preset_1041)
-        _acts.addWidget(btn_save1041)
-        btn_load1041 = QPushButton("load")
-        btn_load1041.setStyleSheet(
+        btn_save_preset.clicked.connect(self._save_preset)
+        _acts.addWidget(btn_save_preset)
+        btn_load_preset = QPushButton("load")
+        btn_load_preset.setStyleSheet(
             f"background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: {theme.LINK_ALT};"
         )
-        btn_load1041.setToolTip("restore preset defaults (discard edits)")
-        btn_load1041.clicked.connect(self._restore_preset_1041)
-        _acts.addWidget(btn_load1041)
-        btn_del1041 = QPushButton("delete")
-        btn_del1041.setStyleSheet(
+        btn_load_preset.setToolTip("restore preset defaults (discard edits)")
+        btn_load_preset.clicked.connect(self._restore_preset)
+        _acts.addWidget(btn_load_preset)
+        btn_del_preset = QPushButton("delete")
+        btn_del_preset.setStyleSheet(
             f"background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: {theme.BAD};"
         )
-        btn_del1041.clicked.connect(self._delete_preset_1041)
-        _acts.addWidget(btn_del1041)
+        btn_del_preset.clicked.connect(self._delete_preset)
+        _acts.addWidget(btn_del_preset)
         btn_save_as = QPushButton("save as")
         btn_save_as.setStyleSheet(
             f"background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: {theme.GOOD_HOVER};"
@@ -153,7 +153,7 @@ class ServerMixin:
         from PySide6.QtCore import Qt as _Qt
         from craftwerk.ui_qt.shared import model_overrides as _mo
 
-        self._p1041 = {}
+        self._param_widgets = {}
         params_box = QWidget()  # frameless, house fold
 
         params_v = QVBoxLayout(params_box)
@@ -180,22 +180,22 @@ class ServerMixin:
             _cell.addWidget(_klbl)
             if _wt == "flag":
                 _w = QCheckBox()
-                _w.stateChanged.connect(lambda *_: self._on_param_edit_1041())
+                _w.stateChanged.connect(lambda *_: self._on_param_edit())
             elif _wt == "spin":
                 _w = QSpinBox()
                 _w.setRange(_cfg[0], _cfg[1])
                 _w.setSingleStep(_cfg[2])
-                _w.valueChanged.connect(lambda *_: self._on_param_edit_1041())
+                _w.valueChanged.connect(lambda *_: self._on_param_edit())
             elif _wt == "dspin":
                 _w = QDoubleSpinBox()
                 _w.setRange(_cfg[0], _cfg[1])
                 _w.setSingleStep(_cfg[2])
                 _w.setDecimals(2)
-                _w.valueChanged.connect(lambda *_: self._on_param_edit_1041())
+                _w.valueChanged.connect(lambda *_: self._on_param_edit())
             elif _wt == "combo":
                 _w = QComboBox()
                 _w.addItems(_cfg)
-                _w.currentTextChanged.connect(lambda *_: self._on_param_edit_1041())
+                _w.currentTextChanged.connect(lambda *_: self._on_param_edit())
             else:  # slider
                 _w = QSlider(_Qt.Orientation.Horizontal)
                 _w.setRange(_cfg[0], _cfg[1])
@@ -204,14 +204,14 @@ class ServerMixin:
                 _lbl = QLabel("0")
                 _cell.addWidget(_lbl)
                 _w.valueChanged.connect(lambda v, l=_lbl: l.setText(str(v)))
-                _w.valueChanged.connect(lambda *_: self._on_param_edit_1041())
+                _w.valueChanged.connect(lambda *_: self._on_param_edit())
             _cell.addWidget(_w)
             if _key == "n_ctx":  # the measured max of these settings on this machine, from the benchmark store
                 self.ctx_fit_lbl = QLabel()
                 _cell.addWidget(self.ctx_fit_lbl)
             _cell.addStretch(1)
             _gl.addLayout(_cell, _r, _c)
-            self._p1041[_key] = (_wt, _w)
+            self._param_widgets[_key] = (_wt, _w)
         self.vision_toggle.sync()
         # compaction limit: a percent of n_ctx; the label shows the point the engine will use (compaction_trigger)
         from agentkern.compaction import compaction_trigger
@@ -231,7 +231,7 @@ class ServerMixin:
 
         def _show_compaction_limit():
             pct = int(self.app_config.settings.get("compaction_limit_pct") or 0)
-            _nw = self._p1041.get("n_ctx")
+            _nw = self._param_widgets.get("n_ctx")
             n = int(_nw[1].value()) if _nw else 8192
             tok = compaction_trigger(n, pct)
             self.compaction_limit_lbl.setText(
@@ -245,8 +245,8 @@ class ServerMixin:
 
         self.compaction_limit_pct.setValue(int(self.app_config.settings.get("compaction_limit_pct") or 85))
         self.compaction_limit_pct.valueChanged.connect(_compaction_pct_moved)
-        if "n_ctx" in self._p1041:
-            self._p1041["n_ctx"][1].valueChanged.connect(lambda *_: _show_compaction_limit())
+        if "n_ctx" in self._param_widgets:
+            self._param_widgets["n_ctx"][1].valueChanged.connect(lambda *_: _show_compaction_limit())
         _ccell.addWidget(self.compaction_limit_pct)
         _ccell.addWidget(self.compaction_limit_lbl)
         _ccell.addStretch(1)
@@ -260,23 +260,23 @@ class ServerMixin:
         _tdir.mkdir(parents=True, exist_ok=True)
         _tcell = QHBoxLayout()
         _tcell.addWidget(QLabel("template"))
-        self.tpl_combo_1043 = QComboBox()
-        self.tpl_combo_1043.addItem("(model default)")
+        self.tpl_combo = QComboBox()
+        self.tpl_combo.addItem("(model default)")
         for _f in sorted(_tdir.glob("*.jinja")):
-            self.tpl_combo_1043.addItem(_f.name)
+            self.tpl_combo.addItem(_f.name)
 
         def _tpl_changed(txt):
             if getattr(self, "_p1041_loading", False):
                 return
-            vals = self._param_values_1041()
+            vals = self._param_values()
             if txt != "(model default)":
                 vals["chat_template_file"] = str(_tdir / txt)
-            edited = _mo.save_override(self._combo_base_name_1041(), vals)
-            self._mark_edited_1041(edited)
-            self.on_model_changed(self._combo_base_name_1041())
+            edited = _mo.save_override(self._combo_base_name(), vals)
+            self._mark_edited(edited)
+            self.on_model_changed(self._combo_base_name())
 
-        self.tpl_combo_1043.currentTextChanged.connect(_tpl_changed)
-        _tcell.addWidget(self.tpl_combo_1043)
+        self.tpl_combo.currentTextChanged.connect(_tpl_changed)
+        _tcell.addWidget(self.tpl_combo)
         _tcell.addStretch(1)
         _r, _c = divmod(_rcnt[0], 3)
         _rcnt[0] += 1
@@ -290,22 +290,20 @@ class ServerMixin:
         )
 
         def _rp_state():
-            return "--reasoning-preserve" not in (
-                _mo.load_override(self._combo_base_name_1041()).get("flags_off") or []
-            )
+            return "--reasoning-preserve" not in (_mo.load_override(self._combo_base_name()).get("flags_off") or [])
 
         cb_rp.setChecked(_rp_state())
 
         def _rp_toggled(v):
             if getattr(self, "_p1041_loading", False):
                 return
-            name = self._combo_base_name_1041()
+            name = self._combo_base_name()
             o = _mo.load_override(name)
             fo = set(o.get("flags_off") or [])
             (fo.discard if v else fo.add)("--reasoning-preserve")
-            vals = self._param_values_1041()
+            vals = self._param_values()
             vals["flags_off"] = fo
-            self._mark_edited_1041(_mo.save_override(name, vals) or bool(fo))
+            self._mark_edited(_mo.save_override(name, vals) or bool(fo))
             self.on_model_changed(name)
 
         cb_rp.toggled.connect(_rp_toggled)
@@ -324,7 +322,7 @@ class ServerMixin:
 
         cb_strip.setChecked(bool(self.app_config.settings.get("strip_thinking_from_history", STRIP_THINKING_DEFAULT)))
 
-        def _strip_toggled_1045(v):
+        def _strip_toggled(v):
             self.app_config.settings.update({"strip_thinking_from_history": v})
             self.app_config.save()
             _ac = getattr(self.window(), "agent_controller", None)
@@ -345,13 +343,13 @@ class ServerMixin:
                     "Flipping mid-session reprocesses the prefix once.",
                 )
 
-        cb_strip.toggled.connect(_strip_toggled_1045)
+        cb_strip.toggled.connect(_strip_toggled)
         _scell.addWidget(cb_strip)
         _scell.addStretch(1)
         _r, _c = divmod(_rcnt[0], 3)
         _rcnt[0] += 1
         _rgl.addLayout(_scell, _r, _c)
-        sec.addWidget(self._mini_fold_1044("Launch parameters", "launch_params", params_box))
+        sec.addWidget(self._mini_fold("Launch parameters", "launch_params", params_box))
         sec.addWidget(params_box)
 
     def _build_preview_and_bench(self, sec):
@@ -368,12 +366,12 @@ class ServerMixin:
             f"font-family: 'DejaVu Sans Mono', monospace; background-color: {theme.BG}; color: {theme.HIGHLIGHT}; border: 1px solid {theme.HAIRLINE};"
         )
         prev_v.addWidget(self.cmd_preview)
-        sec.addWidget(self._mini_fold_1044("Command preview", "cmd_preview", prev_box))
+        sec.addWidget(self._mini_fold("Command preview", "cmd_preview", prev_box))
         sec.addWidget(prev_box)
         from craftwerk.ui_qt.components.bench_section import BenchSection
 
         self.bench_section = BenchSection(self)
-        sec.addWidget(self._mini_fold_1044("Measured on this machine", "bench", self.bench_section))
+        sec.addWidget(self._mini_fold("Measured on this machine", "bench", self.bench_section))
         sec.addWidget(self.bench_section)
         # drag handle to resize the preview vertically
         from PySide6.QtWidgets import QFrame
@@ -412,7 +410,7 @@ class ServerMixin:
 
         self.cmd_preview.resizeEvent = _place_grip
         _place_grip()
-        self._load_params_1041(self._combo_base_name_1041())
+        self._load_params(self._combo_base_name())
         self.on_model_changed(self.model_combo.currentText())
 
     def _get_active_yaml_path(self):
@@ -553,9 +551,9 @@ class ServerMixin:
         if getattr(self, "bench_section", None) is not None:
             self.bench_section.refresh()
 
-    def _param_values_1041(self):
+    def _param_values(self):
         out = {}
-        for k, (wt, w) in getattr(self, "_p1041", {}).items():
+        for k, (wt, w) in getattr(self, "_param_widgets", {}).items():
             if wt == "flag":
                 out[k] = "on" if w.isChecked() else "off"
             elif wt == "combo":
@@ -566,13 +564,13 @@ class ServerMixin:
                 out[k] = w.value()
         return out
 
-    def _load_params_1041(self, model_name):
+    def _load_params(self, model_name):
         from craftwerk.ui_qt.shared import model_overrides as _mo
 
         vals = _mo.merged_params(model_name)
         self._p1041_loading = True
         try:
-            for k, (wt, w) in getattr(self, "_p1041", {}).items():
+            for k, (wt, w) in getattr(self, "_param_widgets", {}).items():
                 v = vals.get(k)
                 w.setEnabled(v is not None)  # a key the preset does not declare would change nothing
                 w.setToolTip("" if v is not None else "this preset does not declare " + k)
@@ -591,50 +589,50 @@ class ServerMixin:
                     pass
         finally:
             self._p1041_loading = False
-        self._mark_edited_1041(_mo.has_override(model_name))
+        self._mark_edited(_mo.has_override(model_name))
         if getattr(self, "bench_section", None) is not None:  # the preview compares the values just loaded
             self.bench_section.refresh()
 
-    def _on_param_edit_1041(self):
+    def _on_param_edit(self):
         if getattr(self, "_p1041_loading", False):
             return
         from craftwerk.ui_qt.shared import model_overrides as _mo
 
-        name = self._combo_base_name_1041()
-        edited = _mo.save_override(name, self._param_values_1041())
-        self._mark_edited_1041(edited)  # matrix mechanic: back-at-base -> marker gone
-        self.on_model_changed(self._combo_base_name_1041())
+        name = self._combo_base_name()
+        edited = _mo.save_override(name, self._param_values())
+        self._mark_edited(edited)  # matrix mechanic: back-at-base -> marker gone
+        self.on_model_changed(self._combo_base_name())
 
-    def _combo_base_name_1041(self):
+    def _combo_base_name(self):
         return self.model_combo.currentText().removesuffix(" *")
 
-    def _mark_edited_1041(self, edited):
+    def _mark_edited(self, edited):
         i = self.model_combo.currentIndex()
-        base = self._combo_base_name_1041()
+        base = self._combo_base_name()
         want = base + " *" if edited else base
         if self.model_combo.itemText(i) != want:
             self.model_combo.blockSignals(True)
             self.model_combo.setItemText(i, want)
             self.model_combo.blockSignals(False)
 
-    def _save_preset_1041(self):
+    def _save_preset(self):
         from craftwerk.ui_qt.shared import model_overrides as _mo
 
-        self._mark_edited_1041(_mo.save_override(self._combo_base_name_1041(), self._param_values_1041()))
+        self._mark_edited(_mo.save_override(self._combo_base_name(), self._param_values()))
 
-    def _restore_preset_1041(self):
+    def _restore_preset(self):
         from craftwerk.ui_qt.shared import model_overrides as _mo
 
-        name = self._combo_base_name_1041()
+        name = self._combo_base_name()
         _mo.clear_override(name)
-        self._load_params_1041(name)  # marker auto-clears (has_override False)
-        self.on_model_changed(self._combo_base_name_1041())
+        self._load_params(name)  # marker auto-clears (has_override False)
+        self.on_model_changed(self._combo_base_name())
 
-    def _delete_preset_1041(self):
+    def _delete_preset(self):
         from PySide6.QtWidgets import QMessageBox
         from craftwerk.ui_qt.shared import model_overrides as _mo
 
-        name = self._combo_base_name_1041()
+        name = self._combo_base_name()
         if (
             QMessageBox.question(self, "Delete preset", f"Delete preset '{name}'? This removes the YAML file.")
             != QMessageBox.StandardButton.Yes

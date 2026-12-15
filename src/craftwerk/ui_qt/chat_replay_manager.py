@@ -147,12 +147,12 @@ def chat_history_to_js(chat_history):
     # id->seq map first; _stampId reads it at stamp time
     import json
 
-    _map807 = {getattr(m, "id", None): getattr(m, "seq", None) for m in chat_history if getattr(m, "id", None)}
-    calls.insert(0, "window._seqMap807 = " + json.dumps(_map807) + ";")
+    _map = {getattr(m, "id", None): getattr(m, "seq", None) for m in chat_history if getattr(m, "id", None)}
+    calls.insert(0, "window._seqMap807 = " + json.dumps(_map) + ";")
     try:  # seed JS drop/keep sets from the store, scoped to THIS history's ids
         from agentkern.session_store import thinking_states
 
-        _hist_ids = set(_map807.keys())
+        _hist_ids = set(_map.keys())
         _st = {k: v for k, v in thinking_states().items() if k in _hist_ids}
         _drop = [k for k, v in _st.items() if v == 0]
         _keep = [k for k, v in _st.items() if v == 1]

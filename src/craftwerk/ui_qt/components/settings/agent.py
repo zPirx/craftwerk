@@ -56,9 +56,9 @@ class AgentMixin:
         self.bgt_slider.valueChanged.connect(update_bgt)
         _bgt_label(self.bgt_slider.value())
         b_row.addWidget(self.bgt_lbl)
-        _agrid1043 = QGridLayout()  # 2x2 sliders
-        _agrid1043.addLayout(b_row, 0, 0)
-        _agrid1043.addWidget(self.bgt_slider, 1, 0)
+        _agrid = QGridLayout()  # 2x2 sliders
+        _agrid.addLayout(b_row, 0, 0)
+        _agrid.addWidget(self.bgt_slider, 1, 0)
         c_row = QHBoxLayout()
         c_row.addWidget(QLabel("Compaction keep-tail:"))
         self.cmp_lbl = QLabel()
@@ -91,11 +91,11 @@ class AgentMixin:
 
         self.cmp_slider.valueChanged.connect(update_cmp)
         c_row.addWidget(self.cmp_lbl)
-        _agrid1043.addLayout(c_row, 2, 0)
-        _agrid1043.addWidget(self.cmp_slider, 3, 0)
-        sec.addLayout(_agrid1043)
+        _agrid.addLayout(c_row, 2, 0)
+        _agrid.addWidget(self.cmp_slider, 3, 0)
+        sec.addLayout(_agrid)
 
-        grid = _agrid1043  # one grid, 2 cols
+        grid = _agrid  # one grid, 2 cols
         lbl_read = QLabel("Max tokens per file:")
         lbl_read.setToolTip(
             "Maximum characters the agent reads from a single file into context.<br>Larger files are truncated to this cap.<br>Shown in tokens beside the field — your per-file context budget."

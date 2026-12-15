@@ -270,7 +270,7 @@ class BenchSection(QWidget):
         self._busy(r.busy())
 
     def preset(self):
-        return self.panel._combo_base_name_1041()
+        return self.panel._combo_base_name()
 
     def refresh(self):
         """The table of every combination measured here, the selected preset's first, and the max-context preview
@@ -290,7 +290,7 @@ class BenchSection(QWidget):
         combos.sort(key=lambda c: c["preset"] != name)  # stable: newest first within each group
         self._fill(combos, name, current)
         lbl = getattr(self.panel, "ctx_fit_lbl", None)
-        nw = self.panel._p1041.get("n_ctx")
+        nw = self.panel._param_widgets.get("n_ctx")
         if lbl is not None and nw is not None:
             hit = bench.fitted_ctx(name, params, self._machine["id"])
             text, over, tip = fit_text(hit[0] if hit else None, nw[1].value())
@@ -359,7 +359,7 @@ class BenchSection(QWidget):
             self.log.appendPlainText("ERROR " + out["error"])
         self.refresh()
         if out.get("applied") and out["request"].get("preset") == self.preset():
-            self.panel._load_params_1041(self.preset())
+            self.panel._load_params(self.preset())
             self.panel.on_model_changed(self.preset())
 
     def _run(self, mode):
@@ -399,5 +399,5 @@ class BenchSection(QWidget):
             else:
                 return
         bench.apply_row(preset, c["row"])
-        self.panel._load_params_1041(preset)
+        self.panel._load_params(preset)
         self.panel.on_model_changed(preset)

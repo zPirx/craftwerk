@@ -159,7 +159,7 @@ class SettingsPanel(UserInterfaceMixin, ServerMixin, AgentMixin, SystemMixin, Gp
         finally:
             QTimer.singleShot(0, lambda t=top: (t.setUpdatesEnabled(True), t.update()))
 
-    def _mini_fold_1044(self, title, key, content, default=True):
+    def _mini_fold(self, title, key, content, default=True):
         """house ▶/▼ fold (create_section style, no frame), state in settings_collapsed."""
         btn = QPushButton()
         btn.setCursor(Qt.CursorShape.PointingHandCursor)

@@ -717,7 +717,7 @@ class ChatPanel(QWidget):
                 self.lbl_input_tok.setText("")
                 return
             cur = int(getattr(self, "_total_tokens", 0) or 0)
-            hard = int(getattr(self, "_hard_limit_946", 0) or 0)
+            hard = int(getattr(self, "_hard_limit", 0) or 0)
             soft = int(hard * 0.85) if hard else 0
             proj = cur + n
             color = theme.FG_FAINT

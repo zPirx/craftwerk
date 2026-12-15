@@ -40,13 +40,13 @@ class FileContextMixin:
         try:  # a bubble stamped before its turn was saved gets its data-seq now
             import json
 
-            _pairs1068 = _store.recent_id_seq_pairs(self.chat_session_id, limit=30)
-            if _pairs1068:
+            _pairs = _store.recent_id_seq_pairs(self.chat_session_id, limit=30)
+            if _pairs:
                 self.window.chat_panel.web_view.page().runJavaScript(
                     "(function(m){window._seqMap807=Object.assign(window._seqMap807||{},m);"
                     "document.querySelectorAll('[data-turn-id]:not([data-seq])').forEach(function(el){"
                     "var s=window._seqMap807[el.getAttribute('data-turn-id')];"
-                    "if(s!=null)el.setAttribute('data-seq',s);});})(" + json.dumps(dict(_pairs1068)) + ");"
+                    "if(s!=null)el.setAttribute('data-seq',s);});})(" + json.dumps(dict(_pairs)) + ");"
                 )
         except Exception:
             import logging
@@ -188,11 +188,11 @@ class FileContextMixin:
             if panel is None:
                 return
             page = panel.web_view.page()
-            _tc537 = self._tcids_for_turn_ids(turn_ids)
+            _tc = self._tcids_for_turn_ids(turn_ids)
             from agentkern.debug import log
 
-            log("evict", "push: %d turn_ids -> tcids=%s" % (len(turn_ids), _tc537))
-            for tcid in _tc537:
+            log("evict", "push: %d turn_ids -> tcids=%s" % (len(turn_ids), _tc))
+            for tcid in _tc:
                 page.runJavaScript(
                     "if(window.markToolEvicted) markToolEvicted(%s, %s);"
                     % (_json.dumps(str(tcid)), _json.dumps(str(stub)))
@@ -271,15 +271,15 @@ class FileContextMixin:
         except Exception:
             rows = []
         car = getattr(self, "_car_ratings", {}) or {}
-        _act546 = [str(rec.get("path")) for rec in rows if rec.get("status") == "active"]
-        _delta546 = {}
-        if _act546:
+        _act = [str(rec.get("path")) for rec in rows if rec.get("status") == "active"]
+        _delta = {}
+        if _act:
             try:  # one bulk pass: a connection per row cost about 130 ms each
                 from agentkern import store_files
 
-                _s546 = self.window.app_config.settings
-                _delta546 = store_files.disk_deltas(
-                    _act546, self.chat_session_id, _read_cap.cap_chars(_s546), self._project_root()
+                _seq_step = self.window.app_config.settings
+                _delta = store_files.disk_deltas(
+                    _act, self.chat_session_id, _read_cap.cap_chars(_seq_step), self._project_root()
                 )
             except Exception as _de:
                 from craftwerk.ui_qt.shared import global_logs
@@ -288,7 +288,7 @@ class FileContextMixin:
         for rec in rows:
             rec["car"] = car.get(rec.get("path"))
             if rec.get("status") == "active":
-                rec["stale"] = _delta546.get(str(rec.get("path"))) == "stale"
+                rec["stale"] = _delta.get(str(rec.get("path"))) == "stale"
         return rows
 
     def refresh_active_files(self):
@@ -296,13 +296,13 @@ class FileContextMixin:
         try:
             from PySide6.QtCore import QTimer
 
-            t = getattr(self, "_raf_timer551", None)
+            t = getattr(self, "_raf_timer", None)
             if t is None:
                 t = QTimer(self)
                 t.setSingleShot(True)
                 t.setInterval(60)
                 t.timeout.connect(self._refresh_active_files_now)
-                self._raf_timer551 = t
+                self._raf_timer = t
             t.start()
             return
         except Exception:
@@ -438,10 +438,10 @@ class FileContextMixin:
             if old:
                 from agentkern import store_files
 
-                _pair539 = store_files.parent_call_ids_for_results(
+                _pair = store_files.parent_call_ids_for_results(
                     old, self.chat_session_id
                 )  # the call folds with its result
-                _store.mark_out_of_context(list(old) + _pair539, self.chat_session_id)
+                _store.mark_out_of_context(list(old) + _pair, self.chat_session_id)
             # now stage fresh bytes as a live load (reuses stage path).
             self.stage_file_from_path(path, load=True)
             global_logs.append(
@@ -511,9 +511,9 @@ class FileContextMixin:
             except Exception:
                 pass
             try:
-                _ssp569 = getattr(getattr(self, "window", None), "skill_store_panel", None)
-                if _ssp569 is not None:
-                    _ssp569.refresh()  # directly: the debounced refresh skips skills while no run is live
+                _ssp = getattr(getattr(self, "window", None), "skill_store_panel", None)
+                if _ssp is not None:
+                    _ssp.refresh()  # directly: the debounced refresh skips skills while no run is live
             except Exception:
                 pass
         except Exception as _e:
@@ -570,7 +570,7 @@ class FileContextMixin:
                     "System Log", f"[RELOAD] the newest read of {path} is already in context, or there is none."
                 )
                 return
-            _n544 = _store.restore_evicted(targets, self.chat_session_id)
+            _n_files = _store.restore_evicted(targets, self.chat_session_id)
             self._push_restored_to_view(targets)
             try:
                 self.chat_history = _store.load_active_context(self.chat_session_id)
@@ -578,8 +578,8 @@ class FileContextMixin:
                 pass
             global_logs.append(
                 "System Log",
-                f"[RELOAD] restored {_n544} result(s) for {path}"
-                + ("" if _n544 else " - its newest read is folded under a summary")
+                f"[RELOAD] restored {_n_files} result(s) for {path}"
+                + ("" if _n_files else " - its newest read is folded under a summary")
                 + ".",
             )
             self._on_tool_end_refresh("")  # a manual change takes the debounced refresh a tool takes
@@ -593,9 +593,9 @@ class FileContextMixin:
             except Exception:
                 pass
             try:
-                _ssp569 = getattr(getattr(self, "window", None), "skill_store_panel", None)
-                if _ssp569 is not None:
-                    _ssp569.refresh()  # directly: the debounced refresh skips skills while no run is live
+                _ssp = getattr(getattr(self, "window", None), "skill_store_panel", None)
+                if _ssp is not None:
+                    _ssp.refresh()  # directly: the debounced refresh skips skills while no run is live
             except Exception:
                 pass
         except Exception as _e:
@@ -779,7 +779,7 @@ class FileContextMixin:
             targets = [newest] if newest in targets else []
             if not targets:
                 return
-            _n544 = _store.restore_evicted(targets, self.chat_session_id)
+            _n_files = _store.restore_evicted(targets, self.chat_session_id)
             self._push_restored_to_view(targets)
             try:
                 self.chat_history = _store.load_active_context(self.chat_session_id)

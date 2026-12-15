@@ -365,8 +365,8 @@ def main():
             selected_path = picker.selected_path
 
     if selected_path:
-        _lock1121 = _acquire_instance_lock(selected_path)
-        if _lock1121 is None:
+        _lock = _acquire_instance_lock(selected_path)
+        if _lock is None:
             sys.exit(1)
         if getattr(args, "incognito", False) or getattr(locals().get("picker"), "incognito", False):
             from craftwerk.ui_qt.shared import incognito
@@ -397,7 +397,7 @@ def main():
         import os
 
         try:
-            _lock1121.unlink(missing_ok=True)  # atexit skipped by _exit
+            _lock.unlink(missing_ok=True)  # atexit skipped by _exit
         except Exception:
             pass
         os._exit(0)

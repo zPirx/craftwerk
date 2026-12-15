@@ -50,9 +50,9 @@ class ScriptProcessManager(QObject):
         global_logs.append("Execution Output", "\fSTART_EXECUTION\f")
         global_logs.append("Execution Output", "\n--- 🚀 Running: " + script_path.name + " ---\n")
         # the child closes inherited fds, so it holds no CDP socket
-        _upp928 = QProcess.UnixProcessParameters()
-        _upp928.flags = QProcess.UnixProcessFlag.CloseFileDescriptors
-        self.process.setUnixProcessParameters(_upp928)
+        _script_unix_params = QProcess.UnixProcessParameters()
+        _script_unix_params.flags = QProcess.UnixProcessFlag.CloseFileDescriptors
+        self.process.setUnixProcessParameters(_script_unix_params)
         self.process.start("python", ["-u", str(script_path)])
 
     def stop_script(self):
@@ -98,7 +98,7 @@ class LLMProcessManager(QObject):
         self._tail_timer = None  # started lazily via ensure_tail()
 
     @staticmethod
-    def _redact446(line):
+    def _redact(line):
         # server log is a G2 redaction target (a secret that skips
         # the spine but lands in a log is still leaked). Pure core, shared.
         try:
@@ -240,33 +240,33 @@ class LLMProcessManager(QObject):
 
         self.log_emitted.emit(f"[SYSTEM] Starting LLM Server in {work_dir}...\n❯ {cmd}\n")
         # the child closes inherited fds, so it holds no CDP socket
-        _upp927 = QProcess.UnixProcessParameters()
-        _upp927.flags = QProcess.UnixProcessFlag.CloseFileDescriptors
-        self.process.setUnixProcessParameters(_upp927)
+        _unix_params = QProcess.UnixProcessParameters()
+        _unix_params.flags = QProcess.UnixProcessFlag.CloseFileDescriptors
+        self.process.setUnixProcessParameters(_unix_params)
         # DETACHED - a plain QProcess child dies with the QProcess destructor
         # at app exit, ignoring shutdown_kill_llm. Track the PID; stdout is lost
         # (log tail 425-430 is the log source). handle_stdout/state stay wired
         # but silent for the detached path.
         # close inherited fds
-        _cmd1026 = 'for fd in $(ls /proc/self/fd); do [ $fd -gt 2 ] && eval "exec $fd>&-" 2>/dev/null; done; ' + cmd
-        _ok934, _pid934 = QProcess.startDetached("/bin/bash", ["-c", _cmd1026], str(work_dir))
-        self._detached_pid = _pid934 if _ok934 else None
+        _cmd = 'for fd in $(ls /proc/self/fd); do [ $fd -gt 2 ] && eval "exec $fd>&-" 2>/dev/null; done; ' + cmd
+        _started, _child_pid = QProcess.startDetached("/bin/bash", ["-c", _cmd], str(work_dir))
+        self._detached_pid = _child_pid if _started else None
         self.process = None
-        if not _ok934:
+        if not _started:
             self.log_emitted.emit("[SYSTEM] Failed to start LLM server (detached).\n")
             return
         self.status_changed.emit(True)
 
     def stop_server(self):
         # detached child - kill by PID (SIGTERM then SIGKILL)
-        _pid934 = getattr(self, "_detached_pid", None)
-        if _pid934:
+        _child_pid = getattr(self, "_detached_pid", None)
+        if _child_pid:
             import os, signal as signal, time as time
 
             try:
-                os.kill(_pid934, signal.SIGTERM)
+                os.kill(_child_pid, signal.SIGTERM)
                 time.sleep(1.5)
-                os.kill(_pid934, signal.SIGKILL)
+                os.kill(_child_pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
             self._detached_pid = None

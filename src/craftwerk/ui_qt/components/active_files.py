@@ -210,24 +210,24 @@ class ActiveFilesPanel(QWidget):
         _cols_sig = tuple(self._header_labels())
         _paths = {x.get("path") for x in _act + _rest}
         fast = (
-            getattr(self, "_sig549", None) == (_cols_sig, _full)
-            and getattr(self, "_paths549", None) == _paths
+            getattr(self, "_sig", None) == (_cols_sig, _full)
+            and getattr(self, "_last_paths", None) == _paths
             and self._tree.topLevelItemCount() == len(desired)
         )
 
         self._building = True
         self._tree.setUpdatesEnabled(False)  # paint fence
         try:
-            ok = self._sync549(desired, _full) if fast else False
+            ok = self._sync(desired, _full) if fast else False
             if not ok:
-                self._rebuild549(desired, _full)
+                self._rebuild(desired, _full)
         finally:
             self._building = False
             from PySide6.QtCore import QTimer
 
             QTimer.singleShot(0, lambda: self._tree.setUpdatesEnabled(True))
-        self._sig549 = (_cols_sig, _full)
-        self._paths549 = _paths
+        self._sig = (_cols_sig, _full)
+        self._last_paths = _paths
 
         active_tok = sum(int(x.get("tokens", 0) or 0) for x in rows if x.get("status") == "active")
         active_count = sum(1 for x in rows if x.get("status") == "active")
@@ -241,7 +241,7 @@ class ActiveFilesPanel(QWidget):
         self._stale_lbl.setText("%d stale" % _n_stale)  # glyph off
         self._stale_lbl.setVisible(_n_stale > 0)
 
-    def _style549(self, it, rec, _full):
+    def _style(self, it, rec, _full):
         path = rec.get("path", "")
         status = rec.get("status", "active")
         live_tok = int(rec.get("tokens", 0) or 0)
@@ -267,7 +267,7 @@ class ActiveFilesPanel(QWidget):
         it.setData(4, _R, QColor(_RATING_COLOR[rating]) if rating in _RATING_COLOR else None)
         it.setToolTip(4, car.get("reason") or "")
 
-    def _attach549(self, it, rec):
+    def _attach(self, it, rec):
         path = rec.get("path", "")
         evicted = rec.get("status") == "evicted"
         btn = theme.link_button("\u21ba" if evicted else "\u00d7", color=(theme.GOOD if evicted else theme.BAD), px=11)
@@ -285,11 +285,11 @@ class ActiveFilesPanel(QWidget):
         rb.clicked.connect(lambda _=False, p=path: self._refresh_file(p))
         self._tree.setItemWidget(it, 6, rb)  # own column
         self._tree.setItemWidget(it, 7, btn)  # own column
-        if not hasattr(self, "_btnstat549"):
-            self._btnstat549 = {}
-        self._btnstat549[path] = evicted
+        if not hasattr(self, "_btnstat"):
+            self._btnstat = {}
+        self._btnstat[path] = evicted
 
-    def _sync549(self, desired, _full):
+    def _sync(self, desired, _full):
         """In-place update; returns False -> caller does the full rebuild."""
         _UR = Qt.ItemDataRole.UserRole
         for idx, (sec_name, _color, recs) in enumerate(desired):
@@ -311,22 +311,22 @@ class ActiveFilesPanel(QWidget):
                 ch = sec.child(j) if j < sec.childCount() else None
                 cp = (ch.data(0, _UR) or (None, None))[1] if ch is not None else None
                 if cp == p:
-                    self._style549(ch, rec, _full)
-                    if getattr(self, "_btnstat549", {}).get(p) != (rec.get("status") == "evicted"):
-                        self._attach549(ch, rec)
+                    self._style(ch, rec, _full)
+                    if getattr(self, "_btnstat", {}).get(p) != (rec.get("status") == "evicted"):
+                        self._attach(ch, rec)
                 else:
                     if any(((sec.child(k).data(0, _UR) or (0, 0))[1] == p) for k in range(j, sec.childCount())):
                         return False  # in-section reorder -> full rebuild
                     it = QTreeWidgetItem()
                     it.setData(0, _UR, ("__row__", p))
                     sec.insertChild(j, it)
-                    self._style549(it, rec, _full)
-                    self._attach549(it, rec)
+                    self._style(it, rec, _full)
+                    self._attach(it, rec)
             while sec.childCount() > len(recs):
                 sec.takeChild(sec.childCount() - 1)
         return True
 
-    def _rebuild549(self, desired, _full):
+    def _rebuild(self, desired, _full):
         self._tree.clear()
         self._tree.setHeaderLabels(self._header_labels())
         _coll = set((self._cfg or {}).get("ctxfiles_collapsed", []) if self._cfg else [])
@@ -340,9 +340,9 @@ class ActiveFilesPanel(QWidget):
                 it = QTreeWidgetItem()
                 it.setData(0, Qt.ItemDataRole.UserRole, ("__row__", rec.get("path", "")))
                 sec.addChild(it)
-                self._style549(it, rec, _full)
+                self._style(it, rec, _full)
                 # action cell - re-set EVERY rebuild (probe484: widgets drop on rebuild)
-                self._attach549(it, rec)
+                self._attach(it, rec)
             sec.setExpanded(sec_name not in _coll)
 
     def _reread_all_stale(self):  # stateless

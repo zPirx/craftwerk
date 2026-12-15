@@ -332,8 +332,8 @@ class ChatsMixin:
                     try:  # the evicted containers grey again, as the store names them
                         from agentkern import store_files
 
-                        for _eid542, _stub542 in store_files.evicted_stubs(self.chat_session_id):
-                            self._push_evicted_to_view([_eid542], _stub542)
+                        for _eid, _stub in store_files.evicted_stubs(self.chat_session_id):
+                            self._push_evicted_to_view([_eid], _stub)
                     except Exception as _ge:
                         from craftwerk.ui_qt.shared import global_logs
 
@@ -415,14 +415,14 @@ class ChatsMixin:
         # only the last raw turns render, every summary kept: the whole history (113 turns, about 21k nodes) froze
         # the WebEngine process on each reflow, where no Python timer saw it; a slice through a summary breaks the
         # fold levels, and one system line marks the cut
-        _N285 = 25
+        _N_RECENT = 25
         _full = _render_msgs or []
         _raw_idx = [i for i, _m in enumerate(_full) if getattr(_m, "role", "") in ("user", "assistant", "tool_result")]
         _omitted = 0
-        if len(_raw_idx) > _N285:
-            _keep_from = _raw_idx[-_N285]
+        if len(_raw_idx) > _N_RECENT:
+            _keep_from = _raw_idx[-_N_RECENT]
             # count omitted USER turns for the marker (one per conversation turn)
-            _omitted = sum(1 for i in _raw_idx[:-_N285] if getattr(_full[i], "role", "") == "user")
+            _omitted = sum(1 for i in _raw_idx[:-_N_RECENT] if getattr(_full[i], "role", "") == "user")
             # keep everything from the cut point on, PLUS any compaction entries
             # before it (they carry the folded history's summary).
             _bounded = [_m for i, _m in enumerate(_full) if i >= _keep_from or getattr(_m, "role", "") == "compaction"]
@@ -442,14 +442,14 @@ class ChatsMixin:
                     _tcalls.append(
                         "if(window.startCompaction) startCompaction(0, " + str(int(tb.get("level") or 1)) + ");"
                     )
-                    _fc1040 = 0
+                    _fc = 0
                     try:  # the count from the covered range; a literal 0 showed before
                         if tb.get("from") is not None and tb.get("to") is not None:
                             from agentkern.store_db import connect
 
                             _cn = connect()
                             try:
-                                _fc1040 = _cn.execute(
+                                _fc = _cn.execute(
                                     "SELECT COUNT(*) FROM chat_turns ct "
                                     "JOIN events e ON e.id=ct.event_id "
                                     "WHERE e.seq BETWEEN ? AND ? AND e.session_id=?",
@@ -466,7 +466,7 @@ class ChatsMixin:
                         + json.dumps(
                             {
                                 "summary": tb.get("body") or "",
-                                "folded_count": int(_fc1040),
+                                "folded_count": int(_fc),
                                 "covers_from_seq": tb.get("from"),
                                 "covers_to_seq": tb.get("to"),
                                 "level": int(tb.get("level") or 1),
@@ -502,25 +502,25 @@ class ChatsMixin:
         debug.log("render", f"replay emitting {len(calls)} JS call(s)")
         # loadFinished can fire before chat_render.js defines appendUser, and calls made then did nothing and left the
         # chat blank until a restart, so the emit polls, retries a bounded number of times, then emits
-        _payload851 = ";".join(calls)
+        _payload = ";".join(calls)
 
-        def _emit851(_tries=0):
+        def _emit(_tries=0):
             def _cb(ready):
                 if ready:
-                    page.runJavaScript(_payload851)
+                    page.runJavaScript(_payload)
                 elif _tries < 24:
                     from PySide6.QtCore import QTimer
 
-                    QTimer.singleShot(100, lambda: _emit851(_tries + 1))
+                    QTimer.singleShot(100, lambda: _emit(_tries + 1))
                 else:
                     from craftwerk.ui_qt.shared import global_logs
 
                     global_logs.append("System Log", "[CHAT] replay render-fns never ready; emitting blind")
-                    page.runJavaScript(_payload851)
+                    page.runJavaScript(_payload)
 
             page.runJavaScript("typeof window.appendUser === 'function'", _cb)
 
-        _emit851()
+        _emit()
         from craftwerk.ui_qt.shared import global_logs
 
         global_logs.append(

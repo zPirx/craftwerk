@@ -129,11 +129,11 @@ class SkillStorePanel(QWidget):
         self._d_desc.setStyleSheet(f"color: {theme.FG_SOFT};")  # a notch below standard
         try:  # the app font no longer carries a POINT size (pointSize()
             # returns -1 under setPixelSize, which pinned this label at 6pt).
-            _s469 = self._c.window.app_config.settings
+            _skill_style = self._c.window.app_config.settings
         except Exception:
-            _s469 = {}
+            _skill_style = {}
         _f = self._d_desc.font()
-        _f.setPixelSize(max(6, theme.px_for("ui_font_size", _s469) - 1))
+        _f.setPixelSize(max(6, theme.px_for("ui_font_size", _skill_style) - 1))
         self._d_desc.setFont(_f)
         self._d_grid_w = QWidget()
         self._d_grid = QGridLayout(self._d_grid_w)
@@ -399,16 +399,16 @@ class SkillStorePanel(QWidget):
             w = self._d_grid.takeAt(0).widget()
             if w:
                 w.deleteLater()
-        for i, _row528 in enumerate(rows):
-            k, v, col = _row528[:3]
-            _tip528 = _row528[3] if len(_row528) > 3 else ""
+        for i, _item_row in enumerate(rows):
+            k, v, col = _item_row[:3]
+            _tip = _item_row[3] if len(_item_row) > 3 else ""
             lk = QLabel(k)
             lk.setStyleSheet(f"color: {theme.FG_MUTE}; font-size: 11px;")
             lv = QLabel(str(v))
             lv.setStyleSheet("color: %s; font-size: 11px;" % col)
             lv.setWordWrap(True)
-            if _tip528:
-                lv.setToolTip(_tip528)
+            if _tip:
+                lv.setToolTip(_tip)
             self._d_grid.addWidget(lk, i, 0, Qt.AlignmentFlag.AlignTop)
             self._d_grid.addWidget(lv, i, 1)
 

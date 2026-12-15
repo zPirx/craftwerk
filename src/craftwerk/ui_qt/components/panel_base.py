@@ -316,9 +316,9 @@ class FileTreePanelBase(BaseTreePanel):
                         )
                     )
                 )  # settings or log churn: no rebuild
-                if sig == getattr(self, "_dc_sig557", None):
+                if sig == getattr(self, "_dc_sig", None):
                     return
-                self._dc_sig557 = sig
+                self._dc_sig = sig
         except Exception:
             pass
         from PySide6.QtCore import QTimer

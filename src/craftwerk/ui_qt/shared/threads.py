@@ -15,10 +15,10 @@ class _StoreScanThread(QThread):
 
     def start(self, *a, **kw):
         _live_scan_threads.append(self)
-        self.finished.connect(self._unregister_1080)  # a bound slot, never a lambda
+        self.finished.connect(self._unregister)  # a bound slot, never a lambda
         super().start(*a, **kw)
 
-    def _unregister_1080(self):
+    def _unregister(self):
         if self in _live_scan_threads:
             _live_scan_threads.remove(self)
 
@@ -119,11 +119,11 @@ class _L2RollupThread(QThread):
         def _on_delta(piece):
             _emit(AgentEvent(type="compaction_progress", data={"chars": len(piece), "delta": piece}))
 
-        def _on_pp943(pp):
+        def _on_prefill(pp):
             _emit(AgentEvent(type="pp_progress", data=pp))
             _emit(AgentEvent(type="compaction_pp", data=pp))
 
-        result = _store.rollup_summaries(self._ids, self._mc, self._sid, on_delta=_on_delta, on_pp=_on_pp943)
+        result = _store.rollup_summaries(self._ids, self._mc, self._sid, on_delta=_on_delta, on_pp=_on_prefill)
         # always close the bar, since an error would leave the spinner running
         _emit(AgentEvent(type="compaction_end", data=dict(result)))
         self.done.emit(result)

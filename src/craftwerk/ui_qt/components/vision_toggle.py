@@ -27,7 +27,7 @@ class VisionToggle(QCheckBox):
 
     def source(self):
         """The vision checkbox of Settings > Launch parameters, once it is built."""
-        pair = (getattr(self.sp, "_p1041", None) or {}).get("vision")
+        pair = (getattr(self.sp, "_param_widgets", None) or {}).get("vision")
         return pair[1] if pair else None
 
     def sync(self):
@@ -47,7 +47,7 @@ class VisionToggle(QCheckBox):
         if src is None or not src.isEnabled():
             return
         src.setChecked(checked)  # Settings saves it as the preset's value, as a click there would
-        name = self.sp._combo_base_name_1041()
+        name = self.sp._combo_base_name()
         if bench.live_servers() and self.sp.app_config.settings.get("llm_model", "") == name:
             ask = (
                 f"The server loads or drops its image encoder only when it starts. Restart it now with vision "

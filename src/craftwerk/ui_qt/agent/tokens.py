@@ -147,13 +147,13 @@ class TokensMixin:
         # while a skill span is open the skill panels and the inspector follow it; the spans query costs 155 ms on the
         # GUI thread, so it runs only while a run is live
         try:
-            _run556 = bool(getattr(self, "agent_thread", None)) and self.agent_thread.isRunning()
-            _spans525 = (self.skill_spans_rows() or []) if _run556 else []
-            if any(sp.get("active") for sp in _spans525):
+            _run = bool(getattr(self, "agent_thread", None)) and self.agent_thread.isRunning()
+            _spans = (self.skill_spans_rows() or []) if _run else []
+            if any(sp.get("active") for sp in _spans):
                 self.refresh_skill_panel()
-                _sp525 = getattr(getattr(self, "window", None), "skill_store_panel", None)
-                if _sp525 is not None:
-                    _sp525.refresh()
+                _sp = getattr(getattr(self, "window", None), "skill_store_panel", None)
+                if _sp is not None:
+                    _sp.refresh()
                 self.refresh_token_inspector()  # cheap while the panel is hidden
         except Exception:
             import logging
@@ -242,20 +242,20 @@ class TokensMixin:
                 from craftwerk.ui_qt.shared.threads import _StoreScanThread
 
                 self._tok_seq = getattr(self, "_tok_seq", 0) + 1
-                _my1073 = self._tok_seq
-                _sid1073 = self.chat_session_id
-                _opts1073 = {**self._context_opts(), **self._thinking_opts()}
-                _root1073 = self._project_root()
+                _tok_seq_now = self._tok_seq
+                _sid = self.chat_session_id
+                _opts = {**self._context_opts(), **self._thinking_opts()}
+                _root = self._project_root()
 
-                def _sum1073(_seq=_my1073):  # the seq rides the payload
+                def _sum(_seq=_tok_seq_now):  # the seq rides the payload
                     from agentkern.session_store import context_manifest
                     from agentkern.compaction import system_skills_tokens
 
-                    _man = context_manifest(_sid1073, options=_opts1073) or []
-                    _base = int(system_skills_tokens(_opts1073, _root1073) or 0)
+                    _man = context_manifest(_sid, options=_opts) or []
+                    _base = int(system_skills_tokens(_opts, _root) or 0)
                     return (_seq, _base + sum(int(i.get("tokens") or 0) for i in _man if i.get("in_assembler")))
 
-                th = _StoreScanThread(_sum1073)
+                th = _StoreScanThread(_sum)
                 th.scanned.connect(self._apply_manifest_total)  # a bound method, so Qt queues it to the GUI thread
                 self._hold_thread("_tok_threads", th)
                 th.start()
@@ -295,7 +295,7 @@ class TokensMixin:
         try:
             mc = self._resolve_model_config()
             s = self.window.app_config.settings
-            self.window.chat_panel._hard_limit_946 = int(mc.get("context_hard_limit") or s.get("context_window", 80000))
+            self.window.chat_panel._hard_limit = int(mc.get("context_hard_limit") or s.get("context_window", 80000))
         except Exception:
             pass
         # a total older than the latest request is dropped, so a slow estimate never overwrites a newer count

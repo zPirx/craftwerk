@@ -439,9 +439,9 @@ class ServicesButton(QToolButton):
 
         global_logs.append("System Log", f"[SERVICE] starting {name}: {cmd}")
         # the child closes inherited fds, so it holds no CDP socket
-        _upp927 = QProcess.UnixProcessParameters()
-        _upp927.flags = QProcess.UnixProcessFlag.CloseFileDescriptors
-        proc.setUnixProcessParameters(_upp927)
+        _unix_params = QProcess.UnixProcessParameters()
+        _unix_params.flags = QProcess.UnixProcessFlag.CloseFileDescriptors
+        proc.setUnixProcessParameters(_unix_params)
         proc.start("/bin/bash", ["-c", cmd])
         self._procs[name] = proc
         self._rebuild_menu()

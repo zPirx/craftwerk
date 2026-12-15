@@ -556,7 +556,7 @@ class WelcomeWindow(QDialog):
         self.ed_flag = QLineEdit()
         self.ed_flag.setPlaceholderText("start flag (--p-...)")
         self.ed_flag.setFixedWidth(140)
-        self.ed_flag.editingFinished.connect(self._save_flag_604)
+        self.ed_flag.editingFinished.connect(self._save_flag)
         actions.addWidget(self.ed_flag)
 
         self.btn_rename = QPushButton("✎ Rename")
@@ -1310,7 +1310,7 @@ class WelcomeWindow(QDialog):
             self.val_opened.setText(last[:10] if last else "—")
         if hasattr(self, "ed_flag"):
             self.ed_flag.setText(data.get("flag", ""))
-            self._flag_path_604 = data.get("path", "")
+            self._flag_path = data.get("path", "")
 
         cached = _load_cached_metrics(path)
         if cached is None and path.exists():
@@ -1450,8 +1450,8 @@ class WelcomeWindow(QDialog):
 
     # ── Open / onboard ─────────────────────────────────────────────
     @Slot()
-    def _save_flag_604(self):
-        p = getattr(self, "_flag_path_604", "")
+    def _save_flag(self):
+        p = getattr(self, "_flag_path", "")
         if p:
             from craftwerk.ui_qt.shared.projects import set_project_flag
 

@@ -194,11 +194,11 @@ def case_compaction_limit(project):
     sp = window.settings_panel
     with FakeLlamaServer(turns=[[("text", "ok")]], n_ctx=16000) as fake:
         use_server(window, os.environ["HOME"], fake.host, fake.port, 16000)
-        sp._load_params_1041("driver")  # what selecting the model in the combo does
+        sp._load_params("driver")  # what selecting the model in the combo does
         unset = sp.compaction_limit_lbl.text()
         sp.compaction_limit_pct.setValue(70)
         moved = sp.compaction_limit_lbl.text()
-        sp._p1041["n_ctx"][1].setValue(32768)
+        sp._param_widgets["n_ctx"][1].setValue(32768)
         relabelled = sp.compaction_limit_lbl.text()
         sent = send(app, window, "hello")
         pct = window.agent_controller.service.options.get("compaction_trigger_pct")
@@ -641,14 +641,14 @@ def case_moe_params(project):
 
     sp = window.settings_panel
     sp.model_combo.setCurrentText("moe-a")
-    moe = sp._p1041["n_cpu_moe"][1]
+    moe = sp._param_widgets["n_cpu_moe"][1]
     a_enabled = moe.isEnabled()
     moe.setValue(6)
     a_cmd = _mo.render_command("moe-a")
     sp.model_combo.setCurrentText("moe-b")
     b_enabled = moe.isEnabled()
-    b_ctx = sp._p1041["n_ctx"][1].value()
-    sp._p1041["temp"][1].setValue(0.7)
+    b_ctx = sp._param_widgets["n_ctx"][1].value()
+    sp._param_widgets["temp"][1].setValue(0.7)
     b_override = sorted(_mo.load_override("moe-b"))
     close(app, window)
     return {"a_enabled": a_enabled, "a_cmd": a_cmd, "b_enabled": b_enabled, "b_ctx": b_ctx, "b_override": b_override}
@@ -690,14 +690,14 @@ def case_bench_section(project):
     sec.only_mine.setChecked(True)
     only = sec.table.rowCount()
     sec.only_mine.setChecked(False)
-    sp._p1041["n_ctx"][1].setValue(150000)
+    sp._param_widgets["n_ctx"][1].setValue(150000)
     over = (sp.ctx_fit_lbl.text(), sp.ctx_fit_lbl.property("over"))
     apply_before = sec.btn_apply.isEnabled()
     sec.table.selectRow(0)
     sec._apply_selected()
     applied = (
-        sp._p1041["n_ctx"][1].value(),
-        sp._p1041["n_cpu_moe"][1].value(),
+        sp._param_widgets["n_ctx"][1].value(),
+        sp._param_widgets["n_cpu_moe"][1].value(),
         sp.ctx_fit_lbl.text(),
         sp.ctx_fit_lbl.property("over"),
         sec.table.item(0, 0).text(),
@@ -814,7 +814,7 @@ def case_vision_toggle(project):
     from craftwerk.ui_qt.shared import model_overrides as mo
 
     sp = window.settings_panel
-    head, row, src = window.vision_toggle, sp.vision_toggle, sp._p1041["vision"][1]
+    head, row, src = window.vision_toggle, sp.vision_toggle, sp._param_widgets["vision"][1]
     sp.model_combo.setCurrentText("vis")
     shown = [head.isEnabled(), row.isEnabled(), head.isChecked(), row.isChecked()]
     head.click()  # off from the agent header

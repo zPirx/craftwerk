@@ -305,13 +305,13 @@ class TerminalPanel(QWidget):
         )
         self.process = _kproc.ProcSession(_shell_argv(), cwd=str(self.project_path), env=_env)
         self.process.write(SHELL_INIT)  # the user's ~/.bashrc functions and aliases, silently
-        if not hasattr(self, "_pump1088"):
+        if not hasattr(self, "_pump"):
             from PySide6.QtCore import QTimer
 
-            self._pump1088 = QTimer(self)
-            self._pump1088.setInterval(50)
-            self._pump1088.timeout.connect(self.on_output)
-        self._pump1088.start()
+            self._pump = QTimer(self)
+            self._pump.setInterval(50)
+            self._pump.timeout.connect(self.on_output)
+        self._pump.start()
 
         # a respawn MUST reset the state machine - busy stuck True
         # made the escape hatch itself look dead (the lockup-behind-the-lockup).

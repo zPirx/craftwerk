@@ -98,7 +98,7 @@ class EventsMixin:
             js(f"if(window.distillPP) window.distillPP({json.dumps(d)});")
         # the panel colours the input against the resolved hard limit
         try:
-            self.window.chat_panel._hard_limit_946 = int(
+            self.window.chat_panel._hard_limit = int(
                 (getattr(self, "model_config", None) or {}).get("context_hard_limit") or 0
             )
         except Exception:
@@ -229,16 +229,16 @@ class EventsMixin:
         js(f"if(window.endCompaction) window.endCompaction({json.dumps(payload)});")
 
     def _ev_compaction_noop(self, d, js):
-        _err826 = (d or {}).get("error")
-        if _err826:  # the server was down: the chat says so
-            global_logs.append("System Log", f"[COMPACT] fold skipped: {_err826}")
-            _h826 = (
+        _err = (d or {}).get("error")
+        if _err:  # the server was down: the chat says so
+            global_logs.append("System Log", f"[COMPACT] fold skipped: {_err}")
+            _note = (
                 f'<div style="color:{theme.WARN};margin-top:6px;'
                 f'border-left:2px solid {theme.WARN};padding-left:8px">'
                 "<b>Compaction skipped:</b> LLM server unreachable. "
                 "Start the server, then Compact now again.</div>"
             )
-            js(f"appendSystem({json.dumps(_h826)});")
+            js(f"appendSystem({json.dumps(_note)});")
         else:
             keep = (d or {}).get("keep_recent_tokens", 0)
             global_logs.append(
