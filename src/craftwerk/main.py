@@ -16,9 +16,9 @@ def debug_port(argv, env):
 
 sys.argv.extend(["--enable-features=SmoothScrolling", "--enable-smooth-scrolling", "--disable-web-security", "--allow-file-access-from-files", "--log-level=3"])
 _port = debug_port(sys.argv, os.environ)
-if _port:  # 926: single-browser-process CDP, no renderer race
+if _port:  # single-browser-process CDP, no renderer race
     os.environ["CW_DEBUG_PORT"] = str(_port)  # the debug badge reads it
-    # 932: child-side wait for the port to free (parent teardown race after restart)
+    # child-side wait for the port to free (parent teardown race after restart)
     import socket as _s932, time as _t932
     for _i in range(40):
         _sk = _s932.socket(); _sk.setsockopt(_s932.SOL_SOCKET, _s932.SO_REUSEADDR, 1)
@@ -27,7 +27,7 @@ if _port:  # 926: single-browser-process CDP, no renderer race
         except OSError:
             _sk.close(); _t932.sleep(0.25)
     sys.argv.append(f"--remote-debugging-port={_port}")
-    sys.argv.append("--single-process")  # 930: one proc = one devtools
+    sys.argv.append("--single-process")  # one proc = one devtools
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from craftwerk.ui_qt.project_picker import WelcomeWindow
@@ -260,7 +260,7 @@ def _gpu_apply_on_startup_enabled() -> bool:
 
 
 
-# 1121: single-instance guard - one app per project. Two instances share the
+# single-instance guard - one app per project. Two instances share the
 # sqlite store, the git tree, and the CDP port; a restore from either
 # stash-clobbers the other's uncommitted work (2026-07-12 session).
 def _acquire_instance_lock(project_root):
@@ -271,7 +271,7 @@ def _acquire_instance_lock(project_root):
         try:
             pid = int(lock.read_text().strip())
             if pid == os.getpid():
-                raise ProcessLookupError  # 1121b: own PID (execv restart keeps PID, skips atexit) - take over
+                raise ProcessLookupError  # own PID (execv restart keeps PID, skips atexit) - take over
             os.kill(pid, 0)  # raises if dead
             print(f"[GUARD] craftwerk already running for this project "
                   f"(PID {pid}) - refusing second instance.")
@@ -289,7 +289,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("-gpulimit", action="store_true",
                         help="Apply nvidia-smi power limit + fan curve at startup")
-    # patch132: bypass the picker and open a project directly.
+    # bypass the picker and open a project directly.
     parser.add_argument("--craftwerk", dest="craftwerk",
                         action="store_true",
                         help="Open the craftwerk repo itself "
@@ -307,27 +307,27 @@ def main():
         _apply_gpu_limit()  # reads saved power/fan settings from AppConfig
 
     app = QApplication(sys.argv)
-    # patch624: global tooltip wake-up delay from settings
+    # global tooltip wake-up delay from settings
     try:
         from PySide6.QtWidgets import QProxyStyle, QStyle
         from agentkern.config import AppConfig as _AC624
-        import json as _json627
-        _tt_file = _AC624().global_cfg.config_file  # patch627: global cfg on disk
+        import json
+        _tt_file = _AC624().global_cfg.config_file  # global cfg on disk
         class _TooltipStyle(QProxyStyle):
             def styleHint(self, hint, option=None, widget=None, returnData=None):
                 if hint == QStyle.StyleHint.SH_ToolTip_WakeUpDelay:
                     try:
-                        return int(_json627.loads(_tt_file.read_text(encoding='utf-8')).get('tooltip_delay_ms', 700))
+                        return int(json.loads(_tt_file.read_text(encoding='utf-8')).get('tooltip_delay_ms', 700))
                     except Exception:
                         return 700
                 return super().styleHint(hint, option, widget, returnData)
         app.setStyle(_TooltipStyle(app.style()))
-    except Exception as _e624:
-        import logging; logging.warning('tooltip delay style failed: %s', _e624)
+    except Exception as _err:
+        import logging; logging.warning('tooltip delay style failed: %s', _err)
 
     selected_path = None
 
-    # patch132: --craftwerk -> repo root (this file is
+    # --craftwerk -> repo root (this file is
     # src/craftwerk/main.py; repo root is three parents up). --project
     # opens an explicit path. Either skips the picker, like -rldeck.
     if not selected_path and getattr(args, 'craftwerk', False):
@@ -335,7 +335,7 @@ def main():
         if _repo_root.exists():
             selected_path = _repo_root
             save_project("Craftwerk", str(selected_path))
-    # patch604: --p-<flag> resolves a project by its 'flag' field in projects.json.
+    # --p-<flag> resolves a project by its 'flag' field in projects.json.
     if not selected_path:
         _pf = [a[4:] for a in sys.argv if a.startswith("--p-")]
         if _pf:
@@ -366,26 +366,26 @@ def main():
             sys.exit(1)
         if getattr(args, "incognito", False) or getattr(locals().get("picker"), "incognito", False):
             from craftwerk.ui_qt.shared import incognito
-            incognito.start(selected_path)  # r-095: before the window, so no turn reaches the project store
-        initial_prompt = getattr(picker, "initial_prompt", "") if "picker" in dir() else ""  # [onboard-main-v1]
-        initial_agent_mode = getattr(picker, "initial_agent_mode", "") if "picker" in dir() else ""  # [onboard-main-v1]
-        initial_enable_thinking = getattr(picker, "initial_enable_thinking", None) if "picker" in dir() else None  # [onboard-main-v1]
+            incognito.start(selected_path)  # before the window, so no turn reaches the project store
+        initial_prompt = getattr(picker, "initial_prompt", "") if "picker" in dir() else ""
+        initial_agent_mode = getattr(picker, "initial_agent_mode", "") if "picker" in dir() else ""
+        initial_enable_thinking = getattr(picker, "initial_enable_thinking", None) if "picker" in dir() else None
         window = CraftwerkWindow(selected_path, initial_prompt=initial_prompt,
                                   initial_agent_mode=initial_agent_mode,
                                   initial_enable_thinking=initial_enable_thinking)
         if "picker" in dir():
-            picker.deleteLater()  # patch667: a live accepted dialog holds WM activation
+            picker.deleteLater()  # a live accepted dialog holds WM activation
         window.show()
         from craftwerk import qt_probe
         window._qt_probe = qt_probe.start(window)  # --debug only: tools/qtprobe.py reads the live widgets
         from PySide6.QtCore import QTimer
-        QTimer.singleShot(0, lambda: (window.raise_(), window.activateWindow()))  # patch667: WM grants only post-loop
+        QTimer.singleShot(0, lambda: (window.raise_(), window.activateWindow()))  # WM grants only post-loop
         app.exec()
         import logging
         logging.shutdown()
         import os
         try:
-            _lock1121.unlink(missing_ok=True)  # 1121: atexit skipped by _exit
+            _lock1121.unlink(missing_ok=True)  # atexit skipped by _exit
         except Exception:
             pass
         os._exit(0)

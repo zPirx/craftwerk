@@ -1,4 +1,3 @@
-# === Re-exports from foundation submodules (patch 09) =================
 # These names used to be defined here. After patch 09 they live in
 # dedicated submodules but remain importable from this package so
 # external consumers (main_window.py, shared.py) need no change.
@@ -28,14 +27,11 @@ from .panel_base import (
 
 # === End re-exports ===================================================
 
-# === Re-exports from tree-panel submodules (patch 10) =================
 from .favorites import FavoritesPanel
 from .explorer import ExplorerPanel
 from .scripts import ScriptsPanel
 from .context import ContextPanel, ContextTreeItem
-# === End re-exports (patch 10) ========================================
 
-# === Re-exports from remaining panel submodules (patch 11) ===========
 from .chat import ChatPanel, ChatPage
 from .settings import SettingsPanel
 from .export import ExportPanel
@@ -46,7 +42,6 @@ from .approval import ApprovalQueuePanel
 from .status import StatusLedRow, ServicesButton
 from .logs import LogsPanel, DynamicLogPane, LOG_BUCKETS
 from .terminal import TerminalPanel
-# === End re-exports (patch 11) ========================================
 
 # === Public API ========================================================
 # Explicit __all__ so re-exports above are recognized as public by ruff
@@ -76,7 +71,7 @@ __all__ = [
 # =====================================================================
 
 
-# _match_glob_or_regex was removed (patch 02). It was never called from this
+# _match_glob_or_regex was removed. It was never called from this
 # module. The canonical implementation lives in shared.py with an LRU-cached
 # compiler. Import from there if a future call site needs it.
 

@@ -49,7 +49,7 @@ class ScriptProcessManager(QObject):
         self.process.finished.connect(self.handle_finished)
         global_logs.append("Execution Output", "\fSTART_EXECUTION\f")
         global_logs.append("Execution Output", "\n--- 🚀 Running: " + script_path.name + " ---\n")
-        from PySide6.QtCore import QProcess as _QP928  # 928: no CDP fd leak
+        from PySide6.QtCore import QProcess as _QP928  # no CDP fd leak
         _upp928 = _QP928.UnixProcessParameters()
         _upp928.flags = _QP928.UnixProcessFlag.CloseFileDescriptors
         self.process.setUnixProcessParameters(_upp928)
@@ -86,16 +86,16 @@ class LLMProcessManager(QObject):
     def __init__(self):
         super().__init__()
         self.process = None
-        # patch425: detached-server file tail. Emits through log_emitted, so
+        # detached-server file tail. Emits through log_emitted, so
         # every connected view follows a server this app did NOT start.
         from PySide6.QtCore import QTimer
         self._log_path = Path.home() / ".config" / "craftwerk" / "logs" / "llama-server.log"
         self._tail_offset = None
-        self._tail_timer = None   # patch428: started lazily via ensure_tail()
+        self._tail_timer = None   # started lazily via ensure_tail()
 
     @staticmethod
     def _redact446(line):
-        # patch446: server log is a G2 redaction target (a secret that skips
+        # server log is a G2 redaction target (a secret that skips
         # the spine but lands in a log is still leaked). Pure core, shared.
         try:
             from agentkern.secret_scan import redact
@@ -113,14 +113,14 @@ class LLMProcessManager(QObject):
         return "none"
 
     def ensure_tail(self):
-        """patch428: must run AFTER QApplication exists. The singleton is
+        """Must run AFTER QApplication exists. The singleton is
         constructed at import time (shared/__init__), pre-app - a QTimer
         created there never fires (event-dispatcher warning at startup)."""
         if self._tail_timer is not None:
             return
         from PySide6.QtCore import QTimer
         self._tail_timer = QTimer(self)
-        self._tail_timer.setInterval(1500)  # patch561: 500ms tick ate ~40% of the GUI loop
+        self._tail_timer.setInterval(1500)  # 500ms tick ate ~40% of the GUI loop
         self._tail_timer.timeout.connect(self._tail_tick)
         self._tail_timer.start()
 
@@ -134,9 +134,9 @@ class LLMProcessManager(QObject):
                 return
             size = self._log_path.stat().st_size
             if self._tail_offset is not None and size == self._tail_offset:
-                return  # patch561: unchanged log = zero work (one stat only)
+                return  # unchanged log = zero work (one stat only)
             if self._tail_offset is None:
-                # patch426: replay the tail of an existing log on first attach
+                # replay the tail of an existing log on first attach
                 # (bounded read: last 64KB, last 200 lines - never the whole file).
                 _n = 0
                 if size > 0:
@@ -194,7 +194,7 @@ class LLMProcessManager(QObject):
 
         with open(yaml_path) as f:
             data = yaml.safe_load(f)
-        # 1041: layer tmp override over base defaults
+        # layer tmp override over base defaults
         try:
             from craftwerk.ui_qt.shared import model_overrides as _mo
             _m = _mo.merged_params(model_name, data)
@@ -209,7 +209,7 @@ class LLMProcessManager(QObject):
         cmd = _mo_r.render_command(model_name, data)  # one renderer: overrides, flags_off and the vision switch
         params = data.get("server_parameters", {})
 
-        # patch425: inject --log-file (absolute path) so the server log is
+        # inject --log-file (absolute path) so the server log is
         # followable across app restarts, regardless of llama.cpp location.
         if "--log-file" not in cmd:
             _ld = Path.home() / ".config" / "craftwerk" / "logs"
@@ -225,16 +225,17 @@ class LLMProcessManager(QObject):
         self.process.stateChanged.connect(self.handle_state)
 
         self.log_emitted.emit(f"[SYSTEM] Starting LLM Server in {work_dir}...\n❯ {cmd}\n")
-        from PySide6.QtCore import QProcess as _QP927  # 927: no CDP fd leak
+        from PySide6.QtCore import QProcess as _QP927  # no CDP fd leak
         _upp927 = _QP927.UnixProcessParameters()
         _upp927.flags = _QP927.UnixProcessFlag.CloseFileDescriptors
         self.process.setUnixProcessParameters(_upp927)
-        # 934: DETACHED - a plain QProcess child dies with the QProcess destructor
+        # DETACHED - a plain QProcess child dies with the QProcess destructor
         # at app exit, ignoring shutdown_kill_llm. Track the PID; stdout is lost
         # (log tail 425-430 is the log source). handle_stdout/state stay wired
         # but silent for the detached path.
         from PySide6.QtCore import QProcess as _QPD939
-        _cmd1026 = "for fd in $(ls /proc/self/fd); do [ $fd -gt 2 ] && eval \"exec $fd>&-\" 2>/dev/null; done; " + cmd  # 1026: close inherited fds (927 flag bypassed by startDetached)
+        # close inherited fds
+        _cmd1026 = "for fd in $(ls /proc/self/fd); do [ $fd -gt 2 ] && eval \"exec $fd>&-\" 2>/dev/null; done; " + cmd
         _ok934, _pid934 = _QPD939.startDetached("/bin/bash", ["-c", _cmd1026], str(work_dir))
         self._detached_pid = _pid934 if _ok934 else None
         self.process = None
@@ -244,14 +245,14 @@ class LLMProcessManager(QObject):
         self.status_changed.emit(True)
 
     def stop_server(self):
-        # 934: detached child - kill by PID (SIGTERM then SIGKILL)
+        # detached child - kill by PID (SIGTERM then SIGKILL)
         _pid934 = getattr(self, "_detached_pid", None)
         if _pid934:
-            import os as _os934, signal as _sig934, time as _t934
+            import os, signal as signal, time as time
             try:
-                _os934.kill(_pid934, _sig934.SIGTERM)
-                _t934.sleep(1.5)
-                _os934.kill(_pid934, _sig934.SIGKILL)
+                os.kill(_pid934, signal.SIGTERM)
+                time.sleep(1.5)
+                os.kill(_pid934, signal.SIGKILL)
             except ProcessLookupError:
                 pass
             self._detached_pid = None

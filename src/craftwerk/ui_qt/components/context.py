@@ -10,7 +10,7 @@ import re
 from datetime import datetime
 
 
-# patch122: column 1 = Size, column 2 = Date Modified. Display strings;
+# column 1 = Size, column 2 = Date Modified. Display strings;
 # raw bytes/epoch are stashed at UserRole+1 for numeric column sorting.
 _SORT_ROLE = 256 + 1  # Qt.ItemDataRole.UserRole + 1 (evaluated at import; Qt not yet imported here)
 
@@ -58,7 +58,7 @@ class ContextTreeItem(QTreeWidgetItem):
         if sk != ok:
             desc = self.treeWidget().header().sortIndicatorOrder() == Qt.SortOrder.DescendingOrder if self.treeWidget() else False
             return (not (sk == "folder")) if desc else (sk == "folder")
-        # patch122: numeric columns (Size/Date) carry a raw key at
+        # numeric columns (Size/Date) carry a raw key at
         # _SORT_ROLE; compare those numerically when BOTH rows have one.
         sk_num = self.data(col, _SORT_ROLE)
         ok_num = other.data(col, _SORT_ROLE)
@@ -334,7 +334,7 @@ class ContextPanel(FloorCap, BaseTreePanel):
         if col == 0:
             meta = item.data(0, Qt.ItemDataRole.UserRole)
             if not meta: return
-            # patch167: strip the file-count badge prefix (`[N] `/`[N+M] `,
+            # strip the file-count badge prefix (`[N] `/`[N+M] `,
             # patch163) before the rename compare. itemChanged fires on a
             # checkbox toggle too; without this a toggle looks like a rename
             # and bakes the badge into the filename (-> `[1] [1] ...` stack).

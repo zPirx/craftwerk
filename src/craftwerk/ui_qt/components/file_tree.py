@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from agentkern.scanner import scan_files
-from craftwerk.ui_qt.shared.threads import _StoreScanThread  # patch309/D2a
+from craftwerk.ui_qt.shared.threads import _StoreScanThread
 from craftwerk.ui_qt.shared import global_logs
 from craftwerk.ui_qt.shared import theme
 
@@ -269,7 +269,7 @@ class FileTreeModel(QStandardItemModel):
         self.setHorizontalHeaderLabels(["Name", "Size", "Type", "Date Modified"])
         self._is_updating = False
         self.show_icons = True   # toggled by Settings → show_explorer_icons
-        self.checked = set()  # patch313/D1b: mirror of checked file paths (additive; not yet source of truth)
+        self.checked = set()  # mirror of checked file paths (additive; not yet source of truth)
         self.itemChanged.connect(self.on_item_changed)
 
     def load(self, apply_excludes=True):
@@ -282,9 +282,9 @@ class FileTreeModel(QStandardItemModel):
                 f"caller={_stk[-300:]}")
         except Exception:
             pass
-        # patch302: scan OFF the GUI thread; node-build runs on the main
+        # scan OFF the GUI thread; node-build runs on the main
         # thread in _build_tree (Qt items can't be built off-thread).
-        # patch306: the wipe (removeRows) is NOT done here — it moved into
+        # the wipe (removeRows) is NOT done here — it moved into
         # _build_tree so wipe+fill happen in one turn (no empty-tree flicker).
         if self.columnCount() == 0:
             self.setHorizontalHeaderLabels(["Name", "Size", "Type", "Date Modified"])
@@ -298,7 +298,7 @@ class FileTreeModel(QStandardItemModel):
         if rows is None:
             global_logs.append("System Log", "[ERROR] Scan returned no files.")
             rows = []
-        # patch306: wipe HERE, in the same synchronous turn as the repopulate
+        # wipe HERE, in the same synchronous turn as the repopulate
         # below — the view never paints the empty state between them.
         self.removeRows(0, self.rowCount())
         dir_nodes = {"": self.invisibleRootItem()}
@@ -336,7 +336,7 @@ class FileTreeModel(QStandardItemModel):
                 if old_path.exists() and not new_path.exists():
                     try:
                         old_path.rename(new_path)
-                        self.load()  # patch321: load() async + emits modelLoaded (302/312); no settle timer
+                        self.load()  # load() async + emits modelLoaded; no settle timer
                         return
                     except Exception as e:
                         from craftwerk.ui_qt.shared import global_logs
@@ -357,7 +357,7 @@ class FileTreeModel(QStandardItemModel):
         if item.data(Qt.UserRole + 1) == "file":
             color = "{theme.LINK_ALT}" if state == Qt.CheckState.Checked else base_color
             item.setForeground(QColor(color))
-            self._sync_checked(item, state)  # patch313/D1b
+            self._sync_checked(item, state)
         else:
             self._set_children_state(item, state)
             color = "{theme.LINK_ALT}" if state == Qt.CheckState.Checked else base_color
@@ -375,7 +375,7 @@ class FileTreeModel(QStandardItemModel):
             if child:
                 child.setCheckState(state)
                 if child.data(Qt.UserRole + 1) == "file":
-                    self._sync_checked(child, state)  # patch313/D1b
+                    self._sync_checked(child, state)
                 if state == Qt.CheckState.Checked: child.setForeground(QColor("{theme.LINK_ALT}"))
                 elif state == Qt.CheckState.PartiallyChecked: child.setForeground(QColor(theme.WARN))
                 else:
@@ -413,7 +413,7 @@ class FileTreeModel(QStandardItemModel):
         parent.setForeground(color)
         self._update_parents_upward(parent)
 
-    def _sync_checked(self, item, state):  # patch313/D1b
+    def _sync_checked(self, item, state):
         p = item.data(Qt.UserRole)
         if not p:
             return
@@ -430,7 +430,7 @@ class FileTreeModel(QStandardItemModel):
             elif child.data(Qt.UserRole + 1) == "dir": count += self._count_checked_files(child)
         return count
 
-    def get_selected_files(self):  # patch314/D1b: set is source of truth
+    def get_selected_files(self):  # set is source of truth
         return sorted(self.checked)
 
     def get_selected_count(self): return len(self.get_selected_files())
@@ -443,14 +443,14 @@ class FileTreeModel(QStandardItemModel):
         self._is_updating = False
         self.selectionChanged.emit(self.get_selected_count())
 
-    def set_selected_by_paths(self, paths):  # patch33
+    def set_selected_by_paths(self, paths):
         """Check exactly the file items whose stored path (Qt.UserRole) is in
         `paths`; uncheck the rest. Recomputes folder tri-state + colours,
         mirroring select_all. This restores the DATA; the export restore path
         also drives the proxy via setData so the VIEW repaints (see export.py).
         """
         wanted = {str(p) for p in (paths or [])}
-        self.checked = set(wanted)  # patch313/D1b
+        self.checked = set(wanted)
         self._is_updating = True
 
         def walk(parent_item):

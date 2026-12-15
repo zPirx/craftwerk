@@ -527,12 +527,12 @@ class WelcomeWindow(QDialog):
         self.btn_open.setStyleSheet(_link_qss(theme.GOOD, theme.GOOD_HOVER, size=13))
         self.btn_open.clicked.connect(self.open_selected_project)
         actions.addWidget(self.btn_open)
-        # r-095: open without keeping the chat store
+        # open without keeping the chat store
         from craftwerk.ui_qt.shared import incognito as _incog
         self.cb_incognito = QCheckBox("incognito")
         self.cb_incognito.setToolTip(_incog.CAVEATS)
         actions.addWidget(self.cb_incognito)
-        # patch604: per-project start flag ('cw' -> launch via --p-cw)
+        # per-project start flag ('cw' -> launch via --p-cw)
         from PySide6.QtWidgets import QLineEdit
         self.ed_flag = QLineEdit(); self.ed_flag.setPlaceholderText("start flag (--p-...)")
         self.ed_flag.setFixedWidth(140)
@@ -715,7 +715,7 @@ class WelcomeWindow(QDialog):
         self._poll_llm_readiness = _poll_llm_readiness
 
         def _update_llm_ui(running):
-          try:  # patch781 (s16 deleted-widget guard)
+          try:  # patch781
               if not running:
                   self.lbl_llm_status.setText("● off")
                   self.lbl_llm_status.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 11px; padding: 0;')
@@ -761,10 +761,10 @@ class WelcomeWindow(QDialog):
             sb.setValue(sb.maximum())
         llm_manager.log_emitted.connect(_append_and_scroll)
 
-        # patch427: live-vs-file source indicator (green = attached QProcess
+        # live-vs-file source indicator (green = attached QProcess
         # stdout; blue = tailing llama-server.log from a detached server).
         def _update_term_src(*_a):
-          try:  # patch781 (s16 deleted-widget guard)
+          try:  # patch781
               _st = llm_manager.tail_source_state()
               if _st == "live":
                   self.lbl_term_src.setText("live stream")
@@ -780,7 +780,7 @@ class WelcomeWindow(QDialog):
             except Exception: pass
         llm_manager.status_changed.connect(_update_term_src)
         _update_term_src()
-        llm_manager.ensure_tail()   # patch428: GUI side = app exists, timer can start
+        llm_manager.ensure_tail()   # GUI side = app exists, timer can start
 
         # Check initial state
         from PySide6.QtCore import QProcess
@@ -1175,7 +1175,7 @@ class WelcomeWindow(QDialog):
         self.lbl_empty.setVisible(False)
 
         target_row = 0
-        # 1139: default = most recently opened project (auto-mark on startup)
+        # default = most recently opened project (auto-mark on startup)
         _lo = [(self.project_list.item(i).data(Qt.UserRole).get("last_opened", ""), i)
                for i in range(self.project_list.count())]
         if _lo:
@@ -1204,7 +1204,7 @@ class WelcomeWindow(QDialog):
             self.val_opened.setText(_format_age(ts))
         except Exception:
             self.val_opened.setText(last[:10] if last else "—")
-        if hasattr(self, "ed_flag"):  # patch604
+        if hasattr(self, "ed_flag"):
             self.ed_flag.setText(data.get("flag", ""))
             self._flag_path_604 = data.get("path", "")
 
@@ -1270,7 +1270,7 @@ class WelcomeWindow(QDialog):
 
     # ── Add / create actions ───────────────────────────────────────
     def _prompt_agent_name(self):
-        """patch156: ask what to call this project's agent. Blank/cancel -> 'Agent'.
+        """Ask what to call this project's agent. Blank/cancel -> 'Agent'.
         Stored in .agentkern/agent.json; shown on the chat panel."""
         name, ok = QInputDialog.getText(
             self, "Name your agent",

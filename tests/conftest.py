@@ -39,7 +39,7 @@ def fake_diff_panel():
     return FakeDiffPanel()
 
 
-# 1118: real-store leak guard (977/1105 scar). If any test writes the REAL
+# real-store leak guard. If any test writes the REAL
 # .agentkern store instead of its tmp root, the suite fails loudly at teardown.
 import sqlite3 as _sq1118
 from pathlib import Path as _P1118

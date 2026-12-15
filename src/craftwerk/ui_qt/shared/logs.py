@@ -11,7 +11,7 @@ MAX_BUFFER_CHARS = 2_000_000  # per log; a long session's server log otherwise g
 
 class LogManager(QObject):
     log_updated = Signal(str, str)
-    TRACE_SELECTION = False  # patch137: gate [SEL-TRACE] spam
+    TRACE_SELECTION = False  # gate [SEL-TRACE] spam
     def __init__(self):
         super().__init__()
         self.buffers = {
@@ -35,11 +35,11 @@ class LogManager(QObject):
         """Empty one log's buffer; the views showing it clear themselves."""
         self.buffers[log_name] = ""
 
-    # patch137: default-OFF selection-trace gate. The [SEL-TRACE]
+    # default-OFF selection-trace gate. The [SEL-TRACE]
     # instrumentation (solved the 109-115 explorer-paint arc) routes
     # through here; flip TRACE_SELECTION=True to re-enable. No-op when off.
     def trace(self, log_name, text):
-        # patch211: routed through the 'selection' debug channel (Settings ->
+        # routed through the 'selection' debug channel (Settings ->
         # Debug channels). TRACE_SELECTION kept as a legacy force-on override.
         if self.TRACE_SELECTION:
             self.append(log_name, text)

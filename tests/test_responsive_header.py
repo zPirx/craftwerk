@@ -1,4 +1,4 @@
-"""651: ResponsiveHeader collapses low-priority columns by width class; col 0 kept."""
+"""ResponsiveHeader collapses low-priority columns by width class; col 0 kept."""
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication, QTreeWidget, QTreeWidgetItem

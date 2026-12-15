@@ -37,7 +37,7 @@ def chat_history_to_js(chat_history):
                 if tid:
                     known_tool_ids.add(tid)
 
-    # patch46: re-derive the live batch predicate. force_sequential = any
+    # re-derive the live batch predicate. force_sequential = any
     # tool in the group is execution_mode=='sequential'; a batch is a
     # non-sequential group of >=2. A tool missing from the registry is
     # treated as 'parallel' (the registry default) so a since-removed tool
@@ -65,7 +65,7 @@ def chat_history_to_js(chat_history):
         _mid = getattr(m, "id", None)
         if role == "user":
             _thumbs = []
-            if getattr(m, "images", None):  # r-131: Qt only where a turn carries images
+            if getattr(m, "images", None):  # Qt only where a turn carries images
                 from craftwerk.ui_qt.shared.attachments import thumbnail_data_uri
                 _thumbs = [t for t in (thumbnail_data_uri(r.get("path", "")) for r in m.images) if t]
             calls.append(
@@ -75,7 +75,7 @@ def chat_history_to_js(chat_history):
             content = getattr(m, "content", "") or ""
             thinking = getattr(m, "thinking", None)
             tool_calls_pre = getattr(m, "tool_calls", []) or []
-            # patch189: a tool-only turn (no content, no thinking) must NOT
+            # a tool-only turn (no content, no thinking) must NOT
             # open an assistant bubble — startAssistant() with no appendChunk
             # leaves an empty div that renders as a blank 'Read.' stub. The
             # tool containers render via startTool() below regardless. Only
@@ -102,7 +102,7 @@ def chat_history_to_js(chat_history):
                 calls.append(
                     f"startTool({_json.dumps(tid)}, {_json.dumps(name)}, "
                     f"{_json.dumps(args)});")
-            # patch46: if this group ran as a parallel batch, wrap the
+            # if this group ran as a parallel batch, wrap the
             # just-appended .tool divs. startBatch scoops the LAST `count`
             # tool divs, so it must run AFTER the startTool()s above (the
             # live path emits batch_start first, but the JS contract is to
@@ -131,10 +131,10 @@ def chat_history_to_js(chat_history):
                         f"<span style='color:{theme.FG_MUTE}'>\u27f5 (orphaned result) "
                         f"{txt}</span>") + ");")
         elif role == "compaction":
-            # patch54a-fix-guarded: read range from the message FIELDS
+            # read range from the message FIELDS
             # (intrinsic now). CRITICAL: do NOT call load_folded_range here
             # during replay — that was the suspected startup flood. Replay
-            # paints the BAR only; folds load lazily on click (patch 52).
+            # paints the BAR only; folds load lazily on click.
             # folded_count is the cheap seq-span estimate; the exact count
             # is corrected when the user expands.
             summary = getattr(m, "summary", "") or ""
@@ -165,19 +165,19 @@ def chat_history_to_js(chat_history):
             }
             calls.append(
                 f"if(window.endCompaction) endCompaction({_json.dumps(_payload)});")
-    # patch807: id->seq map first; _stampId reads it at stamp time
-    import json as _j807
+    # id->seq map first; _stampId reads it at stamp time
+    import json
     _map807 = {getattr(m, "id", None): getattr(m, "seq", None)
                for m in chat_history if getattr(m, "id", None)}
-    calls.insert(0, "window._seqMap807 = " + _j807.dumps(_map807) + ";")
-    try:  # 1072b: seed JS drop/keep sets from the store, scoped to THIS history's ids
-        from agentkern.session_store import thinking_states as _ts1072
+    calls.insert(0, "window._seqMap807 = " + json.dumps(_map807) + ";")
+    try:  # seed JS drop/keep sets from the store, scoped to THIS history's ids
+        from agentkern.session_store import thinking_states
         _hist_ids = set(_map807.keys())
-        _st = {k: v for k, v in _ts1072().items() if k in _hist_ids}
+        _st = {k: v for k, v in thinking_states().items() if k in _hist_ids}
         _drop = [k for k, v in _st.items() if v == 0]
         _keep = [k for k, v in _st.items() if v == 1]
-        calls.insert(1, "window._droppedThinking1060 = new Set(" + _j807.dumps(_drop) + ");"
-                        "window._keptThinking1065 = new Set(" + _j807.dumps(_keep) + ");"
+        calls.insert(1, "window._droppedThinking1060 = new Set(" + json.dumps(_drop) + ");"
+                        "window._keptThinking1065 = new Set(" + json.dumps(_keep) + ");"
                         "window._pushDroppedThinking && window._pushDroppedThinking();"
                         "window.syncAllThinkStates && setTimeout(window.syncAllThinkStates, 0);")
     except Exception:

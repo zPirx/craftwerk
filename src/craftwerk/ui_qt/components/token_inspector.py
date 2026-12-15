@@ -27,7 +27,7 @@ _LEVEL_COLOR = {1: theme.GOOD, 2: theme.ACCENT_PURPLE, 3: theme.WARN}
 _MUTE = theme.FG_MUTE
 _DIM = theme.FG_FAINT
 _PATH_ROLE = Qt.ItemDataRole.UserRole + 1
-_SEQ_ROLE = _PATH_ROLE + 1  # patch808
+_SEQ_ROLE = _PATH_ROLE + 1
 _HTML_ROLE = Qt.ItemDataRole.UserRole + 2
 
 
@@ -158,7 +158,7 @@ class TimeScrub(QWidget):
 
 
 class ContextLedger(QWidget):
-    """r-064: per send, the prompt tokens the server took, how many it reused from its KV cache, how many it
+    """Per send, the prompt tokens the server took, how many it reused from its KV cache, how many it
     processed again, and the context changes since the previous send that caused it (agentkern prompt_ledger)."""
 
     COLUMNS = ["seq", "tokens in", "cache reused", "reprocessed", "cause"]
@@ -251,13 +251,17 @@ class TokenInspectorPanel(QWidget):
         lay.addLayout(top)
 
         self._tree = QTreeWidget()
-        # patch497: restore col removed (always empty pre-A3). Future options:
+        # restore col removed. Future options:
         # right-click menu entry OR a button enabled on folded-row select -
         # per-file restore likely belongs in the ctx-files panel anyway.
         self._tree.setColumnCount(3)
         self._tree.setHeaderLabels(["source", "tokens", "%"])
         self._tree.setStyleSheet(
-            f'QTreeWidget {{ background: {theme.BG}; color: {theme.FG}; border: 1px solid {theme.HAIRLINE}; font-size: 12px; }}QHeaderView::section {{ background: {theme.BG_HEADER}; color: {theme.FG_MUTE}; border: none; padding: 4px; font-size: 11px; }}QTreeWidget::item {{ margin: 1px 0; }}')  # patch468: row breathing (456b pattern)
+            f'QTreeWidget {{ background: {theme.BG}; color: {theme.FG}; '
+            f'border: 1px solid {theme.HAIRLINE}; font-size: 12px; }}'
+            f'QHeaderView::section {{ background: {theme.BG_HEADER}; color: {theme.FG_MUTE}; '
+            'border: none; padding: 4px; font-size: 11px; }'
+            'QTreeWidget::item { margin: 1px 0; }')  # row breathing
         self._tree.setColumnWidth(0, 300)
         self._tree.setColumnWidth(1, 70)
         from craftwerk.ui_qt.shared import column_mode
@@ -270,10 +274,10 @@ class TokenInspectorPanel(QWidget):
         self._tree.header().sectionClicked.connect(self._on_header_clicked)
         self._tree.setItemDelegateForColumn(0, _HtmlCol0Delegate(self._tree))
         lay.addWidget(self._tree, 1)
-        # r-118: the context at any earlier seq, below the current-instant tree
+        # the context at any earlier seq, below the current-instant tree
         self.time_scrub = TimeScrub(lambda: getattr(self._c, "chat_session_id", "qt_session"), self)
         lay.addWidget(self.time_scrub)
-        # r-064: what each send cost the server, and why
+        # what each send cost the server, and why
         self.ledger = ContextLedger(lambda: getattr(self._c, "chat_session_id", "qt_session"), self)
         lay.addWidget(self.ledger)
 
@@ -342,7 +346,7 @@ class TokenInspectorPanel(QWidget):
             except Exception:
                 pass
             return
-        _sq = item.data(0, _SEQ_ROLE)  # patch808: jump chat to seq
+        _sq = item.data(0, _SEQ_ROLE)  # jump chat to seq
         if _sq is None:
             return
         try:
@@ -373,12 +377,12 @@ class TokenInspectorPanel(QWidget):
         if path:
             it.setData(0, _PATH_ROLE, path)
         if seq is not None:
-            it.setData(0, _SEQ_ROLE, seq)  # patch808
+            it.setData(0, _SEQ_ROLE, seq)
         parent.addChild(it)
         return it
 
     def select_seq(self, seq):
-        # 1054: reverse of patch808 - find the row carrying this seq, raise + select
+        # reverse of patch808 - find the row carrying this seq, raise + select
         try:
             it = None
             tree = self.tree if hasattr(self, "tree") else None
@@ -445,7 +449,7 @@ class TokenInspectorPanel(QWidget):
             return rows
 
     def showEvent(self, e):
-        # patch280: run a real refresh on becoming visible if one was skipped
+        # run a real refresh on becoming visible if one was skipped
         # while hidden, so the panel is current the moment it's looked at.
         super().showEvent(e)
         if getattr(self, "_pending_refresh", False):
@@ -453,7 +457,7 @@ class TokenInspectorPanel(QWidget):
             self.refresh()
 
     def render_data(self, data):
-        """patch301: paint a PRE-COMPUTED inspector payload (from the worker
+        """Paint a PRE-COMPUTED inspector payload (from the worker
         thread) without recomputing on the GUI thread. Stashes the payload so
         the existing refresh()/_resort_only path reads it instead of rebuilding
         the manifest. If data is None (worker error), fall back to refresh()."""
@@ -470,7 +474,7 @@ class TokenInspectorPanel(QWidget):
             self._prefetched = None
 
     def refresh(self, _resort_only=False):
-        # patch280: a hidden panel (wrong tab/collapsed) skips the ~1250ms
+        # a hidden panel (wrong tab/collapsed) skips the ~1250ms
         # fetch; the request is remembered and runs once on showEvent.
         if not self.isVisible():
             self._pending_refresh = True
@@ -479,7 +483,7 @@ class TokenInspectorPanel(QWidget):
             self.ledger.reload()
         data = self._load_data(_resort_only)
         expanded = self._expanded_titles()
-        self._tree.setUpdatesEnabled(False)  # patch307: one repaint, not N
+        self._tree.setUpdatesEnabled(False)  # one repaint, not N
         try:
             self._tree.clear()
             if not data:
@@ -497,7 +501,7 @@ class TokenInspectorPanel(QWidget):
         """The payload to paint: the cached one on a re-sort, else the worker's prefetch, else a fetch now."""
         if resort_only and getattr(self, "_data", None) is not None:
             return self._data
-        data = getattr(self, "_prefetched", None)  # patch301
+        data = getattr(self, "_prefetched", None)
         if data is None:
             try:
                 data = self._c.context_inspector_data()
@@ -555,7 +559,7 @@ class TokenInspectorPanel(QWidget):
             if p:
                 lbl = f"{lbl}  · {Path(p).name}"
             self._row(sec_instr, lbl, int(seg.get("tokens") or 0), total,
-                      path=p)  # patch498: dim read as folded
+                      path=p)  # dim read as folded
 
     def _fill_files(self, p, files, total):
         # Files — tokens from the manifest (file_turns, in the reconciling total);
@@ -563,7 +567,7 @@ class TokenInspectorPanel(QWidget):
         state, live = p["file_state"], p["live_tok_by_path"]
         active_n = sum(1 for f in files if state.get(f.get("path")) == "active")
         sec_files = self._section("Files", p["file_tok"], total)
-        # patch244: header with the active count in green (HTML, col-0 delegate).
+        # header with the active count in green (HTML, col-0 delegate).
         sec_files.setData(0, _HTML_ROLE,
                           f"Files  (<span style='color:{theme.GOOD}'>{active_n}</span>"
                           f" / <span style='color:{_DIM}'>{len(files) - active_n}</span>)"
@@ -577,7 +581,7 @@ class TokenInspectorPanel(QWidget):
                               tok_fn=lambda x: live.get(x.get("path"), 0)):
             path = f.get("path") or ""
             is_active = (state.get(path, "") == "active")
-            suffix = "  [finding]" if f.get("has_finding") else ""  # patch497: state shown by dim color
+            suffix = "  [finding]" if f.get("has_finding") else ""  # state shown by dim color
             pos = p.get("file_pos", {}).get(path)
             if pos:
                 suffix += f"  \u00b7 {pos['zone']} @{_fmt(pos['offset'])}"
@@ -644,7 +648,7 @@ def _tok(items):
 
 
 def _is_live_file(i):
-    # patch367: a file read counts as Files only while its bytes are live; an evicted stub is Chat
+    # a file read counts as Files only while its bytes are live; an evicted stub is Chat
     return i.get("role") == "tool_result" and i.get("path") and i.get("in_context") == 1
 
 
@@ -654,7 +658,7 @@ def _assembler_key(i):
 
 
 def position_badge(manifest, baseline, path):
-    """r-063: where a file's live bytes sit in the assembled prompt and what removing them costs.
+    """Where a file's live bytes sit in the assembled prompt and what removing them costs.
 
     The prompt is the baseline, then every in_assembler item in assembler order. Removing a file invalidates the
     server's KV cache from its first live read onward, so every token after it is processed again on the next send.

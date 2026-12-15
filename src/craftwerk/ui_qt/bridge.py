@@ -67,9 +67,9 @@ class _CompactionBridge(_QObject41b):
             pass
 
     @_Slot41b()
-    @_Slot41b(int)  # 1058: QWebChannel exposes SLOTS only - bare method was invisible
+    @_Slot41b(int)  # QWebChannel exposes SLOTS only - bare method was invisible
     def focus_inspector_seq(self, seq):
-        # 1054: chat menu seq -> raise Workshop/Inspector + select the row
+        # chat menu seq -> raise Workshop/Inspector + select the row
         try:
             ti = getattr(self._c, "token_inspector", None)
             if ti is not None:
@@ -78,7 +78,7 @@ class _CompactionBridge(_QObject41b):
             import traceback, logging
             logging.warning("focus_inspector_seq failed:\n%s", traceback.format_exc())
 
-    @_Slot41b(str, str)  # 1058: UI prefs persist via app_config (localStorage profile is ephemeral)
+    @_Slot41b(str, str)  # UI prefs persist via app_config (localStorage profile is ephemeral)
     def set_ui_pref(self, key, value):
         try:
             s = self._c.window.app_config.settings
@@ -110,21 +110,21 @@ class _CompactionBridge(_QObject41b):
             global_logs.append("System Log",
                 f"[CHAT] export_compaction bridge failed: {_e}")
 
-    @_Slot41b(str, bool)  # 1062a: pin/unpin a turn (fold exempt, A3-pin)
+    @_Slot41b(str, bool)  # pin/unpin a turn
     def set_turn_pinned(self, turn_id, on):
         try:
             self._c.set_turn_pinned(turn_id, bool(on))
         except Exception:
             import traceback; traceback.print_exc()
 
-    @_Slot41b(str)  # 1059: per-block thinking drop
+    @_Slot41b(str)  # per-block thinking drop
     def set_thinking_dropped(self, ids_json):
         try:
             self._c.set_thinking_dropped(ids_json)
         except Exception:
             import traceback; traceback.print_exc()
 
-    @_Slot41b(str)  # 1065: per-block keep (overrides global strip)
+    @_Slot41b(str)  # per-block keep (overrides global strip)
     def set_thinking_kept(self, ids_json):
         try:
             self._c.set_thinking_kept(ids_json)

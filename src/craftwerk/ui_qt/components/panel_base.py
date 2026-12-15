@@ -57,7 +57,7 @@ class BaseTreePanel(QWidget):
         _search_w = QWidget(); _search_w.setLayout(_search_row)
         self.main_layout.addWidget(_search_w)
 
-        from qtflex.responsive_bar import ResponsiveBar  # patch635
+        from qtflex.responsive_bar import ResponsiveBar
         link_style = f'QPushButton {{ background: transparent; color: {theme.FG_FAINT}; font-size: 11px; text-align: left; font-weight: normal; border: none; }} QPushButton:hover {{ color: {theme.LINK_ALT}; text-decoration: none; }}'
         self._top_bar = ResponsiveBar(min_spacing=1, max_spacing=6, margins=(5, 0, 5, 5), spill=False)
         self.btn_sel_all = self._top_bar.add_button(["all"], tooltip="Select all", style=link_style)
@@ -68,7 +68,7 @@ class BaseTreePanel(QWidget):
         self.btn_cols = self._top_bar.add_button(["▦ cols", "▦"], tooltip="Toggle visible columns", style=link_style)
         self.btn_excl = self._top_bar.add_button(["excl"], tooltip="Excluded files: hidden", style=link_style)
         self._top_bar.add_stretch()
-        self._concert_bars = [self._top_bar]  # patch653: driven off panel width
+        self._concert_bars = [self._top_bar]  # driven off panel width
         self.main_layout.addWidget(self._top_bar)
 
         self.tree_container = QVBoxLayout()
@@ -102,11 +102,11 @@ class BaseTreePanel(QWidget):
         self.f_ftr_layout.addWidget(btn)
         return btn
 
-    def resizeEvent(self, e):  # patch653: concert off REAL panel width
+    def resizeEvent(self, e):  # concert off REAL panel width
         super().resizeEvent(e)
         for bar in getattr(self, '_concert_bars', []):
-            bar._driven = True  # patch715: ONE width source - silence bar resizeEvent
-            bar._apply_layout(bar.width())  # patch715: bar's OWN width, not panel width
+            bar._driven = True  # ONE width source - silence bar resizeEvent
+            bar._apply_layout(bar.width())  # bar's OWN width, not panel width
 
     def _toggle_header(self):
         if not hasattr(self, 'tree_view'): return
@@ -173,12 +173,12 @@ class FileTreePanelBase(BaseTreePanel):
 
         self.file_model.modelLoaded.connect(self._on_model_loaded)
         self._load_tree()
-        self._sync_excl_style()  # patch623: reflect apply_excludes at startup
+        self._sync_excl_style()  # reflect apply_excludes at startup
         self._init_done = True
         self.restore_header_state()
         self._install_watcher()
 
-    def _sync_excl_style(self):  # patch623
+    def _sync_excl_style(self):
         self.btn_excl.setStyleSheet(
             f'QPushButton {{ background: transparent; color: {theme.GOOD}; font-size: 11px; text-align: left; font-weight: bold; border: none; }} QPushButton:hover {{ color: {theme.GOOD_HOVER}; text-decoration: none; }}'
             if self.apply_excludes else
@@ -187,12 +187,12 @@ class FileTreePanelBase(BaseTreePanel):
         self.btn_excl.setToolTip("Excluded files: hidden" if self.apply_excludes else "Excluded files: shown")
 
     def _load_tree(self):
-        # patch302: no os.chdir — scan_files takes root explicitly now; the
+        # no os.chdir — scan_files takes root explicitly now; the
         # sort runs on _on_model_loaded after the threaded build completes.
         self.file_model.load(apply_excludes=self.apply_excludes)
 
     def _on_model_loaded(self):
-        # patch302: the model build is now async; sort the proxy here (was inline
+        # the model build is now async; sort the proxy here (was inline
         # in _load_tree, which returned before the threaded build finished).
         try:
             self.proxy_model.sort(0, Qt.SortOrder.AscendingOrder)
@@ -208,7 +208,7 @@ class FileTreePanelBase(BaseTreePanel):
         self._watcher.directoryChanged.connect(self._on_fs_change)
 
     def _refresh_watcher_paths(self):
-        # patch303: the rglob walk runs OFF the GUI thread; only the Qt
+        # the rglob walk runs OFF the GUI thread; only the Qt
         # add/removePaths touch the watcher (main thread, in the callback).
         if not hasattr(self, "_watcher"): return
         from craftwerk.ui_qt.shared.threads import _StoreScanThread
@@ -228,18 +228,18 @@ class FileTreePanelBase(BaseTreePanel):
         self._wp_seq = getattr(self, "_wp_seq", 0) + 1
         _my = self._wp_seq
         th = _StoreScanThread(_walk)
-        th._cw_seq = _my  # 1074
+        th._cw_seq = _my
         th.scanned.connect(self._on_watcher_scanned)
         self._wp_thread = th  # keep ref so it isn't GC'd mid-run
         th.start()
 
     def _on_watcher_scanned(self, paths):
-        # 1074: bound slot = queued to GUI thread; seq rides sender
+        # bound slot = queued to GUI thread; seq rides sender
         _s = getattr(self.sender(), "_cw_seq", None)
         self._apply_watcher_paths(paths, _s)
 
     def _apply_watcher_paths(self, paths, seq=None):
-        # patch303: main-thread watcher registration. Drops a stale walk result.
+        # main-thread watcher registration. Drops a stale walk result.
         if seq is not None and seq < getattr(self, "_wp_seq", 0):
             return
         if not hasattr(self, "_watcher"):
@@ -251,14 +251,14 @@ class FileTreePanelBase(BaseTreePanel):
             self._watcher.addPaths(paths)
 
     def _on_fs_change(self, path):
-        # patch305: ignore ONLY the session-store DB files (they churn on every
+        # ignore ONLY the session-store DB files (they churn on every
         # store write -> a reload loop). All other .craftwerk content (skills,
         # KB, presets) and all project files still trigger a refresh.
         try:
             _n = Path(str(path)).name
             if _n.startswith("session_store.db"):
                 return
-            # patch557: directoryChanged hands the DIR, so the 305 name check
+            # directoryChanged hands the DIR, so the 305 name check
             # never matched. For .craftwerk, refresh only if something other
             # than the DB files changed (names+mtimes signature).
             if _n in (".craftwerk", ".agentkern"):
@@ -268,7 +268,7 @@ class FileTreePanelBase(BaseTreePanel):
                     for e in os.scandir(str(path))
                     if not (e.name.startswith("session_store.db")
                             or e.name.startswith("edit_history.db")
-                            or e.name in ("craftwerk_settings.json", "logs"))))  # patch559: settings/log churn never rebuilds the tree
+                            or e.name in ("craftwerk_settings.json", "logs"))))  # settings or log churn: no rebuild
                 if sig == getattr(self, "_dc_sig557", None):
                     return
                 self._dc_sig557 = sig
@@ -308,13 +308,13 @@ class FileTreePanelBase(BaseTreePanel):
         except Exception: pass
 
 
-        # patch114: defer the re-check + expand-restore by one event-loop turn
+        # defer the re-check + expand-restore by one event-loop turn
         # so the proxy has re-mapped/re-sorted to the rebuilt source rows before
         # the proxy setData repaint runs. The synchronous re-check raced the
         # rebuild (marks flashed then vanished). singleShot(0) is the settle.
         from PySide6.QtCore import QTimer as _QTimer114
 
-        # patch314/D1b: restore hangs off modelLoaded (the build is async,
+        # restore hangs off modelLoaded (the build is async,
         # 302) — set_selected_by_paths writes the source directly from the
         # checked set, no proxy re-drive, no settle timer (kills 109-115).
         def _restore_on_loaded():
@@ -324,24 +324,24 @@ class FileTreePanelBase(BaseTreePanel):
                 pass
             if checked_paths:
                 self.file_model.set_selected_by_paths(checked_paths)
-                # patch316/D1b: re-drive checked leaves through the PROXY so the
+                # re-drive checked leaves through the PROXY so the
                 # glyphs paint. set_selected_by_paths writes the SOURCE under
                 # _is_updating (data correct, no paint). The proxy setData must
-                # route to on_item_changed UNGUARDED — guarding it (315) makes
+                # route to on_item_changed UNGUARDED — guarding it makes
                 # the handler early-return and the glyph never repaints (the
                 # patch115 bug). Probe v4: unguarded drive sticks (hit=stuck=92).
-                from PySide6.QtCore import Qt as _Qt316, QModelIndex as _QMI316
+                from PySide6.QtCore import Qt, QModelIndex as QModelIndex
                 _pm = self.proxy_model
                 _fm = self.file_model
                 def _drive(parent):
                     for r in range(_pm.rowCount(parent)):
                         ix = _pm.index(r, 0, parent)
-                        if (_pm.data(ix, _Qt316.UserRole + 1) == "file"
-                                and _pm.data(ix, _Qt316.UserRole) in checked_paths):
-                            _pm.setData(ix, _Qt316.CheckState.Checked,
-                                        _Qt316.CheckStateRole)
+                        if (_pm.data(ix, Qt.UserRole + 1) == "file"
+                                and _pm.data(ix, Qt.UserRole) in checked_paths):
+                            _pm.setData(ix, Qt.CheckState.Checked,
+                                        Qt.CheckStateRole)
                         _drive(ix)
-                # patch319/D1b: model signals stay LIVE so itemChanged ->
+                # model signals stay LIVE so itemChanged ->
                 # on_item_changed paints the glyph (317's blockSignals blocked
                 # THAT too -> blank). Disconnect ONLY the export consumer of
                 # selectionChanged for the drive (the watchdog 200ms per-node
@@ -362,7 +362,7 @@ class FileTreePanelBase(BaseTreePanel):
                     except Exception:
                         _disc = False
                 try:
-                    _drive(_QMI316())
+                    _drive(QModelIndex())
                 finally:
                     if _disc:
                         try:
@@ -385,7 +385,6 @@ class FileTreePanelBase(BaseTreePanel):
 
         self.file_model.modelLoaded.connect(_restore_on_loaded)
 
-# patch320-applied
 
     def _toggle_excludes(self):
         from PySide6.QtCore import Qt
@@ -408,7 +407,7 @@ class FileTreePanelBase(BaseTreePanel):
             if self.apply_excludes else
             f'QPushButton {{ background: transparent; color: {theme.FG_FAINT}; font-size: 11px; text-align: left; font-weight: normal; border: none; }} QPushButton:hover {{ color: {theme.LINK_ALT}; text-decoration: none; }}'
         )
-        self.btn_excl.setToolTip("Excluded files: hidden" if self.apply_excludes else "Excluded files: shown")  # patch622
+        self.btn_excl.setToolTip("Excluded files: hidden" if self.apply_excludes else "Excluded files: shown")
         self._load_tree()
 
         from PySide6.QtCore import QTimer as _QTimerExcl

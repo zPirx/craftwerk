@@ -108,7 +108,7 @@ def load_projects():
 def save_project(name, path_str):
     GLOBAL_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     projects = _read_projects()
-    _old = next((p for p in projects if p["path"] == path_str), None)  # patch604
+    _old = next((p for p in projects if p["path"] == path_str), None)
     projects = [p for p in projects if p["path"] != path_str]
     _entry = {"name": name, "path": path_str, "last_opened": datetime.now().isoformat()}
     if _old and _old.get("flag"): _entry["flag"] = _old["flag"]
@@ -116,7 +116,7 @@ def save_project(name, path_str):
     PROJECTS_FILE.write_text(json.dumps(projects[:20], indent=2))
 
 
-def set_project_flag(path_str, flag):  # patch604: '' clears
+def set_project_flag(path_str, flag):  # '' clears
     projects = _read_projects()
     for p in projects:
         if p["path"] == path_str:
@@ -194,7 +194,7 @@ def scaffold_craftwerk(project_path: Path, agent_name: str = "Agent"):
         }
         svc_file.write_text(json.dumps(template, indent=2), encoding="utf-8")
 
-    # patch156: per-project agent identity. Name captured at creation by the
+    # per-project agent identity. Name captured at creation by the
     # project picker; read by config.resolve_agent_name at prompt-assembly time.
     agent_file = engine_dir / "agent.json"
     if not agent_file.exists():

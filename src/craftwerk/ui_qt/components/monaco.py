@@ -72,9 +72,9 @@ class WheelDelayFilter(QObject):
             if _dbg.is_enabled(CH_MONACO_INPUT):  # does clicking a guarded widget focus it?
                 _dbg.log(CH_MONACO_INPUT, f"focus in {type(obj).__name__}")
         elif event.type() == QEvent.Type.Wheel:
-            # patch432: click-to-engage. Focused widget scrolls/adjusts
+            # click-to-engage. Focused widget scrolls/adjusts
             # itself; an unfocused one FORWARDS the wheel to the enclosing
-            # scroll area, so the page keeps scrolling past it. Probe (431)
+            # scroll area, so the page keeps scrolling past it. Probe
             # findings: WheelFocus let the wheel grab focus; Enter lands on
             # viewports, killing the old hover timer; consume froze the page.
             from PySide6.QtWidgets import QAbstractScrollArea, QApplication
@@ -124,8 +124,8 @@ class MonacoPage(QWebEnginePage):
 class MonacoWebView(QWebEngineView):
     def __init__(self, parent=None):
         super().__init__(parent)
-        from PySide6.QtWebEngineCore import QWebEngineProfile as _WP929  # 929: shared context
-        self.setPage(MonacoPage(_WP929.defaultProfile(), self))
+        from PySide6.QtWebEngineCore import QWebEngineProfile  # shared context
+        self.setPage(MonacoPage(QWebEngineProfile.defaultProfile(), self))
 
     def contextMenuEvent(self, event):
         # Accept event to prevent PySide6's default right-click menu,

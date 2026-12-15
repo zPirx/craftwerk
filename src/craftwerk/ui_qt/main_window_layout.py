@@ -28,7 +28,7 @@ def save_layout(window):
     import json
     qs.setValue("logs_panel_state", json.dumps(window.logs_panel.get_state()))
     qs.setValue("context_panel_state", json.dumps(window.context_panel.get_state()))
-    try:  # patch1005: settings-panel scroll position (close-only save, no clobber)
+    try:  # settings-panel scroll position (close-only save, no clobber)
         qs.setValue("settings_scroll_pos", int(
             window.settings_panel.scroll_area.verticalScrollBar().value()))
     except Exception:
@@ -56,7 +56,7 @@ def restore_layout(window):
         except Exception as e: swallowed("logs panel state restore", e)
     _sv = qs.value("settings_scroll_pos")
     if _sv is not None:
-        try:  # patch1005: restore after geometry (bar_max>0 by here - probe 1004)
+        try:  # restore after geometry
             from PySide6.QtCore import QTimer as _QTsl
             _val = int(_sv)
             _QTsl.singleShot(0, lambda: window.settings_panel.scroll_area
@@ -131,7 +131,7 @@ def make_agent_titlebar(window):
 
     from PySide6.QtCore import QTimer
     from qtflex.responsive_bar import ResponsiveBar
-    # WHY: qtflex consumer #6 - server controls tier down instead of clipping (753).
+    # WHY: qtflex consumer #6 - server controls tier down instead of clipping.
     rbar = ResponsiveBar(min_spacing=2, max_spacing=4, margins=(0, 0, 0, 0), spill=False)
     # the server preset dropdown shares this row: it takes the free room and elides; the settings combo stays the owner
     from craftwerk.ui_qt.components.preset_combo import PresetCombo
@@ -183,7 +183,7 @@ def make_agent_titlebar(window):
     btn_close.setStyleSheet(link_qss(theme.FG_MUTE, theme.BAD))
     btn_close.clicked.connect(window.dock_chat.close)
 
-    rbar.add_stretch()          # 896: qtflex INNER stretch (the working chat-bar pattern)
+    rbar.add_stretch()          # qtflex INNER stretch (the working chat-bar pattern)
     lay.addWidget(rbar, 1)
     lay.addSpacing(8)
     for b in (btn_float, btn_close):

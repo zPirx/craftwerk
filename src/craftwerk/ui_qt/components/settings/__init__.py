@@ -55,7 +55,7 @@ class SettingsPanel(UserInterfaceMixin, ServerMixin, AgentMixin,
 
         self.layout.addStretch()
         self._fit_widths()
-        # patch432: guard EVERY wheel-hijacking child (the old two-class
+        # guard EVERY wheel-hijacking child (the old two-class
         # whitelist missed sliders + the command preview). StrongFocus =
         # the wheel can never grab focus; a click engages the widget.
         from PySide6.QtWidgets import (QComboBox, QSpinBox, QDoubleSpinBox,
@@ -80,7 +80,7 @@ class SettingsPanel(UserInterfaceMixin, ServerMixin, AgentMixin,
         toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         toggle_btn.setStyleSheet(f'text-align: left; font-weight: normal; color: {theme.LINK_ALT}; border: none; font-size: 12px; padding: 5px 0;')
         toggle_btn.setCheckable(True)
-        # patch436: restore persisted collapse state (keyed by section title)
+        # restore persisted collapse state (keyed by section title)
         _coll = self.app_config.settings.get("settings_collapsed", {}) if self.app_config else {}
         _open = bool(_coll.get(title, True)) if isinstance(_coll, dict) else True
         toggle_btn.setChecked(_open)

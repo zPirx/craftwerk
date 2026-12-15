@@ -42,8 +42,8 @@ class SkillStorePanel(QWidget):
         self._tree = QTreeWidget()
         self._tree.setColumnCount(1)
         self._tree.setHeaderLabels(["skill"])
-        self._tree.setHeaderHidden(True)  # patch483: custom header bar below
-        from craftwerk.ui_qt.components.token_inspector import (  # patch500
+        self._tree.setHeaderHidden(True)  # custom header bar below
+        from craftwerk.ui_qt.components.token_inspector import (
             _HtmlCol0Delegate as _HtmlD, _HTML_ROLE as _HROLE)
         self._tree.setItemDelegateForColumn(0, _HtmlD(self._tree))
         self._html_role = _HROLE
@@ -54,10 +54,10 @@ class SkillStorePanel(QWidget):
         from craftwerk.ui_qt.shared import column_mode
         column_mode.install_column_mode(self._tree, "skill_store",
                                         lambda: getattr(getattr(self._c, "window", None), "app_config", None))
-        self._tree.setStyleSheet(self._tree.styleSheet() + "QTreeWidget::item { margin: 1px 0; }")  # patch456b: row breathing test
+        self._tree.setStyleSheet(self._tree.styleSheet() + "QTreeWidget::item { margin: 1px 0; }")  # row breathing test
         from PySide6.QtWidgets import QSplitter
         self._split = QSplitter(Qt.Orientation.Horizontal)
-        _hb = QWidget()  # patch483: header-look sort bar (no extra columns)
+        _hb = QWidget()  # header-look sort bar (no extra columns)
         _hb.setStyleSheet(f'background: {theme.BG_HEADER};')
         _hbl = QHBoxLayout(_hb)
         _hbl.setContentsMargins(4, 0, 4, 0)
@@ -82,25 +82,25 @@ class SkillStorePanel(QWidget):
         self._split.addWidget(_tw)
         _det = QWidget(); _dv = QVBoxLayout(_det)
         _dv.setContentsMargins(10, 8, 10, 8); _dv.setSpacing(8)
-        # 686: scrollable detail pane (text was clipped/compressed unreadably)
-        from PySide6.QtWidgets import QScrollArea as _QSA686
-        _scr = _QSA686(); _scr.setWidget(_det); _scr.setWidgetResizable(True)
-        _scr.setFrameShape(_QSA686.Shape.NoFrame)
+        # scrollable detail pane (text was clipped/compressed unreadably)
+        from PySide6.QtWidgets import QScrollArea
+        _scr = QScrollArea(); _scr.setWidget(_det); _scr.setWidgetResizable(True)
+        _scr.setFrameShape(QScrollArea.Shape.NoFrame)
         _scr.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        from PySide6.QtWidgets import QFrame as _QF480, QGridLayout as _QG480
+        from PySide6.QtWidgets import QFrame, QGridLayout as QGridLayout
         self._d_name = QLabel("")
         self._d_name.setTextFormat(Qt.TextFormat.RichText)
-        # patch480: list-header grey, header size +2px
+        # list-header grey, header size +2px
         self._d_name.setStyleSheet(
             f'color: {theme.FG_MUTE}; font-size: 12px; font-weight: bold;')
         def _sep():
-            s = QWidget()  # patch481: true 1px hairline (QFrame HLine draws 2)
+            s = QWidget()  # true 1px hairline (QFrame HLine draws 2)
             s.setFixedHeight(1)
             s.setStyleSheet(f'background: {theme.HAIRLINE};')
             return s
         self._d_desc = QLabel("(select a skill)"); self._d_desc.setWordWrap(True)
-        self._d_desc.setStyleSheet(f"color: {theme.FG_SOFT};")  # patch469: a notch below standard
-        try:  # 1158: the app font no longer carries a POINT size (pointSize()
+        self._d_desc.setStyleSheet(f"color: {theme.FG_SOFT};")  # a notch below standard
+        try:  # the app font no longer carries a POINT size (pointSize()
             # returns -1 under setPixelSize, which pinned this label at 6pt).
             _s469 = self._c.window.app_config.settings
         except Exception:
@@ -109,7 +109,7 @@ class SkillStorePanel(QWidget):
         _f.setPixelSize(max(6, theme.px_for("ui_font_size", _s469) - 1))
         self._d_desc.setFont(_f)
         self._d_grid_w = QWidget()
-        self._d_grid = _QG480(self._d_grid_w)
+        self._d_grid = QGridLayout(self._d_grid_w)
         self._d_grid.setContentsMargins(0, 0, 0, 0)
         self._d_grid.setHorizontalSpacing(14)
         self._d_grid.setVerticalSpacing(3)
@@ -133,7 +133,7 @@ class SkillStorePanel(QWidget):
         _dv.addStretch()
         _det.setObjectName("skillDetail")
         _det.setStyleSheet(f'#skillDetail {{ background: {theme.BG}; border: 1px solid {theme.HAIRLINE}; }}')
-        self._split.addWidget(_scr)  # 686: scroll wrapper hosts _det
+        self._split.addWidget(_scr)  # scroll wrapper hosts _det
         self._split.setSizes([300, 280])
         self._split.setStyleSheet(f'QSplitter::handle {{ background: {theme.HAIRLINE}; width: 4px; }}')
         self._sel = None
@@ -189,7 +189,7 @@ class SkillStorePanel(QWidget):
         keyf = {"name": lambda s: s.name,
                 "authority": lambda s: (s.write_authority, s.name),
                 "source": lambda s: (s.source, s.name)}[self._sort_key]
-        # patch499: open spans (active=True) -> [active] marker
+        # open spans (active=True) -> [active] marker
         try:
             _act_names = {sp.get("name") for sp in (self._c.skill_spans_rows() or [])
                           if sp.get("active")}
@@ -200,7 +200,7 @@ class SkillStorePanel(QWidget):
             agent_flag = str(s.raw_frontmatter.get("authored_by", "")).lower() == "agent"
             it = QTreeWidgetItem([s.name + (" [A]" if agent_flag else "")])
             it.setIcon(0, self._icon_lock() if grp == "system" else self._icon_led(s.enabled))
-            if s.name in _act_names:  # patch500: same-column grey marker
+            if s.name in _act_names:  # same-column grey marker
                 _auth = _AUTH_COLOR.get(s.write_authority, theme.FG)
                 it.setData(0, self._html_role,
                            '<span style="color:%s;">%s</span>'
@@ -211,7 +211,7 @@ class SkillStorePanel(QWidget):
                 "name": s.name, "grp": grp, "agent": agent_flag, "enabled": s.enabled,
                 "desc": s.description, "wa": s.write_authority, "think": s.thinking,
                 "path": str(s.path), "rel": s.relative_path,
-                "span_active": s.name in _act_names})  # patch499
+                "span_active": s.name in _act_names})
             inst.addChild(it)
         pend.setExpanded(True); inst.setExpanded(True)
         try:
@@ -225,9 +225,8 @@ class SkillStorePanel(QWidget):
                 if d and d["name"] == want:
                     self._tree.setCurrentItem(ch)
                     break
-        self._on_select(self._tree.currentItem())  # patch567: detail re-render on every refresh (same-selection fix)
+        self._on_select(self._tree.currentItem())  # detail re-render on every refresh (same-selection fix)
 
-    # --- patch461: painted monochrome icons + selection-driven detail pane ---
     def _icon_led(self, on):
         from PySide6.QtGui import QPixmap, QPainter, QIcon, QBrush
         pm = QPixmap(14, 14); pm.fill(Qt.GlobalColor.transparent)
@@ -263,7 +262,7 @@ class SkillStorePanel(QWidget):
             badges.append(f'<span style="color:{theme.WARN};">[agent-authored]</span>')
         badges.append('<span style="color:%s;">[%s]</span>' % (
             theme.GOOD if d["enabled"] else theme.BAD,
-            "enabled" if d["enabled"] else "disabled"))  # patch499: rename
+            "enabled" if d["enabled"] else "disabled"))  # rename
         if d.get("span_active"):
             badges.append(f'<span style="color:{theme.FG_MUTE};">[active]</span>')
         self._d_name.setText(
@@ -271,8 +270,8 @@ class SkillStorePanel(QWidget):
             '<span style="font-weight:normal; font-size:11px;"> &nbsp; %s</span>'
             % (_AUTH_COLOR.get(d["wa"], theme.FG), d["name"], " ".join(badges)))
         self._d_desc.setText(d["desc"])
-        n_spans, last = 0, None  # patch480: live usage from spans, no new storage
-        _open_sp = None  # patch501
+        n_spans, last = 0, None  # live usage from spans, no new storage
+        _open_sp = None
         try:
             for sp in (self._c.skill_spans_rows() or []):
                 if sp.get("name") == d["name"]:
@@ -287,7 +286,7 @@ class SkillStorePanel(QWidget):
         used = "%d span%s" % (n_spans, "" if n_spans == 1 else "s")
         if last is not None:
             used += " \u00b7 last seq %s" % last
-        _meta = [  # patch501: span row only while a span is open
+        _meta = [  # span row only while a span is open
         ]
         if _open_sp is not None:
             _meta.append(("span",
@@ -321,7 +320,7 @@ class SkillStorePanel(QWidget):
         self._b_del.setVisible(d["grp"] != "system")
 
     def _set_meta(self, rows):
-        # patch480: stacked label/value grid (clears + rebuilds)
+        # stacked label/value grid (clears + rebuilds)
         while self._d_grid.count():
             w = self._d_grid.takeAt(0).widget()
             if w:
@@ -359,7 +358,6 @@ class SkillStorePanel(QWidget):
         if self._sel:
             self._delete(self._sel["name"])
 
-    # --- patch459: per-skill actions (all HUMAN-ONLY UI paths) ---
     def _open_editor(self, path):
         for m in ("open_file_in_editor", "open_file", "open_in_editor"):
             if hasattr(self._c, m):
@@ -432,8 +430,8 @@ class SkillStorePanel(QWidget):
         self.refresh()
 
     def _update_sort_buttons(self):
-        # patch481: arrows live in the column headers now (467 glyphs)
-        for k, b in self._sort_btns.items():  # patch483: arrows on bar buttons
+        # arrows live in the column headers now
+        for k, b in self._sort_btns.items():  # arrows on bar buttons
             base = "skill" if k == "name" else k
             arrow = ((" \u25b4" if self._sort_desc else " \u25be")
                      if k == self._sort_key else "")

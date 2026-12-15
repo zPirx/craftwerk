@@ -50,7 +50,7 @@ class SystemMixin:
         sec.addWidget(lbl)
 
         self.cb_kill_llm = QCheckBox("Shut down LLM Server on exit")
-        # patch29b: default OFF so the server survives app restarts; the
+        # default OFF so the server survives app restarts; the
         # box still lets you opt back into killing it on exit.
         self.cb_kill_llm.setChecked(self.app_config.settings.get("shutdown_kill_llm", False))
         self.cb_kill_llm.toggled.connect(lambda v: [self.app_config.settings.update({"shutdown_kill_llm": v}), self.app_config.save()])

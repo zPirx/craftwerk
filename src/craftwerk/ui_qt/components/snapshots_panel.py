@@ -32,7 +32,7 @@ class _SnapshotSection(QWidget):
             f'QPushButton {{ background:{theme.GOOD_DIM}; color:{theme.GOOD}; border:1px solid {theme.GOOD};   border-radius:5px; padding:6px 16px; font-weight:600; }} QPushButton:hover:enabled {{ border-color:{theme.GOOD}; }} QPushButton:disabled {{ color:{theme.FG_FAINT}; border-color:{theme.BG_RAISED}; background:{theme.BG_HEADER}; }}')
         bar.addWidget(self.btn_create); bar.addWidget(self.btn_restore)
         bar.addStretch(1)
-        # 1122: sort + active marker
+        # sort + active marker
         self.sort_box = QComboBox()
         self.sort_box.addItems(["created", "name"])
         self.sort_box.setStyleSheet(
@@ -100,9 +100,9 @@ class _SnapshotSection(QWidget):
         if self.sort_box.currentText() == "name":
             snaps = sorted(snaps, key=lambda s: (s["name"] or "").lower())
         # else: store order = newest-created first (e.seq DESC)
-        from agentkern import store_compaction as _sc1122
+        from agentkern import store_compaction
         try:
-            _active = _sc1122.active_restore_snapshot_id(sid)
+            _active = store_compaction.active_restore_snapshot_id(sid)
         except Exception:
             _active = None
         from PySide6.QtGui import QColor, QFont

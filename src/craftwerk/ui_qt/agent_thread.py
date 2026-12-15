@@ -10,8 +10,8 @@ class AgentWorkerThread(QThread):
     def __init__(self, agent_service: AgentService, prompt: str, messages: list = None, parent=None,
                  session_id: str = "qt_session", images=None):
         super().__init__(parent)
-        self.images = list(images or [])  # r-131: agentkern image_ref dicts sent with the prompt
-        self.session_id = session_id  # r-052: the chat this turn belongs to
+        self.images = list(images or [])  # agentkern image_ref dicts sent with the prompt
+        self.session_id = session_id  # the chat this turn belongs to
         self.service = agent_service
         self.prompt = prompt
         self.messages = messages if messages is not None else []
@@ -22,7 +22,7 @@ class AgentWorkerThread(QThread):
 
     def run(self):
         try:
-            self.service.run(self.prompt, session_id=self.session_id,  # r-052
+            self.service.run(self.prompt, session_id=self.session_id,
                              messages=self.messages, on_messages_replaced=lambda x: None, images=self.images)
         except Exception as e:
             self.error_emitted.emit(str(e))

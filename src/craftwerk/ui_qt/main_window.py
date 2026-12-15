@@ -70,15 +70,16 @@ class ReviewBridge(QObject):
     review_requested = Signal(str, str, str, str, object)
 
 class CraftwerkWindow(QMainWindow):
-    def __init__(self, project_path: Path, initial_prompt: str = '', initial_agent_mode: str = '', initial_enable_thinking=None):  # [onboard-mainwin-v1]
+    def __init__(self, project_path: Path, initial_prompt: str = '', initial_agent_mode: str = '',
+                 initial_enable_thinking=None):
         super().__init__()
         self.setObjectName('CraftwerkMainWindow')
         os.environ["CRAFTWERK_PROJECT_ROOT"] = str(project_path)
         os.environ["AGENTKERN_PROJECT_ROOT"] = str(project_path)  # the root the engine reads
         _register_exit_wait()
-        self._initial_prompt = initial_prompt  # [onboard-mainwin-v1]
-        self._initial_agent_mode = initial_agent_mode  # [onboard-mainwin-v1]
-        self._initial_enable_thinking = initial_enable_thinking  # [onboard-mainwin-v1]
+        self._initial_prompt = initial_prompt
+        self._initial_agent_mode = initial_agent_mode
+        self._initial_enable_thinking = initial_enable_thinking
         from craftwerk.ui_qt.shared import incognito as _incog
         self.setWindowTitle(f"Craftwerk — {project_path.name}" + (" — incognito" if _incog.active() else ""))
         self.resize(1500, 1000)
@@ -86,7 +87,7 @@ class CraftwerkWindow(QMainWindow):
         self.project_path = project_path
         self.app_config = AppConfig(project_path)
 
-        # Agent runtime lives in its own controller (patch 18).
+        # Agent runtime lives in its own controller.
         # It owns chat_history, the agent thread, and the review
         # bridge; the window delegates send/clear/stop to it.
         from craftwerk.ui_qt.agent_controller import AgentSessionController
@@ -111,11 +112,11 @@ class CraftwerkWindow(QMainWindow):
         # and discards a non-restorable blob, but doing it here is
         # cheaper than waiting for the panel to come up.
         try:
-            import base64 as _b64s
+            import base64
             import struct as _stt
             blob = self.app_config.settings.get("scripts_header_state")
             if blob:
-                raw = _b64s.b64decode(blob.encode("utf-8"))
+                raw = base64.b64decode(blob.encode("utf-8"))
                 # Section count lives at offset 16 in QHeaderView's
                 # saveState format. != 4 → stale.
                 if len(raw) >= 20:
@@ -127,12 +128,12 @@ class CraftwerkWindow(QMainWindow):
             pass
         self.project_context = SimpleProjectContext(project_path, self.app_config, host=self)
         self.script_runner = ScriptProcessManager()
-        # chat_history now owned by agent_controller (patch 18)
+        # chat_history now owned by agent_controller
 
         self.setup_ui()
         self.restore_layout()
         self.apply_global_styles()
-        self.restore_active_tab()  # patch131
+        self.restore_active_tab()
 
         # Setup global python logging into UI
         from agentkern.logger import setup_logging, log_queue
@@ -141,7 +142,7 @@ class CraftwerkWindow(QMainWindow):
         self.log_timer = QTimer(self)
         self.log_timer.timeout.connect(lambda: self.poll_logs(log_queue))
         self.log_timer.start(200)
-        # patch29b: if an LLM server is already up (because we no longer
+        # if an LLM server is already up (because we no longer
         # kill it on exit), say so in the System Log instead of silently
         # depending on it.
         try:
@@ -216,7 +217,7 @@ class CraftwerkWindow(QMainWindow):
 
     def apply_global_styles(self):
         # Delegates to main_window_styles.apply_global_styles
-        # (extracted in patch 14). Kept as a method so all
+        #. Kept as a method so all
         # existing self.apply_global_styles() call sites work.
         from craftwerk.ui_qt.main_window_styles import apply_global_styles
         apply_global_styles(self)
@@ -228,7 +229,7 @@ class CraftwerkWindow(QMainWindow):
         self._build_toolbar()
 
     def _build_central_widgets(self):
-        # patch771: AnimatedDocks/GroupedDragging off (770 snap-hunt; no observed benefit)
+        # AnimatedDocks/GroupedDragging off
         self.setDockOptions(QMainWindow.DockOption.AllowNestedDocks |
                             QMainWindow.DockOption.AllowTabbedDocks)
         self.setTabPosition(Qt.DockWidgetArea.AllDockWidgetAreas, QTabWidget.TabPosition.North)
@@ -239,7 +240,7 @@ class CraftwerkWindow(QMainWindow):
         self.settings_panel = SettingsPanel(self.app_config, self.apply_global_styles)
 
         self.central_tabs = QTabWidget()
-        # patch104b: Workshop central tab — the project's instrument bench.
+        # Workshop central tab — the project's instrument bench.
         from craftwerk.ui_qt.components.workshop import WorkshopPanel as _WorkshopPanel
         self.workshop_panel = _WorkshopPanel(self)
         self.central_tabs.addTab(self.workspace, "💻 editor")
@@ -259,13 +260,13 @@ class CraftwerkWindow(QMainWindow):
         corner_lay.setSpacing(6)
         corner_lay.addWidget(self.services_btn)
         corner_lay.addWidget(self.status_leds)
-        import os as _os  # 1077: debug-port badge, rightmost with corner gap
-        import re as _re  # 1078: flags carry the truth on every launch path (cw, run.sh)
+        import os as _os  # debug-port badge, rightmost with corner gap
+        import re as _re  # flags carry the truth on every launch path (cw, run.sh)
         _m = _re.search(r"--remote-debugging-port=(\d+)", _os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", ""))
         _dp = _m.group(1) if _m else _os.environ.get("CW_DEBUG_PORT")
         if _dp:
             from PySide6.QtWidgets import QLabel as _QL
-            class _DbgLabel(_QL):  # 1079: click = copy tooltip to clipboard
+            class _DbgLabel(_QL):  # click = copy tooltip to clipboard
                 def mousePressEvent(self, ev):
                     from PySide6.QtWidgets import QApplication as _QA
                     from PySide6.QtCore import QTimer as _QT
@@ -294,13 +295,13 @@ class CraftwerkWindow(QMainWindow):
         self.central_tabs.setMinimumWidth(120)
         self.setCentralWidget(self.central_tabs)
 
-        # patch131: persist the active central tab. Save on change;
+        # persist the active central tab. Save on change;
         # restore_active_tab() is called after setup_ui (see __init__).
         self.central_tabs.currentChanged.connect(self._on_central_tab_changed)
         # mouse thumb buttons step back and forward through the central tabs shown
         from craftwerk.ui_qt.shared.tab_history import ThumbNav
         self._thumb_nav = ThumbNav(self, self.central_tabs)  # filters this window's native window, never the app
-        # patch429: arm the server-log file tail on the main-window path too
+        # arm the server-log file tail on the main-window path too
         # (428 armed it in the picker only; straight-to-project skipped it).
         from craftwerk.ui_qt.shared import llm_manager as _lm
         _lm.ensure_tail()
@@ -318,7 +319,7 @@ class CraftwerkWindow(QMainWindow):
         self.chat_panel = ChatPanel(self.app_config, self.send_message, project_root=self.project_path)
         self.chat_panel.stop_requested.connect(self._on_stop_clicked)
         self.chat_panel.clear_requested.connect(self.clear_chat)
-        # r-052: new chat and the chats menu reach the controller, built after this panel
+        # new chat and the chats menu reach the controller, built after this panel
         self.chat_panel.new_chat_requested.connect(lambda: self.agent_controller.new_chat())
         self.chat_panel.switch_chat_requested.connect(lambda sid: self.agent_controller.switch_session(sid))
         self.chat_panel.chats_provider = lambda: self.agent_controller.list_chats()
@@ -372,26 +373,26 @@ class CraftwerkWindow(QMainWindow):
         self.logs_panel = LogsPanel(self)
         self.dock_logs.setWidget(self.logs_panel)
 
-        self.activity_panel = ActivityPanel(  # r-047: lenses over this chat session's spine
+        self.activity_panel = ActivityPanel(  # lenses over this chat session's spine
             self.project_path,
             session_fn=lambda: getattr(getattr(self, "agent_controller", None), "chat_session_id", "qt_session"))
-        # patch104b: add the Workshop tab now (central_tabs + workshop_panel
+        # add the Workshop tab now (central_tabs + workshop_panel
         # both exist) and mount ActivityPanel as its first section instead of
         # the bottom dock.
         self.central_tabs.addTab(self.workshop_panel, "Workshop")
-        # patch349: Snapshots central tab — state-navigation (B1).
+        # Snapshots central tab — state-navigation.
         from craftwerk.ui_qt.components.snapshots_panel import SnapshotsPanel as _SnapshotsPanel
         self.snapshots_panel = _SnapshotsPanel(self.agent_controller, self.app_config, self)
         self.central_tabs.addTab(self.snapshots_panel, "Snapshots")
-        # patch352: Library tab — read-only product help over docs/help/.
+        # Library tab — read-only product help over docs/help/.
         from craftwerk.ui_qt.components.library import LibraryPanel as _LibraryPanel
         self.library_panel = _LibraryPanel(self.app_config, self)
         self.central_tabs.addTab(self.library_panel, "Library")
-        # r-113: Store tab - a read-only browser over the engine's store (findings and raw tables).
+        # Store tab - a read-only browser over the engine's store (findings and raw tables).
         from craftwerk.ui_qt.components.store_browser import StoreBrowserPanel as _StoreBrowserPanel
         self.store_panel = _StoreBrowserPanel(self.app_config, self)
         self.central_tabs.addTab(self.store_panel, "Store")
-        def _spine_changed(*_):  # r-098: both re-read at every show; a shown one follows the chat's writes
+        def _spine_changed(*_):  # both re-read at every show; a shown one follows the chat's writes
             for _p in (self.activity_panel, self.store_panel):
                 if _p.isVisible():
                     _p.refresh()
@@ -402,23 +403,23 @@ class CraftwerkWindow(QMainWindow):
             self.library_panel.open_topic(anchor)
             self.central_tabs.setCurrentWidget(self.library_panel)
         _set_help(_open_help)
-        # patch106: active-context files panel — the eviction engine made
+        # active-context files panel — the eviction engine made
         # visible. Built here (workshop_panel + controller both exist) and
         # handed to the controller so its refresh/evict/restore can reach it.
         from craftwerk.ui_qt.components.active_files import ActiveFilesPanel as _ActiveFilesPanel
         self.active_files_panel = _ActiveFilesPanel(self.agent_controller, self)
         self.agent_controller.active_files_panel = self.active_files_panel
-        pass  # patch460: Context files added below in display order
-        # patch194b: skill-span lens — one row per use_skill activation, files
+        pass  # Context files added below in display order
+        # skill-span lens — one row per use_skill activation, files
         # + tools attributed by seq span. Reads via the controller.
         from craftwerk.ui_qt.components.skill_panel import SkillSpanPanel as _SkillSpanPanel
         self.skill_panel = _SkillSpanPanel(self.agent_controller, self)
         self.agent_controller.skill_panel = self.skill_panel
-        pass  # patch460: Skill log added below in display order
-        # patch456: skill store LEFT of the skill log (F10).
+        pass  # Skill log added below in display order
+        # skill store LEFT of the skill log (F10).
         from craftwerk.ui_qt.components.skill_store import SkillStorePanel as _SkillStorePanel
         self.skill_store_panel = _SkillStorePanel(self.agent_controller, self)
-        pass  # patch460: Skill store added below in display order
+        pass  # Skill store added below in display order
         try:
             self.skill_store_panel.refresh()
         except Exception:
@@ -428,7 +429,7 @@ class CraftwerkWindow(QMainWindow):
         from craftwerk.ui_qt.components.token_inspector import TokenInspectorPanel as _TokenInspectorPanel
         self.token_inspector = _TokenInspectorPanel(self.agent_controller, self)
         self.agent_controller.token_inspector = self.token_inspector
-        pass  # patch460: Token Inspector added below in display order
+        pass  # Token Inspector added below in display order
         try:
             self.token_inspector.refresh()
         except Exception:
@@ -442,8 +443,8 @@ class CraftwerkWindow(QMainWindow):
         except Exception:
             pass
 
-        # patch454: activity row moved to the BOTTOM of the workshop stack.
-        # patch460: ONE place owns the Workshop display order.
+        # activity row moved to the BOTTOM of the workshop stack.
+        # ONE place owns the Workshop display order.
         self.workshop_panel.add_section("Context files", self.active_files_panel)
         self.workshop_panel.add_section("Token Inspector", self.token_inspector)
         self.workshop_panel.add_section("Skill store", self.skill_store_panel)
@@ -633,7 +634,6 @@ class CraftwerkWindow(QMainWindow):
 
     @Slot()
 
-    # --- patch592: process re-exec (the ONLY restart mechanism) ---
     def _reexec(self, project_path):
         """Replace this process via os.execv so edited code actually reloads.
         closeEvent (save_layout, shutdown) runs via close() BEFORE exec."""
@@ -644,10 +644,10 @@ class CraftwerkWindow(QMainWindow):
         argv = [_sys.executable, str(run_py), "--project", str(project_path)]
         if "--debug" in _sys.argv:
             argv.append("--debug")
-        # 932: detached child; old proc exits -> WebEngine frees the debug port (931 scar:
+        # detached child; old proc exits -> WebEngine frees the debug port (931 scar:
         # never poll a socket we still hold). Child waits for the port (main.py).
         from craftwerk.ui_qt.shared import incognito as _incog
-        subprocess.Popen(argv, start_new_session=True, env=_incog.child_env())  # r-095: a re-open is persistent
+        subprocess.Popen(argv, start_new_session=True, env=_incog.child_env())  # a re-open is persistent
         from PySide6.QtWidgets import QApplication
         QApplication.quit()
 
@@ -658,7 +658,7 @@ class CraftwerkWindow(QMainWindow):
             return
         self._reexec(target if target else self.project_path)
 
-    def _switch_project(self):  # [onboard-mainwin-v1]
+    def _switch_project(self):
         """Re-open the project picker. If the user picks a different project
         (or the same one with onboarding), close this window and spawn a new
         one. If they cancel, do nothing."""
@@ -667,7 +667,7 @@ class CraftwerkWindow(QMainWindow):
         picker = WelcomeWindow()
         if picker.exec() != QDialog.DialogCode.Accepted or not picker.selected_path:
             return
-        # patch592: re-exec into the picked project (fresh process; picker
+        # re-exec into the picked project (fresh process; picker
         # prompt/mode extras are a picker-launch feature, not a restart one).
         self._reexec(picker.selected_path)
 
@@ -687,7 +687,7 @@ class CraftwerkWindow(QMainWindow):
             for name in list(self.services_btn._procs.keys()):
                 self.services_btn._stop_service(name)
 
-        # patch502: wait out every running QThread, bounded, since Qt aborts a process exiting under a live one
+        # wait out every running QThread, bounded, since Qt aborts a process exiting under a live one
         wait_for_threads(CLOSE_THREAD_WAIT_S)
         event.accept()
 

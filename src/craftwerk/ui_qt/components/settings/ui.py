@@ -120,7 +120,7 @@ class UserInterfaceMixin:
         _speed_row = QHBoxLayout()  # the live-diff speed: its label, then the slider
         _speed_row.addWidget(self._lbl_live_speed)
         _speed_row.addWidget(self.sld_live_speed, 1)
-        # patch350: restore all suppressed confirmation dialogs.
+        # restore all suppressed confirmation dialogs.
         from craftwerk.ui_qt.shared.confirm import reset_suppressed as _reset_dlg
         from PySide6.QtWidgets import QPushButton as _QPB, QMessageBox as _QMB
         self.btn_reset_dlg = _QPB('Reset dialog warnings')
@@ -128,7 +128,7 @@ class UserInterfaceMixin:
             lambda: [_reset_dlg(self.app_config),
                      _QMB.information(self, 'Dialogs', 'All confirmation dialogs restored.')])
 
-        # patch33: restore-selection-after-export toggle
+        # restore-selection-after-export toggle
         self.cb_revert_sel = QCheckBox("Restore file selection after export")
         self.cb_revert_sel.setToolTip(
             "After exporting, re-check the files that were selected before the "
@@ -161,7 +161,7 @@ class UserInterfaceMixin:
         dgrid.add_layout(d_lay1)
         dgrid.add_layout(d_lay2)
 
-        lbl_tt = QLabel("Tooltip Delay (ms):")  # patch621
+        lbl_tt = QLabel("Tooltip Delay (ms):")
         spin_tt = QSpinBox()
         spin_tt.setRange(0, 3000)
         spin_tt.setSingleStep(50)
@@ -217,7 +217,7 @@ class UserInterfaceMixin:
         def _on_help_toggled(checked, btn=_help_toggle, body=_help_body):
             self._fold_guarded(body, checked, btn, "When do I need to re-download Monaco?")
         _help_toggle.toggled.connect(_on_help_toggled)
-        # patch438: persist in the SAME settings_collapsed dict (one home)
+        # persist in the SAME settings_collapsed dict (one home)
         _hk = "monaco_redownload_help"
         if self.app_config and self.app_config.settings.get(
                 "settings_collapsed", {}).get(_hk, False):
@@ -279,7 +279,7 @@ class UserInterfaceMixin:
         font_btn.setStyleSheet(f'text-align: left; font-weight: normal; color: {theme.FG_MUTE}; border: none; font-size: 13px; padding-top: 10px;')
         font_btn.setCheckable(True)
         font_btn.setChecked(True)
-        # patch439: persist Fonts state in settings_collapsed. Restore is
+        # persist Fonts state in settings_collapsed. Restore is
         # DEFERRED (singleShot 0) so the app's own toggled handler - wired
         # later in this builder - is connected before the state applies.
         _fk = "fonts_subsection"
@@ -312,7 +312,7 @@ class UserInterfaceMixin:
         row.addStretch()
         font_layout.addLayout(row)
 
-        # 1159: grouped by SURFACE, not by leftover. Every row is an
+        # grouped by SURFACE, not by leftover. Every row is an
         # absolute px; the relative shape IS the numbers. `linked` = the global
         # stepper moves this role. The old `pairs` list carried its own defaults
         # (chat 13, code 11, table 12, titles 10, editor 13, term 13, input 12)
@@ -482,7 +482,7 @@ class UserInterfaceMixin:
             ws.editor_monaco.page().runJavaScript("window.getCode ? window.getCode() : ''", 0, _set_native)
 
     def _run_live_diff_selftest(self):
-        """patch361: agent-free probe. Stages 5 small edits to the open buffer
+        """Agent-free probe. Stages 5 small edits to the open buffer
         with QTimer pauses so you can watch the animation."""
         from PySide6.QtCore import QTimer
         from PySide6.QtWidgets import QApplication
@@ -495,7 +495,7 @@ class UserInterfaceMixin:
             self.monaco_status.setText("No workspace editor available.")
             return
         cur = getattr(ws, "_current_path", "") or ""
-        # patch379: bigger blocks showing distinct behaviors
+        # bigger blocks showing distinct behaviors
         p1 = ("The context engine assembles every prompt turn from an append-only "
               "event log. Each reduction is a reversible overlay rather than a "
               "destructive edit, so no information is ever silently discarded.")
@@ -682,14 +682,14 @@ class UserInterfaceMixin:
         self.save_fonts()   # writes every spin, saves once, re-applies
 
     def _push_chat_font_vars(self):
-        """patch85: push the chat-page CSS font vars live so tables / code
+        """Push the chat-page CSS font vars live so tables / code
         bubbles update without a chat reload, matching the other fonts.
         Guarded: self.window() is the top-level widget and may not expose
         chat_panel — on any miss this silently no-ops and the on-load push
         (chat.py _sync_initial_js_state) stays the fallback."""
         try:
             s = self.app_config.settings
-            # 1159: was the 4th defaults home - 13/11/12 against the
+            # was the 4th defaults home - 13/11/12 against the
             # registry's 11/10/10. px_for clamps too, so a corrupt stored
             # value reaches the web view bounded.
             chat_px  = theme.px_for("chat_font_size", s)

@@ -90,7 +90,7 @@ class WorkshopPanel(QWidget):
         vbox.setContentsMargins(8, 8, 8, 8)
         vbox.setSpacing(0)
 
-        # patch454: rows live in a vertical splitter inside the scroll body.
+        # rows live in a vertical splitter inside the scroll body.
         self._split = QSplitter(Qt.Vertical)
         self._split.setChildrenCollapsible(False)
         self._split.setHandleWidth(7)

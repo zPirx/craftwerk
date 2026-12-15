@@ -295,7 +295,7 @@ class SimpleProjectContext:
             model._is_updating = prev_updating
             model._hf61_parent_index.clear()
 
-            # patch110: REPAINT pass. Source-side setCheckState above updates
+            # REPAINT pass. Source-side setCheckState above updates
             # data but does not repaint a freshly-loaded proxy generation
             # (guardrail §8). Drive the checked leaves through the PROXY via
             # setData(CheckStateRole) — the user-click path — so the view
@@ -320,7 +320,7 @@ class SimpleProjectContext:
                 global_logs.append("System Log",
                     f"[CONTEXT] _apply_selection proxy repaint failed: {_e}")
 
-            # patch338/D1b: source-of-truth rebuild. set_state/setCheckState
+            # source-of-truth rebuild. set_state/setCheckState
             # ran under _is_updating (no on_item_changed -> no _sync_checked)
             # and the patch110 proxy repaint is checked-only, so unchecks never
             # reached model.checked. Authoritatively rebuild from real checkstate.

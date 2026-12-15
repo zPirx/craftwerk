@@ -64,7 +64,7 @@ def _image_paths(md):
 
 
 class ChatPage(QWebEnginePage):
-    # patch30a: a callback (set by the controller) invoked with
+    # a callback (set by the controller) invoked with
     # (verb, turn_id) when the chat UI navigates to craftwerk://verb/id.
     turn_action_cb = None
 
@@ -112,7 +112,7 @@ class ChatPanel(QWidget):
     thinking_toggled    = Signal(bool)
     auto_expand_toggled = Signal(bool)
     clear_requested     = Signal()
-    new_chat_requested  = Signal()     # r-052: a chat is a session
+    new_chat_requested  = Signal()     # a chat is a session
     switch_chat_requested = Signal(str)
 
     def __init__(self, app_config, send_cb, project_root=None):
@@ -130,9 +130,9 @@ class ChatPanel(QWidget):
         layout.setSpacing(0)
 
         self.web_view = QWebEngineView()
-        from PySide6.QtWebEngineCore import QWebEngineProfile as _WP929  # 929: shared context
-        self.web_view.setPage(ChatPage(_WP929.defaultProfile(), self.web_view))
-        # patch41b: import QtWebChannel eagerly so a missing module fails
+        from PySide6.QtWebEngineCore import QWebEngineProfile  # shared context
+        self.web_view.setPage(ChatPage(QWebEngineProfile.defaultProfile(), self.web_view))
+        # import QtWebChannel eagerly so a missing module fails
         # loudly at panel construction, not silently at first compaction.
         try:
             from PySide6.QtWebChannel import QWebChannel  # noqa: F401
@@ -163,7 +163,7 @@ class ChatPanel(QWidget):
 
         link_btn = f'QPushButton {{ background: transparent; color: {theme.LINK_ALT}; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}'
 
-        # WHY: qtflex consumer #4 - row degrades via tiers instead of clipping (751).
+        # WHY: qtflex consumer #4 - row degrades via tiers instead of clipping.
         from qtflex.responsive_bar import ResponsiveBar
         row1 = ResponsiveBar(min_spacing=2, max_spacing=6, margins=(0, 0, 0, 0), spill=False)
         def _copy_click():
@@ -173,18 +173,18 @@ class ChatPanel(QWidget):
         def _save_click():
             self.save_requested.emit(); self._do_save()
         self.btn_save = row1.add_button(["save", "sv"], tooltip="Save transcript", on_click=_save_click, style=link_btn, cursor=Qt.CursorShape.PointingHandCursor)
-        # r-052: New chat starts a fresh session and keeps this one; chats lists them to switch back
+        # New chat starts a fresh session and keeps this one; chats lists them to switch back
         self.chats_provider = lambda: []
         self.new_chat_btn = row1.add_button(
             ["new chat", "new"], tooltip="Start a fresh chat. This one is kept: switch back under chats.",
             on_click=lambda *_: self.new_chat_requested.emit(), style=link_btn)
         self.btn_chats = row1.add_button(["chats \u25be", "chats"], tooltip="Switch to an earlier chat of this project",
                                          on_click=lambda *_: self._show_chats_menu(), style=link_btn)
-        # 1071: clear button removed - session lifecycle ops (new/clear) move to the
+        # clear button removed - session lifecycle ops (new/clear) move to the
         # snapshot panel design pass (s8.5 new-chat item); clear_requested signal +
         # main_window.clear_chat stay wired for that consumer.
 
-        # patch42: 'expand all' button retired; the master 'expand' checkbox
+        # 'expand all' button retired; the master 'expand' checkbox
         # in row2 now drives toggleAllBlocks (see _on_expand_master_toggled).
 
         # WHY: btn_compact_now built below - appended there; stretch added then too.
@@ -216,7 +216,7 @@ class ChatPanel(QWidget):
 
         cb_style = f'QCheckBox {{ color: {theme.FG_MUTE}; font-size: 11px; spacing: 4px; border: none; outline: none; }} QCheckBox:hover {{ color: {theme.EDITOR_FG}; }}'
 
-        # patch42: arrow that opens the hidden settings block (row3a/row3b).
+        # arrow that opens the hidden settings block (row3a/row3b).
         from PySide6.QtWidgets import QToolButton
         self.btn_settings_row = QToolButton()
         self.btn_settings_row.setCheckable(True)
@@ -244,7 +244,7 @@ class ChatPanel(QWidget):
         if current_mode in ("agent", "ask", "plan", "review"): self.cmb_mode.setCurrentText(current_mode)
         self.cmb_mode.setStyleSheet(f'QComboBox {{ background: transparent; color: {theme.FG_MUTE}; font-size: 11px; border: none; padding: 1px 4px; }} QComboBox:hover {{ color: {theme.LINK_ALT}; }} QComboBox::drop-down {{ border: none; width: 14px; }}')
         self.cmb_mode.currentTextChanged.connect(self._on_mode_changed)
-        # 890: curation eagerness - how eagerly the agent defers/pins/evicts.
+        # curation eagerness - how eagerly the agent defers/pins/evicts.
         self.cmb_curation = QComboBox()
         self.cmb_curation.addItems(["conservative", "balanced", "eager", "auto"])
         _cur = self.app_config.settings.get("curation_eagerness", "balanced")
@@ -254,7 +254,7 @@ class ChatPanel(QWidget):
             "defers compaction, pins results, and evicts consumed files.")
         self.cmb_curation.setStyleSheet(self.cmb_mode.styleSheet())
         self.cmb_curation.currentTextChanged.connect(self._on_curation_changed)
-        # 892: no width floor -> text clipped. Size to the longest item.
+        # no width floor -> text clipped. Size to the longest item.
         from PySide6.QtWidgets import QComboBox as _QCB
         self.cmb_mode.setMinimumContentsLength(7)
         self.cmb_mode.setSizeAdjustPolicy(_QCB.SizeAdjustPolicy.AdjustToContents)
@@ -263,7 +263,7 @@ class ChatPanel(QWidget):
         self.cmb_curation.setMinimumWidth(110)
         self.cb_allow_delete = QCheckBox("allow delete")
         self.cb_allow_delete.setChecked(bool(self.app_config.settings.get("allow_agent_delete", False)))
-        self.cb_allow_delete.setStyleSheet(cb_style)  # 686: matches settings container; moved to row3c
+        self.cb_allow_delete.setStyleSheet(cb_style)  # matches settings container; moved to row3c
         self.cb_allow_delete.setToolTip("Permit the agent to PERMANENTLY delete turns this session (unrecoverable; each call still asks).")
         self.cb_allow_delete.toggled.connect(self._on_allow_delete)
 
@@ -273,8 +273,14 @@ class ChatPanel(QWidget):
         _grey_btn = f'QPushButton {{ background: transparent; color: {theme.FG_MUTE}; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {theme.EDITOR_FG}; }}'
         self.btn_exp_all = self._row1b.add_button(["expand", "exp", "e"], tooltip="Expand all containers now.", on_click=lambda: self._fire_toggle(None, True), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)
         self.btn_coll_all = self._row1b.add_button(["collapse", "coll", "c"], tooltip="Collapse all containers now.", on_click=lambda: self._fire_toggle(None, False), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)
-        self.btn_think_drop = self._row1b.add_button(["drop thinking", "drop thk", "dt"], tooltip="Drop ALL thinking blocks from context (reversible).", on_click=lambda: self._fire_all_thinking(True), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)  # 1070
-        self.btn_think_restore = self._row1b.add_button(["restore thinking", "rest thk", "rt"], tooltip="Restore ALL thinking blocks into context.", on_click=lambda: self._fire_all_thinking(False), style=_grey_btn, cursor=Qt.CursorShape.PointingHandCursor)  # 1070
+        self.btn_think_drop = self._row1b.add_button(
+            ["drop thinking", "drop thk", "dt"], tooltip="Drop ALL thinking blocks from context (reversible).",
+            on_click=lambda: self._fire_all_thinking(True), style=_grey_btn,
+            cursor=Qt.CursorShape.PointingHandCursor)
+        self.btn_think_restore = self._row1b.add_button(
+            ["restore thinking", "rest thk", "rt"], tooltip="Restore ALL thinking blocks into context.",
+            on_click=lambda: self._fire_all_thinking(False), style=_grey_btn,
+            cursor=Qt.CursorShape.PointingHandCursor)
         self._row1b.add_stretch()
         self._row1b.add_widget(self.btn_jump_compaction)
         ab_layout.addWidget(self._row1b)
@@ -292,7 +298,7 @@ class ChatPanel(QWidget):
         row2.addWidget(self.cmb_curation)
         ab_layout.addLayout(row2)
 
-        # patch42: hidden settings block — TWO lines, opened by the arrow.
+        # hidden settings block — TWO lines, opened by the arrow.
         from PySide6.QtWidgets import QVBoxLayout as _QVB
         self.settings_row = QWidget()
         _sv = _QVB(self.settings_row)
@@ -348,7 +354,7 @@ class ChatPanel(QWidget):
         self.cb_auto_collapse.setChecked(
             self.app_config.settings.get("auto_collapse", False))
         self.cb_auto_collapse.toggled.connect(self._on_auto_collapse_toggled)
-        # r-057: scroll to a fold's bar when it starts (matters for automatic folds)
+        # scroll to a fold's bar when it starts (matters for automatic folds)
         self.cb_auto_jump = QCheckBox("auto-jump to compaction")
         self.cb_auto_jump.setToolTip("When a compaction starts, scroll the chat to its bar.")
         self.cb_auto_jump.setStyleSheet(cb_style)
@@ -365,7 +371,7 @@ class ChatPanel(QWidget):
         row3b.addStretch()
         row3c.addWidget(self.cb_auto_collapse)
         row3c.addWidget(self.cb_auto_jump)
-        row3c.addWidget(self.cb_allow_delete)  # 686: moved from row2
+        row3c.addWidget(self.cb_allow_delete)  # moved from row2
         row3c.addStretch()
         _sv.addLayout(row3a)
         _sv.addLayout(row3b)
@@ -400,7 +406,7 @@ class ChatPanel(QWidget):
                 return False
         self.input_filter = EnterFilter()
         self.input_box.installEventFilter(self.input_filter)
-        # r-131: images ride the next message - dropped on the input, pasted or picked; a thumbnail click removes one
+        # images ride the next message - dropped on the input, pasted or picked; a thumbnail click removes one
         self.pending_images = []
         self.attach_strip = QWidget()
         self._attach_layout = QHBoxLayout(self.attach_strip)
@@ -461,7 +467,7 @@ class ChatPanel(QWidget):
         in_layout.addWidget(self.attach_strip)
         in_layout.addWidget(self.input_box)
         in_layout.addLayout(btn_row)
-        # 788: pp-ETA strip below the counter - reserved height, no jump.
+        # pp-ETA strip below the counter - reserved height, no jump.
         pp_row = QHBoxLayout(); pp_row.setContentsMargins(5, 0, 5, 0); pp_row.setSpacing(6)
         self.lbl_pp = QLabel("")
         self.lbl_pp.setStyleSheet(f'color: {theme.LINK}; font-size: 10px;')
@@ -477,14 +483,14 @@ class ChatPanel(QWidget):
         self.lbl_eta.setFixedHeight(14)
         pp_row.addWidget(self.lbl_pp); pp_row.addWidget(self.pp_bar)
         pp_row.addWidget(self.lbl_eta)
-        # 946: live input token estimate (chars/4), soft=orange hard=red
+        # live input token estimate (chars/4), soft=orange hard=red
         self.lbl_input_tok = QLabel("")
         self.lbl_input_tok.setStyleSheet(f'color: {theme.FG_FAINT}; font-size: 10px;')
         self.lbl_input_tok.setFixedHeight(14)
         pp_row.addWidget(self.lbl_input_tok)
         pp_row.addStretch()
-        from PySide6.QtCore import QTimer as _QT946
-        self._input_tok_timer = _QT946(self)
+        from PySide6.QtCore import QTimer
+        self._input_tok_timer = QTimer(self)
         self._input_tok_timer.setSingleShot(True)
         self._input_tok_timer.setInterval(300)
         self._input_tok_timer.timeout.connect(self._update_input_tokens)
@@ -499,20 +505,20 @@ class ChatPanel(QWidget):
     # ── Public API ───────────────────────────────────────────────────
 
     def add_image_paths(self, paths):
-        """r-131: queue image files for the next message."""
+        """Queue image files for the next message."""
         for p in paths:
             self.pending_images.append({"path": str(p), "name": Path(str(p)).name})
         self._refresh_attach_strip()
 
     def add_qimage(self, img):
-        """r-131: queue a pasted or dropped image that has no file."""
+        """Queue a pasted or dropped image that has no file."""
         if img is None or img.isNull():
             return
         self.pending_images.append({"qimage": img, "name": datetime.now().strftime("pasted-%H%M%S.png")})
         self._refresh_attach_strip()
 
     def take_pending_images(self):
-        """r-131: hand the queued images to a send and clear the strip."""
+        """Hand the queued images to a send and clear the strip."""
         out, self.pending_images = self.pending_images, []
         self._refresh_attach_strip()
         return out
@@ -649,16 +655,16 @@ class ChatPanel(QWidget):
             hard = float(info.get("hard") or 0)
             suspended = bool(info.get("suspended"))
             over = bool(info.get("over_soft"))
-            # patch121: enable 'compact now' only when context exceeds
+            # enable 'compact now' only when context exceeds
             # the manual keep-tail (a click below it would compaction_noop).
             try:
                 _keep = float(info.get("manual_keep_tail") or 0)
                 if hasattr(self, "btn_compact_now") and _keep > 0:
-                    # patch124: +2000 headroom — below this the fold
+                    # +2000 headroom — below this the fold
                     # finds no cut (boundary snapping), so a click would
                     # no-op. Gate reflects 'a fold will do work'.
                     self.btn_compact_now.setEnabled(cur > _keep + 2000)
-                    # patch126: tooltip present ONLY while muted.
+                    # tooltip present ONLY while muted.
                     if cur > _keep + 2000:
                         self.btn_compact_now.setToolTip(
                             "Fold the conversation now.")
@@ -708,7 +714,7 @@ class ChatPanel(QWidget):
         for js in (
             f"if (window.setAutoExpand)    window.setAutoExpand({str(auto_expand).lower()});",
             f"if (window.setOutputPreview) window.setOutputPreview({str(output_preview).lower()});",
-            # patch60: push the expand defaults at STARTUP so tools spawn
+            # push the expand defaults at STARTUP so tools spawn
             # with the correct collapsed state from the first message — no
             # more check-uncheck dance. (Previously only sent on toggle.)
             ("if (window.setInstrConfig) window.setInstrConfig({"
@@ -718,7 +724,7 @@ class ChatPanel(QWidget):
              f"auto_collapse:{str(bool(s.get('auto_collapse', False))).lower()},"
              f"auto_jump_compaction:{str(bool(s.get('auto_jump_compaction', False))).lower()}"
              "});"),
-            # patch41: push the timer/token instrumentation flags
+            # push the timer/token instrumentation flags
             ("if (window.setInstrConfig) window.setInstrConfig({"
              f"timer_thinking:{str(bool(s.get('show_timer_thinking', True))).lower()},"
              f"timer_tools:{str(bool(s.get('show_timer_tools', True))).lower()},"
@@ -735,7 +741,7 @@ class ChatPanel(QWidget):
         try:
             s_ch = s.get("chat_font_size", 13)
             page.runJavaScript(f"document.body.style.fontSize = '{s_ch}px';")
-            # patch84: also expose it as a CSS var so elements with an
+            # also expose it as a CSS var so elements with an
             # explicit font-size (tables) can opt back into the setting
             # instead of being stranded at a hardcoded size.
             page.runJavaScript(
@@ -744,7 +750,7 @@ class ChatPanel(QWidget):
         except Exception:
             pass
 
-        # patch83: dedicated code-bubble font size via a CSS custom property.
+        # dedicated code-bubble font size via a CSS custom property.
         # One :root var updates every <pre><code> live and survives the
         # innerHTML rewrites in renderContent (var lives on :root, not on
         # the wiped content nodes).
@@ -756,7 +762,7 @@ class ChatPanel(QWidget):
         except Exception:
             pass
 
-        # patch85: markdown tables get their own font var, independent of
+        # markdown tables get their own font var, independent of
         # chat prose. Pushed live by SettingsPanel.save_fonts too.
         try:
             s_table = int(s.get("table_font_size", 12))
@@ -855,7 +861,7 @@ class ChatPanel(QWidget):
             pass
 
     def _on_auto_collapse_toggled(self, v):
-        # patch63: persist + push the auto-collapse flag live.
+        # persist + push the auto-collapse flag live.
         self.app_config.settings["auto_collapse"] = bool(v)
         self.app_config.save()
         try:
@@ -954,7 +960,7 @@ class ChatPanel(QWidget):
             pass
 
 
-    def _fire_all_thinking(self, dropped):  # 1070
+    def _fire_all_thinking(self, dropped):
         try:
             self.web_view.page().runJavaScript(
                 f"if (window.setAllThinking) window.setAllThinking({'true' if dropped else 'false'});")

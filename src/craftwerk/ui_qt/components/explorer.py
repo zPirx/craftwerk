@@ -20,7 +20,7 @@ class ExplorerPanel(FileTreePanelBase):
     def __init__(self, project_path, app_config):
         super().__init__(project_path, app_config, "explorer", apply_excludes=True)
 
-        from qtflex.responsive_bar import ResponsiveBar  # patch634
+        from qtflex.responsive_bar import ResponsiveBar
         self._ftr_bar = ResponsiveBar(min_spacing=1, max_spacing=6, margins=(0, 0, 0, 0), spill=False, compact_counts=True)
         _cp = "{theme.LINK_ALT}"; _cph = "{theme.HIGHLIGHT}"
         self.btn_copy = self._ftr_bar.add_button(["copy ({n})", "c{n}"],
@@ -36,12 +36,13 @@ class ExplorerPanel(FileTreePanelBase):
             style=f'QPushButton {{ background: transparent; color: {theme.WARN}; font-weight: bold; font-size: 11px; border: none; padding: 2px 4px; }} QPushButton:hover {{ color: {theme.WARN_HOVER}; }}')
         self._ftr_bar.add_stretch()
         self.f_ftr_layout.addWidget(self._ftr_bar)
-        self._concert_bars.append(self._ftr_bar)  # patch653: footer joins concert
+        self._concert_bars.append(self._ftr_bar)  # footer joins concert
 
         self.btn_new_ctx.clicked.connect(self._save_selection_as_context)
-        self.lbl_del_count.clicked.connect(self._delete_selected)  # patch158
-        self.btn_dup.clicked.connect(self._duplicate_selected)  # patch159
-        self.file_model.selectionChanged.connect(lambda c: [self._ftr_bar.set_count(self.btn_copy, c), self._ftr_bar.set_count(self.btn_dup, c), self._ftr_bar.set_count(self.lbl_del_count, c), self._ftr_bar.set_count(self.btn_new_ctx, c)])  # patch634
+        self.lbl_del_count.clicked.connect(self._delete_selected)
+        self.btn_dup.clicked.connect(self._duplicate_selected)
+        self.file_model.selectionChanged.connect(lambda c: [
+            self._ftr_bar.set_count(w, c) for w in (self.btn_copy, self.btn_dup, self.lbl_del_count, self.btn_new_ctx)])
 
         self.tree_view.doubleClicked.connect(self._on_double_click)
         self.tree_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -157,7 +158,7 @@ class ExplorerPanel(FileTreePanelBase):
             global_logs.append("System Log", f"[CONTEXT] Saved {target.name}")
 
     def _delete_selected(self, only: str = ""):
-        """patch158: delete checked files, else the clicked `fallback`
+        """Delete checked files, else the clicked `fallback`
         path. Confirm, physically remove, refresh. shutil.rmtree for
         dirs / unlink for files; per-item try/except so one failure
         does not abort the batch."""
@@ -195,7 +196,7 @@ class ExplorerPanel(FileTreePanelBase):
         self._do_fs_refresh()
 
     def _duplicate_selected(self, only: str = ""):
-        """patch159: copy each selected item beside itself with a
+        """Copy each selected item beside itself with a
         collision-safe " copy" name. shutil.copy2 (files) / copytree
         (dirs). Per-item try/except; refresh after."""
         import shutil

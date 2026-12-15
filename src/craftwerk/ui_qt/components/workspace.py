@@ -26,7 +26,7 @@ class WorkspaceEditor(QWidget):
         self.app_config = app_config
         self.current_script = None
         self._pending_js = None
-        from PySide6.QtCore import QFileSystemWatcher  # patch380
+        from PySide6.QtCore import QFileSystemWatcher
         self._file_watcher = QFileSystemWatcher(self)
         self._file_watcher.fileChanged.connect(self._on_open_file_changed)
         self._reloading = False
@@ -108,7 +108,7 @@ class WorkspaceEditor(QWidget):
 
 
         # WHY: glyphs dropped (emoji baselines, 747-750). Plain buttons: a
-        # ResponsiveBar in a stretch-bearing HBox self-measures 0 avail (759/759b);
+        # ResponsiveBar in a stretch-bearing HBox self-measures 0 avail;
         # no responsiveness wanted here anyway - the editor panel is wide.
         btn_save = QPushButton("save")
         btn_save.clicked.connect(lambda: self.save(run_after=False))
@@ -147,7 +147,7 @@ class WorkspaceEditor(QWidget):
         if self.editor_monaco.url().isEmpty():
             html_path = Path.home() / ".config" / "craftwerk" / "cache" / "monaco.html"
             if html_path.exists():
-                # 1027: content-check - a cached html whose base_url is not under the
+                # content-check - a cached html whose base_url is not under the
                 # live cache dir (e.g. old .config/dev_center) is poison; drop it and
                 # surface it. Existence-check alone lied for a month (#975 class).
                 try:
@@ -186,7 +186,7 @@ class WorkspaceEditor(QWidget):
                 self._pending_js = None
 
     def animate_edit(self, path, old_text, new_text):
-        """patch357: live char-diff morph of old->new in the Monaco buffer.
+        """Live char-diff morph of old->new in the Monaco buffer.
         Gated by live_diff_view; soft-opens the file if it's not the live
         buffer (queue-fallback, §3). GUI-thread only (caller marshals)."""
         if not self.app_config.settings.get("live_diff_view", True):
@@ -201,9 +201,9 @@ class WorkspaceEditor(QWidget):
             b64o = base64.b64encode((old_text or "").encode()).decode()
             _sp = int(self.app_config.settings.get("live_diff_speed", 22))
             _hl = bool(self.app_config.settings.get("live_diff_highlight", True))
-            # patch386: mirror = expected final -> watcher echo-suppression
+            # mirror = expected final -> watcher echo-suppression
             self._last_loaded_text = new_text
-            # patch386: cap — whole-file-scale rewrites do NOT typewriter
+            # cap — whole-file-scale rewrites do NOT typewriter
             try:
                 import difflib
                 _ops = [o for o in difflib.SequenceMatcher(
@@ -225,7 +225,7 @@ class WorkspaceEditor(QWidget):
         except Exception:
             pass
 
-    def _cancel_live_typing(self):  # patch386: snap any in-flight typewriter to final
+    def _cancel_live_typing(self):  # snap any in-flight typewriter to final
         try:
             self.editor_monaco.page().runJavaScript(
                 "(function(){if(window._dcTypeTimer){clearTimeout(window._dcTypeTimer);"
@@ -236,7 +236,7 @@ class WorkspaceEditor(QWidget):
         except Exception:
             pass
 
-    def _on_open_file_changed(self, changed_path):  # patch380
+    def _on_open_file_changed(self, changed_path):
         """Disk changed under the open buffer (shell/agent/external edit) -> reload.
         Editors drop a watched path on some platforms after a write; re-add it.
         Guard against the reload itself re-triggering."""
@@ -255,12 +255,12 @@ class WorkspaceEditor(QWidget):
             try:
                 p = Path(cur)
                 if p.exists():
-                    # patch381: if live-diff on and we have the prior buffer, animate
+                    # if live-diff on and we have the prior buffer, animate
                     # the external change instead of a blind whole-file reload.
                     old = getattr(self, "_last_loaded_text", None)
                     new = p.read_text(encoding="utf-8", errors="replace")
                     if old is not None and old == new:
-                        return  # patch386: echo of our own animated edit
+                        return  # echo of our own animated edit
                     want_anim = (self.app_config.settings.get("live_diff_view", True)
                                  and self.app_config.settings.get("use_monaco_editor", False)
                                  and old is not None and old != new
@@ -271,7 +271,7 @@ class WorkspaceEditor(QWidget):
                         self.lbl_active.setText(f"<b>{p.name}</b>")
                         self.animate_edit(p, old, new)
                     else:
-                        self._cancel_live_typing()  # patch386: never setCode over a live typewriter
+                        self._cancel_live_typing()  # never setCode over a live typewriter
                         self.load_script(p)  # re-reads disk + re-pushes to Monaco
             finally:
                 # re-arm (a write may have removed the path) + clear guard
@@ -283,7 +283,7 @@ class WorkspaceEditor(QWidget):
                 self._reloading = False
         # debounce: editors often fire twice per save
         if getattr(self, "_reload_pending", False):
-            return  # patch386: coalesce double fileChanged -> ONE _do (the mangle root)
+            return  # coalesce double fileChanged -> ONE _do (the mangle root)
         self._reload_pending = True
         def _wrap():
             self._reload_pending = False
@@ -293,7 +293,7 @@ class WorkspaceEditor(QWidget):
     def load_script(self, path):
         self.current_script = path
         self._current_path = str(path)
-        try:  # patch380: re-arm watcher on the freshly opened file
+        try:  # re-arm watcher on the freshly opened file
             _old = self._file_watcher.files()
             if _old: self._file_watcher.removePaths(_old)
             self._file_watcher.addPath(str(Path(path).resolve()))
@@ -302,7 +302,7 @@ class WorkspaceEditor(QWidget):
         self.lbl_active.setText(f"<b>{path.name}</b>")
         self.lbl_active.setToolTip(str(path.resolve()))
         text = path.read_text(encoding="utf-8", errors="replace")
-        self._last_loaded_text = text  # patch381: mirror for external-diff
+        self._last_loaded_text = text  # mirror for external-diff
 
         if self.app_config.settings.get("use_monaco_editor", False):
             b64_text = base64.b64encode(text.encode("utf-8")).decode("ascii")
@@ -337,7 +337,6 @@ class WorkspaceEditor(QWidget):
             self.editor_native.setPlainText(text)
             self.editor_native.setFocus()
 
-    # [monaco-polish-v1]
     def _on_wrap_toggled(self, v):
         self.app_config.settings["editor_word_wrap"] = bool(v)
         self.app_config.save()

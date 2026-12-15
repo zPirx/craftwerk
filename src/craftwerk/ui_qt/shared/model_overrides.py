@@ -1,4 +1,4 @@
-"""1041: model preset overrides - tmp/<name>.override.yaml layered over base YAML.
+"""Model preset overrides - tmp/<name>.override.yaml layered over base YAML.
 One merge algorithm, two callers (settings preview + processes launch)."""
 import re
 from pathlib import Path
@@ -96,7 +96,7 @@ def save_override(name, values):
     diff = {k: v for k, v in values.items()
             if k in base and str(v) != str(base[k])}
     fo = values.get("flags_off")
-    if fo: diff["flags_off"] = sorted(fo)  # 1045: no base counterpart, kept verbatim
+    if fo: diff["flags_off"] = sorted(fo)  # no base counterpart, kept verbatim
     p = _ovr_path(name)
     if not diff:
         if p.exists(): p.unlink()
@@ -130,7 +130,7 @@ def render_command(name, data=None, params=None):
     for k, v in data.items():
         if isinstance(v, (str, int, float)):
             cmd = cmd.replace("{%s}" % k, str(v))
-    # 1045: flags_off - literal bare flags removed from the rendered command
+    # flags_off - literal bare flags removed from the rendered command
     for f in (load_override(name).get("flags_off") or []):
         cmd = cmd.replace(" " + f, "")
     if vision_off(params):

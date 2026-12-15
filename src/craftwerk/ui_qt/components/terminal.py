@@ -40,7 +40,7 @@ class PasteRunEdit(QPlainTextEdit):
     def insertFromMimeData(self, source):
         super().insertFromMimeData(source)
         try:
-            # 1087: autosend NEVER auto-fires into a BUSY terminal - a pasted
+            # autosend NEVER auto-fires into a BUSY terminal - a pasted
             # COMMAND would become a waiting read's answer (live-hit). Paste
             # stays in the box; explicit Enter is the only stdin trigger.
             if getattr(self._panel, "busy", False):
@@ -51,7 +51,7 @@ class PasteRunEdit(QPlainTextEdit):
             pass
 
 
-_active_terminal = None  # 591e: logs-panel pager seam
+_active_terminal = None  # logs-panel pager seam
 
 
 class TerminalPanel(QWidget):
@@ -60,7 +60,7 @@ class TerminalPanel(QWidget):
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.project_path = Path(project_path)
         self.app_config = app_config
-        # patch591: state machine + history ring
+        # state machine + history ring
         self.busy = False
         self._history_ring = []          # sealed: {cmd, output, rc}
         self._hist_pos = -1      # -1 = live tail
@@ -76,12 +76,12 @@ class TerminalPanel(QWidget):
         toolbar_w.setStyleSheet(f'background-color: {theme.BG_HEADER}; border: none;')
         toolbar = QHBoxLayout(toolbar_w)
         toolbar.setContentsMargins(12, 4, 12, 4)
-        toolbar.setSpacing(4)  # patch599
+        toolbar.setSpacing(4)
         
         
         self.env_combo = QComboBox()
         self.env_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.env_combo.setMinimumContentsLength(14)  # patch658: wider env display
+        self.env_combo.setMinimumContentsLength(14)  # wider env display
         self.env_combo.setMinimumWidth(70)
         from PySide6.QtWidgets import QSizePolicy as _SP
         self.env_combo.setSizePolicy(_SP.Policy.Expanding, _SP.Policy.Fixed)
@@ -90,53 +90,53 @@ class TerminalPanel(QWidget):
         self.env_combo.currentTextChanged.connect(self.restart_shell)
         toolbar.addWidget(self.env_combo)
         
-        btn_add_env = QPushButton("add")  # patch656: text-only, color=meaning
+        btn_add_env = QPushButton("add")  # text-only, color=meaning
         btn_add_env.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_add_env.setStyleSheet(f'QPushButton {{ color: {theme.GOOD}; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 3px;}} QPushButton:hover {{ color: {theme.GOOD_HOVER}; }}')
         btn_add_env.clicked.connect(self._add_env)
-        btn_add_env.setToolTip("Add a new environment command")  # patch619
+        btn_add_env.setToolTip("Add a new environment command")
         toolbar.addWidget(btn_add_env)
 
-        btn_rem_env = QPushButton("del")  # patch656: text-only
+        btn_rem_env = QPushButton("del")  # text-only
         btn_rem_env.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_rem_env.setStyleSheet(f'QPushButton {{ color: {theme.BAD}; background: transparent; border: none; font-size: 11px; font-weight: bold; padding: 2px 3px;}} QPushButton:hover {{ color: {theme.BAD_HOVER}; }}')
         btn_rem_env.clicked.connect(self._delete_env)
-        btn_rem_env.setToolTip("Delete the selected environment")  # patch619
-        # patch599b: fullwidth-glyph baseline drift - pin height + VCenter
+        btn_rem_env.setToolTip("Delete the selected environment")
+        # fullwidth-glyph baseline drift - pin height + VCenter
         from PySide6.QtCore import Qt as _Qt599b
         for _b in (btn_add_env, btn_rem_env):
-            _b.setFixedHeight(18)  # patch656: height only; width = content
+            _b.setFixedHeight(18)  # height only; width = content
             _b.setStyleSheet(_b.styleSheet().replace("padding: 2px 4px;", "padding: 0px;"))
         toolbar.removeWidget(btn_add_env)
-        from PySide6.QtWidgets import QHBoxLayout as _QHB619  # patch619
+        from PySide6.QtWidgets import QHBoxLayout as _QHB619
         _env_btns = _QHB619()
         _env_btns.setContentsMargins(0, 0, 0, 0)
-        _env_btns.setSpacing(0)  # patch654: tightest +add/-del gap
+        _env_btns.setSpacing(0)  # tightest +add/-del gap
         _env_btns.addWidget(btn_add_env, 0, _Qt599b.AlignmentFlag.AlignVCenter)
         _env_btns.addWidget(btn_rem_env, 0, _Qt599b.AlignmentFlag.AlignVCenter)
         toolbar.addLayout(_env_btns)
 
-        # patch591: busy LED + history pager
+        # busy LED + history pager
         self.led = QLabel("\u25cf")
         self.led.setToolTip("green = shell idle, red = command running")
         self.led.setStyleSheet(f'color: {theme.GOOD}; font-size: 12px; padding: 0 4px;')
-        # patch596: LED sits RIGHT of the pager (addWidget moved below)
-        # patch595: match the 594 output-panel pager look
+        # LED sits RIGHT of the pager (addWidget moved below)
+        # match the 594 output-panel pager look
         self.btn_hist_prev = QPushButton("\u2039")
         self.btn_hist_next = QPushButton("\u203a")
         self.lbl_hist = QLabel("")
         for b in (self.btn_hist_prev, self.btn_hist_next):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setFixedSize(20, 18)  # patch599
+            b.setFixedSize(20, 18)
             b.setStyleSheet(f'QPushButton {{ background: {theme.BG_RAISED}; color: {theme.FG_MUTE}; border: none; padding: 0px; }} QPushButton:hover {{ color: {theme.LINK_ALT}; }}')
         self.lbl_hist.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 10px; padding: 0 2px;')
         self.btn_hist_prev.clicked.connect(lambda: self._hist_nav(-1))
         self.btn_hist_next.clicked.connect(lambda: self._hist_nav(+1))
-        toolbar.addSpacing(2)  # patch597
+        toolbar.addSpacing(2)
         from PySide6.QtCore import Qt as _Qt599
         for _w in (self.btn_hist_prev, self.lbl_hist, self.btn_hist_next):
-            toolbar.addWidget(_w, 0, _Qt599.AlignmentFlag.AlignVCenter)  # patch599
-        toolbar.addWidget(self.led, 0, _Qt599.AlignmentFlag.AlignVCenter)  # patch596/599
+            toolbar.addWidget(_w, 0, _Qt599.AlignmentFlag.AlignVCenter)
+        toolbar.addWidget(self.led, 0, _Qt599.AlignmentFlag.AlignVCenter)
         self._hist_update_label()
 
         toolbar.addStretch()
@@ -148,7 +148,7 @@ class TerminalPanel(QWidget):
         btn_restart.clicked.connect(lambda: self.restart_shell(self.env_combo.currentText()))
         toolbar.addWidget(btn_restart)
 
-        # patch639: responsive header - squish spacing + shrink dropdown when narrow
+        # responsive header - squish spacing + shrink dropdown when narrow
         self._tb_lay = toolbar
         self._tb_w = toolbar_w
         _orig_rz = toolbar_w.resizeEvent
@@ -165,7 +165,7 @@ class TerminalPanel(QWidget):
                 self.env_combo.setMinimumWidth(70)
                 self.env_combo.setSizePolicy(_SP.Policy.Expanding, _SP.Policy.Fixed)
         toolbar_w.resizeEvent = _tb_resize
-        # patch766: children min-hints must not floor the dock (629-638 clamp class)
+        # children min-hints must not floor the dock
         toolbar_w.setSizePolicy(_SP.Policy.Ignored, _SP.Policy.Fixed)
         layout.addWidget(toolbar_w)
 
@@ -205,7 +205,7 @@ class TerminalPanel(QWidget):
         layout.addWidget(in_wrap)
 
         global _active_terminal
-        _active_terminal = self  # 591e
+        _active_terminal = self
         self.process = None
         self.restart_shell(self.env_combo.currentText())
 
@@ -258,27 +258,27 @@ class TerminalPanel(QWidget):
         self.app_config.settings["last_env"] = env_cmd
         self.app_config.save()
         
-        # 1088: pty transport via agentkern.proc - children see a tty, so
+        # pty transport via agentkern.proc - children see a tty, so
         # read -p / interactive prompts DISPLAY. --norc+PS1= kills decoration
         # (probed: TERM=dumb, no ANSI noise). Pump timer replaces readyRead.
-        import os as _os1088
+        import os
         from agentkern import proc as _kproc
-        _env = dict(_os1088.environ, PS1="", PS2="", TERM="dumb", PAGER="cat", GIT_PAGER="cat",
+        _env = dict(os.environ, PS1="", PS2="", TERM="dumb", PAGER="cat", GIT_PAGER="cat",
                     PROMPT_COMMAND="", VIRTUAL_ENV_DISABLE_PROMPT="1")
         self.process = _kproc.ProcSession(_shell_argv(), cwd=str(self.project_path), env=_env)
         self.process.write(SHELL_INIT)  # the user's ~/.bashrc functions and aliases, silently
         if not hasattr(self, "_pump1088"):
-            from PySide6.QtCore import QTimer as _QT1088
-            self._pump1088 = _QT1088(self)
+            from PySide6.QtCore import QTimer
+            self._pump1088 = QTimer(self)
             self._pump1088.setInterval(50)
             self._pump1088.timeout.connect(self.on_output)
         self._pump1088.start()
         
-        # patch595: a respawn MUST reset the state machine - busy stuck True
+        # a respawn MUST reset the state machine - busy stuck True
         # made the escape hatch itself look dead (the lockup-behind-the-lockup).
         self._cur = None
         self._sent_text = None
-        self.input_view.clear()  # patch618: respawn clears input panel
+        self.input_view.clear()  # respawn clears input panel
         self._set_busy(False)
         global_logs.append("System Log", f"[TERMINAL] Restarted bash session (env: {env_cmd})")
 
@@ -289,14 +289,14 @@ class TerminalPanel(QWidget):
                 # WHY: bare conda env name is not a shell command (rldeck_gpu scar)
                 cmd = "source /opt/miniconda3/etc/profile.d/conda.sh && conda activate " + cmd
             self.process.write(cmd + "\n")
-            # 1090: activation scripts (venv/conda) redefine PS1 - on a pty the
+            # activation scripts (venv/conda) redefine PS1 - on a pty the
             # prompt then prints after every command. Re-silence it.
             self.process.write("PS1='' ; PS2=''\n")
 
     @Slot()
     def _set_busy(self, v):
         self.busy = bool(v)
-        # 1085: placeholder shows the stdin-passthrough mode while busy
+        # placeholder shows the stdin-passthrough mode while busy
         try:
             self.input_view.setPlaceholderText(
                 "process running - Enter sends to its stdin (y/N answers)..."
@@ -304,7 +304,7 @@ class TerminalPanel(QWidget):
                 "Enter command (Shift+Enter for newline, Enter to run)...")
         except Exception:
             pass
-        # patch595: busy watchdog - long-running is FINE, but say so (orange)
+        # busy watchdog - long-running is FINE, but say so (orange)
         try:
             from PySide6.QtCore import QTimer as _QT
             if not hasattr(self, "_busy_watch"):
@@ -317,7 +317,7 @@ class TerminalPanel(QWidget):
                 self._busy_watch.stop()
         except Exception:
             pass
-        try:  # 591d: mirror seam - logs panel LED/pager follow
+        try:  # mirror seam - logs panel LED/pager follow
             from craftwerk.ui_qt.shared import global_logs as _gl
             _gl.append("__term_state__", "busy" if v else "idle")
         except Exception:
@@ -328,15 +328,15 @@ class TerminalPanel(QWidget):
             pass
 
     def _busy_long(self):
-        # patch595: 15s busy - not an error (sleep/builds), but surface it.
+        # 15s busy - not an error (sleep/builds), but surface it.
         # A silently-eaten sentinel (open heredoc/quote in a paste) looks
         # IDENTICAL to a long run - the orange LED + hint is the tell.
         try:
             self.led.setStyleSheet(f'color: {theme.WARN}; font-size: 12px; padding: 0 4px;')
             self.led.setToolTip("still running >15s - if stuck (open heredoc?), press \u21bb to respawn")
             from craftwerk.ui_qt.shared import global_logs as _gl596
-            _gl596.append("__term_state__", "long")  # patch596: mirror orange
-            pass  # patch598: hint message removed (orange LED is the signal)
+            _gl596.append("__term_state__", "long")  # mirror orange
+            pass  # hint message removed (orange LED is the signal)
         except Exception:
             pass
 
@@ -346,7 +346,7 @@ class TerminalPanel(QWidget):
         self.lbl_hist.setText(f"{pos}/{n}" if n else "0/0")
 
     def _hist_nav(self, step):
-        # patch598: browse = fill the INPUT field only; Enter/send runs it.
+        # browse = fill the INPUT field only; Enter/send runs it.
         # Never writes to output, never autosends (output browse = logs pager).
         if not self._history_ring:
             return
@@ -366,7 +366,7 @@ class TerminalPanel(QWidget):
             self._cur = None
         self._hist_pos = -1
         self._set_busy(False)
-        # patch595: command processed -> clear input, unless user typed since
+        # command processed -> clear input, unless user typed since
         try:
             if getattr(self, "_sent_text", None) is not None and \
                     self.input_view.toPlainText() == self._sent_text:
@@ -375,7 +375,7 @@ class TerminalPanel(QWidget):
         except Exception:
             pass
         self._hist_update_label()
-        try:  # 591d: pager mirror
+        try:  # pager mirror
             from craftwerk.ui_qt.shared import global_logs as _gl
             _gl.append("__term_state__", "hist:" + self.lbl_hist.text())
         except Exception:
@@ -391,8 +391,8 @@ class TerminalPanel(QWidget):
         if not data:
             return
         data = data.replace("\r\n", "\n").replace("\r", "\n")
-        # patch591: strip + act on the completion sentinel BEFORE display
-        # patch595: consume EVERY sentinel in the chunk (search took only one)
+        # strip + act on the completion sentinel BEFORE display
+        # consume EVERY sentinel in the chunk (search took only one)
         ms = list(re.finditer(r"##CW_DONE:(\d+)##\n?", data))
         if ms:
             rc = int(ms[-1].group(1))
@@ -415,13 +415,13 @@ class TerminalPanel(QWidget):
         cmd = self.input_view.toPlainText().strip()
         if not cmd:
             return
-        # 1085: BUSY = a command is running - route input to its STDIN raw
+        # BUSY = a command is running - route input to its STDIN raw
         # (y/N prompts, read, REPLs). NO sentinel wrap here: the child's read
         # would consume the sentinel line and desync the state machine.
         if getattr(self, "busy", False):
             if self.process is not None and self.process.alive:
                 if self.process.write(cmd + "\n") > 0:
-                    # 1087: stdin visibly distinct from command echo/output
+                    # stdin visibly distinct from command echo/output
                     global_logs.append("Execution Output",
                                        f"\n--- stdin \u00bb {cmd} ---\n")
                     self.input_view.clear()
@@ -429,7 +429,7 @@ class TerminalPanel(QWidget):
                     global_logs.append("System Log",
                         "[TERMINAL] stdin write failed - input kept (1085).")
             return
-        # patch162: never write into a dead/restarting shell — that race
+        # never write into a dead/restarting shell — that race
         # surfaced pasted text in the input box (autosend off) intermittently.
         if self.process is None or not self.process.alive:
             global_logs.append("System Log",
@@ -443,14 +443,14 @@ class TerminalPanel(QWidget):
             global_logs.append("Execution Output", f"\n$ {cmd}\n")
         # clear only after a successful write so a failed send leaves the
         # text in place rather than silently vanishing.
-        # patch591: dead shell -> respawn + retry ONCE (the permanent-lockup fix)
-        # 591c: PURE-ASCII sentinel via echo (4 escaping layers killed the BEL)
-        # 1086: single-line commands wrap as ONE parse unit - a read inside
+        # dead shell -> respawn + retry ONCE (the permanent-lockup fix)
+        # PURE-ASCII sentinel via echo (4 escaping layers killed the BEL)
+        # single-line commands wrap as ONE parse unit - a read inside
         # cmd then waits on the NEXT stdin line (the 1085 passthrough), instead
         # of eating the sentinel echo. Multi-line keeps the legacy 2-line wrap
         # (multi-line interactive = known limit; trailing & would background
         # the group, so those also keep legacy).
-        # 1088: ##CW_DONE## sentinel (line-leading @@ is pty-eaten on this
+        # ##CW_DONE## sentinel (line-leading @@ is pty-eaten on this
         # system - cat probe). Group-wrap so a read waits on the NEXT line.
         _one_line = "\n" not in cmd
         if _one_line and not cmd.rstrip().endswith("&"):
@@ -459,7 +459,7 @@ class TerminalPanel(QWidget):
             wrapped = cmd + "\necho \"##CW_DONE:$?##\"\n"
         self._cur = {"cmd": cmd, "output": ""}
         self._set_busy(True)
-        # 1089: entering busy = the input box becomes the STDIN box - clear it
+        # entering busy = the input box becomes the STDIN box - clear it
         # so a typed answer is only the answer (the $xy glue bug; the command
         # is preserved in _cur/history).
         self._sent_text = None
@@ -469,7 +469,7 @@ class TerminalPanel(QWidget):
         except Exception:
             pass
         if self.process.write(wrapped) > 0:
-            # patch595: keep the input visible until the command SEALS
+            # keep the input visible until the command SEALS
             self._sent_text = self.input_view.toPlainText()
         else:
             self._cur = None

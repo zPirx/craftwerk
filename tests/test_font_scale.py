@@ -1,4 +1,4 @@
-"""1157: the font-scale pure layer - resolver, link membership, global stepper.
+"""The font-scale pure layer - resolver, link membership, global stepper.
 Headless: theme.py imports PySide6 but constructs nothing at module level, so no
 QApplication is needed."""
 import pytest
@@ -8,7 +8,7 @@ from craftwerk.ui_qt.shared import theme
 
 
 def test_registry_is_the_one_defaults_home():
-    # 1160: settings_font_size retired -> 13 roles
+    # settings_font_size retired -> 13 roles
     assert len(theme.font_keys()) == 13
     assert "ui_font_size" in theme.font_keys()
     assert "app_font_family" not in theme.font_keys()

@@ -48,18 +48,18 @@ class AgentMixin:
         b_row.addWidget(self.bgt_lbl)
         _agrid1043 = QGridLayout()  # 1043 2x2 sliders
         _agrid1043.addLayout(b_row, 0, 0); _agrid1043.addWidget(self.bgt_slider, 1, 0)
-        c_row = QHBoxLayout()  # patch779
+        c_row = QHBoxLayout()
         c_row.addWidget(QLabel("Compaction keep-tail:"))
         self.cmp_lbl = QLabel()
         self.cmp_lbl.setStyleSheet(f'color: {theme.LINK_ALT}; font-weight: bold;')
         self.cmp_slider = QSlider(Qt.Orientation.Horizontal)
-        _mctx = 96000  # patch780: scale max with active model n_ctx
+        _mctx = 96000  # scale max with active model n_ctx
         try:
-            import yaml as _y780
+            import yaml
             _md = Path.home() / ".config" / "craftwerk" / "models"
             _sel = self.app_config.settings.get("llm_model", "")
             for _f in _md.glob("*.yaml"):
-                _d = _y780.safe_load(_f.read_text())
+                _d = yaml.safe_load(_f.read_text())
                 if _d and _d.get("model_name") == _sel:
                     _np = _d.get("server_parameters", {}).get("n_ctx", {})
                     _mctx = int(_np.get("default", 96000)) if isinstance(_np, dict) else int(_np)
@@ -80,7 +80,7 @@ class AgentMixin:
         _agrid1043.addLayout(c_row, 2, 0); _agrid1043.addWidget(self.cmp_slider, 3, 0)
         sec.addLayout(_agrid1043)
 
-        grid = _agrid1043  # 1043: one grid, 2 cols
+        grid = _agrid1043  # one grid, 2 cols
         lbl_read = QLabel("Max tokens per file:")
         lbl_read.setToolTip("Maximum characters the agent reads from a single file into context.<br>Larger files are truncated to this cap.<br>Shown in tokens beside the field — your per-file context budget.")
         self.read_lbl = QLabel(); self.read_lbl.setStyleSheet(f'color: {theme.LINK_ALT}; font-weight: bold;')
@@ -91,7 +91,7 @@ class AgentMixin:
         self.read_auto_btn.setToolTip("Clear the dial: read up to half the active model's context window.")
         self.read_slider = spin_read
 
-        def _show_read():  # r-084: opening the panel shows the cap and writes nothing
+        def _show_read():  # opening the panel shows the cap and writes nothing
             v = _read_cap.cap_tokens(self.app_config.settings)
             spin_read.blockSignals(True); spin_read.setValue(int(v)); spin_read.blockSignals(False)
             dial = self.app_config.settings.get("max_read_tokens")
@@ -215,7 +215,7 @@ class AgentMixin:
 
     def _build_curation_matrix(self, sec):
         """The curation matrix: per-kind thinking and autonomy, its presets and the session grant."""
-        # K6(1002r): curation matrix - foldable, below docker. Presets + per-kind
+        # curation matrix - foldable, below docker. Presets + per-kind
         # {thinking, autonomy} + session grant + legend. _detect_preset re-selects a
         # preset when the grid matches it (revert an edit -> the preset returns).
         # The autonomy column gates the agent's tool for each kind (save_finding, evict_context, apply_supersede,
@@ -329,7 +329,7 @@ class AgentMixin:
             _dd.currentTextChanged.connect(_mk_aut(_k))
             self._cur_think_cbs[_k] = _cb_t; self._cur_aut_dds[_k] = _dd
             if _k == "supersede":
-                self._supersede_row = _dd  # gates apply_supersede (r-110)
+                self._supersede_row = _dd  # gates apply_supersede
             # only Distill runs as a request of its own; the other kinds are tool calls inside one reply
             _cb_t.setVisible(_k == "distill")
             _cur_grid.addWidget(_kl, _ri, 0); _cur_grid.addWidget(_cb_t, _ri, 1); _cur_grid.addWidget(_dd, _ri, 2)

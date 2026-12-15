@@ -58,8 +58,8 @@ class ServerMixin:
         _acts_w = QWidget()  # the preset actions flow onto a second line when the panel narrows
         _acts = FlowGrid(_acts_w, hspacing=6, vspacing=2, uniform=False)
         _acts.setContentsMargins(0, 0, 0, 0)
-        from PySide6.QtCore import QTimer as _QT777
-        _QT777.singleShot(0, self._ensure_models_watcher)  # patch777 (s16: never at import time)
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(0, self._ensure_models_watcher)  # patch777
 
         btn_open = QPushButton("open in editor")
         btn_open.setStyleSheet(f'background: transparent; border: none; font-weight: bold; font-size: 11px; padding: 4px 8px; color: {theme.WARN_HOVER};')
@@ -118,18 +118,17 @@ class ServerMixin:
 
     def _build_launch_params(self, sec):
         """The Launch parameters fold: a control per declared parameter, grouped, saved as edited."""
-        # 1044: label removed (fold header owns the title)
+        # label removed (fold header owns the title)
 
-        # --- 1041: launch parameters (grouped controls, live preview) ---
         from PySide6.QtWidgets import QDoubleSpinBox, QSlider
         from PySide6.QtCore import Qt as _Qt
         from craftwerk.ui_qt.shared import model_overrides as _mo
         self._p1041 = {}
-        params_box = QWidget()  # 1044: frameless, house fold
+        params_box = QWidget()  # frameless, house fold
 
         params_v = QVBoxLayout(params_box); params_v.setContentsMargins(15, 0, 5, 5)
         _groups = {}
-        # 1044: fold handled by _mini_fold_1044 at addWidget site
+        # fold handled by _mini_fold_1044 at addWidget site
 
         for _grp, _key, _wt, _cfg in _mo.PARAM_SPECS:
             if _grp not in _groups:
@@ -197,7 +196,7 @@ class ServerMixin:
         _r, _c = divmod(_mcnt[0], 3); _mcnt[0] += 1
         _mgl.addLayout(_ccell, _r, _c)
         _show_compaction_limit()
-        # 1043: template dropdown + strip-thinking into the Reasoning group
+        # template dropdown + strip-thinking into the Reasoning group
         _rgl, _rcnt = _groups['Reasoning']
         _tdir = Path.home() / '.config/craftwerk/models/templates'
         _tdir.mkdir(parents=True, exist_ok=True)
@@ -216,7 +215,7 @@ class ServerMixin:
         _tcell.addWidget(self.tpl_combo_1043); _tcell.addStretch(1)
         _r, _c = divmod(_rcnt[0], 3); _rcnt[0] += 1
         _rgl.addLayout(_tcell, _r, _c)
-        # 1045: reasoning-preserve flag checkbox (bare template flag via flags_off)
+        # reasoning-preserve flag checkbox (bare template flag via flags_off)
         _pcell = QHBoxLayout(); _pcell.addWidget(QLabel('reasoning preserve'))
         cb_rp = QCheckBox()
         cb_rp.setToolTip('llama-server --reasoning-preserve.<br>OFF is required for strip-thinking to fully work (server restart needed).')
@@ -247,8 +246,8 @@ class ServerMixin:
             _ac = getattr(self.window(), "agent_controller", None)
             if _ac is not None:
                 _ac.refresh_thinking_label()
-            try:  # 1066: live push - containers re-render without restart/send
-                _pg = self.window().chat_panel.web_view.page()  # 1066b: settings reaches top-level via QWidget.window()
+            try:  # live push - containers re-render without restart/send
+                _pg = self.window().chat_panel.web_view.page()  # settings reaches top-level via QWidget.window()
                 _pg.runJavaScript(f"if (window.setStripThinking) window.setStripThinking({str(bool(v)).lower()});")
             except Exception:
                 pass
@@ -266,7 +265,7 @@ class ServerMixin:
 
     def _build_preview_and_bench(self, sec):
         """The command preview with its drag handle, and the measurements of this machine."""
-        prev_box = QWidget()  # 1044: frameless, house fold
+        prev_box = QWidget()  # frameless, house fold
         prev_v = QVBoxLayout(prev_box); prev_v.setContentsMargins(15, 0, 5, 5)
         self.cmd_preview = QPlainTextEdit()
 
@@ -281,9 +280,9 @@ class ServerMixin:
         self.bench_section = BenchSection(self)
         sec.addWidget(self._mini_fold_1044("Measured on this machine", "bench", self.bench_section))
         sec.addWidget(self.bench_section)
-        # patch434: drag handle to resize the preview vertically
+        # drag handle to resize the preview vertically
         from PySide6.QtWidgets import QFrame
-        _grip = QFrame(self.cmd_preview)   # patch436: lives ON the bottom border
+        _grip = QFrame(self.cmd_preview)   # lives ON the bottom border
         _grip.setFixedSize(64, 5)
         _grip.setCursor(Qt.CursorShape.SizeVerCursor)
         _grip.setStyleSheet(f'QFrame {{ background: {theme.HAIRLINE}; border-radius: 2px; }}QFrame:hover {{ background: {theme.LINK_ALT}; }}')
@@ -297,7 +296,7 @@ class ServerMixin:
             if _state["y"] is not None:
                 _nh = int(_state["h"] + e.globalPosition().y() - _state["y"])
                 self.cmd_preview.setFixedHeight(max(60, min(800, _nh)))
-                self.app_config.settings["cmd_preview_height"] = self.cmd_preview.height()  # 1044
+                self.app_config.settings["cmd_preview_height"] = self.cmd_preview.height()
                 self.app_config.save()
 
         def _gr(e):
@@ -352,7 +351,7 @@ class ServerMixin:
             self.app_config.save()
 
 
-    def _ensure_models_watcher(self):  # patch777
+    def _ensure_models_watcher(self):
         try:
             from PySide6.QtCore import QFileSystemWatcher
         except Exception:
@@ -365,7 +364,7 @@ class ServerMixin:
         self._models_watcher.addPath(str(d))
         self._models_watcher.directoryChanged.connect(self._on_models_dir_changed)
 
-    def _on_models_dir_changed(self, _path=None):  # patch777
+    def _on_models_dir_changed(self, _path=None):
         try:
             import yaml
             combo = getattr(self, "model_combo", None)
@@ -421,8 +420,8 @@ class ServerMixin:
                     cmd_text = "\n".join([_head] + _long + _rows)
                     break
             except Exception as e: swallowed("command preview", e)
-        from craftwerk.ui_qt.shared import model_overrides as _mo1043
-        cmd_text = _mo1043.render_command(model_name)  # 1043 merged view
+        from craftwerk.ui_qt.shared import model_overrides
+        cmd_text = model_overrides.render_command(model_name)  # 1043 merged view
         _toks = _re.split(r'\s+(?=-{1,2}[a-zA-Z])', cmd_text)
         _head = _toks[0] if _toks else cmd_text
         _long = [t for t in _toks[1:] if len(t) > 44]
@@ -431,13 +430,12 @@ class ServerMixin:
                  for j in range(0, len(_short), 2)]
         cmd_text = '\n'.join([_head] + _long + _rows)
         self.cmd_preview.setPlainText(cmd_text)
-        _n = cmd_text.count('\n') + 1  # 1043 auto-height (1044: manual size wins)
+        _n = cmd_text.count('\n') + 1  # 1043 auto-height
         _mh = self.app_config.settings.get("cmd_preview_height")
         self.cmd_preview.setFixedHeight(int(_mh) if _mh else min(620, _n * self.cmd_preview.fontMetrics().lineSpacing() + 24))
         if getattr(self, "bench_section", None) is not None:
             self.bench_section.refresh()
 
-    # --- 1041: params <-> override plumbing (live/last block only) ---
     def _param_values_1041(self):
         out = {}
         for k, (wt, w) in getattr(self, "_p1041", {}).items():

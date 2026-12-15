@@ -108,7 +108,7 @@ def btn_qss(role, px=None, settings=None):
 # 0.8 role at 10 and sends a 1.2 role 14->16), which breaks the "+/-1 to all"
 # contract. The relative shape is the numbers themselves; the global stepper adds
 # the same integer to every LINKED role.
-# ONE defaults home: agentkern.config's _REGISTRY (1156). Never a table here.
+# ONE defaults home: agentkern.config's _REGISTRY. Never a table here.
 FONT_MIN, FONT_MAX = 8, 32
 ELEM_MAX = 64
 
@@ -204,7 +204,6 @@ def step_fonts(settings, delta):
 # --- density constants ---
 SEC_PAD     = "1px 4px"
 
-# --- sort glyph convention (patch479/481: native indicator dies under ::section QSS) ---
 ARROW_ASC, ARROW_DESC = " \u25b4", " \u25be"   # small up/down triangles
 def sort_label(text, active, desc):
     return text + ((ARROW_DESC if desc else ARROW_ASC) if active else "")
@@ -247,7 +246,7 @@ def link_button(text, color=LINK, settings=None, px=None):
     b.setStyleSheet("QPushButton { border: none; background: transparent; "
                     "color: %s; font-size: %dpx; padding: 0px 2px; }" % (color, px))
     b.setCursor(Qt.PointingHandCursor)
-    # 1157: a 16px box CLIPS a bigger font. max() is the whole coupling -
+    # a 16px box CLIPS a bigger font. max() is the whole coupling -
     # the floor holds until the font outgrows it, and never shrinks below it.
     b.setFixedHeight(max(16, px + 5))
     return b

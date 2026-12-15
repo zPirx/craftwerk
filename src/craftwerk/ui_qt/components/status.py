@@ -440,7 +440,7 @@ class ServicesButton(QToolButton):
             log_name, f"[exited with code {code}]"))
 
         global_logs.append("System Log", f"[SERVICE] starting {name}: {cmd}")
-        from PySide6.QtCore import QProcess as _QP927  # 927: no CDP fd leak
+        from PySide6.QtCore import QProcess as _QP927  # no CDP fd leak
         _upp927 = _QP927.UnixProcessParameters()
         _upp927.flags = _QP927.UnixProcessFlag.CloseFileDescriptors
         proc.setUnixProcessParameters(_upp927)

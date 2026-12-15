@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QTreeWidget,
     QTreeWidgetItem, QHeaderView, QSizePolicy, QApplication, QCheckBox,
 )
-from craftwerk.ui_qt.shared import theme  # patch485: ONE theming home
+from craftwerk.ui_qt.shared import theme  # ONE theming home
 
 _RATING_COLOR = {
     "important": theme.GOOD,
@@ -22,7 +22,7 @@ _STATUS_COLOR = {
 
 
 class ActiveFilesPanel(QWidget):
-    """patch485: QTreeWidget rebuild (probe484: 18px rows; cellWidget floor dead).
+    """QTreeWidget rebuild (probe484: 18px rows; cellWidget floor dead).
     Sections = parent items; Qt sort engine OFF (Python-side, 472); all 470-473
     persistence keys unchanged."""
 
@@ -46,7 +46,7 @@ class ActiveFilesPanel(QWidget):
         self._cb_fullpath.setChecked(bool(self._cfg.get(
             "ctxfiles_full_path", False)) if self._cfg else False)
         self._cb_fullpath.toggled.connect(self._on_fullpath_toggled)
-        # patch490: stale legend + batch re-read (stale rows only)
+        # stale legend + batch re-read (stale rows only)
         self._stale_lbl = QLabel("")
         self._stale_lbl.setStyleSheet(f"color: {theme.STALE}; font-size: 11px;")
         self._stale_lbl.setToolTip("Files whose in-context copy differs from disk.")
@@ -62,7 +62,7 @@ class ActiveFilesPanel(QWidget):
         lay.addLayout(top)
 
         self._cols = ["file", "status", "tokens", "reads", "rating",
-                      "finding", "re-read", "evict"]  # patch486: dedicated action cols (541b: remove -> evict)
+                      "finding", "re-read", "evict"]  # dedicated action cols
         self._tree = QTreeWidget()
         self._tree.setColumnCount(len(self._cols))
         self._tree.setHeaderLabels(self._cols)
@@ -77,8 +77,8 @@ class ActiveFilesPanel(QWidget):
         hh.setStretchLastSection(False)
         for col in range(len(self._cols) - 2):
             hh.setSectionResizeMode(col, QHeaderView.Interactive)
-        hh.setSectionResizeMode(len(self._cols) - 2, QHeaderView.Interactive)  # patch486b: user-resizable
-        hh.setSectionResizeMode(len(self._cols) - 1, QHeaderView.Interactive)  # patch486b
+        hh.setSectionResizeMode(len(self._cols) - 2, QHeaderView.Interactive)  # user-resizable
+        hh.setSectionResizeMode(len(self._cols) - 1, QHeaderView.Interactive)
         hh.setSectionsClickable(True)
         hh.sectionClicked.connect(self._on_sort_click)
         try:
@@ -86,7 +86,7 @@ class ActiveFilesPanel(QWidget):
             self._sort_desc = bool((self._cfg or {}).get("ctxfiles_sort_desc", False))
         except Exception:
             self._sort_col, self._sort_desc = 1, False
-        self._optional_cols = {2: "tokens", 3: "reads", 4: "rating", 5: "finding", 6: "re-read"}  # patch492
+        self._optional_cols = {2: "tokens", 3: "reads", 4: "rating", 5: "finding", 6: "re-read"}
         try:
             _hidden = set((self._cfg or {}).get("ctxfiles_hidden_cols", []))
         except Exception:
@@ -139,7 +139,7 @@ class ActiveFilesPanel(QWidget):
         self.refresh()
 
     def _header_labels(self):
-        # patch485: glyph-arrow sort convention (479/481) in the template
+        # glyph-arrow sort convention in the template
         out = []
         for i, c in enumerate(self._cols):
             out.append(theme.sort_label(c, i == getattr(self, "_sort_col", -1),
@@ -147,7 +147,7 @@ class ActiveFilesPanel(QWidget):
         return out
 
     def refresh(self, rows=None):
-        if rows is None:  # patch555: precomputed rows arrive off-thread
+        if rows is None:  # precomputed rows arrive off-thread
             try:
                 rows = self._c.active_files_rows()
             except Exception:
@@ -188,7 +188,7 @@ class ActiveFilesPanel(QWidget):
                 and self._tree.topLevelItemCount() == len(desired))
 
         self._building = True
-        self._tree.setUpdatesEnabled(False)  # patch548/549: paint fence (s16)
+        self._tree.setUpdatesEnabled(False)  # paint fence
         try:
             ok = self._sync549(desired, _full) if fast else False
             if not ok:
@@ -208,11 +208,10 @@ class ActiveFilesPanel(QWidget):
             f"<span style='color:{theme.GOOD}'>{active_count} active</span> \u00b7 "
             f"{active_tok:,} tokens")
         self._total.setTextFormat(Qt.RichText)
-        _n_stale = sum(1 for x in (_act + _rest) if x.get("stale"))  # patch490
-        self._stale_lbl.setText("%d stale" % _n_stale)  # patch492: glyph off
+        _n_stale = sum(1 for x in (_act + _rest) if x.get("stale"))
+        self._stale_lbl.setText("%d stale" % _n_stale)  # glyph off
         self._stale_lbl.setVisible(_n_stale > 0)
 
-    # --- patch549: row factory / styler / button attach (one algorithm, two builders) ---
     def _style549(self, it, rec, _full):
         path = rec.get("path", "")
         status = rec.get("status", "active")
@@ -230,7 +229,7 @@ class ActiveFilesPanel(QWidget):
         it.setToolTip(0, path)
         _R = Qt.ItemDataRole.ForegroundRole
         it.setData(0, _R, QColor(theme.FG_FAINT) if status != "active" else None)
-        if rec.get("stale"):  # patch490: amber wins
+        if rec.get("stale"):  # amber wins
             it.setForeground(1, QColor(theme.STALE))
             it.setToolTip(1, "Differs from disk - re-read to refresh.")
         else:
@@ -243,7 +242,7 @@ class ActiveFilesPanel(QWidget):
         path = rec.get("path", "")
         evicted = (rec.get("status") == "evicted")
         btn = theme.link_button("\u21ba" if evicted else "\u00d7",
-                                color=(theme.GOOD if evicted else theme.BAD), px=11)  # 543b
+                                color=(theme.GOOD if evicted else theme.BAD), px=11)
         if evicted:
             btn.setToolTip("Restore this file's evicted bytes into context.")
             btn.clicked.connect(lambda _=False, p=path: self._reload(p))
@@ -254,8 +253,8 @@ class ActiveFilesPanel(QWidget):
         rb.setToolTip("Re-read this file from disk (replaces the in-context "
                       "copy with current bytes; the old copy is kept, recoverable).")
         rb.clicked.connect(lambda _=False, p=path: self._refresh_file(p))
-        self._tree.setItemWidget(it, 6, rb)   # patch486: own column
-        self._tree.setItemWidget(it, 7, btn)  # patch486: own column
+        self._tree.setItemWidget(it, 6, rb)   # own column
+        self._tree.setItemWidget(it, 7, btn)  # own column
         if not hasattr(self, "_btnstat549"):
             self._btnstat549 = {}
         self._btnstat549[path] = evicted
@@ -305,7 +304,7 @@ class ActiveFilesPanel(QWidget):
         for sec_name, sec_color, recs in desired:
             sec = QTreeWidgetItem([f"{sec_name} ({len(recs)})"] + [""] * (len(self._cols) - 1))
             sec.setFlags(Qt.ItemFlag.ItemIsEnabled)
-            sec.setForeground(0, QColor(sec_color))  # patch486: no bg fill
+            sec.setForeground(0, QColor(sec_color))  # no bg fill
             sec.setData(0, Qt.ItemDataRole.UserRole, ("__section__", sec_name))
             self._tree.addTopLevelItem(sec)
             for rec in recs:
@@ -317,7 +316,7 @@ class ActiveFilesPanel(QWidget):
                 self._attach549(it, rec)
             sec.setExpanded(sec_name not in _coll)
 
-    def _reread_all_stale(self):  # patch490: stateless (s16 - no persistence)
+    def _reread_all_stale(self):  # stateless
         c = getattr(self, "_c", None)
         if c is not None and hasattr(c, "reread_stale_files"):
             c.reread_stale_files()
@@ -337,11 +336,11 @@ class ActiveFilesPanel(QWidget):
 
     def _on_sort_click(self, col):
         if col >= len(self._cols) - 2:
-            return  # patch486: action columns not sortable
+            return  # action columns not sortable
         if getattr(self, "_sort_col", None) == col:
             self._sort_desc = not getattr(self, "_sort_desc", False)
         else:
-            self._sort_col, self._sort_desc = col, (col in (2, 3, 5))  # patch492: numeric default high->low
+            self._sort_col, self._sort_desc = col, (col in (2, 3, 5))  # numeric default high->low
         if self._cfg is not None:
             self._cfg["ctxfiles_sort_col"] = self._sort_col
             self._cfg["ctxfiles_sort_desc"] = self._sort_desc
@@ -363,7 +362,7 @@ class ActiveFilesPanel(QWidget):
             a.setCheckable(True)
             a.setChecked(not self._tree.isColumnHidden(ci))
             a.toggled.connect(lambda on, c=ci: self._toggle_col(c, on))
-        m.addSeparator()  # patch492: one-shot layout helpers (theming spec item 6)
+        m.addSeparator()  # one-shot layout helpers (theming spec item 6)
         m.addAction("fit columns to content").triggered.connect(self._fit_cols)
         m.addAction("stretch to panel width").triggered.connect(self._stretch_cols)
         from craftwerk.ui_qt.shared import column_mode
@@ -379,12 +378,12 @@ class ActiveFilesPanel(QWidget):
             self._cfg["ctxfiles_hidden_cols"] = hidden
             self._save_cfg()
 
-    def _fit_cols(self):  # patch492: one-shot, never a mode
+    def _fit_cols(self):  # one-shot, never a mode
         for i in range(len(self._cols)):
             if not self._tree.isColumnHidden(i):
                 self._tree.resizeColumnToContents(i)
 
-    def _stretch_cols(self):  # patch492: one-shot proportional stretch
+    def _stretch_cols(self):  # one-shot proportional stretch
         vis = [i for i in range(len(self._cols)) if not self._tree.isColumnHidden(i)]
         if not vis:
             return
@@ -395,7 +394,7 @@ class ActiveFilesPanel(QWidget):
             self._tree.setColumnWidth(i, int(avail * w / total))
 
     def _copy(self):
-        cols = self._cols[:-2]  # patch486
+        cols = self._cols[:-2]
         lines = ["\t".join(cols)]
         for si in range(self._tree.topLevelItemCount()):
             sec = self._tree.topLevelItem(si)
@@ -428,19 +427,19 @@ class ActiveFilesPanel(QWidget):
 
     def _reload(self, path):
         if hasattr(self._c, "reload_file_manual"):
-            self._c.reload_file_manual(path)  # controller refreshes (patch519)
+            self._c.reload_file_manual(path)  # controller refreshes
         else:
             self.refresh()
 
     def _unload(self, path):
         if hasattr(self._c, "unload_file_manual"):
-            self._c.unload_file_manual(path)  # controller refreshes (patch519)
+            self._c.unload_file_manual(path)  # controller refreshes
         else:
             self.refresh()
 
     def _refresh_file(self, path):
         if hasattr(self._c, "refresh_file_manual"):
-            self._c.refresh_file_manual(path)  # controller refreshes (patch519)
+            self._c.refresh_file_manual(path)  # controller refreshes
         else:
             self.refresh()
 
@@ -452,6 +451,6 @@ class ActiveFilesPanel(QWidget):
 
     def _restore(self, path):
         try:
-            self._c.restore_file_manual(path)  # controller refreshes (patch519)
+            self._c.restore_file_manual(path)  # controller refreshes
         except Exception:
             self.refresh()  # fallback only

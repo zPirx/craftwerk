@@ -1,4 +1,4 @@
-"""642/644: concert subscribe; priority spill drops low-priority, keeps high, never empty."""
+"""Concert subscribe; priority spill drops low-priority, keeps high, never empty."""
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication

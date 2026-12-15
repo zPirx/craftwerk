@@ -29,7 +29,7 @@ MAX_VIEW_LINES = 20000
 
 
 class DynamicLogPane(FloorCap, QWidget):
-    # WHY: pane header minHint blocks the internal splitter drag (744 twin, patch770)
+    # WHY: pane header minHint blocks the internal splitter drag
     FLOOR_W = 60
 
     close_requested = Signal(QWidget)
@@ -41,7 +41,7 @@ class DynamicLogPane(FloorCap, QWidget):
         layout.setSpacing(0)
 
         hdr = QHBoxLayout()
-        hdr.setSpacing(4)  # patch599
+        hdr.setSpacing(4)
         self.combo = QComboBox()
         self.combo.addItems(global_logs.buffers.keys())
         self.combo.setCurrentText(initial_log)
@@ -91,12 +91,12 @@ class DynamicLogPane(FloorCap, QWidget):
         self.autocopy_cb.setVisible(False)
         self.autocopy_cb.toggled.connect(self._set_auto_copy)
         from PySide6.QtWidgets import QLabel as _QLabel
-        # patch595: copy_led removed
+        # copy_led removed
         from PySide6.QtCore import QTimer as _QTimer
         self._led_timer = _QTimer(self)
         self._led_timer.setSingleShot(True)
         self._led_timer.timeout.connect(
-            lambda: None)  # patch595: copy_led removed
+            lambda: None)  # copy_led removed
 
         self.close_btn = QPushButton("✕")
         self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -105,7 +105,7 @@ class DynamicLogPane(FloorCap, QWidget):
         )
         self.close_btn.clicked.connect(lambda: self.close_requested.emit(self))
 
-        # patch430: server-log source indicator, LLM channel only
+        # server-log source indicator, LLM channel only
         self.src_lbl = _QLabel("")
         self.src_lbl.setVisible(False)
 
@@ -113,7 +113,7 @@ class DynamicLogPane(FloorCap, QWidget):
             try:
                 on_llm = self.combo.currentText() == "LLM Server Log"
             except RuntimeError:
-                # patch431: pane closed - the llm_manager singleton outlives
+                # pane closed - the llm_manager singleton outlives
                 # it; sever the stale connection and bail.
                 try:
                     from craftwerk.ui_qt.shared import llm_manager as _lmx
@@ -138,7 +138,6 @@ class DynamicLogPane(FloorCap, QWidget):
 
         hdr.addWidget(self.combo)
         hdr.addWidget(self.src_lbl)
-        # --- patch594: Execution Output pager + terminal LED (591 withdrawn redo) ---
         self.term_led = QLabel("\u25cf")
         self.term_led.setToolTip("terminal: green = idle, red = running")
         self.term_led.setStyleSheet(f'color: {theme.GOOD}; font-size: 12px; padding: 0 4px;')
@@ -147,15 +146,15 @@ class DynamicLogPane(FloorCap, QWidget):
         self.pager_lbl = QLabel("live")
         self.pager_lbl.setStyleSheet(f'color: {theme.FG_MUTE}; font-size: 10px; padding: 0 2px;')
         for _b in (self.pager_prev, self.pager_next):
-            _b.setFixedSize(20, 18)  # patch599
+            _b.setFixedSize(20, 18)
             _b.setStyleSheet(f'QPushButton {{ background: {theme.BG_RAISED}; color: {theme.FG_MUTE}; border: none; padding: 0px; }} QPushButton:hover {{ color: {theme.LINK_ALT}; }}')
         self._pager_idx = None  # None = live tail; int = history position
         self.pager_prev.clicked.connect(lambda: self._pager_nav(-1))
         self.pager_next.clicked.connect(lambda: self._pager_nav(+1))
-        hdr.addSpacing(8)  # patch597
+        hdr.addSpacing(8)
         from PySide6.QtCore import Qt as _Qt599
         for _w in (self.pager_prev, self.pager_lbl, self.pager_next, self.term_led):
-            hdr.addWidget(_w, 0, _Qt599.AlignmentFlag.AlignVCenter)  # patch599
+            hdr.addWidget(_w, 0, _Qt599.AlignmentFlag.AlignVCenter)
         def _pager_vis():
             _on = self.combo.currentText() == "Execution Output"
             for _w in (self.term_led, self.pager_prev, self.pager_lbl, self.pager_next):
@@ -193,9 +192,8 @@ class DynamicLogPane(FloorCap, QWidget):
 
         global_logs.log_updated.connect(self.on_log)
         self.switch(initial_log)
-        self._pager_vis()  # patch594: initial visibility
+        self._pager_vis()  # initial visibility
 
-    # --- patch594: pager mechanics (replay = direct text write, NEVER global_logs) ---
     def _term(self):
         try:
             from craftwerk.ui_qt.components import terminal as _t
@@ -224,7 +222,7 @@ class DynamicLogPane(FloorCap, QWidget):
             f"\u2039history {nxt + 1}/{len(hist)}\u203a $ {e['cmd']}\n{e['output']}\n[exit {e['rc']}]")
 
     def _pager_term_state(self, state):
-        # patch596: hist: events carry pager info, NOT run state - skip color
+        # hist: events carry pager info, NOT run state - skip color
         if state.startswith("hist:"):
             if self._pager_idx is None:
                 t = self._term()
@@ -235,7 +233,7 @@ class DynamicLogPane(FloorCap, QWidget):
         self.term_led.setStyleSheet(f"color: {col}; font-size: 12px; padding: 0 4px;")
         if state == "busy" and self._pager_idx is not None:
             self._pager_idx = None      # new command -> snap back to live
-        # 594b: label always reflects reality (live + current ring size)
+        # label always reflects reality (live + current ring size)
         if self._pager_idx is None:
             t = self._term()
             n = len(getattr(t, "_history_ring", []) or []) if t else 0
@@ -277,7 +275,7 @@ class DynamicLogPane(FloorCap, QWidget):
 
     def _flash_led(self):
         try:
-            pass  # patch595: copy_led removed
+            pass  # copy_led removed
             self._led_timer.start(200)
         except Exception:
             pass
@@ -354,10 +352,10 @@ class DynamicLogPane(FloorCap, QWidget):
     @Slot(str, str)
     @Slot(str, str)
     def on_log(self, name, txt):
-        # patch594: __term_state__ mirror (591d seam) drives the header LED
+        # __term_state__ mirror drives the header LED
         if name == "__term_state__":
             try:
-                # patch597: buffers are STRINGS (one growing blob), not lists -
+                # buffers are STRINGS (one growing blob), not lists -
                 # st[-1] read a single char; parse the last LINE instead.
                 buf = global_logs.buffers.get("__term_state__", "")
                 lines = buf.strip().splitlines()
@@ -370,7 +368,7 @@ class DynamicLogPane(FloorCap, QWidget):
         if txt == "\fSTART_EXECUTION\f":
             if self.combo.currentText() == name and getattr(self, "_auto_clear_enabled", True):
                 self.text.clear()
-                # patch597b: inner import made global_logs LOCAL for the whole
+                # inner import made global_logs LOCAL for the whole
                 # fn -> UnboundLocalError in the __term_state__ branch (swallowed)
                 global_logs.buffers[name] = ""
             return

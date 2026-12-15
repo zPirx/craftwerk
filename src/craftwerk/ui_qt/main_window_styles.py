@@ -28,7 +28,7 @@ def elem_qss(settings):
 
 
 def apply_global_styles(window):
-    # 1158: every px resolves through theme.px_for -> agentkern.config _REGISTRY.
+    # every px resolves through theme.px_for -> agentkern.config _REGISTRY.
     # The inline .get(key, N) defaults here were a SECOND defaults home and had
     # already drifted from the registry (titles 10/11, chat 13/11, input 12/11,
     # term 13/9, editor 13/11) - invisible only because the user's values are
@@ -50,7 +50,7 @@ def apply_global_styles(window):
 
     app = QApplication.instance()
     if app:
-        # 1158: ONE unit. QFont(fam, N) sets N POINTS; every QSS rule below sets
+        # ONE unit. QFont(fam, N) sets N POINTS; every QSS rule below sets
         # N PIXELS. 11pt = 14.7px at 96dpi, so one spinner meant two sizes - the
         # QSS number won where it reached, the point size everywhere else
         # (menus, dialogs, the project picker). Pixels, once.
@@ -129,7 +129,7 @@ def apply_global_styles(window):
         if getattr(window.chat_panel, 'web_view', None):
             window.chat_panel.web_view.page().runJavaScript(f"document.body.style.fontSize = '{s_chat}px';")
 
-    # 1160: the settings_font_size override block lived here. It APPENDED onto
+    # the settings_font_size override block lived here. It APPENDED onto
     # the panel's own stylesheet (which is empty - SettingsPanel never sets one),
     # so it never cleared: 5 more rules per apply_global_styles call, and the
     # startup storm calls it ~20x. Settings now reads the same role tokens as

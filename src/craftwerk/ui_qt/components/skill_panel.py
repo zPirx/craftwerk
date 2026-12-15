@@ -7,7 +7,7 @@ An ACTIVE (unclosed) span shows an 'active' badge + a force-fold button that
 ends the skill (same effect as the agent's end_skill — one algorithm).
 """
 
-from pathlib import Path  # patch506: files loop was dead pre-503
+from pathlib import Path  # files loop was dead pre-503
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTreeWidget,
     QTreeWidgetItem, QSizePolicy,
@@ -37,7 +37,7 @@ class SkillSpanPanel(QWidget):
         link = (f'QPushButton {{ background: transparent; color: {theme.LINK_ALT}; font-size: 11px; border: none; padding: 2px 6px; }} QPushButton:hover {{ color: {theme.HIGHLIGHT}; }}')
         top.addWidget(self._summary)
         top.addStretch()
-        # patch479: header-click sorting (replaces the 478 button)
+        # header-click sorting
         self._sort_col = 0
         self._sort_desc = False
         try:
@@ -57,13 +57,13 @@ class SkillSpanPanel(QWidget):
         from craftwerk.ui_qt.shared import column_mode
         column_mode.install_column_mode(self._tree, "skills",
                                         lambda: getattr(getattr(self._c, "window", None), "app_config", None))
-        hdr = self._tree.header()  # patch481: text-glyph arrows (467 convention)
+        hdr = self._tree.header()  # text-glyph arrows
         hdr.setSectionsClickable(True)
         hdr.sectionClicked.connect(self._on_header_sort)
         self._sync_headers()
 
         lay.addWidget(self._tree, 1)
-        # patch217: restore persisted column widths, wire coalesced save.
+        # restore persisted column widths, wire coalesced save.
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
         self._save_timer.setInterval(400)
@@ -99,10 +99,10 @@ class SkillSpanPanel(QWidget):
     def refresh(self):
         try:
             spans = self._c.skill_spans_rows()
-            _act_rows = []  # patch504: (row, widget) applied post-attach
+            _act_rows = []  # (row, widget) applied post-attach
         except Exception:
             spans = []
-        self._rebuilding = True  # patch477: ignore collapse signals in rebuild
+        self._rebuilding = True  # ignore collapse signals in rebuild
         self._tree.clear()
         active_n = 0
         groups, order = {}, []
@@ -119,7 +119,7 @@ class SkillSpanPanel(QWidget):
             sec = len(g) if self._sort_col == 1 else n.lower()
             return (0 if act else 1, sec)
         order.sort(key=_g_key)
-        if self._sort_desc:  # patch479: flip, active stays pinned
+        if self._sort_desc:  # flip, active stays pinned
             pin = [n for n in order if any(s.get("active") for s in groups[n])]
             rest = [n for n in order if n not in pin]
             order = pin + rest[::-1]
@@ -231,18 +231,18 @@ class SkillSpanPanel(QWidget):
                 ah.addWidget(b_end)
                 ah.addStretch()
                 grp.addChild(head)
-                _act_rows.append((act_row, act_holder))  # patch504
+                _act_rows.append((act_row, act_holder))
                 if is_active:
                     head.setExpanded(True)
 
             self._tree.addTopLevelItem(grp)
-            for _r4, _w4 in _act_rows:  # patch504: items are IN the tree now
+            for _r4, _w4 in _act_rows:  # items are IN the tree now
                 self._tree.setItemWidget(_r4, 0, _w4)
             _act_rows = []
             grp.setExpanded(g_active or gname not in collapsed)
 
         if not getattr(self, "_grp_wired", False):
-            self._grp_wired = True  # patch477: wire once, survives refreshes
+            self._grp_wired = True  # wire once, survives refreshes
             self._tree.itemExpanded.connect(lambda it: self._grp_state(it, True))
             self._tree.itemCollapsed.connect(lambda it: self._grp_state(it, False))
         self._rebuilding = False
@@ -253,7 +253,7 @@ class SkillSpanPanel(QWidget):
             + (f" \u00b7 {active_n} active" if active_n else ""))
 
     def _on_header_sort(self, col):
-        # patch479: same-col click flips, new col starts ascending
+        # same-col click flips, new col starts ascending
         if col == self._sort_col:
             self._sort_desc = not self._sort_desc
         else:
@@ -269,7 +269,7 @@ class SkillSpanPanel(QWidget):
         self.refresh()
 
     def _sync_headers(self):
-        # patch481: same glyph logic as store 467
+        # same glyph logic as store 467
         hi = self._tree.headerItem()
         for i, base in ((0, "skill"), (1, "spans")):
             arrow = ((" \u25b4" if self._sort_desc else " \u25be")
@@ -277,7 +277,7 @@ class SkillSpanPanel(QWidget):
             hi.setText(i, base + arrow)
 
     def _grp_state(self, item, expanded):
-        # patch477: persist per-group collapse (READ_FIRST s16)
+        # persist per-group collapse
         if getattr(self, "_rebuilding", False) or item.parent() is not None:
             return
         key = item.data(0, Qt.ItemDataRole.UserRole)
