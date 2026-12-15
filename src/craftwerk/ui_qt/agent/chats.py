@@ -568,8 +568,8 @@ class ChatsMixin:
                         self.service.messages = list(self.chat_history)
                     self._refresh_token_counter(use_server_exact=False)
                     self.refresh_token_inspector()
-                    self._replay_done = False           # re-arm the latch (1234/1461 pattern)
-                    self._replay_chat_into_view()       # store-resolved re-render (bounded-DOM)
+                    self._replay_done = False           # the replay latch opens again
+                    self._replay_chat_into_view()
             except Exception as exc:
                 global_logs.append("System Log", f"[REDACT] failed: {exc}")
             return

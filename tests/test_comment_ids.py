@@ -11,7 +11,8 @@ from pathlib import Path
 
 UI = Path(__file__).resolve().parents[1] / "src" / "craftwerk" / "ui_qt"
 ID = re.compile(r"\bpatch\s?\d+|\br-\d{2,4}\b|\bzpi-\d+|\bwg-\d+|\[[a-z0-9-]+-v\d\]|^#\s*\d{3,4}[a-z]?\b"
-                r"|\(\d{3,4}[a-z]?\)|\b\d{3,4}[a-z]?:", re.I)
+                r"|\(\d{3,4}[a-z]?\)|\b\d{3,4}[a-z]?:"
+                r"|\b\d{3,4}[a-z]?/\d{3,4}[a-z]?\b", re.I)
 ALIAS = re.compile(r"\bas _[A-Za-z]*\d{2,4}[a-z]?\b")
 # breaks per file: comments with an id + docstrings with an id + docstrings over three lines + id-suffixed aliases
 CEILING = {"agent_controller.py": 0, "bench.py": 0, "skills.py": 0, "common.py": 0, "__init__.py": 0,
