@@ -1,0 +1,4 @@
+# commits that only reformat; git blame skips them with: git config blame.ignoreRevsFile .git-blame-ignore-revs
+# ruff format at 120 columns over every Python file
+cdb67b14704d8b6f404857950a8a21f0de43c3a8
+3cbfa16eb1d00aff38ab93c226a5e44a98df5f39
