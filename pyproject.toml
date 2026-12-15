@@ -51,6 +51,7 @@ ignore = [
     "BLE001", # a broad except: a panel logs and carries on rather than crash the window
     "SIM105", # try/except/pass over contextlib.suppress
     "E402",   # an import inside a function keeps startup and optional dependencies lazy
+    "UP031",  # printf keeps the QSS and JS templates free of the doubled braces an f-string needs
 ]
 
 [tool.pytest.ini_options]

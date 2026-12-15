@@ -17,7 +17,7 @@ def test_wire_points_the_engine_at_craftwerk_data(tmp_path, monkeypatch):
     project = config.ProjectConfig(tmp_path)
     assert project.config_file == tmp_path.resolve() / ".craftwerk" / "craftwerk_settings.json"
     assert project.scripts_dir == tmp_path.resolve() / ".craftwerk" / "scripts"
-    assert log_sink._SINKS == [engine_host.global_logs.append]
+    assert [engine_host.global_logs.append] == log_sink._SINKS
     from craftwerk.ui_qt.main_window import CRAFTWERK_PROMPT_LINE
 
     assert config.host_prompt() == CRAFTWERK_PROMPT_LINE

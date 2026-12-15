@@ -310,9 +310,8 @@ class SimpleProjectContext:
                     def _repaint(parent):
                         for r in range(proxy.rowCount(parent)):
                             ix = proxy.index(r, 0, parent)
-                            if proxy.data(ix, _Qt.UserRole + 1) == "file":
-                                if proxy.data(ix, _Qt.UserRole) in target:
-                                    proxy.setData(ix, _Qt.CheckState.Checked, _Qt.CheckStateRole)
+                            if proxy.data(ix, _Qt.UserRole + 1) == "file" and proxy.data(ix, _Qt.UserRole) in target:
+                                proxy.setData(ix, _Qt.CheckState.Checked, _Qt.CheckStateRole)
                             _repaint(ix)
 
                     _repaint(_QMI())

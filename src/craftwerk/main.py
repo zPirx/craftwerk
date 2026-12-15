@@ -27,7 +27,8 @@ _port = debug_port(sys.argv, os.environ)
 if _port:  # single-browser-process CDP, no renderer race
     os.environ["CW_DEBUG_PORT"] = str(_port)  # the debug badge reads it
     # child-side wait for the port to free (parent teardown race after restart)
-    import socket, time
+    import socket
+    import time
 
     for _i in range(40):
         _sk = socket.socket()

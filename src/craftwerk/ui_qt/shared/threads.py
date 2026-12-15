@@ -64,9 +64,8 @@ class _IdleCompactionThread(QThread):
             try:
                 if getattr(ev, "type", "") == "compaction_end":
                     result.update(ev.data or {})
-                elif getattr(ev, "type", "") == "compaction_noop":
-                    if (ev.data or {}).get("error"):
-                        result["error"] = ev.data["error"]
+                elif getattr(ev, "type", "") == "compaction_noop" and (ev.data or {}).get("error"):
+                    result["error"] = ev.data["error"]
                 self.event_emitted.emit(ev)
             except Exception:
                 pass

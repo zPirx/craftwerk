@@ -108,5 +108,5 @@ def test_a_long_chat_folds_in_the_window(tmp_path):
     result = run_case("fold_in_window", tmp_path)
     assert result["summaries"] >= 1
     roles = result["roles"]
-    assert roles and all(not (a == b == "user") for a, b in zip(roles, roles[1:])), roles
+    assert roles and all(not (a == b == "user") for a, b in zip(roles, roles[1:], strict=False)), roles
     assert all(c in KNOWN_NETWORK or c.startswith("http://127.0.0.1:") for c in result["network_calls"])

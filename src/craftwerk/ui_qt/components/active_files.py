@@ -421,7 +421,7 @@ class ActiveFilesPanel(QWidget):
         avail = max(200, self._tree.viewport().width() - 4)
         cur = [max(24, self._tree.columnWidth(i)) for i in vis]
         total = sum(cur) or 1
-        for i, w in zip(vis, cur):
+        for i, w in zip(vis, cur, strict=False):
             self._tree.setColumnWidth(i, int(avail * w / total))
 
     def _copy(self):

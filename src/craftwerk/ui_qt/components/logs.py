@@ -78,7 +78,7 @@ class DynamicLogPane(FloorCap, QWidget):
             act.toggled.connect(self._on_filter_toggled)
             self._filter_actions[key] = act
         self.filter_btn.setMenu(self._filter_menu)
-        self._enabled_buckets = {k for k in self._filter_actions.keys()}
+        self._enabled_buckets = {k for k in self._filter_actions}
 
         self.copy_btn = QPushButton("copy")
         self.copy_btn.setToolTip("Copy this terminal's contents to clipboard")
@@ -296,7 +296,6 @@ class DynamicLogPane(FloorCap, QWidget):
 
     def _flash_led(self):
         try:
-            pass  # copy_led removed
             self._led_timer.start(200)
         except Exception:
             pass

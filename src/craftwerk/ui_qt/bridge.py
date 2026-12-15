@@ -76,7 +76,8 @@ class _CompactionBridge(QObject):
             if ti is not None:
                 ti.select_seq(int(seq))
         except Exception:
-            import traceback, logging
+            import traceback
+            import logging
 
             logging.warning("focus_inspector_seq failed:\n%s", traceback.format_exc())
 
@@ -87,7 +88,8 @@ class _CompactionBridge(QObject):
             s["ui_pref_" + str(key)] = str(value)
             self._c.window.app_config.save()
         except Exception:
-            import logging, traceback
+            import logging
+            import traceback
 
             logging.warning("set_ui_pref failed:\n%s", traceback.format_exc())
 

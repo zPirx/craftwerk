@@ -178,7 +178,6 @@ class TerminalPanel(QWidget):
             narrow = avail < nat
             self._tb_lay.setSpacing(1 if narrow else 4)
             if narrow:
-                pass  # PROBE768: self.env_combo.setMinimumWidth(40)
                 self.env_combo.setSizePolicy(_SP.Policy.Preferred, _SP.Policy.Fixed)
             else:
                 self.env_combo.setMinimumWidth(70)
@@ -323,7 +322,7 @@ class TerminalPanel(QWidget):
 
         if env_cmd and env_cmd != "None (Default shell)":
             cmd = env_cmd.strip()
-            if not (cmd.startswith("source ") or cmd.startswith("conda ") or "/" in cmd):
+            if not (cmd.startswith(("source ", "conda ")) or "/" in cmd):
                 # WHY: bare conda env name is not a shell command (rldeck_gpu scar)
                 cmd = "source /opt/miniconda3/etc/profile.d/conda.sh && conda activate " + cmd
             self.process.write(cmd + "\n")
@@ -376,7 +375,6 @@ class TerminalPanel(QWidget):
             self.led.setStyleSheet(f"color: {theme.WARN}; font-size: 12px; padding: 0 4px;")
             self.led.setToolTip("still running >15s - if stuck (open heredoc?), press \u21bb to respawn")
             global_logs.append("__term_state__", "long")  # mirror orange
-            pass  # hint message removed (orange LED is the signal)
         except Exception:
             pass
 

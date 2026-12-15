@@ -810,7 +810,7 @@ def case_vision_toggle(project):
     app, window = open_window(project)
     from craftwerk import bench
 
-    bench.live_servers = lambda: []  # a server running on this machine would open the restart question
+    bench.live_servers = list  # a server running on this machine would open the restart question
     from craftwerk.ui_qt.shared import model_overrides as mo
 
     sp = window.settings_panel

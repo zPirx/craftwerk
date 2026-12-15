@@ -205,7 +205,7 @@ class ChatPanel(QWidget):
             cursor=Qt.CursorShape.PointingHandCursor,
         )
         # New chat starts a fresh session and keeps this one; chats lists them to switch back
-        self.chats_provider = lambda: []
+        self.chats_provider = list
         self.new_chat_btn = row1.add_button(
             ["new chat", "new"],
             tooltip="Start a fresh chat. This one is kept: switch back under chats.",

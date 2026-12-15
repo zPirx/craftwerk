@@ -25,7 +25,7 @@ def test_rows_put_each_folder_before_what_it_holds(tmp_path):
 
     rows = tree_rows(_project(tmp_path), apply_excludes=False)
     seen = {""}
-    for kind, parent, rel, name, size, typ, date in rows:
+    for kind, parent, rel, _name, size, typ, date in rows:
         assert parent in seen, rel
         if kind == "dir":
             seen.add(rel)

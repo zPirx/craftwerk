@@ -5,7 +5,10 @@
   python tools/jseval.py --list                   (show all page targets)
 Gotcha: the app runs MULTIPLE web views; we probe each for #chat."""
 
-import json, asyncio, urllib.request, sys
+import json
+import asyncio
+import urllib.request
+import sys
 
 
 async def _eval(url, expr):

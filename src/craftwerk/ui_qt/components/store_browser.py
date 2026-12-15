@@ -82,7 +82,7 @@ def list_findings(conn, status="active", query=""):
     q = (query or "").lower()
     for row in conn.execute(sql, args).fetchall():
         names = ["event_id", "title", "body", "paths", "tags", "status"] + extra + ["ts", "seq", "session_id"]
-        f = dict(zip(names, row))
+        f = dict(zip(names, row, strict=False))
         f["paths"], f["tags"] = _json_list(f["paths"]), _json_list(f["tags"])
         if q and q not in " ".join([f["title"] or "", f["body"] or ""] + f["paths"]).lower():
             continue

@@ -296,9 +296,8 @@ class ExportPanel(QWidget):
                     def walk(parent):
                         for r in range(proxy.rowCount(parent)):
                             ix = proxy.index(r, 0, parent)
-                            if proxy.data(ix, _Qt.UserRole + 1) == "file":
-                                if proxy.data(ix, _Qt.UserRole) in want:
-                                    proxy.setData(ix, _Qt.CheckState.Checked, _Qt.CheckStateRole)
+                            if proxy.data(ix, _Qt.UserRole + 1) == "file" and proxy.data(ix, _Qt.UserRole) in want:
+                                proxy.setData(ix, _Qt.CheckState.Checked, _Qt.CheckStateRole)
                             walk(ix)
 
                     walk(QModelIndex())

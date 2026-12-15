@@ -20,8 +20,7 @@ class SystemMixin:
         saved = self.app_config.settings.get("debug_channels", {}) or {}
         box = QGroupBox("Debug channels")
         grid = QGridLayout(box)
-        row = 0
-        for name in sorted(chans):
+        for row, name in enumerate(sorted(chans)):
             cb = QCheckBox(name)
             cb.setToolTip(chans.get(name, ""))
             on = bool(saved.get(name, False))
@@ -40,7 +39,6 @@ class SystemMixin:
 
             cb.toggled.connect(_mk(name))
             grid.addWidget(cb, row // 2, row % 2)
-            row += 1
         sec.addWidget(box)
 
     def build_shutdown_section(self):

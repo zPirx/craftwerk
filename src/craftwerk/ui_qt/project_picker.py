@@ -298,15 +298,14 @@ class LLMPreflightDialog(QDialog):
         self.poll_attempts += 1
 
         # Give it a tiny bit of breathing room before doing heavy network pings
-        if self.poll_attempts > 2:
-            if _llm_is_up(self.app_config, timeout=0.05):
-                self.poll_timer.stop()
-                self.lbl_status.setText("✓ Server is online!")
-                self.lbl_status.setStyleSheet(f"color: {theme.GOOD}; font-weight: bold; font-size: 12px;")
-                from PySide6.QtCore import QTimer
+        if self.poll_attempts > 2 and _llm_is_up(self.app_config, timeout=0.05):
+            self.poll_timer.stop()
+            self.lbl_status.setText("✓ Server is online!")
+            self.lbl_status.setStyleSheet(f"color: {theme.GOOD}; font-weight: bold; font-size: 12px;")
+            from PySide6.QtCore import QTimer
 
-                QTimer.singleShot(800, self.accept)
-                return
+            QTimer.singleShot(800, self.accept)
+            return
 
         if self.poll_attempts >= self.max_attempts:
             self.poll_timer.stop()
@@ -747,19 +746,18 @@ class WelcomeWindow(QDialog):
             self.lbl_llm_status.setText(f"{frame} starting...")
 
             # Check socket readiness every 1 second (10 ticks * 100ms)
-            if self._startup_tick % 10 == 0:
-                if _llm_is_up(self.temp_cfg, timeout=0.1):
-                    self._startup_timer.stop()
-                    self.lbl_llm_status.setText("● running")
-                    self.lbl_llm_status.setStyleSheet(f"color: {theme.GOOD}; font-size: 11px; padding: 0;")
-                    if hasattr(self, "lbl_ob_llm_status"):
-                        self.lbl_ob_llm_status.setText("● LLM: Ready")
-                        self.lbl_ob_llm_status.setStyleSheet(
-                            f"color: {theme.GOOD}; font-size: 11px; margin-left: 10px; font-weight: bold;"
-                        )
-                    if hasattr(self, "_ob_btn_list"):
-                        for b in self._ob_btn_list:
-                            b.setEnabled(True)
+            if self._startup_tick % 10 == 0 and _llm_is_up(self.temp_cfg, timeout=0.1):
+                self._startup_timer.stop()
+                self.lbl_llm_status.setText("● running")
+                self.lbl_llm_status.setStyleSheet(f"color: {theme.GOOD}; font-size: 11px; padding: 0;")
+                if hasattr(self, "lbl_ob_llm_status"):
+                    self.lbl_ob_llm_status.setText("● LLM: Ready")
+                    self.lbl_ob_llm_status.setStyleSheet(
+                        f"color: {theme.GOOD}; font-size: 11px; margin-left: 10px; font-weight: bold;"
+                    )
+                if hasattr(self, "_ob_btn_list"):
+                    for b in self._ob_btn_list:
+                        b.setEnabled(True)
 
         self._poll_llm_readiness = _poll_llm_readiness
 

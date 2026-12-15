@@ -455,19 +455,19 @@ class CraftwerkWindow(QMainWindow):
 
         self.active_files_panel = _ActiveFilesPanel(self.agent_controller, self)
         self.agent_controller.active_files_panel = self.active_files_panel
-        pass  # Context files added below in display order
+        # Context files added below in display order
         # skill-span lens — one row per use_skill activation, files
         # + tools attributed by seq span. Reads via the controller.
         from craftwerk.ui_qt.components.skill_panel import SkillSpanPanel as _SkillSpanPanel
 
         self.skill_panel = _SkillSpanPanel(self.agent_controller, self)
         self.agent_controller.skill_panel = self.skill_panel
-        pass  # Skill log added below in display order
+        # Skill log added below in display order
         # skill store LEFT of the skill log (F10).
         from craftwerk.ui_qt.components.skill_store import SkillStorePanel as _SkillStorePanel
 
         self.skill_store_panel = _SkillStorePanel(self.agent_controller, self)
-        pass  # Skill store added below in display order
+        # Skill store added below in display order
         try:
             self.skill_store_panel.refresh()
         except Exception:
@@ -477,7 +477,7 @@ class CraftwerkWindow(QMainWindow):
 
         self.token_inspector = _TokenInspectorPanel(self.agent_controller, self)
         self.agent_controller.token_inspector = self.token_inspector
-        pass  # Token Inspector added below in display order
+        # Token Inspector added below in display order
         try:
             self.token_inspector.refresh()
         except Exception:
@@ -710,7 +710,8 @@ class CraftwerkWindow(QMainWindow):
     def _reexec(self, project_path):
         """Replace this process via os.execv so edited code actually reloads.
         closeEvent (save_layout, shutdown) runs via close() BEFORE exec."""
-        import subprocess, sys as _sys
+        import subprocess
+        import sys as _sys
 
         self._is_switching = True  # closeEvent: keep llm alive across restart
         self.close()

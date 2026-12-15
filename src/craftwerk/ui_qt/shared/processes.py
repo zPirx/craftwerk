@@ -261,7 +261,9 @@ class LLMProcessManager(QObject):
         # detached child - kill by PID (SIGTERM then SIGKILL)
         _child_pid = getattr(self, "_detached_pid", None)
         if _child_pid:
-            import os, signal as signal, time as time
+            import os
+            import signal
+            import time
 
             try:
                 os.kill(_child_pid, signal.SIGTERM)

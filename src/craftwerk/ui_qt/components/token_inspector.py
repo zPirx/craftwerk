@@ -432,7 +432,8 @@ class TokenInspectorPanel(QWidget):
             tw.setCurrentItem(it)
             tw.scrollToItem(tw.currentItem())
         except Exception:
-            import traceback, logging
+            import traceback
+            import logging
 
             logging.warning("select_seq failed:\n%s", traceback.format_exc())
 
@@ -464,9 +465,14 @@ class TokenInspectorPanel(QWidget):
         if c is None:
             return rows
         if c == 0:
-            key = lambda r: (label_fn(r) or "").lower()
+
+            def key(r):
+                return (label_fn(r) or "").lower()
         else:  # 1 tokens, 2 pct (pct monotonic in tokens)
-            key = lambda r: int(tok_fn(r) or 0)
+
+            def key(r):
+                return int(tok_fn(r) or 0)
+
         try:
             return sorted(rows, key=key, reverse=self._sort_desc)
         except Exception:
@@ -639,8 +645,13 @@ class TokenInspectorPanel(QWidget):
         for it in p["skill_turns"]:
             by_span.setdefault(it.get("skill_span_id"), []).append(it)
         _span_groups = [by_span[k] for k in sorted(by_span)]
-        _grp_tok = lambda g: sum(int(i.get("tokens") or 0) for i in g)
-        _grp_lbl = lambda g: g[0].get("skill_span") or "(none)"
+
+        def _grp_tok(g):
+            return sum(int(i.get("tokens") or 0) for i in g)
+
+        def _grp_lbl(g):
+            return g[0].get("skill_span") or "(none)"
+
         for grp in self._sorted(_span_groups, label_fn=_grp_lbl, tok_fn=_grp_tok):
             _sid = grp[0].get("skill_span_id")
             _last = max((int(i.get("seq") or 0) for i in grp), default=0)
