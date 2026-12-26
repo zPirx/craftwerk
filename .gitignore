@@ -48,3 +48,5 @@ werkguide.local.ini
 /preflight.sh
 /update.sh
 /panel.sh
+/bin/update.sh
+/bin/panel.sh
